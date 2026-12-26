@@ -14,8 +14,8 @@ static struct { struct { u32 base, size; void *mem; } e[PROP_CLIP_SLOTS]; u32 n;
 static u32 prop_base_type(u32 base) { /* record type of a base, 0 = not known */
     const OskQuestSys *qs = osk_quest_app_sys();
     const void *t = qs && base ? osk_quest_tables(qs)->fdir : NULL;
-    const u32 *v = t ? (const u32 *)osk_rec_find(t, base) : NULL;
-    return v ? *v : 0;
+    const OskLeU32 *v = t ? (const OskLeU32 *)osk_rec_find(t, base) : NULL;
+    return v ? v->v : 0;
 }
 /* 'PCLP' and its names, whole (1.3 MB in all): game/rec_lookup.h takes 'PCLS' for a table with keys, and no file is to be
  * read when a lever is pulled. */
@@ -57,7 +57,7 @@ static int prop_clip_src(u32 base, PropClipSrc *s) {
         else hi = mid;
     }
     s->pool = (const char *)s_clips.pool + ph->rows_offset, s->pool_size = ph->count;
-    s->lists = (const u32 *)(const void *)(s_clips.rows + h->lists_offset), s->list_count = h->lists_count;
+    s->lists = (const OskLeU32 *)(const void *)(s_clips.rows + h->lists_offset), s->list_count = h->lists_count;
     if (lo < h->count && key[lo] == base) s->model = (const OskRecPropModel *)(const void *)(s_clips.rows + h->rows_offset) + lo;
     return s->model != NULL;
 }
@@ -165,7 +165,7 @@ static int prop_dmdl_find(u32 base, int at, OskRecDestModel *out) {
     }
     if (lo >= h->count || key[lo] != base) return 0;
     const OskRecList *lst = (const OskRecList *)(const void *)(s_clips.dmdl + h->rows_offset) + lo;
-    const u32 *lists = (const u32 *)(const void *)(s_clips.dmdl + h->lists_offset);
+    const OskLeU32 *lists = (const OskLeU32 *)(const void *)(s_clips.dmdl + h->lists_offset);
     for (u32 k = 0; k < lst->count; k++) {
         const u64 off = ((u64)lst->first + (u64)k) * (u64)OSK_DEST_MODEL_U32S;
         if (off + (u64)OSK_DEST_MODEL_U32S > h->lists_count) break;
@@ -206,10 +206,10 @@ static void prop_breaks_scan_cell(u32 cell, const OskWorldCell *c) {
         int dmdl;
         if (r->base_form_id == last_base) dmdl = last_dmdl;
         else { last_base = r->base_form_id; last_dmdl = dmdl = prop_break_has_dmdl(r->base_form_id); }
-        const int row = !dmdl && r->mesh_index < c->mesh_count ? osk_prop_break_find(c->mesh_keys[r->mesh_index]) : -1;
+        const int row = !dmdl && r->mesh_index < c->mesh_count ? osk_prop_break_find(c->mesh_keys[r->mesh_index].v) : -1;
         if (row < 0 && !dmdl) continue;
         const u32 n = s_breaks.n++;
-        if (row >= 0) prop_break_base(r->base_form_id, c->mesh_keys[r->mesh_index], 400.f);
+        if (row >= 0) prop_break_base(r->base_form_id, c->mesh_keys[r->mesh_index].v, 400.f);
         s_breaks.e[n].ref = r->form_id, s_breaks.e[n].base = r->base_form_id, s_breaks.e[n].cell = cell;
         s_breaks.e[n].row = row, s_breaks.e[n].shown = -1, s_breaks.e[n].dmdl = (u8)dmdl;
     }
@@ -333,7 +333,7 @@ static void prop_pads_evict(u32 cell) {
 static void prop_pads_scan_cell(u32 cell, const OskWorldCell *c) {
     for (u32 i = 0; c && i < c->ref_count && s_pads.n < OSK_ARRAY_COUNT(s_pads.e); i++) {
         const OskCellRef *r = &c->refs[i];
-        const OskPropPad *pad = r->base_form_id && r->form_id && r->mesh_index < c->mesh_count ? osk_prop_pad_find(c->mesh_keys[r->mesh_index]) : NULL;
+        const OskPropPad *pad = r->base_form_id && r->form_id && r->mesh_index < c->mesh_count ? osk_prop_pad_find(c->mesh_keys[r->mesh_index].v) : NULL;
         if (!pad) continue;
         PropPad *p = &s_pads.e[s_pads.n++];
         p->ref = r->form_id, p->base = r->base_form_id, p->cell = cell, p->pad = pad;
@@ -422,7 +422,7 @@ static void prop_wake_frame(void) {
         PropClipSrc s;
         if (!r->base_form_id || !r->form_id) continue;
         if (DR.interior ? !c->interior || c->form_id != DR.interior_cell : c->interior || abs((s32)floorf(r->pos[0] / 4096.f) - gx) > 1 || abs((s32)floorf(r->pos[1] / 4096.f) - gy) > 1) continue;
-        const u64 mesh = r->mesh_index < c->mesh_count ? c->mesh_keys[r->mesh_index] : 0;
+        const u64 mesh = r->mesh_index < c->mesh_count ? c->mesh_keys[r->mesh_index].v : 0;
         const int gate = ui_row("DRAN", r->base_form_id, &a, sizeof a) != 0;
         if (gate ? !(a.flags & OSK_DOORF_SCRIPTED) : !osk_prop_pad_find(mesh) &&
             !(prop_clip_src(r->base_form_id, &s) && osk_prop_havok_loops(osk_prop_havok_find(prop_clip_str(&s, s.model->behavior))))) continue;
@@ -773,7 +773,7 @@ static int app_prop_fall(u32 ref) {
         for (u32 i = 0; i < cells[c]->ref_count; i++) {
             const OskCellRef *r = &cells[c]->refs[i];
             if (r->form_id != ref) continue;
-            if (r->mesh_index < cells[c]->mesh_count) hangs = osk_prop_hang_project(cells[c]->mesh_keys[r->mesh_index]);
+            if (r->mesh_index < cells[c]->mesh_count) hangs = osk_prop_hang_project(cells[c]->mesh_keys[r->mesh_index].v);
             if (!hangs) return 0;
             break;
         }
@@ -1103,7 +1103,7 @@ static void wprops_restore(void) {
                     if (cells[c]->refs[k].form_id == p->ref) {
                         u32 size;
                         const u32 mi = cells[c]->refs[k].mesh_index;
-                        const void *mem = app_prop_clip(NULL, mi < cells[c]->mesh_count ? cells[c]->mesh_keys[mi] : 0, cells[c]->refs[k].base_form_id, &size);
+                        const void *mem = app_prop_clip(NULL, mi < cells[c]->mesh_count ? cells[c]->mesh_keys[mi].v : 0, cells[c]->refs[k].base_form_id, &size);
                         const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
                         q = h ? osk_prop_anim_find(h, anim) : NULL;
                     }

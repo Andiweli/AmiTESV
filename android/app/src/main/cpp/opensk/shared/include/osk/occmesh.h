@@ -69,7 +69,7 @@ typedef struct OskOccTerrainCell {
     u32 world_form_id;
     s16 grid_x, grid_y;
     f32 z_min, z_max;
-    f32 h[25]; /* 5x5 coarse conservative heights h[iy * 5 + ix], strictly below fine terrain */
+    OSK_NATIVE_F32(h, 25); /* (world.c turns them once on a big-endian CPU)  5x5 coarse conservative heights h[iy * 5 + ix], strictly below fine terrain */
 } OskOccTerrainCell;
 OSK_STATIC_ASSERT(sizeof(OskOccTerrainCell) == 116, "OskOccTerrainCell size");
 

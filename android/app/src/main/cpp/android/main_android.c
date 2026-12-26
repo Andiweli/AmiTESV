@@ -871,7 +871,7 @@ static void handle_event(OskUiEvent ev, const OskUiContext *c) {
         const OskUiMarker *m;
         osk_app_pause(0);
         if ((u32)ev.slot < osk_ui_map_markers(&m)) {
-            osk_app_fast_travel(m[ev.slot].at.world, m[ev.slot].at.arrive, m[ev.slot].at.heading); /* (saves first) */
+            osk_app_fast_travel(m[ev.slot].at.world, OSK_F3(m[ev.slot].at.arrive), m[ev.slot].at.heading); /* (saves first) */
         }
         break;
     }

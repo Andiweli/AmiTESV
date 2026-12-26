@@ -139,7 +139,7 @@ static u32 wanted(const Pick *p, const OskWorldCell *c, u32 ri) {
 static int shaped(u64 mesh) { return s_has_col && s_col.solid && mesh && s_col.solid(s_col.user, mesh); }
 static u64 ref_mesh_key(const OskWorldCell *c, u32 ri) {
     const u16 m = c->refs[ri].mesh_index;
-    return m < c->mesh_count ? c->mesh_keys[m] : 0;
+    return m < c->mesh_count ? c->mesh_keys[m].v : 0;
 }
 static void try_at(Pick *p, const OskWorldCell *c, u32 ri, u64 key, OskResMesh m, const f32 world[12], const f32 sphere[4]) {
     f32 t, n[3];

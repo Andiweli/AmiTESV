@@ -122,9 +122,9 @@ static int route_open(const OskQuestSys *qs) {
     for (u32 i = 0; R.leads && i < rh->count; i++) {
         const u32 from = ((const u32 *)((const u8 *)rh + rh->keys_offset))[i];
         const OskRecList l = ((const OskRecList *)((const u8 *)rh + rh->rows_offset))[i];
-        const u32 *to = (const u32 *)osk_rec_list(rh, l, 1);
+        const OskLeU32 *to = (const OskLeU32 *)osk_rec_list(rh, l, 1);
         for (u32 k = 0; k < l.count && from < R.regions; k++)
-            if (to[k] < R.regions) R.leads[(from * R.regions + to[k]) >> 3] |= (u8)(1u << ((from * R.regions + to[k]) & 7u));
+            if (to[k].v < R.regions) R.leads[(from * R.regions + to[k].v) >> 3] |= (u8)(1u << ((from * R.regions + to[k].v) & 7u));
     }
     return n != 0;
 }

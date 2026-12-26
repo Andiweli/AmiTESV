@@ -120,7 +120,7 @@ typedef struct Clip {
     struct Clip **kid;
     u16 nkid, ckid;
     u16 frame, nframes;
-    const u32 *place;
+    const OskLeU32 *place;
     float m[6]; /* a b c d tx ty */
     float xs, ys, rot;
     float mul[4], add[4];
@@ -153,7 +153,7 @@ typedef struct Timer { u32 id; Val obj, fn; Val argv[4]; int argc; double every,
 struct SwfPlayer {
     const u8 *pak;
     u32 size;
-    const u32 *h;
+    const OskLeU32 *h;
     SwfExt ext;
     void *user;
     /* heap */
@@ -242,11 +242,11 @@ void swfi_lib(P *p);
 void swfi_broadcast(P *p, Obj *list, Str *ev, int argc, const Val *argv);
 /* clip */
 #define PAK(p, off) ((const void *)((p)->pak + (off)))
-static inline const u32 *char_rec(P *p, u32 ch) { return (const u32 *)PAK(p, p->h[6]) + ch * 2; }
+static inline const OskLeU32 *char_rec(P *p, u32 ch) { return (const OskLeU32 *)PAK(p, p->h[6].v) + ch * 2; }
 int swfi_clip_get(P *p, Clip *c, Str *k, Val *out);
 int swfi_clip_set(P *p, Clip *c, Str *k, Val v);
 Clip *swfi_clip_child(Clip *c, Str *name);
-Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const u32 *place, Val init, int immediate);
+Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const OskLeU32 *place, Val init, int immediate);
 void swfi_remove(P *p, Clip *c);
 void swfi_goto(P *p, Clip *c, int frame);
 int swfi_label(P *p, Clip *c, Val v);
@@ -276,7 +276,7 @@ int swfi_text_get_prop(P *p, Clip *c, Str *k, Val *out);
 int swfi_text_set_prop(P *p, Clip *c, Str *k, Val v);
 void swfi_text_layout(P *p, Text *t);
 void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float *add, SwfEmit emit, void *user, const float *clip,
-                    const u32 *shadow /* {rgba, dx, dy, blur, strength} or NULL */);
+                    const OskLeU32 *shadow /* {rgba, dx, dy, blur, strength} or NULL */);
 void swfi_text_lib(P *p);
 const char *swfi_translate(P *p, const char *s);
 

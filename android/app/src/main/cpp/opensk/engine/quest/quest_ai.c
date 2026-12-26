@@ -214,13 +214,13 @@ static int editor_spot(const OskQuestSys *qs, u32 ref, Spot *s) {
 static u32 linked_ref(const OskQuestSys *qs, u32 ref, u32 keyword) {
     const OskRecRefLoc *l = osk_q_refl(qs, ref);
     if (l && l->linked.count) {
-        const u32 *e = osk_q_list(qs->t.refl, l->linked, 2);
-        for (u32 i = 0; i < l->linked.count; i++) if (e[2 * i] == keyword) return e[2 * i + 1];
+        const OskLeU32 *e = osk_q_list(qs->t.refl, l->linked, 2);
+        for (u32 i = 0; i < l->linked.count; i++) if (e[2 * i].v == keyword) return e[2 * i + 1].v;
     }
     const OskRecAiRef *a = qs->t.aref ? (const OskRecAiRef *)osk_rec_find(qs->t.aref, ref) : NULL;
     if (a && a->linked.count) {
-        const u32 *e = osk_rec_list(qs->t.aref, a->linked, 2);
-        for (u32 i = 0; i < a->linked.count; i++) if (e[2 * i] == keyword) return e[2 * i + 1];
+        const OskLeU32 *e = osk_rec_list(qs->t.aref, a->linked, 2);
+        for (u32 i = 0; i < a->linked.count; i++) if (e[2 * i].v == keyword) return e[2 * i + 1].v;
     }
     return 0;
 }
@@ -2445,13 +2445,13 @@ static u32 pick(OskQuestSys *qs, AiActor *a, u32 *quest, u32 *scene, s16 *act, u
             const u32 i = s_acting.e[n].i;
             if (r->scene != s_acting.e[n].scene || r->act[i] != SA_RUNNING) continue;
             const OskRecList *sl = s_acting.e[n].sl;
-            const u32 *e = osk_rec_list(qs->t.scap, *sl, 2);
+            const OskLeU32 *e = osk_rec_list(qs->t.scap, *sl, 2);
             const u32 act_idx = s_acting.e[n].act_idx;
             const u32 qf = s_acting.e[n].quest;
             for (u32 j = 0; j < sl->count; j++)
-                if (e[2 * j] == act_idx && pkg_ok(qs, e[2 * j + 1], qf, a->ref, 0)) {
+                if (e[2 * j].v == act_idx && pkg_ok(qs, e[2 * j + 1].v, qf, a->ref, 0)) {
                     *quest = qf; *scene = r->scene; *act = (s16)i; *src = AI_SRC_SCENE;
-                    return e[2 * j + 1];
+                    return e[2 * j + 1].v;
                 }
         }
     }
@@ -2493,9 +2493,9 @@ static u32 pick(OskQuestSys *qs, AiActor *a, u32 *quest, u32 *scene, s16 *act, u
             if (ax && base) { ax->npkg_row = l; ax->npkg_valid = 1; }
         }
         if (l) {
-            const u32 *e = osk_rec_list(qs->t.npkg, *l, 1);
+            const OskLeU32 *e = osk_rec_list(qs->t.npkg, *l, 1);
             for (u32 j = 0; j < l->count; j++)
-                if (!done_today(qs, a->ref, e[j]) && pkg_ok(qs, e[j], 0, a->ref, 1)) { *src = AI_SRC_NPC; return e[j]; }
+                if (!done_today(qs, a->ref, e[j].v) && pkg_ok(qs, e[j].v, 0, a->ref, 1)) { *src = AI_SRC_NPC; return e[j].v; }
         }
     }
     return 0;
@@ -2596,9 +2596,9 @@ static int want_add(u32 *want, u32 *n, u32 ref);
 static u32 npc_first_pkg(OskQuestSys *qs, u32 ref, u32 base) {
     const OskRecList *l = qs->t.npkg && base ? (const OskRecList *)osk_rec_find(qs->t.npkg, base) : NULL;
     if (!l) return 0;
-    const u32 *e = osk_rec_list(qs->t.npkg, *l, 1);
+    const OskLeU32 *e = osk_rec_list(qs->t.npkg, *l, 1);
     for (u32 j = 0; j < l->count; j++)
-        if (!done_today(qs, ref, e[j]) && pkg_ok(qs, e[j], 0, ref, 1)) return e[j];
+        if (!done_today(qs, ref, e[j].v) && pkg_ok(qs, e[j].v, 0, ref, 1)) return e[j].v;
     return 0;
 }
 /* ---------------------------------------------------------------- opening hours (issue #13) */
@@ -2626,9 +2626,9 @@ static void hours_people(OskQuestSys *qs, u32 owner, u32 *base, u32 *ref, u8 *n)
         const OskRecNpc *rows = (const OskRecNpc *)((const u8 *)qs->t.npc + h->rows_offset);
         for (u32 i = 0; i < h->count && *n < HOURS_WHO; i++) {
             const OskRecNpc *p = &rows[i];
-            const u32 *f = osk_rec_list(qs->t.npc, p->factions, 2);
+            const OskLeU32 *f = osk_rec_list(qs->t.npc, p->factions, 2);
             for (u32 j = 0; f && j < p->factions.count; j++)
-                if (f[2 * j] == owner && (s32)f[2 * j + 1] >= 0) {
+                if (f[2 * j].v == owner && (s32)f[2 * j + 1].v >= 0) {
                     if (keys[i] != 7u && osk_rec_find(qs->t.npkg, keys[i])) base[(*n)++] = keys[i];
                     break;
                 }
@@ -2734,8 +2734,8 @@ static int pkg_greets(const OskQuestSys *qs, u32 pkg) {
 static int base_greets(const OskQuestSys *qs, u32 base) {
     const OskRecList *l = qs->t.npkg && base ? (const OskRecList *)osk_rec_find(qs->t.npkg, base) : NULL;
     if (!l) return 0;
-    const u32 *e = osk_rec_list(qs->t.npkg, *l, 1);
-    for (u32 j = 0; j < l->count; j++) if (pkg_greets(qs, e[j])) return 1;
+    const OskLeU32 *e = osk_rec_list(qs->t.npkg, *l, 1);
+    for (u32 j = 0; j < l->count; j++) if (pkg_greets(qs, e[j].v)) return 1;
     return 0;
 }
 /* Cached static placement of fg_refs[] from REFL so greeters_want skips out-of-range greeters in O(1). */
@@ -3644,9 +3644,9 @@ u32 osk_q_ai_pkg_quest(const OskQuestSys *qs, u32 pkg) {
         const OskRecScen *sc = (const OskRecScen *)osk_rec_find(qs->t.scen, sf);
         const OskRecList *sl = sc && sc->quest ? (const OskRecList *)osk_rec_find(qs->t.scap, sf) : NULL;
         if (!sl) continue;
-        const u32 *e = osk_rec_list(qs->t.scap, *sl, 2);
+        const OskLeU32 *e = osk_rec_list(qs->t.scap, *sl, 2);
         for (u32 j = 0; j < sl->count; j++)
-            if (e[2 * j + 1] == pkg) return sc->quest;
+            if (e[2 * j + 1].v == pkg) return sc->quest;
     }
     return 0;
 }
@@ -3750,15 +3750,15 @@ static void qapk_build(OskQuestSys *qs) {
         if (qi < 0) continue;
         const OskRecQust *q = &qs->qrows[qi];
         const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
-        const u32 *e = osk_rec_list(qs->t.qapk, rows[i], 2);
+        const OskLeU32 *e = osk_rec_list(qs->t.qapk, rows[i], 2);
         for (u32 k = 0; k < rows[i].count; k++) {
             u32 slot = ~0u;
             for (u32 j = 0; j < q->aliases.count && slot == ~0u; j++)
-                if (a[j].id == e[2 * k]) slot = q->aliases.first + j;
+                if (a[j].id == e[2 * k].v) slot = q->aliases.first + j;
             if (slot == ~0u) continue;
             if (qs->nqapk >= OSK_Q_QAPK) { dropped++; continue; }
             qs->qapk[qs->nqapk].slot = slot;
-            qs->qapk[qs->nqapk].pkg = e[2 * k + 1];
+            qs->qapk[qs->nqapk].pkg = e[2 * k + 1].v;
             qs->qapk[qs->nqapk].qi = (u32)qi;
             qs->nqapk++;
         }
@@ -3790,9 +3790,9 @@ static void qnpk_build(OskQuestSys *qs) {
             const u32 base = a[j].unique_actor ? a[j].unique_actor : ref ? osk_q_ref_base(qs, ref) : 0;
             const OskRecList *l = base ? (const OskRecList *)osk_rec_find(qs->t.npkg, base) : NULL;
             if (!l) continue;
-            const u32 *e = osk_rec_list(qs->t.npkg, *l, 1);
+            const OskLeU32 *e = osk_rec_list(qs->t.npkg, *l, 1);
             int hit = 0;
-            for (u32 k = 0; k < l->count && !hit; k++) hit = pkg_names_quest(qs, e[k], qs->qkeys[qi]);
+            for (u32 k = 0; k < l->count && !hit; k++) hit = pkg_names_quest(qs, e[k].v, qs->qkeys[qi]);
             if (!hit) continue;
             if (qs->nqnpk >= OSK_Q_QNPK) { dropped++; continue; }
             qs->qnpk[qs->nqnpk].slot = q->aliases.first + j;
@@ -3814,14 +3814,14 @@ static void qafc_build(OskQuestSys *qs) {
         if (qi < 0) continue;
         const OskRecQust *q = &qs->qrows[qi];
         const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
-        const u32 *e = osk_rec_list(qs->t.qafc, rows[i], 2);
+        const OskLeU32 *e = osk_rec_list(qs->t.qafc, rows[i], 2);
         for (u32 k = 0; k < rows[i].count; k++) {
             u32 slot = ~0u;
             for (u32 j = 0; j < q->aliases.count && slot == ~0u; j++)
-                if (a[j].id == e[2 * k] && a[j].kind == OSK_QALIAS_REF) slot = q->aliases.first + j;
+                if (a[j].id == e[2 * k].v && a[j].kind == OSK_QALIAS_REF) slot = q->aliases.first + j;
             if (slot == ~0u) continue;
             if (qs->nqafc >= OSK_Q_QAFC) { dropped++; continue; }
-            u32 f = e[2 * k + 1], n = qs->nqafc++;
+            u32 f = e[2 * k + 1].v, n = qs->nqafc++;
             while (n && qs->qafc[n - 1].faction > f) { qs->qafc[n] = qs->qafc[n - 1]; n--; }
             qs->qafc[n].faction = f;
             qs->qafc[n].slot = slot;
@@ -4760,8 +4760,8 @@ u64 osk_quest_actor_idle_clip(const OskQuestSys *qs, u32 ref) {
     if (!qs->t.idlc) return 0;
     for (u32 i = 0; i < qs->nidle_play; i++) {
         if (qs->idle_play[i].ref != ref) continue;
-        const u32 *row = (const u32 *)osk_rec_find(qs->t.idlc, qs->idle_play[i].idle);
-        u64 key = row ? ((u64)row[1] << 32) | row[0] : 0;
+        const OskLeU32 *row = (const OskLeU32 *)osk_rec_find(qs->t.idlc, qs->idle_play[i].idle);
+        u64 key = row ? ((u64)row[1].v << 32) | row[0].v : 0;
         if (key == osk_path_key("meshes/actors/character/animations/cartdriversway.hkx")) /* the one file not named after its event */
             key = osk_path_key("meshes/actors/character/animations/cartdriveridlesway.hkx");
         return key;
@@ -5339,10 +5339,10 @@ int osk_q_ai_scene_action(OskQuestSys *qs, u32 scene, u32 row, const OskRecScene
         if (a->eval_t > 0.1f) a->eval_t = 0.f;
         const OskRecList *sl = (const OskRecList *)osk_rec_find(qs->t.scap, scene);
         if (!sl) return 1;
-        const u32 *e = osk_rec_list(qs->t.scap, *sl, 2);
+        const OskLeU32 *e = osk_rec_list(qs->t.scap, *sl, 2);
         for (u32 j = 0; j < sl->count; j++)
-            if (e[2 * j] == ac->index && pkg_ok(qs, e[2 * j + 1], s->quest, actor, 0)) {
-                *blocking = package_completes(qs, e[2 * j + 1]);
+            if (e[2 * j].v == ac->index && pkg_ok(qs, e[2 * j + 1].v, s->quest, actor, 0)) {
+                *blocking = package_completes(qs, e[2 * j + 1].v);
                 if (*blocking) qs->ai_st.scene_pkg_blocking++;
                 return 0;
             }
@@ -6041,10 +6041,10 @@ int osk_quest_has_magic_effect(const OskQuestSys *qs, u32 target, u32 mgef, u32 
     for (u32 i = 0; i < OSK_Q_FX_RECENT; i++) {
         if (qs->fx_recent[i].target != target || qs->fx_recent[i].until < qs->fx_clock || !qs->fx_recent[i].mgef) continue;
         if (mgef && qs->fx_recent[i].mgef == mgef) return 1;
-        const u32 *k = NULL;
+        const OskLeU32 *k = NULL;
         u32 n = 0;
         if (keyword && osk_q_form_keywords_magic(qs, qs->fx_recent[i].mgef, &k, &n))
-            for (u32 j = 0; j < n; j++) if (k[j] == keyword) return 1;
+            for (u32 j = 0; j < n; j++) if (k[j].v == keyword) return 1;
     }
     return 0;
 }
@@ -6552,8 +6552,8 @@ int osk_q_faction_reaction(OskQuestSys *qs, u32 a, u32 b) {
     if (v) return (s32)*v - 1;
     const OskRecFact *f = qs->t.fact ? (const OskRecFact *)osk_rec_find(qs->t.fact, a) : NULL;
     if (f) {
-        const u32 *e = osk_q_list(qs->t.fact, f->relations, 3);
-        for (u32 i = 0; i < f->relations.count; i++) if (e[3 * i] == b) return (s32)e[3 * i + 2];
+        const OskLeU32 *e = osk_q_list(qs->t.fact, f->relations, 3);
+        for (u32 i = 0; i < f->relations.count; i++) if (e[3 * i].v == b) return (s32)e[3 * i + 2].v;
     }
     return 0;
 }
@@ -6569,10 +6569,10 @@ static int faction_vs_player(OskQuestSys *qs, u32 actor, u32 f, s32 rank, int *e
     if (!still_in(qs, actor, f, rank)) return 0;
     if (osk_q_faction_rank(qs, OSK_PLAYER_REF, f) >= 0) *friendly = 1;
     const OskRecFact *fr = qs->t.fact ? (const OskRecFact *)osk_rec_find(qs->t.fact, f) : NULL;
-    const u32 *e = fr ? osk_q_list(qs->t.fact, fr->relations, 3) : NULL;
+    const OskLeU32 *e = fr ? osk_q_list(qs->t.fact, fr->relations, 3) : NULL;
     for (u32 k = 0; fr && k < fr->relations.count; k++) {
-        if (osk_q_faction_rank(qs, OSK_PLAYER_REF, e[3 * k]) < 0) continue;
-        int re = osk_q_faction_reaction(qs, f, e[3 * k]);
+        if (osk_q_faction_rank(qs, OSK_PLAYER_REF, e[3 * k].v) < 0) continue;
+        int re = osk_q_faction_reaction(qs, f, e[3 * k].v);
         if (re == 1) *enemy = 1;
         else if (re >= 2) *friendly = 1;
     }
@@ -6589,9 +6589,9 @@ static int faction_vs_player(OskQuestSys *qs, u32 actor, u32 f, s32 rank, int *e
  * stage 5 makes the Greybeards the player's allies), not merely Friend (3). */
 static int faction_ally_player(OskQuestSys *qs, u32 f) {
     const OskRecFact *fr = qs->t.fact ? (const OskRecFact *)osk_rec_find(qs->t.fact, f) : NULL;
-    const u32 *e = fr ? osk_q_list(qs->t.fact, fr->relations, 3) : NULL;
+    const OskLeU32 *e = fr ? osk_q_list(qs->t.fact, fr->relations, 3) : NULL;
     for (u32 k = 0; fr && k < fr->relations.count; k++)
-        if (osk_q_faction_rank(qs, OSK_PLAYER_REF, e[3 * k]) >= 0 && osk_q_faction_reaction(qs, f, e[3 * k]) == 2) return 1;
+        if (osk_q_faction_rank(qs, OSK_PLAYER_REF, e[3 * k].v) >= 0 && osk_q_faction_reaction(qs, f, e[3 * k].v) == 2) return 1;
     return osk_q_faction_rank(qs, OSK_PLAYER_REF, OSK_PLAYER_FACTION) >= 0 && osk_q_kv(qs, KV_REACTION, f, OSK_PLAYER_FACTION, 0) &&
            osk_q_faction_reaction(qs, f, OSK_PLAYER_FACTION) == 2;
 }
@@ -6678,8 +6678,8 @@ static int hostile_how_kv(OskQuestSys *qs, u32 actor, u32 npc, u32 *radius, int 
     const int territorial = (na->ai[6] & 1) && na->ai[1] >= 2;
     if (ag < 0.5f && !territorial) return HOSTILE_NO;
     int enemy = 0, friendly = 0;
-    const u32 *fe = osk_q_list(qs->t.npc, nf->factions, 2);
-    for (u32 i = 0; i < nf->factions.count; i++) faction_vs_player(qs, actor, fe[2 * i], (s32)fe[2 * i + 1], &enemy, &friendly);
+    const OskLeU32 *fe = osk_q_list(qs->t.npc, nf->factions, 2);
+    for (u32 i = 0; i < nf->factions.count; i++) faction_vs_player(qs, actor, fe[2 * i].v, (s32)fe[2 * i + 1].v, &enemy, &friendly);
     for (u32 k = 0, held = alias_factions(qs); k < held; k++) /* alias factions of the aliases it fills (running quests) */
         if (s_held.e[k].ref == actor && (qs->qstate[qs->qafc[s_held.e[k].i].qi].flags & QS_RUNNING))
             faction_vs_player(qs, actor, qs->qafc[s_held.e[k].i].faction, 0, &enemy, &friendly);
@@ -6690,8 +6690,8 @@ static int hostile_how_kv(OskQuestSys *qs, u32 actor, u32 npc, u32 *radius, int 
             OSK_LOGI("hostile: %08x to the player: aggression %.1f enemy %d friendly %d", (unsigned)actor, (double)ag, enemy, friendly);
             for (u32 i = 0; i < nf->factions.count; i++) {
                 int e = 0, f = 0;
-                faction_vs_player(qs, actor, fe[2 * i], (s32)fe[2 * i + 1], &e, &f);
-                OSK_LOGI("hostile:   faction %08x rank %d: enemy %d friendly %d", (unsigned)fe[2 * i], (int)(s32)fe[2 * i + 1], e, f);
+                faction_vs_player(qs, actor, fe[2 * i].v, (s32)fe[2 * i + 1].v, &e, &f);
+                OSK_LOGI("hostile:   faction %08x rank %d: enemy %d friendly %d", (unsigned)fe[2 * i].v, (int)(s32)fe[2 * i + 1].v, e, f);
             }
         }
     }
@@ -6721,9 +6721,9 @@ f32 osk_quest_actor_aggro_range(OskQuestSys *qs, u32 actor, u32 npc, f32 sight) 
 static u32 actor_factions(OskQuestSys *qs, u32 actor, u32 npc, u32 *out, u32 cap) {
     u32 n = 0;
     const OskRecNpc *nf = osk_q_actor_npc_part_as(qs, actor, npc, OSK_TPL_FACTIONS);
-    const u32 *fe = nf ? osk_q_list(qs->t.npc, nf->factions, 2) : NULL;
+    const OskLeU32 *fe = nf ? osk_q_list(qs->t.npc, nf->factions, 2) : NULL;
     for (u32 i = 0; nf && i < nf->factions.count && n < cap; i++)
-        if (still_in(qs, actor, fe[2 * i], (s32)fe[2 * i + 1])) out[n++] = fe[2 * i];
+        if (still_in(qs, actor, fe[2 * i].v, (s32)fe[2 * i + 1].v)) out[n++] = fe[2 * i].v;
     for (u32 k = 0, held = alias_factions(qs); k < held && n < cap; k++)
         if (s_held.e[k].ref == actor && (qs->qstate[qs->qafc[s_held.e[k].i].qi].flags & QS_RUNNING)) out[n++] = qs->qafc[s_held.e[k].i].faction;
     return n;
@@ -6803,9 +6803,9 @@ int osk_quest_actor_friend(OskQuestSys *qs, u32 actor) {
     if (rel && *rel != 1000u) return *rel >= 1003u ? 3 : *rel > 1000u; /* relationship rank 3+: Ally */
     const OskRecNpc *nf = osk_q_actor_npc_part(qs, actor, OSK_TPL_FACTIONS);
     int enemy = 0, friendly = 0, ally = 0;
-    const u32 *fe = nf ? osk_q_list(qs->t.npc, nf->factions, 2) : NULL;
+    const OskLeU32 *fe = nf ? osk_q_list(qs->t.npc, nf->factions, 2) : NULL;
     for (u32 i = 0; nf && i < nf->factions.count; i++)
-        if (faction_vs_player(qs, actor, fe[2 * i], (s32)fe[2 * i + 1], &enemy, &friendly)) ally |= faction_ally_player(qs, fe[2 * i]);
+        if (faction_vs_player(qs, actor, fe[2 * i].v, (s32)fe[2 * i + 1].v, &enemy, &friendly)) ally |= faction_ally_player(qs, fe[2 * i].v);
     for (u32 k = 0, held = alias_factions(qs); k < held; k++)
         if (s_held.e[k].ref == actor && (qs->qstate[qs->qafc[s_held.e[k].i].qi].flags & QS_RUNNING) &&
             faction_vs_player(qs, actor, qs->qafc[s_held.e[k].i].faction, 0, &enemy, &friendly))

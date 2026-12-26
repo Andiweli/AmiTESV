@@ -2364,10 +2364,10 @@ static void npc_book_build(NpcBook *b, u32 npc) {
 /* The enchantment of a staff it holds (WEAP animation type 8, EITM), 0 none. */
 static u32 npc_staff(u32 ref, u32 npc) {
     u32 n = 0;
-    const u32 *h = osk_actors_held(ref, npc, &n);
+    const OskLeU32 *h = osk_actors_held(ref, npc, &n);
     for (u32 i = 0; h && i < n && M.weap.ok; i++) {
         OskRecWeap w;
-        if (osk_items_kind(h[i * 4 + 3]) == OSK_ITEM_WEAPON && osk_rec_lookup_row(&M.weap, osk_item_base(h[i * 4 + 3]), &w, sizeof w) &&
+        if (osk_items_kind(h[i * 4 + 3].v) == OSK_ITEM_WEAPON && osk_rec_lookup_row(&M.weap, osk_item_base(h[i * 4 + 3].v), &w, sizeof w) &&
             w.anim_type == 8 && w.enchantment)
             return w.enchantment;
     }

@@ -129,6 +129,11 @@ static void slot_bind(Slot *s) {
         s->state = SLOT_FAILED;
         return;
     }
+#if OSK_BIG_ENDIAN /* once: a slot is bound once after its read */
+    osk_le32_copy(s->data + h->verts_offset, s->data + h->verts_offset, h->vert_count * 12u);
+    osk_le32_copy(s->data + h->grid_tris_offset, s->data + h->grid_tris_offset, h->grid_tri_count * 4u);
+    if (h->grid_w) osk_le32_copy(s->data + h->grid_offset, s->data + h->grid_offset, ((u32)h->grid_w * h->grid_h + 1u) * 4u);
+#endif
     {
         const OskNavTri *t = (const OskNavTri *)(s->data + h->tris_offset);
         for (u32 i = 0; i < h->tri_count; i++)

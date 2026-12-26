@@ -95,9 +95,9 @@ u32 osk_quest_scene_looks(const OskQuestSys *qs, OskSceneLook *out, u32 cap) {
         const SceneRun *r = &qs->scenes[k];
         const OskRecScen *s = r->scene ? scen(qs, r->scene) : NULL;
         if (!s || !osk_rec_find(qs->t.scax, r->scene)) continue;
-        const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+        const OskLeU32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
         for (u32 i = 0; act && i < s->actors.count && n < cap; i++) {
-            u32 ref = osk_quest_alias_ref(qs, s->quest, act[2 * i]), j = 0;
+            u32 ref = osk_quest_alias_ref(qs, s->quest, act[2 * i].v), j = 0;
             if (!ref || ref == OSK_PLAYER_REF) continue;
             for (; j < n; j++) if (out[j].actor == ref) break;
             if (j < n) continue;
@@ -113,9 +113,9 @@ int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref) {
         const SceneRun *r = &qs->scenes[k];
         const OskRecScen *s = r->scene ? scen(qs, r->scene) : NULL;
         if (!s) continue;
-        const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+        const OskLeU32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
         for (u32 i = 0; i < s->actors.count; i++)
-            if (osk_quest_alias_ref(qs, s->quest, act[2 * i]) == ref) return 1;
+            if (osk_quest_alias_ref(qs, s->quest, act[2 * i].v) == ref) return 1;
     }
     return 0;
 }
@@ -125,22 +125,22 @@ int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref) {
 static u32 pick_info(OskQuestSys *qs, u32 quest, u32 topic, u32 speaker, u32 avoid_info) {
     const OskRecDial *d = qs->t.dial ? (const OskRecDial *)osk_rec_find(qs->t.dial, topic) : NULL;
     if (!d || !qs->t.info) return 0;
-    const u32 *infos = osk_rec_list(qs->t.dial, d->infos, 1);
+    const OskLeU32 *infos = osk_rec_list(qs->t.dial, d->infos, 1);
     OskCondCtx ctx = {d->quest ? d->quest : quest, speaker, OSK_PLAYER_REF, NULL, 0, 1, 0, NULL};
     u32 cand[32], ncand = 0;
     for (u32 i = 0; i < d->infos.count; i++) {
-        const OskRecInfo *in = (const OskRecInfo *)osk_rec_find(qs->t.info, infos[i]);
+        const OskRecInfo *in = (const OskRecInfo *)osk_rec_find(qs->t.info, infos[i].v);
         if (!in) continue;
         const int is_rand = (in->flags & OSK_INFO_F_RANDOM) != 0;
         const int is_rand_end = (in->flags & OSK_INFO_F_RANDOM_END) != 0;
         if (ncand && !is_rand) break;
-        if ((in->flags & OSK_INFO_F_SAY_ONCE) && osk_quest_info_said(qs, infos[i])) {
+        if ((in->flags & OSK_INFO_F_SAY_ONCE) && osk_quest_info_said(qs, infos[i].v)) {
             if (ncand && is_rand_end) break;
             continue;
         }
         if (osk_quest_cond_eval(qs, in->cond, &ctx)) {
-            if (!is_rand) return infos[i];
-            if (ncand < OSK_ARRAY_COUNT(cand)) cand[ncand++] = infos[i];
+            if (!is_rand) return infos[i].v;
+            if (ncand < OSK_ARRAY_COUNT(cand)) cand[ncand++] = infos[i].v;
             if (is_rand_end) break;
         } else if (ncand && is_rand_end) {
             break;
@@ -157,9 +157,9 @@ static u32 pick_info(OskQuestSys *qs, u32 quest, u32 topic, u32 speaker, u32 avo
 u32 osk_q_scene_of(const OskQuestSys *qs, u32 ref) {
     for (u32 k = 0; ref && k < OSK_Q_MAX_SCENES; k++) {
         const OskRecScen *s = qs->scenes[k].scene ? scen(qs, qs->scenes[k].scene) : NULL;
-        const u32 *act = s ? osk_rec_list(qs->t.scen, s->actors, 2) : NULL;
+        const OskLeU32 *act = s ? osk_rec_list(qs->t.scen, s->actors, 2) : NULL;
         for (u32 i = 0; act && i < s->actors.count; i++)
-            if (osk_quest_alias_ref(qs, s->quest, act[2 * i]) == ref) return qs->scenes[k].scene;
+            if (osk_quest_alias_ref(qs, s->quest, act[2 * i].v) == ref) return qs->scenes[k].scene;
     }
     return 0;
 }
@@ -421,9 +421,9 @@ int osk_quest_scene_paused(const OskQuestSys *qs, u32 scene) {
 /* the player talks to an actor of the scene (osk_quest_set_talking) */
 static int scene_actor_talking(const OskQuestSys *qs, const OskRecScen *s) {
     if (!qs->talking) return 0;
-    const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+    const OskLeU32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
     for (u32 i = 0; act && i < s->actors.count; i++)
-        if (osk_quest_alias_ref(qs, s->quest, act[2 * i]) == qs->talking) return 1;
+        if (osk_quest_alias_ref(qs, s->quest, act[2 * i].v) == qs->talking) return 1;
     return 0;
 }
 
@@ -503,9 +503,9 @@ static int phase_waits_on_player(const OskQuestSys *qs, const OskRecScen *s, con
     f32 pp[3], ap[3];
     u32 pw = 0, pc = 0, aw = 0, ac = 0;
     if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, pp, &pw, &pc)) return 0;
-    const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+    const OskLeU32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
     for (u32 i = 0; act && i < s->actors.count; i++) {
-        u32 ref = osk_quest_alias_ref(qs, s->quest, act[2 * i]);
+        u32 ref = osk_quest_alias_ref(qs, s->quest, act[2 * i].v);
         if (!ref || !osk_quest_ref_position(qs, ref, ap, &aw, &ac)) continue;
         if (pc ? ac == pc : (!ac && aw == pw)) {
             f32 dx = ap[0] - pp[0], dy = ap[1] - pp[1];

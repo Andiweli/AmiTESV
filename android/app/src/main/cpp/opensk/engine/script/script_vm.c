@@ -204,8 +204,8 @@ struct OskScriptVM {
 
 const char *osk_script_name_str(const OskScriptVM *vm, u32 id) {
     if (id >= vm->ix->name_count) return "";
-    const u32 *offs = (const u32 *)(vm->ixb + vm->ix->name_off_off);
-    return (const char *)(vm->ixb + offs[id]);
+    const OskLeU32 *offs = (const OskLeU32 *)(vm->ixb + vm->ix->name_off_off);
+    return (const char *)(vm->ixb + offs[id].v);
 }
 
 static int name_eq_ci(const char *a, const char *b, u32 blen) {
@@ -588,8 +588,8 @@ static ClassRT *load_class(OskScriptVM *vm, u32 name, int depth) {
     if (c->h->str_count) {
         c->lit = (u32 *)vm_alloc(vm, c->h->str_count * sizeof(u32));
         if (!c->lit) { OSK_LOGE("script: out of heap loading %s", osk_script_name_str(vm, name)); c->status = 2; return NULL; }
-        const u32 *offs = (const u32 *)(c->base + c->h->str_off);
-        for (u32 i = 0; i < c->h->str_count; i++) c->lit[i] = str_static(vm, (const char *)(c->base + offs[i]));
+        const OskLeU32 *offs = (const OskLeU32 *)(c->base + c->h->str_off);
+        for (u32 i = 0; i < c->h->str_count; i++) c->lit[i] = str_static(vm, (const char *)(c->base + offs[i].v));
     }
     c->status = 1;
     c->used = vm->runs;
@@ -607,12 +607,12 @@ static u32 class_release(OskScriptVM *vm, ClassRT *c) {
         if (!t || !t->mark) continue;
         char *m = (char *)vm_alloc(vm, t->len + 1);
         if (!m) {
-            const u32 *offs = (const u32 *)(c->base + c->h->str_off);
+            const OskLeU32 *offs = (const OskLeU32 *)(c->base + c->h->str_off);
             for (u32 k = 0; k < i; k++) {
                 Str *q = c->lit[k] ? &vm->strs[c->lit[k] - 1] : NULL;
                 if (!q || !q->mark) continue;
                 vm_free(vm, (void *)q->p);
-                q->p = (const char *)(c->base + offs[k]);
+                q->p = (const char *)(c->base + offs[k].v);
                 q->dyn = 0;
             }
             return 0;
@@ -1292,9 +1292,9 @@ static int push_frame(OskScriptVM *vm, Stack *st, ClassRT *c, const OskScrFunc *
         return -1;
     }
     OskScriptValue *regs = st->regs + base;
-    const u32 *rt = (const u32 *)(c->base + fn->reg_type_off);
+    const OskLeU32 *rt = (const OskLeU32 *)(c->base + fn->reg_type_off);
     for (u32 i = 0; i < fn->reg_count; i++) {
-        const OskScrTypeRef *t = typeref(c, rt[i]);
+        const OskScrTypeRef *t = typeref(c, rt[i].v);
         regs[i] = (i < fn->param_count && i < argc) ? coerce(args[i], t) : type_default(t->type, t->elem);
     }
     Frame *fr = &st->frames[st->nframes++];

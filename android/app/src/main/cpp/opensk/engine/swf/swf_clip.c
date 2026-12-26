@@ -227,19 +227,19 @@ u32 swfi_morph_lerp_rgba(u32 c0, u32 c1, float ratio) {
 
 int swfi_bounds(P *p, Clip *c, const float *m, float b[4], int any) {
     if (c->kind == 1) {
-        const u32 *r = PAK(p, char_rec(p, c->ch)[1]);
-        if (r[4]) grow(b, &any, m, wf(r[0]), wf(r[1]), wf(r[2]), wf(r[3]));
+        const OskLeU32 *r = PAK(p, char_rec(p, c->ch)[1].v);
+        if (r[4].v) grow(b, &any, m, wf(r[0].v), wf(r[1].v), wf(r[2].v), wf(r[3].v));
     } else if (c->kind == 4) {
-        const u32 *r = PAK(p, char_rec(p, c->ch)[1]);
-        if (r[4] >= 2u) {
-            const u32 *q0 = r + 5, *q1 = r + 15;
-            const float a[4] = {wf(q0[1]), wf(q0[2]), wf(q0[3]), wf(q0[4])};
-            const float e[4] = {wf(q1[1]), wf(q1[2]), wf(q1[3]), wf(q1[4])};
+        const OskLeU32 *r = PAK(p, char_rec(p, c->ch)[1].v);
+        if (r[4].v >= 2u) {
+            const OskLeU32 *q0 = r + 5, *q1 = r + 15;
+            const float a[4] = {wf(q0[1].v), wf(q0[2].v), wf(q0[3].v), wf(q0[4].v)};
+            const float e[4] = {wf(q1[1].v), wf(q1[2].v), wf(q1[3].v), wf(q1[4].v)};
             float lr[4];
             swfi_morph_lerp_rect(a, e, c->morph_ratio, lr);
             grow(b, &any, m, lr[0], lr[1], lr[2], lr[3]);
-        } else if (r[4]) {
-            grow(b, &any, m, wf(r[0]), wf(r[1]), wf(r[2]), wf(r[3]));
+        } else if (r[4].v) {
+            grow(b, &any, m, wf(r[0].v), wf(r[1].v), wf(r[2].v), wf(r[3].v));
         }
     } else if (c->kind == 3) {
         if (c->tx->dirty) swfi_text_layout(p, c->tx);
@@ -269,9 +269,9 @@ void swfi_path(Clip *c, char *out, size_t n) {
     if (l < n) snprintf(out + l, n - l, ".%s", c->name ? c->name->c : "?");
 }
 u32 swfi_export(P *p, const char *name) {
-    const u32 *e = PAK(p, p->h[8]);
-    for (u32 i = p->h[7]; i-- > 0;) /* the main movie's own exports come last */
-        if (!strcmp((const char *)PAK(p, e[i * 2]), name)) return e[i * 2 + 1];
+    const OskLeU32 *e = PAK(p, p->h[8].v);
+    for (u32 i = p->h[7].v; i-- > 0;) /* the main movie's own exports come last */
+        if (!strcmp((const char *)PAK(p, e[i * 2].v), name)) return e[i * 2 + 1].v;
     return 0;
 }
 
@@ -375,10 +375,10 @@ static int construct(P *p, Clip *c) {
     if (pr) fn = pr->v;
     if (c->inst) { /* registered class */
         Str *nm = NULL;
-        const u32 *e = PAK(p, p->h[8]);
-        for (u32 i = 0; i < p->h[7]; i++)
-            if (e[i * 2 + 1] == c->ch) {
-                Prop *cl = swfi_own(p->classes, swfi_cstr(p, (const char *)PAK(p, e[i * 2])));
+        const OskLeU32 *e = PAK(p, p->h[8].v);
+        for (u32 i = 0; i < p->h[7].v; i++)
+            if (e[i * 2 + 1].v == c->ch) {
+                Prop *cl = swfi_own(p->classes, swfi_cstr(p, (const char *)PAK(p, e[i * 2].v)));
                 if (cl && is_func(cl->v)) {
                     fn = cl->v;
                     nm = cl->k;
@@ -442,41 +442,41 @@ void swfi_remove(P *p, Clip *c) {
     mark_gone(p, c);
 }
 
-static void apply_place(Clip *c, const u32 *pl) {
+static void apply_place(Clip *c, const OskLeU32 *pl) {
     if (c->place == pl) return;
     c->place = pl;
     if (!c->moved) {
-        for (int i = 0; i < 6; i++) c->m[i] = wf(pl[5 + i]);
+        for (int i = 0; i < 6; i++) c->m[i] = wf(pl[5 + i].v);
         from_matrix(c);
     }
     if (!c->recolored)
-        for (int i = 0; i < 4; i++) c->mul[i] = wf(pl[11 + i]), c->add[i] = wf(pl[15 + i]);
-    c->clip_depth = pl[2];
+        for (int i = 0; i < 4; i++) c->mul[i] = wf(pl[11 + i].v), c->add[i] = wf(pl[15 + i].v);
+    c->clip_depth = pl[2].v;
 }
 
 /* Shows frame f of the clip's timeline: what the timeline put there, not what scripts attached. */
 static void show_frame(P *p, Clip *c, u32 f) {
-    const u32 *sp = PAK(p, char_rec(p, c->ch)[1]);
-    const u32 *fr = (const u32 *)PAK(p, sp[1]) + f * 4;
-    const u32 *list = PAK(p, fr[1]);
+    const OskLeU32 *sp = PAK(p, char_rec(p, c->ch)[1].v);
+    const OskLeU32 *fr = (const OskLeU32 *)PAK(p, sp[1].v) + f * 4;
+    const OskLeU32 *list = PAK(p, fr[1].v);
     for (u32 i = 0; i < c->nkid;) {
         Clip *k = c->kid[i];
         int keep = 1;
         if (k->timeline) {
             keep = 0;
-            for (u32 j = 0; j < fr[0]; j++) {
-                const u32 *pl = PAK(p, list[j]);
-                if ((s32)pl[0] - 16384 == k->depth && pl[1] == k->ch &&
-                    (!pl[3] || (k->name && !strcmp((const char *)PAK(p, pl[3]), k->name->c)) || k->place == pl))
+            for (u32 j = 0; j < fr[0].v; j++) {
+                const OskLeU32 *pl = PAK(p, list[j].v);
+                if ((s32)pl[0].v - 16384 == k->depth && pl[1].v == k->ch &&
+                    (!pl[3].v || (k->name && !strcmp((const char *)PAK(p, pl[3].v), k->name->c)) || k->place == pl))
                     keep = 1;
             }
         }
         if (keep) i++;
         else swfi_remove(p, k);
     }
-    for (u32 j = 0; j < fr[0]; j++) {
-        const u32 *pl = PAK(p, list[j]);
-        s32 depth = (s32)pl[0] - 16384;
+    for (u32 j = 0; j < fr[0].v; j++) {
+        const OskLeU32 *pl = PAK(p, list[j].v);
+        s32 depth = (s32)pl[0].v - 16384;
         Clip *have = NULL;
         for (u32 i = 0; i < c->nkid; i++)
             if (c->kid[i]->depth == depth) have = c->kid[i];
@@ -484,11 +484,11 @@ static void show_frame(P *p, Clip *c, u32 f) {
             if (have->timeline) apply_place(have, pl);
             continue;
         }
-        swfi_place(p, c, pl[1], depth, pl[3] ? swfi_cstr(p, (const char *)PAK(p, pl[3])) : NULL, pl, V_undef(), 0);
+        swfi_place(p, c, pl[1].v, depth, pl[3].v ? swfi_cstr(p, (const char *)PAK(p, pl[3].v)) : NULL, pl, V_undef(), 0);
     }
     c->frame = (u16)f;
-    const u32 *ac = PAK(p, fr[3]);
-    for (u32 j = 0; j < fr[2]; j++) push_job(p, 1, c, 2, PAK(p, ac[j * 2]), ac[j * 2 + 1]);
+    const OskLeU32 *ac = PAK(p, fr[3].v);
+    for (u32 j = 0; j < fr[2].v; j++) push_job(p, 1, c, 2, PAK(p, ac[j * 2].v), ac[j * 2 + 1].v);
 }
 void swfi_goto(P *p, Clip *c, int f) {
     if (c->kind != 2 || c->gone || f < 0) return;
@@ -500,22 +500,22 @@ int swfi_label(P *p, Clip *c, Val v) {
     if (v.t == SWF_NUM) return (int)v.n - 1;
     Str *s = swfi_tostr(p, v);
     if (c->kind != 2 || c->ch == 0) return -1;
-    const u32 *sp = PAK(p, char_rec(p, c->ch)[1]);
-    const u32 *lb = PAK(p, sp[3]);
-    for (u32 i = 0; i < sp[2]; i++)
-        if (!strcmp((const char *)PAK(p, lb[i * 2]), s->c)) return (int)lb[i * 2 + 1];
+    const OskLeU32 *sp = PAK(p, char_rec(p, c->ch)[1].v);
+    const OskLeU32 *lb = PAK(p, sp[3].v);
+    for (u32 i = 0; i < sp[2].v; i++)
+        if (!strcmp((const char *)PAK(p, lb[i * 2].v), s->c)) return (int)lb[i * 2 + 1].v;
     if (s->len && s->c[0] >= '0' && s->c[0] <= '9') return atoi(s->c) - 1;
     return -1;
 }
 
 /* ch 0: empty clip, 0xFFFFFFFF: empty text field */
-Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const u32 *place, Val init, int immediate) {
+Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const OskLeU32 *place, Val init, int immediate) {
     if (parent->gone) return NULL;
     int guard = 0;
     for (Clip *q = parent; q; q = q->parent) guard++;
     if (guard > 48) return NULL;
     Clip *c = swfi_alloc_obj(p, sizeof *c, K_CLIP, p->pMovieClip);
-    c->kind = ch == 0 ? 2 : ch == 0xFFFFFFFFu ? 3 : (u8)char_rec(p, ch)[0];
+    c->kind = ch == 0 ? 2 : ch == 0xFFFFFFFFu ? 3 : (u8)char_rec(p, ch)[0].v;
     c->ch = ch == 0xFFFFFFFFu ? 0 : ch;
     c->visible = c->playing = 1;
     c->parent = parent;
@@ -533,7 +533,7 @@ Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const u32 *pl
     if (place) {
         c->timeline = 1;
         apply_place(c, place);
-        c->visible = (u8)(place[4] & 1);
+        c->visible = (u8)(place[4].v & 1);
     }
     /* a script's attach replaces whatever is at that depth */
     if (!place)
@@ -560,22 +560,22 @@ Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const u32 *pl
     if (init.t == SWF_OBJ)
         for (u32 i = 0; i < init.o->n; i++)
             if (init.o->props[i].k) swfi_set(p, V_clip(c), init.o->props[i].k, init.o->props[i].v);
-    const u32 *e = PAK(p, p->h[8]);
-    for (u32 i = 0; ch && i < p->h[7]; i++)
-        if (e[i * 2 + 1] == ch) {
-            Prop *cl = swfi_own(p->classes, swfi_cstr(p, (const char *)PAK(p, e[i * 2])));
+    const OskLeU32 *e = PAK(p, p->h[8].v);
+    for (u32 i = 0; ch && i < p->h[7].v; i++)
+        if (e[i * 2 + 1].v == ch) {
+            Prop *cl = swfi_own(p->classes, swfi_cstr(p, (const char *)PAK(p, e[i * 2].v)));
             if (cl && is_func(cl->v)) {
                 Val pr = swfi_get(p, cl->v, p->a.prototype, NULL);
                 if (pr.t == SWF_OBJ) c->o.proto = pr.o;
                 c->inst = 1;
             }
         }
-    if (place && place[19]) push_job(p, 0, c, 2, PAK(p, place[19]), place[20]);
+    if (place && place[19].v) push_job(p, 0, c, 2, PAK(p, place[19].v), place[20].v);
     if (c->inst && !immediate) push_job(p, 0, c, 0, NULL, 0);
     push_job(p, 1, c, 1, NULL, 0);
     if (ch) {
-        const u32 *sp = PAK(p, char_rec(p, ch)[1]);
-        c->nframes = (u16)sp[0];
+        const OskLeU32 *sp = PAK(p, char_rec(p, ch)[1].v);
+        c->nframes = (u16)sp[0].v;
         show_frame(p, c, 0);
     }
     if (c->inst && immediate) construct(p, c);
@@ -624,7 +624,7 @@ void swf_advance(P *p, float dt) {
         else if (!(as_clip(t.obj) && as_clip(t.obj)->gone)) swfi_callm(p, t.obj, swfi_tostr(p, t.fn), t.argc, t.argv);
         swfi_drain(p);
     }
-    float fps = wf(p->h[4]);
+    float fps = wf(p->h[4].v);
     if (!(fps >= 1.f)) fps = 30.f;
     p->acc += dt * fps;
     for (int guard = 0; p->acc >= 1.f && guard < 4; guard++) {
@@ -717,7 +717,7 @@ static int clip_quad(SwfQuad *q, const float *c) { /* upright quads only; 0 = no
     return 1;
 }
 /* one picture of a shape, in the space of matrix m */
-static void draw_quad(P *p, DrawState *ds, const float *m, const u32 *q, const float r[4], const float uv[4], const float *mul, const float *add,
+static void draw_quad(P *p, DrawState *ds, const float *m, u32 img, u32 rgba, const float r[4], const float uv[4], const float *mul, const float *add,
                       const float *clip) {
     SwfQuad o;
     const float xs[4] = {r[0], r[2], r[2], r[0]}, ys[4] = {r[1], r[1], r[3], r[3]};
@@ -725,10 +725,10 @@ static void draw_quad(P *p, DrawState *ds, const float *m, const u32 *q, const f
         o.x[k] = m[0] * xs[k] + m[2] * ys[k] + m[4];
         o.y[k] = m[1] * xs[k] + m[3] * ys[k] + m[5];
     }
-    o.img = (s32)q[0];
+    o.img = (s32)img;
     o.u0 = uv[0], o.v0 = uv[1], o.u1 = uv[2], o.v1 = uv[3];
     float col[4];
-    for (int k = 0; k < 4; k++) col[k] = (float)((q[9] >> (k * 8)) & 255u) / 255.f * mul[k] + (k == 3 || o.img < 0 ? add[k] : 0.f);
+    for (int k = 0; k < 4; k++) col[k] = (float)((rgba >> (k * 8)) & 255u) / 255.f * mul[k] + (k == 3 || o.img < 0 ? add[k] : 0.f);
     o.rgba = pack_rgba(col);
     o.add = 0;
     if (o.img >= 0 && add[0] + add[1] + add[2] > 0.002f) {
@@ -762,12 +762,12 @@ static float grid_at(const Grid *g, int a, float x) { /* where the grid puts x, 
     const float e0 = b0 + (g0 - b0) * k, e1 = b1 - (b1 - g1) * k;
     return x <= g0 ? b0 + (x - b0) * k : x >= g1 ? b1 - (b1 - x) * k : e0 + (x - g0) * (e1 - e0) / (g1 - g0);
 }
-static void draw_gridded(P *p, DrawState *ds, const Clip *c, const u32 *q, const float *mul, const float *add, const float *clip) {
+static void draw_gridded(P *p, DrawState *ds, const Clip *c, const OskLeU32 *q, const float *mul, const float *add, const float *clip) {
     const Grid *g = ds->grid;
-    float lo[2], hi[2], uv0[2] = {wf(q[5]), wf(q[6])}, uv1[2] = {wf(q[7]), wf(q[8])}, cut[2][4];
+    float lo[2], hi[2], uv0[2] = {wf(q[5].v), wf(q[6].v)}, uv1[2] = {wf(q[7].v), wf(q[8].v)}, cut[2][4];
     for (int a = 0; a < 2; a++) {
         const float s = c->m[a * 3], t = c->m[4 + a];
-        lo[a] = s * wf(q[1 + a]) + t, hi[a] = s * wf(q[3 + a]) + t;
+        lo[a] = s * wf(q[1 + a].v) + t, hi[a] = s * wf(q[3 + a].v) + t;
         if (s < 0) {
             float v = lo[a];
             lo[a] = hi[a], hi[a] = v;
@@ -786,15 +786,15 @@ static void draw_gridded(P *p, DrawState *ds, const Clip *c, const u32 *q, const
         const float du = (uv1[0] - uv0[0]) / (hi[0] - lo[0]), dv = (uv1[1] - uv0[1]) / (hi[1] - lo[1]);
         const float uv[4] = {uv0[0] + (cut[0][x] - lo[0]) * du, uv0[1] + (cut[1][y] - lo[1]) * dv, uv0[0] + (cut[0][x + 1] - lo[0]) * du,
                              uv0[1] + (cut[1][y + 1] - lo[1]) * dv};
-        draw_quad(p, ds, g->m, q, r, uv, mul, add, clip);
+        draw_quad(p, ds, g->m, q[0].v, q[9].v, r, uv, mul, add, clip);
     }
 }
 static int scaling_grid(P *p, Clip *c, const float *m, Grid *g) {
-    if (p->h[1] < 3 || c->kind != 2 || !c->ch || c->ch == 0xFFFFFFFFu) return 0;
-    const u32 *sp = PAK(p, char_rec(p, c->ch)[1]);
-    if (!sp[4]) return 0;
+    if (p->h[1].v < 3 || c->kind != 2 || !c->ch || c->ch == 0xFFFFFFFFu) return 0;
+    const OskLeU32 *sp = PAK(p, char_rec(p, c->ch)[1].v);
+    if (!sp[4].v) return 0;
     static const float one[6] = {1, 0, 0, 1, 0, 0};
-    for (int i = 0; i < 4; i++) g->g[i] = wf(sp[5 + i]);
+    for (int i = 0; i < 4; i++) g->g[i] = wf(sp[5 + i].v);
     g->s[0] = hypotf(c->m[0], c->m[1]), g->s[1] = hypotf(c->m[2], c->m[3]);
     if (g->s[0] < 1e-3f || g->s[1] < 1e-3f || (fabsf(g->s[0] - 1.f) < 1e-3f && fabsf(g->s[1] - 1.f) < 1e-3f)) return 0;
     if (!swfi_bounds(p, c, one, g->b, 0)) return 0;
@@ -820,49 +820,45 @@ static void draw_clip(P *p, Clip *c, const float *pm, const float *pmul, const f
             const float wide = k_btn[i].w24 == 48 ? 96.f : 48.f, u = k_btn[i].u48, v = k_btn[i].v48;
             const float uv[4] = {u / 256.f, v / 128.f, (u + wide) / 256.f, (v + 48.f) / 128.f};
             const u32 q[10] = {(u32)SWF_BUTTONS, [9] = 0xFFFFFFFFu};
-            draw_quad(p, ds, m, q, b, uv, mul, add, clip);
+            draw_quad(p, ds, m, q[0].v, q[9].v, b, uv, mul, add, clip);
             return;
         }
     }
     if (c->kind == 1) {
-        const u32 *r = PAK(p, char_rec(p, c->ch)[1]);
-        const u32 *q = r + 5;
-        for (u32 i = 0; i < r[4]; i++, q += 10) {
-            const float b[4] = {wf(q[1]), wf(q[2]), wf(q[3]), wf(q[4])}, uv[4] = {wf(q[5]), wf(q[6]), wf(q[7]), wf(q[8])};
+        const OskLeU32 *r = PAK(p, char_rec(p, c->ch)[1].v);
+        const OskLeU32 *q = r + 5;
+        for (u32 i = 0; i < r[4].v; i++, q += 10) {
+            const float b[4] = {wf(q[1].v), wf(q[2].v), wf(q[3].v), wf(q[4].v)}, uv[4] = {wf(q[5].v), wf(q[6].v), wf(q[7].v), wf(q[8].v)};
             if (ds->grid && fabsf(c->m[1]) < 1e-4f && fabsf(c->m[2]) < 1e-4f) draw_gridded(p, ds, c, q, mul, add, clip);
-            else draw_quad(p, ds, m, q, b, uv, mul, add, clip);
+            else draw_quad(p, ds, m, q[0].v, q[9].v, b, uv, mul, add, clip);
         }
         return;
     }
     if (c->kind == 4) { /* MorphShape: interpolate paired start/end quads by c->morph_ratio */
-        const u32 *r = PAK(p, char_rec(p, c->ch)[1]);
-        const u32 npairs = r[4] / 2u;
+        const OskLeU32 *r = PAK(p, char_rec(p, c->ch)[1].v);
+        const u32 npairs = r[4].v / 2u;
         for (u32 i = 0; i < npairs; i++) {
-            const u32 *q0 = r + 5 + (i * 2u) * 10u;
-            const u32 *q1 = q0 + 10u;
-            const float r0[4] = {wf(q0[1]), wf(q0[2]), wf(q0[3]), wf(q0[4])};
-            const float r1[4] = {wf(q1[1]), wf(q1[2]), wf(q1[3]), wf(q1[4])};
-            const float uv0[4] = {wf(q0[5]), wf(q0[6]), wf(q0[7]), wf(q0[8])};
-            const float uv1[4] = {wf(q1[5]), wf(q1[6]), wf(q1[7]), wf(q1[8])};
+            const OskLeU32 *q0 = r + 5 + (i * 2u) * 10u;
+            const OskLeU32 *q1 = q0 + 10u;
+            const float r0[4] = {wf(q0[1].v), wf(q0[2].v), wf(q0[3].v), wf(q0[4].v)};
+            const float r1[4] = {wf(q1[1].v), wf(q1[2].v), wf(q1[3].v), wf(q1[4].v)};
+            const float uv0[4] = {wf(q0[5].v), wf(q0[6].v), wf(q0[7].v), wf(q0[8].v)};
+            const float uv1[4] = {wf(q1[5].v), wf(q1[6].v), wf(q1[7].v), wf(q1[8].v)};
             float lr[4], luv[4];
             swfi_morph_lerp_rect(r0, r1, c->morph_ratio, lr);
             swfi_morph_lerp_rect(uv0, uv1, c->morph_ratio, luv);
-            u32 qm[10];
-            memcpy(qm, q0, sizeof qm);
-            qm[9] = swfi_morph_lerp_rgba(q0[9], q1[9], c->morph_ratio);
-            draw_quad(p, ds, m, qm, lr, luv, mul, add, clip);
+            draw_quad(p, ds, m, q0[0].v, swfi_morph_lerp_rgba(q0[9].v, q1[9].v, c->morph_ratio), lr, luv, mul, add, clip);
         }
         return;
     }
     if (c->kind == 3) {
         swfi_text_draw(p, c->tx, m, mul, add, ds->emit, ds->user, clip,
-                       p->h[1] >= 2 && c->place && c->place[22] ? c->place + 22 : NULL);
+                       p->h[1].v >= 2 && c->place && c->place[22].v ? c->place + 22 : NULL);
         return;
     }
     if (c->picture) { /* the one movie that has one gives it this size */
-        static const u32 q[10] = {(u32)SWF_PICTURE, [9] = 0xFFFFFFFFu};
         static const float r[4] = {0, 0, 800, 450}, uv[4] = {0, 0, 1, 1};
-        draw_quad(p, ds, m, q, r, uv, mul, add, clip);
+        draw_quad(p, ds, m, (u32)SWF_PICTURE, 0xFFFFFFFFu, r, uv, mul, add, clip);
         return;
     }
     float sub[4];
@@ -940,13 +936,13 @@ void swf_draw_at(P *p, float scale, float x, float y, const float clip[4], SwfEm
 }
 void swf_draw(P *p, SwfEmit emit, void *user) {
     static const float clip[4] = {0, 0, 960, 544};
-    swf_draw_at(p, p->scale, 0, (544.f - wf(p->h[3]) * p->scale) * 0.5f, clip, emit, user);
+    swf_draw_at(p, p->scale, 0, (544.f - wf(p->h[3].v) * p->scale) * 0.5f, clip, emit, user);
 }
 
 /* ---- player ------------------------------------------------------------------------------------------------------- */
 SwfPlayer *swf_open(const void *pak, u32 size, SwfExt ext, void *user) {
-    const u32 *h = pak;
-    if (size < 128 || h[0] != 0x4657534Fu || h[1] < 1 || h[1] > 3 || h[19] != size) return NULL;
+    const OskLeU32 *h = pak;
+    if (size < 128 || h[0].v != 0x4657534Fu || h[1].v < 1 || h[1].v > 3 || h[19].v != size) return NULL;
     P *p = calloc(1, sizeof *p);
     if (!p) return NULL;
     p->pak = pak;
@@ -957,7 +953,7 @@ SwfPlayer *swf_open(const void *pak, u32 size, SwfExt ext, void *user) {
     p->budget = 4000000;
     p->rnd = 12345;
     p->mx = p->my = -1000;
-    p->scale = 960.f / wf(h[2]);
+    p->scale = 960.f / wf(h[2].v);
     p->strcap = 4096;
     p->strtab = calloc(p->strcap, sizeof *p->strtab);
     p->stack_cap = 6144;
@@ -991,19 +987,19 @@ SwfPlayer *swf_open(const void *pak, u32 size, SwfExt ext, void *user) {
     Clip *r = swfi_alloc_obj(p, sizeof *r, K_CLIP, p->pMovieClip);
     p->root = r;
     r->kind = 2;
-    r->ch = h[17];
+    r->ch = h[17].v;
     r->visible = r->playing = 1;
     r->m[0] = r->m[3] = 1;
     r->xs = r->ys = 100;
     for (int i = 0; i < 4; i++) r->mul[i] = 1;
-    const u32 *in = PAK(p, h[10]);
-    for (u32 i = 0; i < h[9]; i++) {
+    const OskLeU32 *in = PAK(p, h[10].v);
+    for (u32 i = 0; i < h[9].v; i++) {
         p->ops = 0;
-        swfi_run(p, r, PAK(p, in[i * 2]), in[i * 2 + 1]);
+        swfi_run(p, r, PAK(p, in[i * 2].v), in[i * 2 + 1].v);
     }
     p->ops = 0;
-    const u32 *sp = PAK(p, char_rec(p, r->ch)[1]);
-    r->nframes = (u16)sp[0];
+    const OskLeU32 *sp = PAK(p, char_rec(p, r->ch)[1].v);
+    r->nframes = (u16)sp[0].v;
     r->frame = 0xFFFF;
     show_frame(p, r, 0);
     push_job(p, 1, r, 1, NULL, 0);
@@ -1044,10 +1040,10 @@ void swf_close(P *p) {
     free(p->timer);
     free(p);
 }
-u32 swf_image_count(const P *p) { return p->h[13]; }
+u32 swf_image_count(const P *p) { return p->h[13].v; }
 SwfImage swf_image(const P *p, u32 i) {
-    const u32 *im = (const u32 *)PAK(p, p->h[14]) + i * 4;
-    SwfImage r = {im[0], im[1], im[2], p->pak + im[3]};
+    const OskLeU32 *im = (const OskLeU32 *)PAK(p, p->h[14].v) + i * 4;
+    SwfImage r = {im[0].v, im[1].v, im[2].v, p->pak + im[3].v};
     return r;
 }
 void *swf_user(P *p) { return p->user; }

@@ -183,9 +183,9 @@ static int a_leave_factions(OskScriptCall *c, void *u) {
             qs->kv[i].val = 999u; /* rank -1: no member */
     }
     const OskRecNpc *n = osk_q_actor_npc_part(qs, a, OSK_TPL_FACTIONS);
-    const u32 *e = n ? osk_q_list(qs->t.npc, n->factions, 2) : NULL;
+    const OskLeU32 *e = n ? osk_q_list(qs->t.npc, n->factions, 2) : NULL;
     for (u32 i = 0; e && i < n->factions.count; i++) {
-        u32 *v = osk_q_kv(qs, KV_FACTION, a, e[2 * i], 1);
+        u32 *v = osk_q_kv(qs, KV_FACTION, a, e[2 * i].v, 1);
         if (v) *v = 999u; /* rank -1: no member */
     }
     return done(c);
@@ -321,9 +321,9 @@ static int loc_common_parent(OskScriptCall *c, void *u) { /* HasCommonParent(oth
     for (u32 l = self_of(qs, c), d = 0; l && d < 8; d++) {
         const OskRecLctn *r = qs->t.lctn ? (const OskRecLctn *)osk_rec_find(qs->t.lctn, l) : NULL;
         if (!r) break;
-        const u32 *k = osk_q_list(qs->t.lctn, r->keywords, 1);
+        const OskLeU32 *k = osk_q_list(qs->t.lctn, r->keywords, 1);
         int has = !kw;
-        for (u32 i = 0; i < r->keywords.count; i++) has |= k[i] == kw;
+        for (u32 i = 0; i < r->keywords.count; i++) has |= k[i].v == kw;
         if (has && osk_q_loc_within(qs, other, l)) return ret_b(c, 1);
         l = r->parent;
     }
@@ -616,17 +616,17 @@ void osk_q_anim_waiters(OskQuestSys *qs, u32 sender, const char *name) {
 
 /* ---- Game.FindClosest* / FindRandom*: references in the player's space (loaded area) ---- */
 enum { FIND_ACTOR = 0, FIND_BASE = 1, FIND_LIST = 2 };
-static int find_match(OskQuestSys *qs, u32 ref, int what, u32 form, const u32 *list, u32 nlist) {
+static int find_match(OskQuestSys *qs, u32 ref, int what, u32 form, const OskLeU32 *list, u32 nlist) {
     if (!ref || osk_quest_ref_disabled(qs, ref)) return 0;
     if (what == FIND_ACTOR) return ref == OSK_PLAYER_REF || osk_q_form_type(qs, ref) == OSK_FOURCC('A', 'C', 'H', 'R');
     const u32 base = osk_q_ref_base(qs, ref);
     if (what == FIND_BASE) return base == form;
-    for (u32 i = 0; i < nlist; i++) if (list[i] == base) return 1;
+    for (u32 i = 0; i < nlist; i++) if (list[i].v == base) return 1;
     return 0;
 }
 static u32 find_ref(OskQuestSys *qs, int what, u32 form, const f32 at[3], f32 radius, int random) {
     u32 nlist = 0;
-    const u32 *list = what == FIND_LIST ? osk_q_flst_entries(qs, form, &nlist) : NULL;
+    const OskLeU32 *list = what == FIND_LIST ? osk_q_flst_entries(qs, form, &nlist) : NULL;
     if (what == FIND_LIST && !list) return 0;
     u32 best = 0, seen = 0;
     f32 best_d2 = radius * radius;
@@ -721,9 +721,9 @@ static u32 equipped_of_type(OskQuestSys *qs, u32 actor, u32 type, int left_hand)
         if (qs->t.fdir) {
             const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.fdir;
             const u32 *keys = (const u32 *)((const u8 *)qs->t.fdir + h->keys_offset);
-            const u32 *rows = (const u32 *)((const u8 *)qs->t.fdir + h->rows_offset);
+            const OskLeU32 *rows = (const OskLeU32 *)((const u8 *)qs->t.fdir + h->rows_offset);
             for (u32 i = 0; i < h->count; i++) {
-                if (rows[i] != type) continue;
+                if (rows[i].v != type) continue;
                 if (qs->itf.equipped(qs->itf.user, actor, keys[i]) > 0) return keys[i];
             }
         }
@@ -856,12 +856,12 @@ u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc) {
     const u32 own = osk_q_ref_base(qs, ref);
     const OskRecNpc *n = npc ? osk_q_npc_part(qs, npc, OSK_TPL_SPELL_LIST) : NULL;
     if (!n && own) n = osk_q_npc_part(qs, own, OSK_TPL_SPELL_LIST);
-    const u32 *sp = n ? osk_q_list(qs->t.npc, n->spells, 1) : NULL;
+    const OskLeU32 *sp = n ? osk_q_list(qs->t.npc, n->spells, 1) : NULL;
     u32 shader = 0;
     for (u32 i = 0; sp && i < n->spells.count; i++) {
         OskRecSpel s;
         u32 e[4 * 8];
-        if (!qs->cb.form_row(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), sp[i], &s, sizeof s) || s.type != OSK_SPEL_ABILITY) continue;
+        if (!qs->cb.form_row(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), sp[i].v, &s, sizeof s) || s.type != OSK_SPEL_ABILITY) continue;
         const u32 ne = qs->cb.form_list(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), s.effects, 4, e, 8);
         for (u32 k = 0; k < ne; k++) {
             OskRecMgef m;
@@ -1073,6 +1073,7 @@ void osk_q_perk_quests(OskQuestSys *qs, u32 perk) {
     OskRecPerkEntry e[8];
     if (!perk || !qs->cb.form_row || !qs->cb.form_list || !qs->cb.form_row(qs->cb.user, t, perk, &p, sizeof p)) return;
     const u32 n = qs->cb.form_list(qs->cb.user, t, p.entries, sizeof e[0] / 4u, (u32 *)e, 8);
+    osk_le32_copy(e, e, n * sizeof e[0]); /* a struct of the file again */
     for (u32 i = 0; i < n; i++)
         if (e[i].type == OSK_PERK_ENTRY_QUEST && !osk_quest_stage_done(qs, e[i].form, e[i].stage_or_flags)) osk_quest_set_stage(qs, e[i].form, e[i].stage_or_flags);
     if (perk == 0x1090A5u) osk_q_service(qs, OSK_QSVC_MASTER_TRADER, OSK_PLAYER_REF, 1000); /* PerkMasterTraderGold */
@@ -1185,10 +1186,10 @@ s32 osk_q_equipped_type(OskQuestSys *qs, u32 actor, int hand) {
     u32 f = hand == 1 || qs->itf.equipped_weapon ? equipped_of_type(qs, actor, FCC4('W', 'E', 'A', 'P'), hand == 0) : 0;
     if (!f && hand == 1 && actor != OSK_PLAYER_REF) { /* an NPC holds the first weapon its record carries */
         const OskRecNpc *n = osk_q_actor_npc_part(qs, actor, 0x100u);
-        const u32 *e = n ? osk_q_list(qs->t.npc, n->inventory, 2) : NULL;
+        const OskLeU32 *e = n ? osk_q_list(qs->t.npc, n->inventory, 2) : NULL;
         for (u32 i = 0; e && i < n->inventory.count && !f; i++) {
-            const u32 *off = osk_q_kv(qs, KV_EQUIP, actor, e[2 * i], 0);
-            if (osk_q_fdir(qs, e[2 * i]) == FCC4('W', 'E', 'A', 'P') && !(off && !*off)) f = e[2 * i];
+            const u32 *off = osk_q_kv(qs, KV_EQUIP, actor, e[2 * i].v, 0);
+            if (osk_q_fdir(qs, e[2 * i].v) == FCC4('W', 'E', 'A', 'P') && !(off && !*off)) f = e[2 * i].v;
         }
     }
     if (f && qs->cb.form_row && qs->cb.form_row(qs->cb.user, FCC4('W', 'E', 'A', 'P'), f, &w, sizeof w)) {

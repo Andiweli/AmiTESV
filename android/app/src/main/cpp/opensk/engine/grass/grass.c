@@ -78,7 +78,7 @@ static struct {
     const OskGrassHeader *h;
     const OskGrassType *types;
     const OskGrassSet *sets;
-    const u16 *list;
+    const OskLeU16 *list;
     const OskGrassCell *cells;
     GType gt[G_MAX_TYPES];
     u32 ntypes;
@@ -319,7 +319,7 @@ static void on_table(void *user, OskStreamId id, OskResult r, void *dst, u32 siz
     G.h = h;
     G.types = (const OskGrassType *)(mem + h->type_offset);
     G.sets = (const OskGrassSet *)(mem + h->set_offset);
-    G.list = (const u16 *)(mem + h->list_offset);
+    G.list = (const OskLeU16 *)(mem + h->list_offset);
     G.cells = (const OskGrassCell *)(mem + h->cell_offset);
     G.S = G.cfg.spacing > 0 ? G.cfg.spacing : (h->recommended_spacing > 8.f ? h->recommended_spacing : 64.f);
     G.R = G.cfg.radius > 0 ? G.cfg.radius : (h->recommended_radius > 0.f ? h->recommended_radius : 2048.f);
@@ -574,7 +574,7 @@ static int expand(const OskGrassCell *gc, u32 q, const OskTerrainHeader *th, u32
                 const OskGrassSet *set = &G.sets[si];
                 for (u16 t = 0; t < set->count; t++) {
                     if ((u32)set->first + t >= G.h->list_count) break;
-                    u16 ti = G.list[set->first + t];
+                    u16 ti = G.list[set->first + t].v;
                     if (ti >= G.ntypes) continue;
                     acc += w[k] * (f32)G.types[ti].density / 100.f * G.k;
                     if (u < acc) {

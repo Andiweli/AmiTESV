@@ -369,7 +369,7 @@ typedef struct OskWorldCell {
     const OskCellHeader *hdr;
     const OskCellRef *refs;
     u32 ref_count;
-    const u64 *mesh_keys;            /* OSK_ASSET_MESH keys, indexed by OskCellRef.mesh_index */
+    const OskLeU64 *mesh_keys;            /* OSK_ASSET_MESH keys, indexed by OskCellRef.mesh_index */
     u32 mesh_count;
     const OskCellLight *lights;
     u32 light_count;
@@ -379,7 +379,7 @@ typedef struct OskWorldCell {
     const OskCellLightExt *light_ext; /* parallel to lights (NULL if absent or count mismatch) */
     const OskCellPrim *prims;
     u32 prim_count;
-    const u32 *links;
+    const OskLeU32 *links;
     u32 link_count;
 } OskWorldCell;
 

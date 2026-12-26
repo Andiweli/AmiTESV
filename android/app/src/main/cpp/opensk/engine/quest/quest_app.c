@@ -109,9 +109,9 @@ static const void *trow(const u8 *t, u32 key) { return t ? osk_rec_find(t, key) 
 static u32 spell_summon(const u8 *spel, const u8 *mgef, u32 spell) {
     const OskRecSpel *s = (const OskRecSpel *)trow(spel, spell);
     if (!s) return 0;
-    const u32 *ef = osk_rec_list(spel, s->effects, 4);
+    const OskLeU32 *ef = osk_rec_list(spel, s->effects, 4);
     for (u32 i = 0; i < s->effects.count; i++) {
-        const OskRecMgef *m = (const OskRecMgef *)trow(mgef, ef[4 * i]);
+        const OskRecMgef *m = (const OskRecMgef *)trow(mgef, ef[4 * i].v);
         if (m && m->archetype == OSK_MGEF_ARCH_SUMMON && m->assoc_item) return m->assoc_item;
     }
     return 0;
@@ -162,13 +162,13 @@ static void *build_spell_index(const u8 *mgef, const u8 *spel, const u8 *shou, c
                 if (!s || s->type == OSK_SPEL_ABILITY || s->type == OSK_SPEL_DISEASE || s->type == OSK_SPEL_ADDICTION || !s->effects.count) continue;
                 efl = s->effects, stype = s->type, sdel = s->delivery;
             }
-            const u32 *ef = osk_rec_list(tab, efl, 4);
+            const OskLeU32 *ef = osk_rec_list(tab, efl, 4);
             u32 flags = stype == OSK_SPEL_VOICE ? OSK_QSPELL_SHOUT : 0u;
             if (pass) rows[nr].form = form, rows[nr].first = (u16)nf, rows[nr].type = stype, rows[nr].delivery = sdel;
             for (u32 e = 0; e < efl.count; e++) {
-                const OskRecMgef *m = (const OskRecMgef *)trow(mgef, ef[4 * e]);
+                const OskRecMgef *m = (const OskRecMgef *)trow(mgef, ef[4 * e].v);
                 if (m && !(m->flags & OSK_MGEF_F_NO_HIT_EVENT)) flags |= OSK_QSPELL_HITS;
-                if (pass) fx[nf] = ef[4 * e];
+                if (pass) fx[nf] = ef[4 * e].v;
                 nf++;
             }
             if (pass) rows[nr].n = (u16)efl.count, rows[nr].flags = (u8)flags;
@@ -306,10 +306,10 @@ static void *small_table(const u8 *t, const void *const *any, u32 nany, const vo
         for (u32 i = 0; i < h->count; i++) {
             const u8 *r = t + h->rows_offset + (size_t)i * row;
             if (tag) { /* 'RSUB': the rows with that field set, and of them only it */
-                const u32 *v = osk_rec_fsub(t, keys[i], tag, OSK_FSUB_NO_SCOPE, 0);
-                if (!v || !(tag == OSK_FOURCC('X', 'A', 'P', 'D') ? *v & 1u : *v)) continue; /* (XAPD: its flag) */
+                const OskLeU32 *v = osk_rec_fsub(t, keys[i], tag, OSK_FSUB_NO_SCOPE, 0);
+                if (!v || !(tag == OSK_FOURCC('X', 'A', 'P', 'D') ? v->v & 1u : v->v)) continue; /* (XAPD: its flag) */
                 if (pass) {
-                    const OskRecFsubEntry e = {tag, OSK_FSUB_NO_SCOPE, 0, *v};
+                    const OskRecFsubEntry e = {tag, OSK_FSUB_NO_SCOPE, 0, v->v};
                     const OskRecFsub f = {{n, 1}};
                     memcpy(out + o.lists_offset + (size_t)n * sizeof e, &e, sizeof e);
                     memcpy(out + o.rows_offset + (size_t)n * row, &f, sizeof f);
@@ -728,8 +728,8 @@ const char *osk_quest_hud_text(void) {
 
 OskQuestSys *osk_quest_app_sys(void) { return G.ok ? G.qs : NULL; }
 u32 osk_quest_app_enchant_amount(u32 form) {
-    const u32 *v = g_small[2] && form ? osk_rec_fsub(g_small[2], form, OSK_FOURCC('E', 'A', 'M', 'T'), OSK_FSUB_NO_SCOPE, 0) : NULL;
-    return v ? *v : 0u;
+    const OskLeU32 *v = g_small[2] && form ? osk_rec_fsub(g_small[2], form, OSK_FOURCC('E', 'A', 'M', 'T'), OSK_FSUB_NO_SCOPE, 0) : NULL;
+    return v ? v->v : 0u;
 }
 OskScriptVM *osk_quest_app_vm(void) { return G.ok ? G.vm : NULL; }
 

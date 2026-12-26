@@ -98,6 +98,7 @@ int osk_rec_lookup_open(OskRecLookup *t, u32 fourcc) {
             t->res = NULL;
             return 0;
         }
+        osk_le32_copy(t->keys, t->keys, n);
     }
     t->ok = 1;
     return 1;
@@ -140,7 +141,15 @@ u32 osk_rec_lookup_list(const OskRecLookup *t, OskRecList l, u32 eu, u32 *out, u
     const OskPakEntry *e = (const OskPakEntry *)t->entry;
     u32 off = t->hdr.lists_offset + l.first * eu * 4u, bytes = n * eu * 4u;
     if (off + bytes > e->size) return 0;
-    return rec_read(t, off, out, bytes) ? n : 0;
+    if (!rec_read(t, off, out, bytes)) return 0;
+    osk_le32_copy(out, out, bytes);
+    return n;
+}
+
+u32 osk_rec_lookup_list_rows(const OskRecLookup *t, OskRecList l, void *out, u32 row_size, u32 cap) {
+    const u32 n = osk_rec_lookup_list(t, l, row_size / 4u, (u32 *)out, cap);
+    osk_le32_copy(out, out, (size_t)n * row_size); /* back to what the struct says */
+    return n;
 }
 
 int osk_rec_lookup_list_range(const OskRecLookup *t, OskRecList l, u32 eu, u32 cap, u32 *off, u32 *bytes) {
@@ -293,7 +302,7 @@ ROW(OskRecDise, osk_rec_dise, S_DISE)
         return (const T *)list(S, r ? &r->field : NULL, sizeof(T) / 4u, n); \
     }
 LIST(OskRecBodyPart, osk_rec_bptd_parts, S_BPTD, OskRecBptd, parts)
-LIST(u32, osk_rec_cpth_shots, S_CPTH, OskRecCpth, shots)
+LIST(OskLeU32, osk_rec_cpth_shots, S_CPTH, OskRecCpth, shots)
 LIST(OskRecCond, osk_rec_cpth_conds, S_CPTH, OskRecCpth, conds)
 LIST(OskRecFacxRank, osk_rec_facx_ranks, S_FACX, OskRecFacx, ranks)
 LIST(OskRecCond, osk_rec_facx_conds, S_FACX, OskRecFacx, conds)
@@ -302,13 +311,13 @@ LIST(OskRecCond, osk_rec_dise_conds, S_DISE, OskRecDise, conds)
 LIST(OskRecRelxEntry, osk_rec_relationships, S_RELX, OskRecRelx, entries)
 #undef LIST
 
-const u32 *osk_rec_flst(u32 form, u32 *n) {
+const OskLeU32 *osk_rec_flst(u32 form, u32 *n) {
     const OskRecFlst *r = (const OskRecFlst *)row(S_FLST, form);
-    return (const u32 *)list(S_FLST, r ? &r->forms : NULL, 1, n);
+    return (const OskLeU32 *)list(S_FLST, r ? &r->forms : NULL, 1, n);
 }
-const u32 *osk_rec_fsts(u32 form, int gait, u32 *n) {
+const OskLeU32 *osk_rec_fsts(u32 form, int gait, u32 *n) {
     const OskRecFsts *r = (u32)gait < OSK_FSTS_COUNT ? (const OskRecFsts *)row(S_FSTS, form) : NULL;
-    return (const u32 *)list(S_FSTS, r ? &r->set[gait] : NULL, 1, n);
+    return (const OskLeU32 *)list(S_FSTS, r ? &r->set[gait] : NULL, 1, n);
 }
 
 static int same_text(const char *a, const char *b) {

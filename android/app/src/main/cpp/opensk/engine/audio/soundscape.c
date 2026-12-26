@@ -69,7 +69,7 @@ static struct {
     u32 type_count;
     const OskSscTrack *tracks;
     u32 track_count;
-    const u32 *refs;
+    const OskLeU32 *refs;
     u32 ref_count;
     const OskSscRegion *regions;
     u32 region_count;
@@ -176,7 +176,7 @@ int osk_soundscape_table_valid(const void *table, u32 size)
             return 0;
     /* cross references */
     const u32 nref = h->sec[OSK_SSC_SEC_REFS].count, ntrk = h->sec[OSK_SSC_SEC_TRACKS].count;
-    const u32 *refs = (const u32 *)osk_ssc_section(table, OSK_SSC_SEC_REFS, NULL);
+    const OskLeU32 *refs = (const OskLeU32 *)osk_ssc_section(table, OSK_SSC_SEC_REFS, NULL);
     const OskSscMusicType *mt = (const OskSscMusicType *)osk_ssc_section(table, OSK_SSC_SEC_MUSIC_TYPES, NULL);
     for (u32 i = 0; i < h->sec[OSK_SSC_SEC_MUSIC_TYPES].count; i++)
         if ((u64)mt[i].first_track + mt[i].track_count > nref)
@@ -185,7 +185,7 @@ int osk_soundscape_table_valid(const void *table, u32 size)
     for (u32 i = 0; i < ntrk; i++)
         if ((u64)tr[i].first_child + tr[i].child_count > nref)
             return 0;
-    for (u32 i = 0; i < nref; i++) (void)refs[i]; /* refs are range-checked at use */
+    for (u32 i = 0; i < nref; i++) (void)refs[i].v; /* refs are range-checked at use */
     const OskSscCell *c = (const OskSscCell *)osk_ssc_section(table, OSK_SSC_SEC_CELLS, NULL);
     for (u32 i = 0; i < h->sec[OSK_SSC_SEC_CELLS].count; i++)
         if ((u64)c[i].first_region + c[i].region_count > nref ||
@@ -246,7 +246,7 @@ OskResult osk_soundscape_init_table(const void *table, u32 size)
     S.h = (const OskSscHeader *)table;
     S.types = (const OskSscMusicType *)osk_ssc_section(table, OSK_SSC_SEC_MUSIC_TYPES, &S.type_count);
     S.tracks = (const OskSscTrack *)osk_ssc_section(table, OSK_SSC_SEC_TRACKS, &S.track_count);
-    S.refs = (const u32 *)osk_ssc_section(table, OSK_SSC_SEC_REFS, &S.ref_count);
+    S.refs = (const OskLeU32 *)osk_ssc_section(table, OSK_SSC_SEC_REFS, &S.ref_count);
     S.regions = (const OskSscRegion *)osk_ssc_section(table, OSK_SSC_SEC_REGIONS, &S.region_count);
     S.rsounds = (const OskSscRegionSound *)osk_ssc_section(table, OSK_SSC_SEC_REGION_SOUNDS, &S.rsound_count);
     S.wsounds = (const OskSscWeatherSound *)osk_ssc_section(table, OSK_SSC_SEC_WEATHER_SOUNDS, &S.wsound_count);
@@ -409,7 +409,7 @@ u32 osk_soundscape_cell_location(u32 world, s32 gx, s32 gy, u32 interior_cell)
     return c ? c->location : 0;
 }
 
-static u32 ref_at(u32 i) { return i < S.ref_count ? S.refs[i] : OSK_SSC_NONE; }
+static u32 ref_at(u32 i) { return i < S.ref_count ? S.refs[i].v : OSK_SSC_NONE; }
 
 static u64 hour_bit(f32 hour)
 {

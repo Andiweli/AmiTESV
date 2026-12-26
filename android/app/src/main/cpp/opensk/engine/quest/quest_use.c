@@ -23,8 +23,8 @@
 
 /* REFR.XAPD bit 0, "Parent Activate Only": the player cannot use it, what it is the child of does. */
 int osk_quest_parent_only(const OskQuestSys *qs, u32 ref) {
-    const u32 *v = qs && qs->t.rsub && ref ? osk_rec_fsub(qs->t.rsub, ref, FCC("XAPD"), OSK_FSUB_NO_SCOPE, 0) : NULL;
-    return v && (*v & 1u);
+    const OskLeU32 *v = qs && qs->t.rsub && ref ? osk_rec_fsub(qs->t.rsub, ref, FCC("XAPD"), OSK_FSUB_NO_SCOPE, 0) : NULL;
+    return v && (v->v & 1u);
 }
 
 static void ref_axes(const f32 rot[3], f32 m[9]) { /* as tools/oskc/world_math.h skyrim_ref_matrix: object -> world, by rows */

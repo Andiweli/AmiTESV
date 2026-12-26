@@ -15,7 +15,6 @@
 /* ---- Static shapes: self-contained, offset-based blob (usable in place from a pak). ---- */
 #define OSK_COLSHAPE_MAGIC OSK_FOURCC('O', 'S', 'K', 'H')
 
-#include <osk/le_begin.h>
 typedef struct OskColNode {
     f32 min[3], max[3];
     u32 first;  /* leaf: first triangle; inner: index of right child (left child = this + 1) */
@@ -34,7 +33,6 @@ typedef struct OskColShape {
 } OskColShape;
 OSK_STATIC_ASSERT(sizeof(OskColShape) == 56, "OskColShape is an on-disk format (OSKH payloads)");
 OSK_STATIC_ASSERT(sizeof(OskColNode) == 32, "OskColNode is an on-disk format (OSKH payloads)");
-#include <osk/le_end.h>
 
 /* Worst-case blob size, and build scratch (bytes). */
 size_t osk_colshape_size(u32 vert_count, u32 tri_count);

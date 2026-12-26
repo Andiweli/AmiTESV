@@ -289,7 +289,7 @@ void osk_actors_set_person_fn(OskActorPersonFn fn, void *user);
 const OskRecNpcLook *osk_actors_body(u32 traits_npc);
 int osk_actors_have_bodies(void);
 /* What a loaded actor holds (its own, else its NPC_'s 'ATTA'): n entries of 4 words; NULL = nothing. */
-const u32 *osk_actors_held(u32 ref_id, u32 npc, u32 *n);
+const OskLeU32 *osk_actors_held(u32 ref_id, u32 npc, u32 *n);
 /* The same as osk_actors_npc_carries for a loaded one that the game dressed: 0 = it did not. */
 int osk_actors_person(u32 ref_id, const OskActorPerson **out);
 

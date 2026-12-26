@@ -867,8 +867,8 @@ void swfi_lib(P *p) {
     def(p, lo[2], "captureFocus", n_nop);
     swfi_put(p, lo[2], S("numFocusGroups"), V_num(1), 0);
     float w, h;
-    memcpy(&w, &p->h[2], 4);
-    memcpy(&h, &p->h[3], 4);
+    osk_le32_copy(&w, &p->h[2], 4);
+    osk_le32_copy(&h, &p->h[3], 4);
     swfi_put(p, lo[3], S("width"), V_num(w), 0);
     swfi_put(p, lo[3], S("height"), V_num(h), 0);
     swfi_put(p, lo[3], S("scaleMode"), V_str(S("showAll")), 0);

@@ -92,18 +92,18 @@ static void quest_started(OskQuestSys *qs, SmWalk *w, u32 quest) {
 /* The quests of the node w->qnode, from w->k on. 1 = a start needs more frames: the walk stops here. */
 static int walk_quests(OskQuestSys *qs, const SmView *v, SmWalk *w) {
     const OskRecSmnd *c = &v->rows[w->qnode];
-    const u32 *q = osk_rec_list(qs->t.smnd, c->quests, 1);
+    const OskLeU32 *q = osk_rec_list(qs->t.smnd, c->quests, 1);
     const u32 nq = c->quests.count, qf = c->flags >> 16;
     const u32 limit = (qf & 0x4) ? (c->max_quests ? c->max_quests : nq) : 1;
     const OskStoryEvent *ev = &w->ev;
     while (w->k < nq && w->n_here < limit) {
-        const u32 quest = q[(w->first + w->k++) % nq];
+        const u32 quest = q[(w->first + w->k++) % nq].v;
         if (osk_quest_is_running(qs, quest)) continue;
         if (w->fresh && osk_q_quest_ran(qs, quest)) continue;
-        const f32 *hours = qs->t.smhr ? (const f32 *)osk_rec_find(qs->t.smhr, quest) : NULL;
+        const OskLeF32 *hours = qs->t.smhr ? (const OskLeF32 *)osk_rec_find(qs->t.smhr, quest) : NULL;
         if (hours) {
             const u32 now = (u32)(qs->game_days * 1440.) + 1, *was = osk_q_kv(qs, KV_SMSTART, quest, 0, 0);
-            if (was && *was && now >= *was && (f32)(now - *was) < *hours * 60.f) continue;
+            if (was && *was && now >= *was && (f32)(now - *was) < hours->v * 60.f) continue;
         }
         const OskRecQcnd *qc = osk_q2_qcnd(qs, quest);
         OskCondCtx qctx = {.quest = quest, .subject = ev->ref1, .target = ev->ref2, .event = ev};
@@ -148,12 +148,13 @@ static int walk_run(OskQuestSys *qs, SmWalk *w) {
         if (!osk_quest_cond_eval(qs, c->cond, &ctx)) continue;
         if (c->type == OSK_SM_BRANCH) walk_push(qs, &v, w, (u32)row);
         else if (c->type == OSK_SM_QUEST) {
-            const u32 *q = osk_rec_list(qs->t.smnd, c->quests, 1), nq = c->quests.count;
+            const OskLeU32 *q = osk_rec_list(qs->t.smnd, c->quests, 1);
+            const u32 nq = c->quests.count;
             w->qnode = row;
             w->k = w->n_here = 0;
             w->first = (c->flags & 0x1) && nq > 1 ? (u16)sm_rand(qs, nq) : 0;
             w->fresh = 0; /* do all before repeating: some quest of the node has not run yet */
-            for (u32 i = 0; ((c->flags >> 16) & 0x1) && i < nq && !w->fresh; i++) w->fresh = !osk_q_quest_ran(qs, q[i]);
+            for (u32 i = 0; ((c->flags >> 16) & 0x1) && i < nq && !w->fresh; i++) w->fresh = !osk_q_quest_ran(qs, q[i].v);
         }
     }
 }

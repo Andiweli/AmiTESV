@@ -75,8 +75,13 @@ static inline u64 osk_actorlod_fingerprint(const void *payload, u32 size) {
     x = osk_fnv1a64(p + 24, sizeof *h - 24 - 8, x);          /* bounds .. index_offset */
     x = osk_fnv1a64(p + h->submesh_offset, (size_t)h->submesh_count * sizeof(OskSubmesh), x);
     for (u32 i = 0; i < 16u && h->vertex_count && h->index_count; i++) {
-        x = osk_fnv1a64(p + h->vertex_offset + (size_t)((u64)h->vertex_count * i / 16u) * 32u, 32, x);
-        x = osk_fnv1a64(p + h->index_offset + (size_t)((u64)h->index_count * i / 16u) * 2u, 2, x);
+        /* as in the file (asset/pak_native.h turns these two streams on a big-endian CPU) */
+        u16 v[16], ix;
+        memcpy(v, p + h->vertex_offset + (size_t)((u64)h->vertex_count * i / 16u) * 32u, sizeof v);
+        memcpy(&ix, p + h->index_offset + (size_t)((u64)h->index_count * i / 16u) * 2u, sizeof ix);
+        osk_le16_copy(v, v, 8), osk_le16_copy(v + 6, v + 6, 4), osk_le16_copy(&ix, &ix, 2);
+        x = osk_fnv1a64(v, sizeof v, x);
+        x = osk_fnv1a64(&ix, sizeof ix, x);
     }
     return x ? x : 1u;
 }

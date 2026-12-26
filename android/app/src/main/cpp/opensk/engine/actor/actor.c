@@ -653,11 +653,12 @@ void osk_actors_set_person_fn(OskActorPersonFn fn, void *user) { G.person_fn = f
 void osk_actors_npc_carries(u32 npc, u32 *inventory, u32 *weapon, u32 *shield) {
     const OskRecNpcLook *L = look_row(npc);
     const OskRecList *att = G.atta ? (const OskRecList *)osk_rec_find(G.atta, npc) : NULL;
-    const u32 *al = att ? osk_rec_list(G.atta, *att, 4) : NULL, on_arm = osk_anim_name_hash("SHIELD");
+    const OskLeU32 *al = att ? osk_rec_list(G.atta, *att, 4) : NULL;
+    const u32 on_arm = osk_anim_name_hash("SHIELD");
     *shield = 0;
-    for (u32 i = 1; al && i < att->count; i++) if (al[i * 4 + 2] == on_arm) *shield = al[i * 4 + 3];
+    for (u32 i = 1; al && i < att->count; i++) if (al[i * 4 + 2].v == on_arm) *shield = al[i * 4 + 3].v;
     *inventory = L && ((const OskRecTableHeader *)G.npca)->row_size >= OSK_REC_NPC_LOOK_SIZE ? L->inventory_npc : 0;
-    *weapon = att && att->count ? al[3] : 0;
+    *weapon = att && att->count ? al[3].v : 0;
 }
 
 /* T-CHARS: per-draw actor colours from the look (NPCA rows of 64 B; older 56 B tables have none). Skin = QNAM (scale 1)
@@ -1927,24 +1928,24 @@ static void skin_parse(SkinSlot *s) {
     s->entry_inv = (OskAnimMat34 *)osk_heap_alloc(G.heap, sizeof(OskAnimMat34) * s->entries + 4, 16);
     if (!s->subs || !s->entry_skel || !s->entry_inv) { skin_fail(s); return; }
     memcpy(s->subs, raw + (sh->palette_offset - base), sizeof(OskSkinSubmesh) * s->submesh_count);
-    const u16 *mesh_bone = (const u16 *)(raw + (sh->palette_index_offset - base));
-    const u32 *name_off = (const u32 *)(raw + (sh->bone_name_offset - base));
-    const f32 *inv = (const f32 *)(raw + (sh->inv_bind_offset - base));
+    const OskLeU16 *mesh_bone = (const OskLeU16 *)(raw + (sh->palette_index_offset - base));
+    const OskLeU32 *name_off = (const OskLeU32 *)(raw + (sh->bone_name_offset - base));
+    const OskLeF32 *inv = (const OskLeF32 *)(raw + (sh->inv_bind_offset - base));
     u16 root = S->skel.hdr->root_bone < S->skel.bone_count ? S->skel.hdr->root_bone : 0;
     int horse_spine = osk_anim_skeleton_find(&S->skel, osk_anim_name_hash("HorseSpine2"));
     s->unmapped = 0;
     s->harness_l = s->harness_r = -1;
     s->jaw_n = 0;
     for (u32 j = 0; j < s->entries; j++) {
-        u32 b = mesh_bone[j];
+        u32 b = mesh_bone[j].v;
         u16 skel = root;
-        if (b < sh->bone_count && name_off[b] >= base && name_off[b] - base < n) {
-            const char *nm = (const char *)(raw + (name_off[b] - base));
-            const u32 nl = (u32)strnlen(nm, n - (name_off[b] - base));
-            if (name_off[b] - base + nl + 19u <= n && !memcmp(nm + nl + 1, "OSKJAW", 6) && s->jaw_n < JAW_ENTRIES &&
+        if (b < sh->bone_count && name_off[b].v >= base && name_off[b].v - base < n) {
+            const char *nm = (const char *)(raw + (name_off[b].v - base));
+            const u32 nl = (u32)strnlen(nm, n - (name_off[b].v - base));
+            if (name_off[b].v - base + nl + 19u <= n && !memcmp(nm + nl + 1, "OSKJAW", 6) && s->jaw_n < JAW_ENTRIES &&
                 (s->jaw || (s->jaw = (JawEntry *)osk_heap_alloc(G.heap, sizeof(JawEntry) * JAW_ENTRIES, 4)))) { /* issue 4 */
                 f32 rec[3];
-                memcpy(rec, nm + nl + 7, sizeof rec);
+                osk_le32_copy(rec, nm + nl + 7, sizeof rec);
                 s->jaw[s->jaw_n] = (JawEntry){(u16)j, rec[0], rec[1], rec[2]};
                 s->jaw_n++;
             }
@@ -2464,15 +2465,15 @@ static int arm_kind_of(u32 bone_hash) {
     return AK_NONE;
 }
 /* An NPC_'s weapon, shield and ammunition (ATTA: 4 words each). */
-static const u32 *held_list(u32 npc, u32 *n) {
+static const OskLeU32 *held_list(u32 npc, u32 *n) {
     const OskRecList *l = G.atta ? (const OskRecList *)osk_rec_find(G.atta, npc) : NULL;
     *n = l ? l->count : 0;
     return l ? osk_rec_list(G.atta, *l, 4) : NULL;
 }
 /* Whether the weapon takes both hands: the shield of its outfit stays off then. */
-static int held_both(const u32 *al, u32 n) {
+static int held_both(const OskLeU32 *al, u32 n) {
     for (u32 i = 0; i < n; i++) {
-        const int kind = arm_kind_of(al[i * 4 + 2]);
+        const int kind = arm_kind_of(al[i * 4 + 2].v);
         if (kind) return kind != AK_1H;
     }
     return 0;
@@ -2480,16 +2481,16 @@ static int held_both(const u32 *al, u32 n) {
 static int att_seen(const Actor *a, u32 k) { return k + 1 != a->shield_att || a->shield_up; }
 static int is_shield(u32 slots) { return (slots & 0x200u) && !(slots & 0x4u); } /* biped slot 39 */
 /* The meshes of somebody the game dressed: the skin nothing covers, what is worn, the head (the order of 'NPCA'). */
-static u32 person_meshes(const OskRecNpcLook *B, const OskActorPerson *p, u32 (*out)[4], u32 cap, u32 *head_at) {
-    const u32 *bl = osk_rec_list(G.body, B->meshes, 4);
+static u32 person_meshes(const OskRecNpcLook *B, const OskActorPerson *p, OskLeU32 (*out)[4], u32 cap, u32 *head_at) {
+    const OskLeU32 *bl = osk_rec_list(G.body, B->meshes, 4);
     const u32 head = osk_look_head_first(B->flags, B->meshes.count);
     u32 n = 0;
     for (u32 i = 0; i < head && n < cap; i++) { /* a body in one piece gives way to what covers the body, not to a helmet */
-        const u32 s = bl[i * 4 + 2];
+        const u32 s = bl[i * 4 + 2].v;
         if (s & 4u ? p->covered & 4u : s & p->covered & 0x8Du) continue;
         memcpy(out[n++], bl + i * 4, 16);
     }
-    for (u32 i = 0; i < p->worn_n && n < cap; i++) memcpy(out[n++], p->worn[i], 16);
+    for (u32 i = 0; i < p->worn_n && n < cap; i++) osk_le32_copy(out[n++], p->worn[i], 16);
     *head_at = n;
     for (u32 i = head; i < B->meshes.count && n < cap; i++) memcpy(out[n++], bl + i * 4, 16);
     return n;
@@ -2579,16 +2580,17 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     a->sun_vis = -1.f; /* T-CHARS3: unknown until the first probe (snaps, no fade-in) */
     a->sun_target = 1.f;
     const AnimSet *S = &G.sets[set];
-    u32 put[MAX_LOOK][4], held_n, head_at = osk_look_head_first(L->flags, L->meshes.count);
-    const u32 *ml = p ? put[0] : osk_rec_list(G.npca, L->meshes, 4), *al = p ? p->held[0] : held_list(r->npc, &held_n);
+    u32 held_n, head_at = osk_look_head_first(L->flags, L->meshes.count);
+    OskLeU32 put[MAX_LOOK][4], held[OSK_ACTOR_HELD * 4];
+    const OskLeU32 *ml = p ? put[0] : osk_rec_list(G.npca, L->meshes, 4), *al = p ? held : held_list(r->npc, &held_n);
     const u32 look_n = p ? person_meshes(L, p, put, MAX_LOOK, &head_at) : L->meshes.count;
-    if (p) held_n = p->held_n;
+    if (p) osk_le32_copy(held, p->held, sizeof held), held_n = p->held_n;
     a->head_first = MAX_MESHES, a->head_end = 0;
     const int hands = S->armed && !S->arm_built_in, both = hands && held_both(al, held_n); /* (a creature's slot 39 is a part of it) */
     for (u32 i = 0; i < look_n; i++) {
         if (i == head_at) a->head_first = a->mesh_count;
-        u64 key = (u64)ml[i * 4] | ((u64)ml[i * 4 + 1] << 32);
-        u32 slots = ml[i * 4 + 2];
+        u64 key = (u64)ml[i * 4].v | ((u64)ml[i * 4 + 1].v << 32);
+        u32 slots = ml[i * 4 + 2].v;
         if (is_shield(slots)) { /* static NIF, rigid on the SHIELD node */
             if (both) continue;
             int b = osk_anim_skeleton_find(&S->skel, osk_anim_name_hash("SHIELD"));
@@ -2611,17 +2613,17 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     if (a->head_first < a->mesh_count) a->head_end = a->mesh_count; /* (a severed head's gore comes after) */
     if (al) {
         for (u32 i = 0; i < held_n && a->attach_count < MAX_ATTACH; i++) {
-            const int kind = arm_kind_of(al[i * 4 + 2]);
+            const int kind = arm_kind_of(al[i * 4 + 2].v);
             if (kind && S->arm_built_in) { /* part of its body: nothing to hang on it */
-                if (!a->weapon) a->weapon = al[i * 4 + 3];
+                if (!a->weapon) a->weapon = al[i * 4 + 3].v;
                 if (!a->arm_kind && S->have[ARM_CLIP(kind, AC_IDLE)]) a->arm_kind = (u8)kind, a->arm_att = -1;
                 continue;
             }
-            int b = osk_anim_skeleton_find(&S->skel, al[i * 4 + 2]);
+            int b = osk_anim_skeleton_find(&S->skel, al[i * 4 + 2].v);
             if (b < 0) continue;
-            u64 key = (u64)al[i * 4] | ((u64)al[i * 4 + 1] << 32);
+            u64 key = (u64)al[i * 4].v | ((u64)al[i * 4 + 1].v << 32);
             if (!osk_assets_find(key, NULL)) continue; /* weapon mesh not converted (actors_static.osk) */
-            if (kind && !a->weapon) a->weapon = al[i * 4 + 3];
+            if (kind && !a->weapon) a->weapon = al[i * 4 + 3].v;
             if (!kind && !a->shield && hands && (int)b == S->off_bone) a->shield = 1, a->shield_att = (u8)(a->attach_count + 1);
             if (kind && !a->arm_kind && S->have[ARM_CLIP(kind, AC_IDLE)])
                 a->arm_kind = (u8)kind, a->arm_att = (s8)a->attach_count, a->arm_scb = osk_scabbard_mask(key);
@@ -2701,19 +2703,19 @@ static int actor_enabled(const OskRecActorRef *r, const OskActorRefState *qst) {
 
 /* Non-scheduled placements of one ACTC row (scheduled actors spawn from their low state instead). */
 static void cand_from_list(const void *tab, const OskRecList *l, const f32 cam[3], f32 r2, Cand *cand, u32 *nc) {
-    const u32 *ids = osk_rec_list(tab, *l, 1);
+    const OskLeU32 *ids = osk_rec_list(tab, *l, 1);
     for (u32 k = 0; k < l->count; k++) {
-        if (is_spawned(ids[k]) || sim_index(ids[k]) >= 0) continue;
-        const OskRecActorRef *r = achr_row(ids[k]);
+        if (is_spawned(ids[k].v) || sim_index(ids[k].v) >= 0) continue;
+        const OskRecActorRef *r = achr_row(ids[k].v);
         if (!r || !(r->flags & OSK_ACTOR_F_HAS_LOOK)) continue;
         OskActorRefState qst; /* Q3: scripts enable initially-disabled placements / disable or move actors */
-        ref_state(ids[k], &qst);
+        ref_state(ids[k].v, &qst);
         if (!actor_enabled(r, &qst)) continue;
         if (qst.moved && !ref_state_here(&qst)) continue; /* moved to another location */
         const f32 *p = qst.moved ? qst.pos : OSK_F3(r->pos);
         f32 dx = p[0] - cam[0], dy = p[1] - cam[1], d2 = dx * dx + dy * dy;
         if (d2 > r2) continue;
-        cand_add(cand, nc, ids[k], d2);
+        cand_add(cand, nc, ids[k].v, d2);
     }
 }
 
@@ -5884,9 +5886,9 @@ OskResult osk_actors_init(const OskActorConfig *cfg) {
         const OskRecTableHeader *ch = (const OskRecTableHeader *)tabs[t];
         const OskRecList *rows = (const OskRecList *)((const u8 *)tabs[t] + ch->rows_offset);
         for (u32 c = 0; c < ch->count; c++) {
-            const u32 *ids = osk_rec_list(tabs[t], rows[c], 1);
+            const OskLeU32 *ids = osk_rec_list(tabs[t], rows[c], 1);
             for (u32 k = 0; k < rows[c].count; k++) {
-                const OskRecActorRef *r = achr_row(ids[k]);
+                const OskRecActorRef *r = achr_row(ids[k].v);
                 if (!r) continue;
                 if (t == 0) G.stats.placements_world++;
                 const OskRecNpcLook *L = (r->flags & OSK_ACTOR_F_HAS_LOOK) ? look_row(r->npc) : NULL;
@@ -7603,9 +7605,14 @@ int osk_actors_person(u32 ref, const OskActorPerson **out) {
     *out = &G.persons[a - G.actors];
     return 1;
 }
-const u32 *osk_actors_held(u32 ref, u32 npc, u32 *n) {
+const OskLeU32 *osk_actors_held(u32 ref, u32 npc, u32 *n) {
     const OskActorPerson *p;
-    if (osk_actors_person(ref, &p)) { *n = p->held_n; return p->held_n ? p->held[0] : NULL; }
+    if (osk_actors_person(ref, &p)) {
+        static OskLeU32 held[OSK_ACTOR_HELD * 4]; /* in the tables' own order, like the other answer */
+        osk_le32_copy(held, p->held, sizeof held);
+        *n = p->held_n;
+        return p->held_n ? held : NULL;
+    }
     return held_list(npc, n);
 }
 u32 osk_actors_base(u32 ref) {
@@ -10433,12 +10440,12 @@ static void armor_map_build(void) {
         for (u32 i = 0; i < h->count; i++) {
             const OskRecArmo *r = (const OskRecArmo *)((const u8 *)t + h->rows_offset + (size_t)i * h->row_size);
             if (r->addons.count == 0 || (u64)h->lists_offset + ((u64)r->addons.first + r->addons.count) * 4ull > size) continue;
-            const u32 *ad = osk_rec_list(t, r->addons, 1);
+            const OskLeU32 *ad = osk_rec_list(t, r->addons, 1);
             for (u32 k = 0; k < r->addons.count; k++, n++) {
                 if (!pass) continue;
                 u32 *e = &G.armor_map[n * 3];
                 f32 ar = r->armor_rating;
-                e[0] = ad[k];
+                e[0] = ad[k].v;
                 memcpy(&e[1], &ar, 4);
                 e[1] = (e[1] & ~1u) | (r->armor_type == 1u); /* the last bit of the rating says it is heavy */
                 e[2] = r->template_form == 0 && r->enchantment == 0;
@@ -10524,15 +10531,18 @@ int osk_actors_armor_skilled(u32 ref, f32 light, f32 heavy, f32 *rating, u32 *pi
     const OskActorPerson *p;
     const int own = r && osk_actors_person(ref, &p);
     if (!L && !own) return 0;
-    const u32 *ml = own ? p->worn[0] : osk_rec_list(G.npca, L->meshes, 4), many = own ? p->worn_n : L->meshes.count;
+    OskLeU32 worn[OSK_ACTOR_WORN * 4];
+    if (own) osk_le32_copy(worn, p->worn, sizeof worn);
+    const OskLeU32 *ml = own ? worn : osk_rec_list(G.npca, L->meshes, 4);
+    const u32 many = own ? p->worn_n : L->meshes.count;
     u32 seen[16], ns = 0, held_n;
     f32 sum = 0.f;
     u32 np = 0;
-    const u32 *al = osk_actors_held(ref, r->npc, &held_n);
+    const OskLeU32 *al = osk_actors_held(ref, r->npc, &held_n);
     const int both = held_both(al, al ? held_n : 0);
     for (u32 i = 0; i < many; i++) {
-        u32 src = ml[i * 4 + 3];
-        if (both && is_shield(ml[i * 4 + 2])) continue;
+        u32 src = ml[i * 4 + 3].v;
+        if (both && is_shield(ml[i * 4 + 2].v)) continue;
         const u32 *e = G.armor_map ? armor_find(src) : NULL;
         if (!e) continue; /* head parts, FaceGen (NPC_/HDPT sources) */
         int dup = 0;
@@ -10542,7 +10552,7 @@ int osk_actors_armor_skilled(u32 ref, f32 light, f32 heavy, f32 *rating, u32 *pi
         f32 ar;
         memcpy(&ar, &e[1], 4);
         if (ar > 0.f) { sum += ar * (e[1] & 1u ? heavy : light); np++; }
-        if (shield && is_shield(ml[i * 4 + 2])) *shield = ar;
+        if (shield && is_shield(ml[i * 4 + 2].v)) *shield = ar;
     }
     if (rating) *rating = sum;
     if (pieces) *pieces = np;

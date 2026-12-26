@@ -4,6 +4,7 @@
 
 #include "asset/asset_shim.h"
 #include "asset/pak_internal.h"
+#include "asset/pak_native.h"
 
 static OskPak *g_mounts[OSK_PAK_MAX_MOUNTS];
 static u32 g_mount_count;
@@ -136,5 +137,7 @@ OskPak *osk_pak_mounted(u32 i) { return i < g_mount_count ? g_mounts[i] : NULL; 
 s64 osk_pak_read_sync(const OskPak *pak, const OskPakEntry *e, u32 offset, void *dst, u32 size) {
     if (!pak || !e || (u64)offset + size > e->size) return OSK_ERR_GENERIC;
     if (e->flags & OSK_PAK_F_LZ4) return OSK_ERR_UNSUPPORTED;
-    return oskshim_file_read_at((OskShimFile *)&pak->file, dst, size, e->offset + offset);
+    const s64 n = oskshim_file_read_at((OskShimFile *)&pak->file, dst, size, e->offset + offset);
+    if (n == (s64)size) osk_payload_native(dst, size);
+    return n;
 }

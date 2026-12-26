@@ -620,8 +620,8 @@ static void color_at(const OskPsysEmitter *e, f32 t, f32 c[4]) {
         osk_le32_copy(c, e->color0, 16);
         return;
     }
-    const f32 *k = e->color_t;
-    const f32(*C)[4] = e->colors;
+    f32 k[4], C[3][4];
+    osk_le32_copy(k, e->color_t, sizeof k), osk_le32_copy(C, e->colors, sizeof C);
     int a = 0, b = 0;
     f32 f = 0.f;
     if (t <= k[0]) a = b = 0;

@@ -233,7 +233,7 @@ static void prop_bind(Prop *p, u32 cell, u32 ref) {
     const OskCellRef *r = &c->refs[ref];
     p->cell = cell;
     p->ref = ref;
-    p->mesh = r->mesh_index < c->mesh_count ? c->mesh_keys[r->mesh_index] : 0;
+    p->mesh = r->mesh_index < c->mesh_count ? c->mesh_keys[r->mesh_index].v : 0;
     p->scale = r->scale > 0.f ? r->scale : 1.f;
     p->ref_flags = r->flags;
     p->look = (u32)osk_world_snow_lookup(r->base_form_id) | osk_world_shade_lookup(r->form_id) << 8;

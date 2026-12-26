@@ -707,7 +707,7 @@ static int swing_open_at(u32 cell_id, u32 idx); /* doors, below: it stands open,
 /* Invisible walls: CollisionMarker boxes (doors.osk 'DWAL': those a person runs into). A unit box, each ref's own size. */
 #define SCOL_WALL_BASE 0x21u
 static const OskCellPrim *scol_wall(const OskWorldCell *c, u32 i) {
-    u32 layer;
+    OskLeU32 layer;
     if (c->refs[i].base_form_id != SCOL_WALL_BASE || !ui_row("DWAL", c->refs[i].form_id, &layer, sizeof layer)) return NULL;
     for (u32 k = 0; k < c->prim_count; k++)
         if (c->prims[k].ref_index == i && c->prims[k].ref_form_id == c->refs[i].form_id) return &c->prims[k];
@@ -775,7 +775,7 @@ static u32 scol_door_hollow_box(const OskColShape *shape, const f32 world[12], u
 static int scol_ref_solid(const OskWorldCell *c, u32 i) {
     const OskCellRef *r = &c->refs[i];
     if (r->base_form_id == SCOL_WALL_BASE) return osk_world_ref_enabled(c->id, i) && scol_wall(c, i);
-    return r->mesh_index < c->mesh_count && !(r->flags & OSK_REFF_MARKER) && c->mesh_keys[r->mesh_index] != 0 &&
+    return r->mesh_index < c->mesh_count && !(r->flags & OSK_REFF_MARKER) && c->mesh_keys[r->mesh_index].v != 0 &&
            osk_world_ref_enabled(c->id, i) && !(((r->flags & OSK_REFF_DOOR) || s_swing_walls) && swing_open_at(c->id, i));
 }
 static int scol_ref_collides(const OskWorldCell *c, u32 i) { /* ... and where it was placed (else engine/world has put it in) */
@@ -811,7 +811,7 @@ static void scol_ref_set(SColCell *cc, u32 i, int want) {
         cc->in[i >> 3] &= (u8)~(1u << (i & 7u));
         return;
     }
-    const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(cc->c->mesh_keys[r->mesh_index], 0);
+    const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(cc->c->mesh_keys[r->mesh_index].v, 0);
     if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) return;
     const u32 n = sm ? scol_add(sm, OSK_F12(r->world), cc->id, owner, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(cc->c, i);
     cc->instances += n;
@@ -844,7 +844,7 @@ static void scol_sweep(u32 refs) {
 static void scol_cell_activate(SColCell *cc) {
     const OskWorldCell *c = cc->c;
     for (u32 m = 0; m < c->mesh_count; m++)
-        if (c->mesh_keys[m]) scol_acquire(c->mesh_keys[m]);
+        if (c->mesh_keys[m].v) scol_acquire(c->mesh_keys[m].v);
     cc->active = 1;
     cc->added = 0;
     cc->next_ref = 0;
@@ -861,7 +861,7 @@ static void scol_cell_deactivate(SColCell *cc) {
         SC.instances -= cc->instances < SC.instances ? cc->instances : SC.instances;
     }
     for (u32 m = 0; m < c->mesh_count; m++)
-        if (c->mesh_keys[m]) scol_release(c->mesh_keys[m]);
+        if (c->mesh_keys[m].v) scol_release(c->mesh_keys[m].v);
     cc->active = cc->added = 0;
     cc->instances = cc->next_ref = 0;
 }
@@ -871,8 +871,8 @@ static void scol_cell_deactivate(SColCell *cc) {
 static int scol_cell_try_add(SColCell *cc, u64 t_end) {
     const OskWorldCell *c = cc->c;
     for (u32 m = 0; m < c->mesh_count; m++) {
-        if (!c->mesh_keys[m]) continue;
-        const SColMesh *sm = scol_find(c->mesh_keys[m], 0);
+        if (!c->mesh_keys[m].v) continue;
+        const SColMesh *sm = scol_find(c->mesh_keys[m].v, 0);
         if (sm && (sm->state == SC_WAIT || sm->state == SC_LOADING)) return 0;
     }
     if (!cc->in && !(cc->in = (u8 *)calloc(1, c->ref_count / 8u + 1u))) return 0;
@@ -881,7 +881,7 @@ static int scol_cell_try_add(SColCell *cc, u64 t_end) {
         if (t_end && (i & 7u) == 7u && osk_time_us() >= t_end) break;
         const OskCellRef *r = &c->refs[i];
         if (!scol_ref_collides(c, i)) continue;
-        const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(c->mesh_keys[r->mesh_index], 0);
+        const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(c->mesh_keys[r->mesh_index].v, 0);
         if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) continue;
         n += sm ? scol_add(sm, OSK_F12(r->world), cc->id, (cc->id << 16) | i, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(c, i);
         cc->in[i >> 3] |= (u8)(1u << (i & 7u));
@@ -1462,7 +1462,7 @@ static void swing_frame(f32 dt) {
         if ((s->t <= 0.f && !pc) || d2 > 12000.f * 12000.f || nd == OSK_WORLD_DOORS || !osk_world_ref_enabled(s->cell, s->idx)) continue;
         if (pc) {
             u32 n;
-            const u32 *data = (const u32 *)osk_rec_lookup_list_ptr(ui_tab("DPCE"), (OskRecList){pc->first, pc->count * OSK_PIECE_U32S(pc->keys)}, 1, &n);
+            const OskLeU32 *data = (const OskLeU32 *)osk_rec_lookup_list_ptr(ui_tab("DPCE"), (OskRecList){pc->first, pc->count * OSK_PIECE_U32S(pc->keys)}, 1, &n);
             nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, OSK_F12(r->world), r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
             continue;
         }
@@ -4504,11 +4504,11 @@ static void cb_held(OskCombatant *c, u32 npc_id, const u8 *skill) {
     const f32 heavy = osk_combat_armor_skill_factor(skill ? (f32)skill[OSK_AV_HEAVY_ARMOR - OSK_AV_FIRST_SKILL] : 0.f, 1, &CB.gmst);
     osk_actors_armor_skilled(c->ref_id, light, heavy, &c->def.armor_rating, &c->def.armor_pieces, &shield); /* A1: worn outfit (NPCA ARMA -> ARMO) */
     if (shield > 0.f) c->def.shield = 1, c->def.shield_base_ar = shield;
-    const u32 *e = osk_actors_held(c->ref_id, npc_id, &k);
+    const OskLeU32 *e = osk_actors_held(c->ref_id, npc_id, &k);
     if (!e) return;
     int armed = 0;
     for (u32 i = 0; i < k; i++) {
-        const u32 f = e[i * 4 + 3];
+        const u32 f = e[i * 4 + 3].v;
         OskRecWeap w;
         OskRecArmo s;
         OskRecAmmo am;
@@ -4539,13 +4539,13 @@ static void cb_attack_data(OskCombatant *c, u32 npc, u32 race) {
     OskRecAtkd r;
     u32 n_own = 0;
     if (osk_rec_lookup_row(&CB.atkd, npc, &r, sizeof r)) {
-        n_own = osk_rec_lookup_list(&CB.atkd, r.attacks, sizeof(OskRecAttack) / 4u, (u32 *)own, OSK_ARRAY_COUNT(own));
+        n_own = osk_rec_lookup_list_rows(&CB.atkd, r.attacks, own, sizeof own[0], OSK_ARRAY_COUNT(own));
         if (r.attack_race) race = r.attack_race;
     }
     const int armed = !c->attack.unarmed, have = osk_rec_lookup_row(&CB.atkd, race, &r, sizeof r);
     for (u32 i = 0; have && i < r.attacks.count; i++) {
         const OskRecList one = {r.attacks.first + i, 1u};
-        if (!osk_rec_lookup_list(&CB.atkd, one, sizeof(OskRecAttack) / 4u, (u32 *)&a, 1) || !osk_rec_lookup_str(&CB.strp, a.event, ev, sizeof ev)) continue;
+        if (!osk_rec_lookup_list_rows(&CB.atkd, one, &a, sizeof a, 1) || !osk_rec_lookup_str(&CB.strp, a.event, ev, sizeof ev)) continue;
         for (u32 k = 0; k < n_own; k++)
             if (osk_rec_lookup_str(&CB.strp, own[k].event, ov, sizeof ov) && !strcasecmp(ev, ov)) a = own[k];
         osk_combat_attack_add(c->atk, w, ev, a.flags, a.chance, a.damage_mult, a.stagger, armed);
@@ -8568,13 +8568,15 @@ static int fpcam_at(u64 clip, f32 t, f32 p[3], f32 m[9]) {
     fpcam_load();
     if (!FP.h) return 0;
     const OskFpcamTrack *tr = (const OskFpcamTrack *)(FP.h + 1), *end = tr + FP.h->track_count;
-    const f32 *key = (const f32 *)(const void *)end;
+    const OskLeF32 *key = (const OskLeF32 *)(const void *)end;
     while (tr < end && tr->clip != clip) tr++;
     if (tr == end || !tr->key_count || tr->key_first + tr->key_count > FP.h->key_count) return 0;
     f32 x = t * tr->hz, last = (f32)(tr->key_count - 1);
     x = x < 0.f ? 0.f : x > last ? last : x;
     const u32 i = (u32)x, j = i + 1 < tr->key_count ? i + 1 : i;
-    const f32 w = x - (f32)i, *a = key + (tr->key_first + i) * 7, *b = key + (tr->key_first + j) * 7;
+    const f32 w = x - (f32)i;
+    f32 a[7], b[7];
+    osk_le32_copy(a, key + (tr->key_first + i) * 7, sizeof a), osk_le32_copy(b, key + (tr->key_first + j) * 7, sizeof b);
     f32 q[4], d = 0.f, l = 0.f;
     for (int k = 0; k < 4; k++) d += a[3 + k] * b[3 + k];
     for (int k = 0; k < 4; k++) q[k] = a[3 + k] + ((d < 0.f ? -b[3 + k] : b[3 + k]) - a[3 + k]) * w, l += q[k] * q[k];
@@ -8929,10 +8931,10 @@ static u32 s_seated_n, s_seated_slot;
 static u32 seated_link(const OskQuestTables *t, u32 ref) {
     const OskRecRefLoc *l = t->refl ? (const OskRecRefLoc *)osk_rec_find(t->refl, ref) : NULL;
     const OskRecAiRef *a = t->aref ? (const OskRecAiRef *)osk_rec_find(t->aref, ref) : NULL;
-    const u32 *e = l && l->linked.count ? osk_rec_list(t->refl, l->linked, 2) : NULL;
-    for (u32 i = 0; e && i < l->linked.count; i++) if (!e[2 * i]) return e[2 * i + 1];
+    const OskLeU32 *e = l && l->linked.count ? osk_rec_list(t->refl, l->linked, 2) : NULL;
+    for (u32 i = 0; e && i < l->linked.count; i++) if (!e[2 * i].v) return e[2 * i + 1].v;
     e = a && a->linked.count ? osk_rec_list(t->aref, a->linked, 2) : NULL;
-    for (u32 i = 0; e && i < a->linked.count; i++) if (!e[2 * i]) return e[2 * i + 1];
+    for (u32 i = 0; e && i < a->linked.count; i++) if (!e[2 * i].v) return e[2 * i + 1].v;
     return 0;
 }
 static int seated_place(const OskQuestTables *t, u32 furn, u32 *base, f32 pos[3], f32 rot[3]) {
@@ -8964,8 +8966,8 @@ static u32 seated_pack(OskQuestSys *qs, u32 npc, u32 ref) {
     for (int k = 0; k < 2; k++) {
         if (!ids[k] || (k == 1 && ids[1] == ids[0])) continue;
         const OskRecList *l = (const OskRecList *)osk_rec_find(npkg, ids[k]);
-        const u32 *e = l ? osk_rec_list(npkg, *l, 1) : NULL;
-        for (u32 i = 0; e && i < l->count; i++) if (seated_runs(qs, e[i], ref)) return e[i];
+        const OskLeU32 *e = l ? osk_rec_list(npkg, *l, 1) : NULL;
+        for (u32 i = 0; e && i < l->count; i++) if (seated_runs(qs, e[i].v, ref)) return e[i].v;
     }
     return 0;
 }
@@ -10676,9 +10678,9 @@ static int script_ask(int what, u32 ref, u32 a, f32 *v) {
     case OSK_QASK_CRIME_GROUP: {
         const OskRecFacx *fx = osk_rec_facx(ref);
         u32 n = 0;
-        const u32 *l = fx && fx->crime_group ? osk_rec_flst(fx->crime_group, &n) : NULL;
+        const OskLeU32 *l = fx && fx->crime_group ? osk_rec_flst(fx->crime_group, &n) : NULL;
         *v = 0.f;
-        for (u32 i = 0; l && i < n; i++) if (l[i] == a) *v = 1.f;
+        for (u32 i = 0; l && i < n; i++) if (l[i].v == a) *v = 1.f;
         return fx != NULL;
     }
     case OSK_QASK_CROSSHAIR_REF: {
@@ -10894,7 +10896,7 @@ static const char *q3_form_name(void *user, u32 form) {
 static u32 q3_edid_form(void *user, const char *edid) {
     (void)user;
     u32 f = 0;
-    return (edid && edid[0] && ui_row("EDHX", osk_rec_edid_hash(edid), &f, sizeof f)) ? f : 0u;
+    return (edid && edid[0] && ui_form_by_edid(osk_rec_edid_hash(edid), &f)) ? f : 0u;
 }
 static u32 q3_exterior_cell(void *user, u32 world, const f32 pos[3]) {
     (void)user;
@@ -11225,9 +11227,9 @@ static void items_unlist(u32 form, s32 n, u32 *seed, OskInventory *out, int dept
     const OskQuestSys *qs = osk_quest_app_sys();
     const OskQuestTables *t = qs ? osk_quest_tables(qs) : NULL;
     const OskRecFlst *l = t && t->flst ? (const OskRecFlst *)osk_rec_find(t->flst, form) : NULL;
-    const u32 *e = l ? osk_rec_list(t->flst, l->forms, 1) : NULL;
+    const OskLeU32 *e = l ? osk_rec_list(t->flst, l->forms, 1) : NULL;
     if (!l) osk_loot_add_entry(form, n, seed, osk_loot_level(), out);
-    for (u32 i = 0; e && depth < 4 && i < l->forms.count; i++) items_unlist(e[i], n, seed, out, depth + 1);
+    for (u32 i = 0; e && depth < 4 && i < l->forms.count; i++) items_unlist(e[i].v, n, seed, out, depth + 1);
 }
 static s32 items_q_add(void *u, u32 container, u32 item, s32 n) {
     if (container != OSK_FORM_PLAYER) return -1;
@@ -13267,7 +13269,7 @@ static void door_auto(void) {
     static u32 inside;
     const OskWorldCell *cells[64];
     const OskDoorLink *in = NULL;
-    u32 one;
+    OskLeU32 one;
     if (!(A.frame_index % 4u) && !A.snap_pending) {
         const u32 n = osk_world_ready_cells(cells, 64);
         for (u32 i = 0; i < n && !in; i++)
@@ -13557,7 +13559,7 @@ static void mq_force(OskQuestSys *qs, u32 q) {
     char id[16];
     snprintf(id, sizeof id, "%X", (unsigned)q);
     const OskRecQust *r = con_quest(id, &f);
-    const u32 *rows = r ? (const u32 *)osk_rec_list(osk_quest_tables(qs)->qust, r->stages, 4) : NULL;
+    const OskLeU32 *rows = r ? (const OskLeU32 *)osk_rec_list(osk_quest_tables(qs)->qust, r->stages, 4) : NULL;
     if (q == 0x0002D516u && osk_quest_get_stage(qs, q) == 80) { /* MQ205 80: Alftand and Blackreach skipped, the Elder
         * Scroll taken as at the Tower of Mzark (its activator gives it; MQ206 reads it at the Time-Wound) */
         OSK_LOGW("mq: FORCED MQ205 80: the Elder Scroll taken from its activator 00088268");
@@ -13565,7 +13567,7 @@ static void mq_force(OskQuestSys *qs, u32 q) {
     }
     const int now = osk_quest_get_stage(qs, q);
     for (u32 i = 0; rows && i < r->stages.count; i++) {
-        const int st = (int)rows[i * 4u];
+        const int st = (int)rows[i * 4u].v;
         if (st <= now || osk_quest_stage_done(qs, q, (u32)st)) continue;
         MQ.forced++;
         OSK_LOGW("mq: FORCED %s %d -> %d (forced %u so far)", osk_quest_edid(qs, q), now, st, (unsigned)MQ.forced);
@@ -14813,7 +14815,7 @@ static void bot_frame(f32 dt) {
     /* (an automatic door is walked into, not used: Bleak Falls' way out, stood before and pressed at from 270 units off for
      * 300 s, MQ103 180) */
     const OskCellRef *leads = by && by_door_t < 20.f ? bot_door_ref(BOT.t.door) : NULL;
-    u32 autom = 0;
+    OskLeU32 autom;
     const int walk_in = leads && ui_row("DAUT", leads->base_form_id, &autom, sizeof autom);
     const int at_door = by && !walk_in && (BOT.stuck_t >= 2.f || by_door_t > 4.f);
     if (dx * dx + dy * dy < 130.f * 130.f || at_door) { /* there: a door opens */
@@ -14902,7 +14904,7 @@ static void bot_frame(f32 dt) {
         if (osk_quest_ref_kind(qs, BOT.t.alias_ref) == OSK_FOURCC('D', 'O', 'O', 'R')) {
             const OskWorldCell *cells[64];
             const u32 n = osk_world_ready_cells(cells, 64);
-            u32 one;
+            OskLeU32 one;
             for (u32 i = 0; i < n; i++)
                 for (u32 k = 0; k < cells[i]->door_count; k++) {
                     const OskDoorLink *l = &cells[i]->doors[k];
@@ -16509,7 +16511,7 @@ static const OskRecQust *con_quest(const char *id, u32 *form) { /* by editor id 
     u32 f = 0;
     char *end = NULL;
     if (!t || !id || !id[0]) return NULL;
-    if (!ui_row("EDHX", osk_rec_edid_hash(id), &f, sizeof f) || !osk_rec_find(t, f)) {
+    if (!ui_form_by_edid(osk_rec_edid_hash(id), &f) || !osk_rec_find(t, f)) {
         f = (u32)strtoul(id, &end, 16);
         if (*end) return NULL;
     }
@@ -16534,7 +16536,7 @@ static int con_complete_quest(void *u, const char *id) { /* the first stage that
     OskQuestSys *qs = osk_quest_app_sys();
     const OskRecQust *q = con_quest(id, &f);
     if (!q) return 0;
-    const u32 *logs = (const u32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->logs, 4);
+    const OskLeU32 *logs = (const OskLeU32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->logs, 4);
     for (u32 i = 0; logs && i < q->logs.count; i++) {
         OskRecQuestLog l;
         memcpy(&l, logs + i * 4u, sizeof l);
@@ -16710,7 +16712,7 @@ static int con_set_global(void *u, const char *name, f32 val) {
     if (!name) return 0;
     if (!strcasecmp(name, "timescale") && A.env_ok) { A.env.timescale = val; return 1; }
     if (!strcasecmp(name, "gamehour") && A.env_ok) { osk_app_set_time(val); return 1; }
-    if (!qs || !osk_quest_tables(qs)->glob || !ui_row("EDHX", osk_rec_edid_hash(name), &f, sizeof f) ||
+    if (!qs || !osk_quest_tables(qs)->glob || !ui_form_by_edid(osk_rec_edid_hash(name), &f) ||
         !osk_rec_find(osk_quest_tables(qs)->glob, f)) return 0;
     osk_quest_set_global(qs, f, val);
     return 1;
@@ -16754,15 +16756,15 @@ static int con_quest_state(const char *id, int stages, char *out, u32 cap) {
     if (!q) return 0;
     con_out(out, cap, "%s (%08X) \"%s\": %s, stage %d", osk_quest_edid(qs, f), (unsigned)f, osk_quest_name(qs, f),
             osk_quest_is_completed(qs, f) ? "completed" : osk_quest_is_running(qs, f) ? "running" : "stopped", osk_quest_get_stage(qs, f));
-    const u32 *rows = stages ? (const u32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->stages, 4) : NULL;
+    const OskLeU32 *rows = stages ? (const OskLeU32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->stages, 4) : NULL;
     for (u32 i = 0; rows && i < q->stages.count; i++)
-        con_out(out, cap, "\n  %u: %s", (unsigned)rows[i * 4u], osk_quest_stage_done(qs, f, rows[i * 4u]) ? "done" : "-");
-    const u32 *ob = stages ? NULL : (const u32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->objectives, 8);
+        con_out(out, cap, "\n  %u: %s", (unsigned)rows[i * 4u].v, osk_quest_stage_done(qs, f, rows[i * 4u].v) ? "done" : "-");
+    const OskLeU32 *ob = stages ? NULL : (const OskLeU32 *)osk_rec_list(osk_quest_tables(qs)->qust, q->objectives, 8);
     for (u32 i = 0; ob && i < q->objectives.count; i++) {
         char text[128] = "";
-        osk_quest_objective_text(qs, f, ob[i * 8u], text, sizeof text);
-        const int st = osk_quest_objective_state(qs, f, ob[i * 8u]);
-        if (st > 0) con_out(out, cap, "\n  objective %u (state %d): %s", (unsigned)ob[i * 8u], st, text);
+        osk_quest_objective_text(qs, f, ob[i * 8u].v, text, sizeof text);
+        const int st = osk_quest_objective_state(qs, f, ob[i * 8u].v);
+        if (st > 0) con_out(out, cap, "\n  objective %u (state %d): %s", (unsigned)ob[i * 8u].v, st, text);
     }
     return 1;
 }

@@ -19,6 +19,12 @@ typedef struct UiEffect { u32 mgef; f32 mag; u32 area, dur; } UiEffect;
 const OskRecLookup *ui_tab(const char type[5]);
 void ui_data_reset(void);
 int ui_row(const char type[5], u32 form, void *out, u32 size);
+/* The form with this editor id (hash: osk_rec_edid_hash). */
+static inline int ui_form_by_edid(u32 hash, u32 *form) {
+    if (!ui_row("EDHX", hash, form, sizeof *form)) return 0;
+    osk_le32_copy(form, form, sizeof *form);
+    return 1;
+}
 /* A number among the game settings the plugins changed, else `fallback` (so: what TESV.exe has). */
 f32 ui_gmst_f(const char *name, f32 fallback);
 /* The game's own words, in the data's language: a string among the game settings, else `fallback` (the English one).

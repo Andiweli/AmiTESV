@@ -192,18 +192,18 @@ static int start(int m) {
 
 /* A movie's pictures go to the GPU; what is left of the file (its tables and scripts) stays. 0 = the file is no good. */
 static int pictures(u8 **pak, u32 size, int *img, u32 *nimg) {
-    const u32 *h = (const u32 *)(const void *)*pak;
-    if (h[0] != 0x4657534Fu || h[19] != size || h[20] < 128 || h[20] > size || h[13] > MAX_IMAGES || h[14] + h[13] * 16u > h[20]) return 0;
-    for (u32 i = 0; i < h[13]; i++) {
-        const u32 *e = (const u32 *)(const void *)(*pak + h[14]) + i * 4;
-        const u32 bytes = e[0] * e[1] * (e[2] == 0 ? 4u : 1u);
-        if (e[3] > size || bytes > size - e[3]) return 0;
-        SwfImage im = {e[0], e[1], e[2], *pak + e[3]};
+    const OskLeU32 *h = (const OskLeU32 *)(const void *)*pak;
+    if (h[0].v != 0x4657534Fu || h[19].v != size || h[20].v < 128 || h[20].v > size || h[13].v > MAX_IMAGES || h[14].v + h[13].v * 16u > h[20].v) return 0;
+    for (u32 i = 0; i < h[13].v; i++) {
+        const OskLeU32 *e = (const OskLeU32 *)(const void *)(*pak + h[14].v) + i * 4;
+        const u32 bytes = e[0].v * e[1].v * (e[2].v == 0 ? 4u : 1u);
+        if (e[3].v > size || bytes > size - e[3].v) return 0;
+        SwfImage im = {e[0].v, e[1].v, e[2].v, *pak + e[3].v};
         const int id = L.host.image(&im);
         if (id <= 0) return 0;
         img[(*nimg)++] = id;
     }
-    u8 *code = realloc(*pak, h[20]);
+    u8 *code = realloc(*pak, h[20].v);
     if (code) *pak = code;
     return 1;
 }
@@ -235,7 +235,7 @@ static int load(void) {
     if (!M.pak) return -1;
     u64 t1 = osk_time_us();
     if (!pictures(&M.pak, M.size, M.img, &M.nimg)) return -1;
-    const u32 kept = ((const u32 *)(const void *)M.pak)[20];
+    const u32 kept = osk_le32_at(M.pak, 80);
     u64 t2 = osk_time_us();
     W.menu = k_menus[M.cur].menu;
     W.p = swf_open(M.pak, M.size, request, NULL);

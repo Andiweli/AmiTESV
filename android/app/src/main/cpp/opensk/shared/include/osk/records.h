@@ -87,9 +87,9 @@ static inline const void *osk_rec_find(const void *payload, u32 key) {
     if (lo < h->count && keys[lo] == key) return (const u8 *)payload + h->rows_offset + (size_t)lo * h->row_size;
     return 0;
 }
-static inline const u32 *osk_rec_list(const void *payload, OskRecList l, u32 entry_u32s) {
+static inline const OskLeU32 *osk_rec_list(const void *payload, OskRecList l, u32 entry_u32s) {
     const OskRecTableHeader *h = (const OskRecTableHeader *)payload;
-    return (const u32 *)((const u8 *)payload + h->lists_offset) + (size_t)l.first * entry_u32s;
+    return (const OskLeU32 *)((const u8 *)payload + h->lists_offset) + (size_t)l.first * entry_u32s;
 }
 
 /* ---------------- GMST (key = osk_rec_edid_hash(name)) ---------------- */

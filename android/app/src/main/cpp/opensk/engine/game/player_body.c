@@ -528,15 +528,15 @@ static const BSkinCacheEntry *skin_cache_insert(BRig *r, u64 src_key, const OskM
     }
     if (ok) {
         memcpy(tmp.subs, raw + (sh->palette_offset - base), sizeof(OskSkinSubmesh) * tmp.submesh_count);
-        const u16 *mesh_bone = (const u16 *)(raw + (sh->palette_index_offset - base));
-        const u32 *name_off = (const u32 *)(raw + (sh->bone_name_offset - base));
-        const f32 *inv = (const f32 *)(raw + (sh->inv_bind_offset - base));
+        const OskLeU16 *mesh_bone = (const OskLeU16 *)(raw + (sh->palette_index_offset - base));
+        const OskLeU32 *name_off = (const OskLeU32 *)(raw + (sh->bone_name_offset - base));
+        const OskLeF32 *inv = (const OskLeF32 *)(raw + (sh->inv_bind_offset - base));
         u16 root = r->skel.hdr->root_bone < r->skel.bone_count ? r->skel.hdr->root_bone : 0;
         for (u32 j = 0; j < tmp.entries; j++) {
-            u32 b = mesh_bone[j];
+            u32 b = mesh_bone[j].v;
             u16 bone = root;
-            if (b < sh->bone_count && name_off[b] >= base && name_off[b] - base < n) {
-                int k = osk_anim_skeleton_find(&r->skel, osk_anim_name_hash((const char *)(raw + (name_off[b] - base))));
+            if (b < sh->bone_count && name_off[b].v >= base && name_off[b].v - base < n) {
+                int k = osk_anim_skeleton_find(&r->skel, osk_anim_name_hash((const char *)(raw + (name_off[b].v - base))));
                 if (k >= 0) bone = (u16)k;
             }
             tmp.entry_skel[j] = bone;

@@ -7,22 +7,22 @@ static float wf(u32 w) {
     return f;
 }
 /* font record {name, nsizes, sizes}; size {px, ascent, descent, leading, nglyph, glyphs}; glyph 11 words */
-static const u32 *font_rec(P *p, u32 f) { return (const u32 *)PAK(p, p->h[12]) + (f < p->h[11] ? f : 0) * 3; }
-static const u32 *font_size(P *p, u32 f, u32 i) { return (const u32 *)PAK(p, font_rec(p, f)[2]) + i * 6; }
-static const u32 *big(P *p, u32 f) { return font_size(p, f, font_rec(p, f)[1] - 1); }
-static const u32 *glyph(P *p, const u32 *sz, u32 code) {
-    const u32 *g = PAK(p, sz[5]);
-    u32 lo = 0, hi = sz[4];
+static const OskLeU32 *font_rec(P *p, u32 f) { return (const OskLeU32 *)PAK(p, p->h[12].v) + (f < p->h[11].v ? f : 0) * 3; }
+static const OskLeU32 *font_size(P *p, u32 f, u32 i) { return (const OskLeU32 *)PAK(p, font_rec(p, f)[2].v) + i * 6; }
+static const OskLeU32 *big(P *p, u32 f) { return font_size(p, f, font_rec(p, f)[1].v - 1); }
+static const OskLeU32 *glyph(P *p, const OskLeU32 *sz, u32 code) {
+    const OskLeU32 *g = PAK(p, sz[5].v);
+    u32 lo = 0, hi = sz[4].v;
     while (lo < hi) {
         u32 m = (lo + hi) / 2;
-        if (g[m * 11] < code) lo = m + 1;
+        if (g[m * 11].v < code) lo = m + 1;
         else hi = m;
     }
-    return lo < sz[4] && g[lo * 11] == code ? g + lo * 11 : NULL;
+    return lo < sz[4].v && g[lo * 11].v == code ? g + lo * 11 : NULL;
 }
 static int font_index(P *p, const char *name, int dflt) {
-    for (u32 i = 0; i < p->h[11]; i++)
-        if (!strcasecmp((const char *)PAK(p, font_rec(p, i)[0]), name)) return (int)i;
+    for (u32 i = 0; i < p->h[11].v; i++)
+        if (!strcasecmp((const char *)PAK(p, font_rec(p, i)[0].v), name)) return (int)i;
     return dflt;
 }
 static u32 utf8(const char **s, const char *end) {
@@ -33,12 +33,12 @@ static u32 utf8(const char **s, const char *end) {
 const char *(*swf_say)(const char *en);
 const char *swfi_translate(P *p, const char *s) {
     if (s[0] != '$') return swf_say && !strcmp(s, "No Active Quests") ? swf_say(s) : s; /* (the journal's one text without a key) */
-    const u32 *t = PAK(p, p->h[16]);
-    u32 lo = 0, hi = p->h[15];
+    const OskLeU32 *t = PAK(p, p->h[16].v);
+    u32 lo = 0, hi = p->h[15].v;
     while (lo < hi) {
         u32 m = (lo + hi) / 2;
-        int c = strcmp((const char *)PAK(p, t[m * 2]), s);
-        if (!c) return (const char *)PAK(p, t[m * 2 + 1]);
+        int c = strcmp((const char *)PAK(p, t[m * 2].v), s);
+        if (!c) return (const char *)PAK(p, t[m * 2 + 1].v);
         if (c < 0) lo = m + 1;
         else hi = m;
     }
@@ -196,17 +196,17 @@ Text *swfi_text_new(P *p, u32 ch) {
     t->y1 = 20;
     t->scroll_line = 1;
     if (ch) {
-        const u32 *r = PAK(p, char_rec(p, ch)[1]);
-        t->x0 = wf(r[0]), t->y0 = wf(r[1]), t->x1 = wf(r[2]), t->y1 = wf(r[3]);
-        t->def.font = (u16)r[4];
-        t->def.size = wf(r[5]);
-        t->def.rgb = r[6] & 0xFFFFFF;
-        t->alpha = (u8)(r[6] >> 24);
-        t->def.align = (u8)r[7];
-        t->def.lm = wf(r[8]), t->def.rm = wf(r[9]), t->def.indent = wf(r[10]), t->def.leading = wf(r[11]);
-        t->html = r[12] & 1, t->multiline = r[12] >> 1 & 1, t->wrap = r[12] >> 2 & 1;
-        t->def.spacing = wf(r[15]);
-        const char *s = r[14] ? (const char *)PAK(p, r[14]) : "";
+        const OskLeU32 *r = PAK(p, char_rec(p, ch)[1].v);
+        t->x0 = wf(r[0].v), t->y0 = wf(r[1].v), t->x1 = wf(r[2].v), t->y1 = wf(r[3].v);
+        t->def.font = (u16)r[4].v;
+        t->def.size = wf(r[5].v);
+        t->def.rgb = r[6].v & 0xFFFFFF;
+        t->alpha = (u8)(r[6].v >> 24);
+        t->def.align = (u8)r[7].v;
+        t->def.lm = wf(r[8].v), t->def.rm = wf(r[9].v), t->def.indent = wf(r[10].v), t->def.leading = wf(r[11].v);
+        t->html = r[12].v & 1, t->multiline = r[12].v >> 1 & 1, t->wrap = r[12].v >> 2 & 1;
+        t->def.spacing = wf(r[15].v);
+        const char *s = r[14].v ? (const char *)PAK(p, r[14].v) : "";
         if (t->html) {
             parse_html(p, t, s);
             if (t->nrun) t->def = t->run[0].f;
@@ -273,9 +273,9 @@ static void layout(P *p, Text *t, float k) {
         int more = 0;
         const Run *r = run_at(t, l->at);
         const Fmt *f = r ? &r->f : &t->def;
-        const u32 *sz = big(p, f->font);
-        l->asc = wf(sz[1]) * f->size * k / wf(sz[0]);
-        l->desc = wf(sz[2]) * f->size * k / wf(sz[0]);
+        const OskLeU32 *sz = big(p, f->font);
+        l->asc = wf(sz[1].v) * f->size * k / wf(sz[0].v);
+        l->desc = wf(sz[2].v) * f->size * k / wf(sz[0].v);
         l->lead = f->leading; /* Skyrim's player leaves the font's own leading out */
         u8 align = f->align;
         while (s < end) {
@@ -288,13 +288,13 @@ static void layout(P *p, Text *t, float k) {
                 break;
             }
             sz = big(p, f->font);
-            float fs = f->size * k, ks = fs / wf(sz[0]);
-            float a = wf(sz[1]) * ks, d = wf(sz[2]) * ks;
+            float fs = f->size * k, ks = fs / wf(sz[0].v);
+            float a = wf(sz[1].v) * ks, d = wf(sz[2].v) * ks;
             if (a > l->asc) l->asc = a;
             if (d > l->desc) l->desc = d;
-            const u32 *g = glyph(p, sz, c);
+            const OskLeU32 *g = glyph(p, sz, c);
             if (!g) g = glyph(p, sz, c == 0xA0 ? ' ' : '?');
-            float adv = (g ? wf(g[1]) : 0) * ks + f->spacing;
+            float adv = (g ? wf(g[1].v) : 0) * ks + f->spacing;
             if (wrap && x + adv > avail + 0.05f && c != ' ' && t->ng > g0) {
                 if (brk) {
                     s = brk;
@@ -358,7 +358,7 @@ void swfi_text_layout(P *p, Text *t) {
 }
 
 void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float *add, SwfEmit emit, void *user, const float *clip,
-                    const u32 *shadow) {
+                    const OskLeU32 *shadow) {
     if (t->dirty) swfi_text_layout(p, t);
     if (!t->ng) return;
     float a = mul[3] * (float)t->alpha / 255.f + add[3];
@@ -371,7 +371,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
     int first = t->scroll_line > 1 ? t->scroll_line - 1 : 0;
     if (first && (u32)first < t->nln) oy -= t->ln[first].y;
     int upright = fabsf(m[1]) < 1e-4f && fabsf(m[2]) < 1e-4f;
-    const u32 page = p->h[18];
+    const u32 page = p->h[18].v;
     /* A drop shadow is the glyphs drawn first in its colour, twice, a little apart, for its soft edge. */
     const int passes = shadow ? 3 : 1;
     for (u32 n = 0; n < t->ng * (u32)passes; n++) {
@@ -379,41 +379,41 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         const int dark = (int)pass < passes - 1;
         float ox = 0, oy2 = 0;
         if (dark) {
-            const float d = wf(shadow[3]) * (pass ? 0.2f : -0.2f);
-            ox = (wf(shadow[1]) + d) * p->scale, oy2 = (wf(shadow[2]) + d) * p->scale;
+            const float d = wf(shadow[3].v) * (pass ? 0.2f : -0.2f);
+            ox = (wf(shadow[1].v) + d) * p->scale, oy2 = (wf(shadow[2].v) + d) * p->scale;
         }
         const GlyphPos *gp = &t->g[i];
         if (first && gp->y + oy < t->y0) continue;
         if (t->multiline && !t->autosize && !t->vauto && gp->y + oy > t->y1 + 1.f) continue;
         float want = gp->size * sy;
-        u32 ns = font_rec(p, gp->font)[1], pick = ns - 1;
+        u32 ns = font_rec(p, gp->font)[1].v, pick = ns - 1;
         for (u32 k = 0; k < ns; k++)
-            if (wf(font_size(p, gp->font, k)[0]) >= want * 0.94f) {
+            if (wf(font_size(p, gp->font, k)[0].v) >= want * 0.94f) {
                 pick = k;
                 break;
             }
-        const u32 *sz = font_size(p, gp->font, pick);
-        const u32 *g = glyph(p, sz, gp->gi);
-        if (!g || wf(g[4]) <= 0) continue;
-        float k = gp->size / wf(sz[0]);
+        const OskLeU32 *sz = font_size(p, gp->font, pick);
+        const OskLeU32 *g = glyph(p, sz, gp->gi);
+        if (!g || wf(g[4].v) <= 0) continue;
+        float k = gp->size / wf(sz[0].v);
         float bx = t->x0 + gp->x, by = oy + gp->y;
         SwfQuad q;
-        q.img = (int)(page + g[10]);
-        q.u0 = wf(g[6]), q.v0 = wf(g[7]), q.u1 = wf(g[8]), q.v1 = wf(g[9]);
+        q.img = (int)(page + g[10].v);
+        q.u0 = wf(g[6].v), q.v0 = wf(g[7].v), q.u1 = wf(g[8].v), q.v1 = wf(g[9].v);
         q.axis = (u8)upright;
         if (upright) {
             float px = m[0] * bx + m[4], py = floorf(m[3] * by + m[5] + 0.5f), kx = k * sx, ky = k * sy;
             if (fabsf(kx - 1.f) < 0.04f && fabsf(ky - 1.f) < 0.04f) kx = ky = 1.f, px = floorf(px * 4.f + 0.5f) * 0.25f;
-            float x0 = px + wf(g[2]) * kx, y0 = py + wf(g[3]) * ky, x1 = x0 + wf(g[4]) * kx, y1 = y0 + wf(g[5]) * ky;
+            float x0 = px + wf(g[2].v) * kx, y0 = py + wf(g[3].v) * ky, x1 = x0 + wf(g[4].v) * kx, y1 = y0 + wf(g[5].v) * ky;
             x0 += ox, x1 += ox, y0 += oy2, y1 += oy2;
             if (x1 <= clip[0] || x0 >= clip[2] || y1 <= clip[1] || y0 >= clip[3]) continue;
             if (x0 < clip[0] - 2.f || x1 > clip[2] + 2.f) continue;
             q.x[0] = q.x[3] = x0, q.x[1] = q.x[2] = x1;
             q.y[0] = q.y[1] = y0, q.y[2] = q.y[3] = y1;
             if (y0 < clip[1]) q.v0 += (clip[1] - y0) / (y1 - y0) * (q.v1 - q.v0), q.y[0] = q.y[1] = clip[1];
-            if (y1 > clip[3]) q.v1 -= (y1 - clip[3]) / (y1 - y0) * (wf(g[9]) - wf(g[7])), q.y[2] = q.y[3] = clip[3];
+            if (y1 > clip[3]) q.v1 -= (y1 - clip[3]) / (y1 - y0) * (wf(g[9].v) - wf(g[7].v)), q.y[2] = q.y[3] = clip[3];
         } else {
-            float x0 = bx + wf(g[2]) * k, y0 = by + wf(g[3]) * k, x1 = x0 + wf(g[4]) * k, y1 = y0 + wf(g[5]) * k;
+            float x0 = bx + wf(g[2].v) * k, y0 = by + wf(g[3].v) * k, x1 = x0 + wf(g[4].v) * k, y1 = y0 + wf(g[5].v) * k;
             const float xs[4] = {x0, x1, x1, x0}, ys[4] = {y0, y0, y1, y1};
             for (int j = 0; j < 4; j++) {
                 q.x[j] = m[0] * xs[j] + m[2] * ys[j] + m[4] + ox;
@@ -428,9 +428,9 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         }
         float qa = a;
         if (dark) {
-            col = shadow[0] & 0xFFFFFFu;
-            qa = wf(shadow[4]) * 0.5f;
-            qa = (qa > 1 ? 1 : qa) * a * (float)(shadow[0] >> 24) / 255.f;
+            col = shadow[0].v & 0xFFFFFFu;
+            qa = wf(shadow[4].v) * 0.5f;
+            qa = (qa > 1 ? 1 : qa) * a * (float)(shadow[0].v >> 24) / 255.f;
         }
         q.add = 0;
         q.rgba = col | (u32)(qa * 255.f + 0.5f) << 24;
@@ -457,7 +457,7 @@ static Val html_of(P *p, const Text *t) {
         char font[200];
         const u32 c = rgb_swap(f->rgb);
         if (!r->len) continue;
-        snprintf(font, sizeof font, "<font face=\"%.80s\" size=\"%g\" color=\"#%06x\" letterSpacing=\"%g\">", (const char *)PAK(p, font_rec(p, f->font)[0]),
+        snprintf(font, sizeof font, "<font face=\"%.80s\" size=\"%g\" color=\"#%06x\" letterSpacing=\"%g\">", (const char *)PAK(p, font_rec(p, f->font)[0].v),
                  (double)f->size, (unsigned)c, (double)f->spacing);
         for (u32 k = r->at, in = 0; k < r->at + r->len; k++) {
             const char ch = t->s[k];
@@ -562,7 +562,7 @@ int swfi_text_set_prop(P *p, Clip *c, Str *k, Val v) {
 
 static Val fmt_obj(P *p, const Fmt *f) {
     Obj *o = swfi_alloc_obj(p, sizeof *o, K_OBJ, p->pTextFormat);
-    swfi_put(p, o, p->a.font, V_str(swfi_cstr(p, (const char *)PAK(p, font_rec(p, f->font)[0]))), 0);
+    swfi_put(p, o, p->a.font, V_str(swfi_cstr(p, (const char *)PAK(p, font_rec(p, f->font)[0].v))), 0);
     swfi_put(p, o, p->a.size, V_num(f->size), 0);
     swfi_put(p, o, p->a.color, V_num(rgb_swap(f->rgb)), 0);
     swfi_put(p, o, p->a.align, align_val(p, f->align), 0);

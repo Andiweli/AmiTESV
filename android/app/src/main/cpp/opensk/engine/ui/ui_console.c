@@ -297,7 +297,7 @@ static int need_ref(const ConArgs *a) {
 static int parse_form(const char *s, u32 *out) {
     if (!strcasecmp(s, "player")) { *out = PLAYER_REF; return 1; }
     if (parse_hex_u32(s, out)) return 1;
-    if (ui_row("EDHX", osk_rec_edid_hash(s), out, sizeof *out) && *out) return 1;
+    if (ui_form_by_edid(osk_rec_edid_hash(s), out) && *out) return 1;
     osk_console_print("No form '%s'", s);
     return 0;
 }
@@ -629,13 +629,13 @@ static const char *rec_str(const u8 *row, u32 size, u16 at, char *buf, u32 cap) 
     OskRecStr s;
     buf[0] = 0;
     if (at == 0xffffu || at + sizeof s > size) return buf;
-    memcpy(&s, row + at, sizeof s);
+    s = osk_le32_at(row, at);
     ui_strp(s, buf, cap);
     return buf;
 }
 static u32 help_forms(const char *flt, u32 room) {
     u32 n = 0, more = 0, form = 0;
-    if (ui_row("EDHX", osk_rec_edid_hash(flt), &form, sizeof form) && form) {
+    if (ui_form_by_edid(osk_rec_edid_hash(flt), &form) && form) {
         osk_console_print("FORM: %s (%08X)", flt, (unsigned)form);
         n++;
     }

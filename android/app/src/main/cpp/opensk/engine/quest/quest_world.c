@@ -273,8 +273,8 @@ void osk_q_item_move(OskQuestSys *qs, u32 item, s32 count, u32 from, u32 to) {
     if (!ref && !from && to && item) { /* AddItem: a form list gives each of its items, a levelled list what it rolls */
         u32 n = 0, form[ROLL_MAX];
         s32 many[ROLL_MAX];
-        const u32 *e = osk_q_flst_entries(qs, item, &n);
-        for (u32 i = 0; e && i < n; i++) if (e[i] != item) osk_q_item_move(qs, e[i], count, 0, to);
+        const OskLeU32 *e = osk_q_flst_entries(qs, item, &n);
+        for (u32 i = 0; e && i < n; i++) if (e[i].v != item) osk_q_item_move(qs, e[i].v, count, 0, to);
         if (e) return;
         const int k = qs->itf.roll ? qs->itf.roll(qs->itf.user, item, count, form, many, ROLL_MAX) : -1;
         for (int i = 0; i < k; i++) osk_q_item_move(qs, form[i], many[i], 0, to);

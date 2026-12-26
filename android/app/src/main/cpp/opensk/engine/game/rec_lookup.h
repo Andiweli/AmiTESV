@@ -45,6 +45,8 @@ int osk_rec_lookup_row(const OskRecLookup *t, u32 key, void *out, u32 cap);
 int osk_rec_lookup_row_at(const OskRecLookup *t, u32 index, void *out, u32 cap);
 /* Copies list entries (entry_u32s words each) of `l` into out (at most cap_entries). Returns entries copied. */
 u32 osk_rec_lookup_list(const OskRecLookup *t, OskRecList l, u32 entry_u32s, u32 *out, u32 cap_entries);
+/* The same for a list whose entries are a struct of the file format (which the compiler reads field by field). */
+u32 osk_rec_lookup_list_rows(const OskRecLookup *t, OskRecList l, void *out, u32 row_size, u32 cap_entries);
 /* T-P4: payload byte range [*off, *off + *bytes) of list l (at most cap_entries). Returns 1 when it is resident
  * (osk_rec_lookup_list copies it without a pak read), 0 when osk_rec_lookup_list would read the pak (game-thread
  * callers stream the range instead: t->pak / t->entry, osk_stream_request_entry), -1 for an empty / bad list. */
@@ -87,11 +89,11 @@ int osk_rec_plcm_ready(void);                                       /* 0 = the d
 const OskRecAnio *osk_rec_anio(u32 form);
 const OskRecCams *osk_rec_cams(u32 form);
 const OskRecCpth *osk_rec_cpth(u32 form);
-const u32 *osk_rec_cpth_shots(u32 form, u32 *out_count);           /* CAMS forms */
+const OskLeU32 *osk_rec_cpth_shots(u32 form, u32 *out_count);           /* CAMS forms */
 const OskRecCond *osk_rec_cpth_conds(u32 form, u32 *out_count);
 const OskRecFstp *osk_rec_fstp(u32 form);
-const u32 *osk_rec_fsts(u32 form, int gait, u32 *out_count);       /* FSTP forms, gait = OSK_FSTS_* */
-const u32 *osk_rec_flst(u32 form, u32 *out_count);                 /* entries of a form list */
+const OskLeU32 *osk_rec_fsts(u32 form, int gait, u32 *out_count);       /* FSTP forms, gait = OSK_FSTS_* */
+const OskLeU32 *osk_rec_flst(u32 form, u32 *out_count);                 /* entries of a form list */
 const OskRecEyes *osk_rec_eyes(u32 form);
 const OskRecFacx *osk_rec_facx(u32 form);
 const OskRecFacxRank *osk_rec_facx_ranks(u32 form, u32 *out_count);

@@ -10,18 +10,18 @@ static void mul(const f32 a[12], const f32 b[12], f32 o[12]) {
             o[i * 4 + j] = a[i * 4] * b[j] + a[i * 4 + 1] * b[4 + j] + a[i * 4 + 2] * b[8 + j] + (j == 3 ? a[i * 4 + 3] : 0.f);
 }
 
-void osk_piece_at(const OskRecPieces *s, const u32 *data, u32 p, f32 t, f32 m[12]) {
+void osk_piece_at(const OskRecPieces *s, const OskLeU32 *data, u32 p, f32 t, f32 m[12]) {
     const OskRecPiece *q = (const OskRecPiece *)data + p;
-    const s16 *key = (const s16 *)(data + s->count * 8u) + (size_t)p * s->keys * 8u;
+    const OskLeS16 *key = (const OskLeS16 *)(data + s->count * 8u) + (size_t)p * s->keys * 8u;
     const f32 x = (t < 0.f ? 0.f : t > 1.f ? 1.f : t) * (f32)(s->keys - 1);
     u32 k = (u32)x;
     if (k > s->keys - 2) k = s->keys - 2;
     const f32 u = x - (f32)k;
-    const s16 *a = key + k * 8u, *b = a + 8;
+    const OskLeS16 *a = key + k * 8u, *b = a + 8;
     f32 c[3], r[4], dot = 0.f, n = 0.f;
-    for (int i = 0; i < 3; i++) c[i] = ((f32)a[i] + (f32)(b[i] - a[i]) * u) * (1.f / 16.f);
-    for (int i = 0; i < 4; i++) dot += (f32)a[4 + i] * (f32)b[4 + i];
-    for (int i = 0; i < 4; i++) r[i] = (f32)a[4 + i] * (1.f - u) + (dot < 0.f ? -u : u) * (f32)b[4 + i], n += r[i] * r[i];
+    for (int i = 0; i < 3; i++) c[i] = ((f32)a[i].v + (f32)(b[i].v - a[i].v) * u) * (1.f / 16.f);
+    for (int i = 0; i < 4; i++) dot += (f32)a[4 + i].v * (f32)b[4 + i].v;
+    for (int i = 0; i < 4; i++) r[i] = (f32)a[4 + i].v * (1.f - u) + (dot < 0.f ? -u : u) * (f32)b[4 + i].v, n += r[i] * r[i];
     n = n > 1e-9f ? 1.f / sqrtf(n) : 0.f;
     const f32 X = r[0] * n, Y = r[1] * n, Z = r[2] * n, W = r[3] * n;
     m[0] = 1.f - 2.f * (Y * Y + Z * Z), m[1] = 2.f * (X * Y - W * Z), m[2] = 2.f * (X * Z + W * Y);
@@ -63,7 +63,7 @@ static void part(Out *o, const u32 mesh[2], const f32 sphere[4], const f32 *at) 
 
 enum { SLOT_BEFORE = 0, SLOT_AFTER = 1, SLOT_STILL = 2, SLOT_PIECES = 3 };
 
-u32 osk_pieces_draw(const OskRecPieces *s, const u32 *data, f32 t, int near, u32 form, u32 base, const f32 world[12], f32 scale,
+u32 osk_pieces_draw(const OskRecPieces *s, const OskLeU32 *data, f32 t, int near, u32 form, u32 base, const f32 world[12], f32 scale,
                     OskWorldDoor *out, u32 cap) {
     Out o = {out, 0, cap, form, base, world, scale, NULL};
     if (!s->count || s->keys < 2 || !data) return 0;

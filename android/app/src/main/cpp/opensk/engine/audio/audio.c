@@ -1155,7 +1155,7 @@ OskVoice osk_audio_play_desc_ex(const OskSoundDesc *d, const f32 pos[3], f32 vol
     const OskSoundBankHeader *h = (const OskSoundBankHeader *)a->bank;
     if ((u64)d->first_file + d->file_count > h->file_count)
         return 0;
-    const u64 *files = (const u64 *)(a->bank + h->file_offset);
+    const OskLeU64 *files = (const OskLeU64 *)(a->bank + h->file_offset);
     u32 pick = (u32)(rand01(a) * (f32)d->file_count);
     if (pick >= d->file_count)
         pick = d->file_count - 1u;
@@ -1196,7 +1196,7 @@ OskVoice osk_audio_play_desc_ex(const OskSoundDesc *d, const f32 pos[3], f32 vol
         p.atten.max_distance = d->max_distance;
         memcpy(p.atten.curve, d->curve, sizeof p.atten.curve);
     }
-    return osk_audio_play(files[d->first_file + pick], &p);
+    return osk_audio_play(files[d->first_file + pick].v, &p);
 }
 
 void osk_audio_get_stats(OskAudioStats *out)

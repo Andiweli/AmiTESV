@@ -257,8 +257,8 @@ const char *osk_q_str(const OskQuestSys *qs, u32 off) {
 
 u32 osk_q_fdir(const OskQuestSys *qs, u32 form) {
     if (!qs->t.fdir) return 0;
-    const u32 *v = (const u32 *)osk_rec_find(qs->t.fdir, form);
-    return v ? *v : 0;
+    const OskLeU32 *v = (const OskLeU32 *)osk_rec_find(qs->t.fdir, form);
+    return v ? v->v : 0;
 }
 
 int g_osk_q_refl_cache_opt = 0; /* T-NEON2: default OFF (cpu_opt.txt / OSK_CPU_OPT) */
@@ -570,7 +570,7 @@ static int ref_loc_stored(const OskQuestSys *qs, u32 form, f32 pos[3], f32 rot[3
     return 1;
 }
 
-int osk_q_form_keywords_magic(const OskQuestSys *qs, u32 form, const u32 **out, u32 *n) {
+int osk_q_form_keywords_magic(const OskQuestSys *qs, u32 form, const OskLeU32 **out, u32 *n) {
     const OskQuestFormKw *k = (const OskQuestFormKw *)qs->t.fkw;
     if (!k || !form) return 0;
     const u32 *rows = (const u32 *)(k + 1); /* {form, first, count} */
@@ -580,7 +580,7 @@ int osk_q_form_keywords_magic(const OskQuestSys *qs, u32 form, const u32 **out, 
         if (rows[3 * m] < form) lo = m + 1; else hi = m;
     }
     if (lo >= k->count || rows[3 * lo] != form) return 0;
-    *out = rows + 3 * k->count + rows[3 * lo + 1];
+    *out = (const OskLeU32 *)(rows + 3 * k->count) + rows[3 * lo + 1]; /* (these words as in the tables) */
     *n = rows[3 * lo + 2];
     return 1;
 }
@@ -939,14 +939,14 @@ u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id) {
 /* T-QUEST8: "force into alias when filled" (ALFI: CW03's BalgruufAlive / BalgruufDead into Balgruuf) */
 static void force_into(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form, int depth) {
     const OskRecList *l = qs->t.qafi && form && depth < 4 ? (const OskRecList *)osk_rec_find(qs->t.qafi, quest) : NULL;
-    const u32 *e = l ? osk_rec_list(qs->t.qafi, *l, 2) : NULL;
+    const OskLeU32 *e = l ? osk_rec_list(qs->t.qafi, *l, 2) : NULL;
     for (u32 i = 0; e && i < l->count; i++) {
         u32 k;
-        if (e[2 * i] != alias_id || !osk_q_alias_filled_index(qs, quest, e[2 * i + 1], &k)) continue;
+        if (e[2 * i].v != alias_id || !osk_q_alias_filled_index(qs, quest, e[2 * i + 1].v, &k)) continue;
         if (!qs->alias_fill[k]) qs->st.aliases_filled++;
         qs->alias_fill[k] = form;
         qs->alias_gen++;
-        force_into(qs, quest, e[2 * i + 1], form, depth + 1);
+        force_into(qs, quest, e[2 * i + 1].v, form, depth + 1);
     }
 }
 void osk_quest_alias_force(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form) {
@@ -967,11 +967,11 @@ static u32 lctn_ref_of_type(OskQuestSys *qs, u32 loc, const OskRecQust *q, const
     if (!qs->t.lctn || !loc) return 0;
     const OskRecLctn *l = (const OskRecLctn *)osk_rec_find(qs->t.lctn, loc);
     if (!l) return 0;
-    const u32 *e = osk_q_list(qs->t.lctn, l->refs, 2);
+    const OskLeU32 *e = osk_q_list(qs->t.lctn, l->refs, 2);
     u32 gone = 0;
     for (u32 i = 0; i < l->refs.count; i++) {
-        const u32 f = e[2 * i + 1];
-        if (e[2 * i] != al->ref_type) continue;
+        const u32 f = e[2 * i + 1].v;
+        if (e[2 * i].v != al->ref_type) continue;
         int used = 0;
         for (u32 k = 0; !used && k < q->aliases.count && !(al->flags & OSK_QALIAS_F_ALLOW_REUSE); k++)
             used = qs->alias_fill[q->aliases.first + k] == f;
@@ -988,12 +988,12 @@ u32 osk_q_reftype_count(OskQuestSys *qs, u32 loc, u32 ref_type, int dead) {
     if (!qs->t.lctn || !loc) return 0;
     const OskRecLctn *l = (const OskRecLctn *)osk_rec_find(qs->t.lctn, loc);
     if (!l) return 0;
-    const u32 *e = osk_q_list(qs->t.lctn, l->refs, 2);
+    const OskLeU32 *e = osk_q_list(qs->t.lctn, l->refs, 2);
     u32 n = 0;
     for (u32 i = 0; i < l->refs.count; i++) {
-        if (e[2 * i] != ref_type) continue;
-        if (osk_q_ref_dead(qs, e[2 * i + 1])) n += dead != 0;
-        else n += !dead && !osk_quest_ref_disabled(qs, e[2 * i + 1]);
+        if (e[2 * i].v != ref_type) continue;
+        if (osk_q_ref_dead(qs, e[2 * i + 1].v)) n += dead != 0;
+        else n += !dead && !osk_quest_ref_disabled(qs, e[2 * i + 1].v);
     }
     return n;
 }
@@ -2052,8 +2052,8 @@ u32 osk_q_unique_ref(const OskQuestSys *qs, u32 npc) {
     const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.lctn;
     const OskRecLctn *rows = (const OskRecLctn *)((const u8 *)qs->t.lctn + h->rows_offset);
     for (u32 i = 0; i < h->count; i++) {
-        const u32 *u = osk_rec_list(qs->t.lctn, rows[i].uniques, 2);
-        for (u32 k = 0; u && k < rows[i].uniques.count; k++) if (u[2 * k] == npc && u[2 * k + 1]) return u[2 * k + 1];
+        const OskLeU32 *u = osk_rec_list(qs->t.lctn, rows[i].uniques, 2);
+        for (u32 k = 0; u && k < rows[i].uniques.count; k++) if (u[2 * k].v == npc && u[2 * k + 1].v) return u[2 * k + 1].v;
     }
     return 0;
 }

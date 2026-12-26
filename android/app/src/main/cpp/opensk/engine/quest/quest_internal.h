@@ -587,7 +587,7 @@ struct OskQuestSys {
 enum { QCLK_YEAR = 0, QCLK_MONTH, QCLK_DAY, QCLK_HOUR, QCLK_DAYS_PASSED, QCLK_TIMESCALE };
 
 /* table helpers */
-static inline const u32 *osk_q_list(const void *tab, OskRecList l, u32 w) { return osk_rec_list(tab, l, w); }
+static inline const OskLeU32 *osk_q_list(const void *tab, OskRecList l, u32 w) { return osk_rec_list(tab, l, w); }
 int osk_q_index(const OskQuestSys *qs, u32 quest);  /* row index or -1 */
 const char *osk_q_str(const OskQuestSys *qs, u32 off);
 RefState *osk_q_ref(OskQuestSys *qs, u32 form, int create);
@@ -602,7 +602,7 @@ static inline u32 osk_q_refl_slot(u32 form) {
     return g_osk_q_refl_cache_opt ? ((form * 2654435761u) >> 24) : ((form ^ (form >> 3) ^ (form >> 7)) & 7u);
 }
 /* T-QUEST6: keywords of a magic effect / spell from the OskQuestFormKw index. 1 = listed (out / n set). */
-int osk_q_form_keywords_magic(const OskQuestSys *qs, u32 form, const u32 **out, u32 *n);
+int osk_q_form_keywords_magic(const OskQuestSys *qs, u32 form, const OskLeU32 **out, u32 *n);
 u32 osk_q_summon_npc(const OskQuestSys *qs, u32 form);
 /* Seeds the osk_q_refl memo with a row the caller already has (alias fill scans). */
 static inline void osk_q_refl_prime(OskQuestSys *qs, u32 form, const OskRecRefLoc *row) {
@@ -623,7 +623,7 @@ void osk_q_kv_remove(OskQuestSys *qs, u32 kind, u32 a, u32 b); /* frees the slot
 /* T-QUEST3 form lists ('FLST' table + FormList.AddForm): `form` (or a reference's base) is in `list`, nested lists
  * followed (4 levels). osk_q_flst_entries: the static entries (NULL when `list` is no FLST). */
 int osk_q_form_in_list(OskQuestSys *qs, u32 list, u32 form);
-const u32 *osk_q_flst_entries(const OskQuestSys *qs, u32 list, u32 *count);
+const OskLeU32 *osk_q_flst_entries(const OskQuestSys *qs, u32 list, u32 *count);
 int osk_q_alias_faction(OskQuestSys *qs, u32 actor, u32 faction); /* QAFC (quest_ai.c) */
 void osk_q_set_vehicle(OskQuestSys *qs, u32 rider, u32 vehicle); /* Actor.SetVehicle (quest_ai.c), 0 = get off */
 void osk_q_tether(OskQuestSys *qs, u32 cart, u32 horse);        /* ObjectReference.TetherToHorse */

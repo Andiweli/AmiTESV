@@ -263,17 +263,17 @@ static u32 pick_info(u32 topic, u32 speaker, const u32 *skip, u32 nskip) {
     if (!D.ok) return 0;
     const OskRecDial *d = dial_of(topic);
     if (!d || !quest_ok(d->quest, speaker)) return 0;
-    const u32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
+    const OskLeU32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
     u32 cand[32], n = 0;
     for (u32 i = 0; i < d->infos.count; i++) {
-        const OskRecInfo *in = info_of(infos[i]);
+        const OskRecInfo *in = info_of(infos[i].v);
         if (!in) continue;
         if (n && !(in->flags & OSK_INFO_F_RANDOM)) break; /* the random group is over */
         int skipped = 0;
-        for (u32 k = 0; k < nskip && !skipped; k++) skipped = skip[k] == infos[i];
-        int ok = !skipped && !(in->reset_hours && said_lately(infos[i], (f32)in->reset_hours)) && info_ok(infos[i], in, d->quest, speaker);
-        if (ok && !n && !(in->flags & OSK_INFO_F_RANDOM)) return infos[i];
-        if (ok && n < OSK_ARRAY_COUNT(cand)) cand[n++] = infos[i];
+        for (u32 k = 0; k < nskip && !skipped; k++) skipped = skip[k] == infos[i].v;
+        int ok = !skipped && !(in->reset_hours && said_lately(infos[i].v, (f32)in->reset_hours)) && info_ok(infos[i].v, in, d->quest, speaker);
+        if (ok && !n && !(in->flags & OSK_INFO_F_RANDOM)) return infos[i].v;
+        if (ok && n < OSK_ARRAY_COUNT(cand)) cand[n++] = infos[i].v;
         if (n && (in->flags & OSK_INFO_F_RANDOM_END)) break;
     }
     if (!n) return 0;
@@ -518,11 +518,11 @@ static OskVoice play_voice(u32 info, u32 number, u32 speaker, u64 *key_out, int 
 static u32 shout_line(int k, u32 speaker, u32 shout) {
     if (D.vp_row[k] < 0 || !shout) return 0;
     const OskRecDial *d = dial_row((u32)D.vp_row[k]);
-    const u32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
+    const OskLeU32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
     for (u32 i = 0; i < d->infos.count; i++) {
-        const OskRecInfo *in = info_of(infos[i]);
+        const OskRecInfo *in = info_of(infos[i].v);
         OskCondCtx ctx = {d->quest, speaker, PLAYER_REF, NULL, speaker, 1, shout, NULL};
-        if (in && in->responses.count && osk_quest_cond_eval(D.qs, in->cond, &ctx)) return infos[i];
+        if (in && in->responses.count && osk_quest_cond_eval(D.qs, in->cond, &ctx)) return infos[i].v;
     }
     return 0;
 }
@@ -531,9 +531,9 @@ static u32 known_shout(u32 speaker) {
     const u32 n = D.cfg.actor_traits_npc && D.t->npc ? D.cfg.actor_traits_npc(D.cfg.user, speaker) : 0;
     const OskRecNpc *r = n ? (const OskRecNpc *)osk_rec_find(D.t->npc, n) : NULL;
     if (r && !r->spells.count && r->template_form) r = (const OskRecNpc *)osk_rec_find(D.t->npc, r->template_form);
-    const u32 *sp = r ? osk_rec_list(D.t->npc, r->spells, 1) : NULL;
+    const OskLeU32 *sp = r ? osk_rec_list(D.t->npc, r->spells, 1) : NULL;
     for (u32 i = 0; sp && i < r->spells.count; i++)
-        if (shout_line(OSK_SHOUT_BEGIN, speaker, sp[i]) || shout_line(OSK_SHOUT_BEGIN_LONG, speaker, sp[i])) return sp[i];
+        if (shout_line(OSK_SHOUT_BEGIN, speaker, sp[i].v) || shout_line(OSK_SHOUT_BEGIN_LONG, speaker, sp[i].v)) return sp[i].v;
     return 0;
 }
 /* Says the line at once, over anything (a dragon is heard across a scene), as loud as the original's dragon shouts
@@ -742,10 +742,10 @@ static void bark_look(void) {
     }
     while (D.look.at < D.nbarks && D.barks[D.look.at].sub == sub) {
         const OskRecDial *d = dial_row(D.barks[D.look.at].row);
-        const u32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
+        const OskLeU32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
         int end = D.look.info == 0 && !quest_ok(d->quest, speaker);
         while (!end && D.look.info < d->infos.count) {
-            const u32 f = infos[D.look.info++];
+            const u32 f = infos[D.look.info++].v;
             const OskRecInfo *in = info_of(f);
             if (in && !(in->reset_hours && said_lately(f, (f32)in->reset_hours)) && info_ok(f, in, d->quest, speaker)) {
                 D.look.cand[D.look.n++] = f;
@@ -832,13 +832,13 @@ int osk_dialogue_check(u32 topic, u32 info, u32 speaker, OskDialogueCheck *out) 
             if (d->subtype == OSK_FOURCC('I', 'N', 'T', 'I')) k.kind = OSK_QSPEECH_INTIMIDATE;
             if (d->subtype == OSK_FOURCC('B', 'R', 'I', 'B')) k.kind = OSK_QSPEECH_BRIBE;
         }
-        const u32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
+        const OskLeU32 *infos = osk_rec_list(D.t->dial, d->infos, 1);
         s32 skill = 0;
         const int mine = info_check(in, &skill);
         k.tested = mine && (!k.kind || mine == k.kind);
         if (!k.kind) k.kind = (u8)mine;
         for (u32 i = 0; i < d->infos.count && !k.tested; i++) { /* the answer to a failed try has no test of its own */
-            const int other = infos[i] == info ? 0 : info_check(info_of(infos[i]), &skill);
+            const int other = infos[i].v == info ? 0 : info_check(info_of(infos[i].v), &skill);
             if (!other || (k.kind && other != k.kind)) continue;
             k.kind = (u8)other, k.tested = 1;
         }
@@ -914,18 +914,18 @@ static void build_choices(const u32 *topics, u32 n) {
 static int say(u32 topic, u32 info);
 /* The topic that is said when the player walks away from line `info` (INFO TWAT), 0 if it has none. */
 static u32 walk_away_topic(u32 info) {
-    const u32 *v = D.t->fsub ? osk_rec_fsub(D.t->fsub, info, OSK_FOURCC('T', 'W', 'A', 'T'), OSK_FSUB_NO_SCOPE, 0) : NULL;
-    return v ? *v : 0;
+    const OskLeU32 *v = D.t->fsub ? osk_rec_fsub(D.t->fsub, info, OSK_FOURCC('T', 'W', 'A', 'T'), OSK_FSUB_NO_SCOPE, 0) : NULL;
+    return v ? v->v : 0;
 }
 static void enter_choosing(const OskRecInfo *last) {
     u32 topics[OSK_DIALOGUE_MAX_CHOICES];
     u32 n = 0;
     if (last) {
-        const u32 *c = osk_rec_list(D.t->info, last->choices, 1);
+        const OskLeU32 *c = osk_rec_list(D.t->info, last->choices, 1);
         /* ("walk away invisible in menu": Boethiah's cultist offered an "(Invisible Walk Away)" to choose) */
         const u32 hidden = last->flags & OSK_INFO_F_WALK_AWAY_INVIS ? walk_away_topic(D.info) : 0;
         for (u32 i = 0; i < last->choices.count && n < OSK_DIALOGUE_MAX_CHOICES; i++)
-            if (!hidden || c[i] != hidden) topics[n++] = c[i];
+            if (!hidden || c[i].v != hidden) topics[n++] = c[i].v;
     }
     build_choices(topics, n);
     if (!D.view.nchoices && D.textless) { /* only topics the player has no line for: the speaker goes on */
@@ -989,11 +989,11 @@ static void go_on(const OskRecInfo *in) {
      * (Skjor: "Farkas will be your Shield-Sibling", then the line whose fragment sends the player off) */
     if (in && (in->flags & OSK_INFO_F_INVIS_CONTINUE)) {
         /* each line once: a topic that goes on with itself is said from top to bottom (the courier's deliveries) */
-        const u32 *c = osk_rec_list(D.t->info, in->choices, 1);
+        const OskLeU32 *c = osk_rec_list(D.t->info, in->choices, 1);
         if (D.nchain < sizeof D.chain / sizeof D.chain[0]) D.chain[D.nchain++] = D.info;
         for (u32 i = 0; i < in->choices.count && D.nchain < sizeof D.chain / sizeof D.chain[0]; i++) {
-            u32 next = pick_info(c[i], D.speaker, D.chain, D.nchain);
-            if (next && say(c[i], next)) return;
+            u32 next = pick_info(c[i].v, D.speaker, D.chain, D.nchain);
+            if (next && say(c[i].v, next)) return;
         }
     }
     D.nchain = 0;
@@ -1027,15 +1027,15 @@ void osk_dialogue_leave(void) {
             D.leaving = 1;
             if (say(away, said)) return;
         }
-        const u32 *c = osk_rec_list(D.t->info, in->choices, 1);
+        const OskLeU32 *c = osk_rec_list(D.t->info, in->choices, 1);
         for (u32 i = away ? 0 : in->choices.count; i-- > 0;) { /* (data without TWAT: the one without a line for the player) */
-            const OskRecDial *d = dial_of(c[i]);
-            u32 next = d && !osk_quest_strp(D.qs, d->name)[0] ? osk_dialogue_pick_info(c[i], D.speaker) : 0;
+            const OskRecDial *d = dial_of(c[i].v);
+            u32 next = d && !osk_quest_strp(D.qs, d->name)[0] ? osk_dialogue_pick_info(c[i].v, D.speaker) : 0;
             const OskRecInfo *ni = next ? info_of(next) : NULL;
             if (!ni || (ni->prompt && osk_quest_strp(D.qs, ni->prompt)[0])) continue;
             if (D.voice) { osk_audio_stop(D.voice, 0.05f); D.voice = 0; }
             D.leaving = 1;
-            if (say(c[i], next)) return;
+            if (say(c[i].v, next)) return;
         }
     }
     const u32 who = D.state != ST_IDLE ? D.speaker : 0;

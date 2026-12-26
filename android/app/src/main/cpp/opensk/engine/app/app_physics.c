@@ -210,7 +210,7 @@ void app_phys_cell_event(int event, const OskWorldCell *c) {
             continue;
         const int ov = motion_ov_get(r->form_id);
         if (ov != 1 && (osk_phys_is_fixed_base(r->base_form_id) || osk_phys_is_fixed_ref(r->form_id))) continue;
-        const OskPhysBody *def = osk_phys_def(c->mesh_keys[r->mesh_index]);
+        const OskPhysBody *def = osk_phys_def(c->mesh_keys[r->mesh_index].v);
         if (!def) continue;
         if ((r->flags & OSK_REFF_ACTIVATOR) && def->layer != OSK_PHYS_LAYER_TRAP && ov != 1) continue;
         if (M.ncand >= CAND_MAX) {
@@ -378,7 +378,7 @@ void app_phys_set_motion_type(u32 ref_form, s32 mode) {
                 const OskCellRef *r = &c->refs[r_i];
                 if (r->form_id != ref_form) continue;
                 if (r->mesh_index >= c->mesh_count || !(r->sphere[3] > 0.f)) break;
-                const OskPhysBody *def = osk_phys_def(c->mesh_keys[r->mesh_index]);
+                const OskPhysBody *def = osk_phys_def(c->mesh_keys[r->mesh_index].v);
                 if (!def) break;
                 Cand *k = &M.cand[M.ncand];
                 k->cell_id = c->id, k->ref_index = r_i;

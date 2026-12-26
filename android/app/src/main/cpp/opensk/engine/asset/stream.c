@@ -328,11 +328,18 @@ static void io_thread(void *arg) {
                 StreamReq *q = &S.reqs[members[m]];
                 if (!atomic_load_explicit(&q->cancelled, memory_order_acquire)) {
                     u8 *src = stage_base + (q->offset - lo);
+#if OSK_BIG_ENDIAN /* (turned where it goes to: two requests may share bytes of the staged read) */
+                    memcpy(q->dst, src, q->size);
+                    osk_payload_native(q->dst, q->size);
+                    if (q->io_hook) q->io_hook(q->io_user, q->dst, q->size);
+                    continue;
+#endif
                     if (q->io_hook) q->io_hook(q->io_user, src, q->size);
                     memcpy(q->dst, src, q->size);
                 }
             }
         }
+        else if (got == (s64)span) osk_payload_native(dst, span);
         if (tmp_stage) oskshim_free(tmp_stage);
         u64 t1 = oskshim_time_us();
         if (sim_us) {
