@@ -1,6 +1,6 @@
 # The Riverwood data for ouyaRim on the Amiga, cut out of what OpenSK-Vita's converter 1.0.0 made from your own Skyrim.
 # Runs with the converter's own Python (nothing else is needed): python amiga_daten.py [converted folder [new folder]]
-# Which entries are kept: rules by name and place (steps 1-3), the short list schluessel.txt (keys that test walks read
+# Which entries are kept: rules by name and place (steps 1, 3 and 5), the short list schluessel.txt (keys that test walks read
 # and no rule names), and whatever all these name in turn (step 4).
 import array, bisect, collections, csv, json, os, re, shutil, struct, sys
 
@@ -10,13 +10,26 @@ CUT = ['voices_quests', 'voices_generic', 'textures', 'meshes', 'music', 'world_
 CUT = [c + '.osk' for c in CUT]
 SOUND = ('voices_generic.osk', 'voices_quests.osk', 'music.osk', 'sounds.osk', 'voices.osk')
 SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_tex.osk']  # kept whole, textures made smaller
+LOAD_ART = 12       # models of the loading screens (the game picks one of those that are there)
 MAX_TEX = 256       # longest side of a texture; menus, atlases of the distance and cube maps stay as they are
+MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_books_tex', 'menu_notes_tex', 'stars_tex', 'skyfx',
+           'worldmap', 'particles_tex', 'magicfx_tex', 'actors_npc_tex', 'actors_static_tex', 'player_skin']
+MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
-PATCH = ('textures_tail.osk', 'atsolid.osk', 'lodsnow.osk', 'actorlod.osk')
-NEED = CUT + list(PATCH) + ['records.osk', 'scripts.osk', 'anims.osk', 'actors.osk', 'hud.osk', 'menus.osk', 'hudmenu.oswf',
+PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need
+PATCH = ('textures_tail.osk', 'atsolid.osk', 'lodsnow.osk')
+NEED = CUT + PART[:1] + PART[3:] + list(PATCH) + ['records.osk', 'scripts.osk', 'actors.osk', 'hud.osk', 'menus.osk', 'hudmenu.oswf',
                             'actors_placements.csv']
 ACTORS = 'dragon|dwarven|falmer|giant|mammoth|chaurus|draugr|werewolf|vampire|hagraven|spriggan|troll|ice|sabre|horker|' \
-         'frost|atronach|wisp|skeleton|dremora|slaughter|alduin|paarthurnax|odahviing'
+         'frost|atronach|wisp|skeleton|dremora|slaughter|alduin|paarthurnax|odahviing|charus|eyeofmagnus'
+SKIP = {  # never needed in Riverwood, whoever names it
+    'music.osk': r'music/(town/mus_town_|tavern/mus_tavern_0[345]|combat/mus_combat_(boss|04|06)|explore/mus_explore_(day_09|night_06)|'
+                 r'special/mus_(maintheme|intro|special_cart))',  # the longest pieces; each kind of music keeps others
+    'voices.osk': r'(?!.*(guard|soldier)/).*/(voicepowers|dialoguewh)[^/]*$',  # words of shouts, people of Whiterun
+    'sounds.osk': r'sound/fx/(amb[rt]?/(dungeon|glacier|ship|civilwar)|voc/dragonshout|obj/eyeofmagnus|mag/flamesdragon)',
+    'anims.osk': r'meshes/actors/(dragon|dwarven|falmer|giant|mammoth|chaurus|draugr|werewolf|hagraven|spriggan|troll|icewraith|'
+                 r'horker|atronach|wisp|witchlight|slaughterfish)',
+}
 
 
 class Stop(Exception):
@@ -115,6 +128,7 @@ def select(src):
             where[e[0]].append((f, i))
             if N[f][i]:
                 byname[N[f][i]].append((f, i))
+    skip = {(f, i) for f in SKIP if f in E for i, s in enumerate(N[f]) if re.match(SKIP[f], s)}
     known = {k for k, w in where.items() if any(f not in SOUND for f, _ in w)}
     keep, todo = set(), []
 
@@ -122,7 +136,7 @@ def select(src):
         if (f, i) in keep:
             return
         for w in where[E[f][i][0]]:  # a key in several paks: every copy, the one mounted last is used
-            if w[0] in cut and w not in keep:
+            if w[0] in cut and w not in keep and w not in skip:
                 keep.add(w)
                 todo.append(w)
 
@@ -198,9 +212,24 @@ def select(src):
     for i, s in enumerate(N['collision.osk']):  # variants "name@number.nif"
         if re.sub(r'@[0-9a-f]{8}', '', s) in kept:
             add('collision.osk', i)
-    # 5 textures that the kept models name but the Amiga never draws with (nearly all normal and environment maps)
+    # 5 whole paks but for what far places need
+    part = [f for f in PART if f in paks]
+    for f in part[:-1]:
+        keep.update((f, i) for i in range(len(E[f])) if (f, i) not in skip)
+    far = lambda s: byname[s] and not any(w in keep or w[0] not in cut + part for w in byname[s])
+    keep -= {('doors.osk', i) for i, s in enumerate(N.get('doors.osk', ())) if '.nif#' in s and far(s.split('#')[0])}
+    art = [i for i, s in enumerate(N.get('menu_meshes.osk', ())) if '/loadscreenart/' in s]
+    keep -= {('menu_meshes.osk', i) for n, i in enumerate(sorted(art, key=lambda i: E['menu_meshes.osk'][i][2])) if n >= LOAD_ART}
+    left = {E[f][i][0] for f, i in keep} | {e[0] for f in paks if f not in cut + part for e in E[f]}
+    with open(os.path.join(src, 'actorlod.osk'), 'rb') as t:  # one entry a mesh, which its header names
+        for i, e in enumerate(E['actorlod.osk']):
+            t.seek(e[1] + 8)
+            if struct.unpack('<Q', t.read(8))[0] in left:
+                keep.add(('actorlod.osk', i))
+    # 6 textures that the kept models name but the Amiga never draws with (nearly all normal and environment maps)
     shrink = [f for f in SHRINK if f in paks]
     keep.update((f, i) for f in shrink for i in range(len(E[f])))
+    cut = cut + shrink + part
     here = lambda f, i: f not in cut or (f, i) in keep
     allf = dict(files, **{f: open(os.path.join(src, f), 'rb') for f in paks if f not in files})
 
@@ -233,10 +262,26 @@ def select(src):
     if os.environ.get('AMIGA_DATEN_LOG'):
         print('weggelassen:', len(drop), 'Texturen,', sum(E[f][i][2] for f, i in drop) // 1000000, 'MB; anderswo genannt:',
               {f: len(v) for f, v in named.items() if v})
-    return cut + shrink, H, E, keep, known, allf
+    # 7 textures that several files have: only the copy that is used
+    copies, same, n = collections.defaultdict(list), {}, 0
+    for f in MOUNTED:
+        for i, e in enumerate(E.get(f, ())):
+            if e[4] == 2 and here(f, i):
+                copies[e[0]].append((f, i))
+    for k, w in copies.items():
+        last = data(*w[-1]) if len(w) > 1 else b''
+        for f, i in w[:-1]:
+            if data(f, i) == last:
+                same[k, E[f][i][1]] = E[w[-1][0]][w[-1][1]][1]
+            if f in cut:
+                keep.discard((f, i))
+                n += E[f][i][2]
+    if os.environ.get('AMIGA_DATEN_LOG'):
+        print('doppelt:', n // 1000000, 'MB vor dem Verkleinern')
+    return cut, H, E, keep, known, allf, same
 
 
-def tails(b, moved, whole):
+def tails(b, moved, whole, same):
     """textures_tail.osk for the new places and sizes, without the textures that are gone"""
     at = struct.unpack_from('<Q', b, struct.unpack_from('<Q', b, 16)[0] + 8)[0]
     n, eo, do, _ds = struct.unpack_from('<4I', b, at + 8)
@@ -244,6 +289,8 @@ def tails(b, moved, whole):
     for i in range(n):
         r = bytearray(b[at + eo + i * 48:at + eo + i * 48 + 48])
         key, off, _size, to, ts = struct.unpack_from('<QQIII', r)
+        off = same.get((key, off), off)
+        struct.pack_into('<Q', r, 8, off)
         if (key, off) in moved:
             new, new_size, lost, full = moved[key, off]
             if lost > r[42]:
@@ -273,9 +320,10 @@ def tails(b, moved, whole):
 
 
 def write(src, dst, sel, say=print):
-    cut, H, E, keep, known, files = sel
+    cut, H, E, keep, known, files, same = sel
     moved, total = {}, 0
-    names = [f for f in sorted(os.listdir(src)) if f.endswith(('.osk', '.oswf', '.oswz'))]
+    names = [f for f in sorted(os.listdir(src)) if f.endswith(('.osk', '.oswz')) or
+             f.endswith('.oswf') and not os.path.isfile(os.path.join(src, f[:-1] + 'z'))]  # the packed copy of a menu is used
     for n, f in enumerate(names):
         s, d = os.path.join(src, f), os.path.join(dst, f)
         if f in cut:
@@ -314,7 +362,7 @@ def write(src, dst, sel, say=print):
             b = bytearray(t.read())
         if f == 'textures_tail.osk':
             old, at = bytes(b), struct.unpack_from('<Q', b, 16)[0]
-            body, e = tails(old, moved, whole), list(struct.unpack_from('<QQIIHHI', old, at))
+            body, e = tails(old, moved, whole, same), list(struct.unpack_from('<QQIIHHI', old, at))
             e[1:4], e[6] = [64, len(body), len(body)], 0xffffffff
             h = bytearray(old[:64])
             o = 64 + len(body) + -len(body) % 64
