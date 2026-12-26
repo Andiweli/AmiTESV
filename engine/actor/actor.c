@@ -1880,6 +1880,27 @@ static void turn_names(const AnimSetDesc *d, const char **l, const char **r) {
     l[0] = "meshes/actors/character/animations/mt_turnleft360.hkx";
     r[0] = "meshes/actors/character/animations/mt_turnright360.hkx";
 }
+/* How fast their movement types let them go (Skyrim.esm MOVT ..._Default_MT, SPED: forward walk and run, units/s). What the clips
+ * cover on the ground comes near it for most, not for all: a dog's run is 563 there and 500 in the game, a wisp's walk 80 and 100.
+ * `kind`: the folder of the skeleton, the first that fits. */
+static const struct { const char *kind; f32 walk, run; } kMoveType[] = {
+    {"/canine/character assets dog/", 75.f, 500.f}, {"/canine/", 75.f, 556.f}, {"/deer/", 170.f, 833.f}, {"/horse/", 125.f, 450.f}, {"/cow/", 65.f, 525.f},
+    {"/goat/", 62.f, 360.f}, {"/chicken/", 35.f, 252.f}, {"/hare/", 89.f, 244.f}, {"/mudcrab/", 73.f, 146.f}, {"/bear/", 60.f, 638.f},
+    {"/sabrecat/", 113.f, 563.f}, {"/skeever/", 36.f, 486.f}, {"/horker/", 33.f, 83.f}, {"/slaughterfish/", 180.f, 360.f}, {"/mammoth/", 62.f, 400.f},
+    {"/troll/", 103.f, 270.f}, {"/falmer/", 100.f, 361.f}, {"/frostbitespider/", 85.f, 300.f}, {"/chaurus/", 86.f, 350.f},
+    {"/giant/", 62.f, 415.f}, /* (GiantCombatRun: its own type never runs) */
+    {"/hagraven/", 74.f, 116.f}, {"/spriggan/", 65.f, 359.f}, {"/werewolfbeast/", 70.f, 400.f}, {"/dwarvenspider/", 100.f, 285.f},
+    {"/dwarvenspherecenturion/", 192.f, 384.f}, {"/dwarvensteamcenturion/", 96.f, 415.f} /* (SteamCombat; 192 otherwise) */,
+    {"/icewraith/", 100.f, 320.f}, {"/witchlight/", 500.f, 500.f}, {"/wisp/", 100.f, 300.f}, {"/dragonpriest/", 80.f, 300.f}, {"/atronachfrost/", 71.f, 325.f},
+    {"/atronachflame/", 112.f, 500.f}, {"/atronachstorm/", 100.f, 500.f}, {"/draugr/", 77.f, 339.f}, {"/actors/character/", 80.f, 370.f}};
+static void move_type(AnimSet *S) {
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(kMoveType); i++) {
+        if (!strstr(S->desc->skeleton, kMoveType[i].kind)) continue;
+        S->walk_speed = kMoveType[i].walk;
+        if (S->have[CLIP_RUN]) S->run_speed = kMoveType[i].run;
+        return;
+    }
+}
 /* Speeds, turn rate, furniture, look-at bones; marks the set ready. Clips and skeleton are bound. */
 static void set_finish(AnimSet *S) {
     const AnimSetDesc *d = S->desc;
@@ -1887,6 +1908,10 @@ static void set_finish(AnimSet *S) {
     S->run_speed = S->have[CLIP_RUN] ? clip_speed(&S->clip[CLIP_RUN], &S->skel) : 0.f;
     if (S->walk_speed < 10.f) S->walk_speed = 80.f;   /* clip without root motion: Skyrim walk speed */
     if (S->have[CLIP_RUN] && S->run_speed < S->walk_speed * 1.2f) S->run_speed = S->walk_speed * 3.f;
+    const f32 cw = S->walk_speed, cr = S->run_speed;
+    move_type(S);
+    if (fabsf(S->walk_speed - cw) > 0.1f * cw || fabsf(S->run_speed - cr) > 0.1f * cr)
+        OSK_LOGI("actor: %s: walk %.0f and run %.0f by its movement type, its clips cover %.0f and %.0f", d->skeleton, (double)S->walk_speed, (double)S->run_speed, (double)cw, (double)cr);
     S->turn_rate = 0.f;
     if (S->have[CLIP_TURN_L] || S->have[CLIP_TURN_R]) {
         const OskAnimClip *tc = S->have[CLIP_TURN_L] ? &S->clip[CLIP_TURN_L] : &S->clip[CLIP_TURN_R];
@@ -6621,6 +6646,8 @@ OskResult osk_actors_init(const OskActorConfig *cfg) {
         mount_opt("actors_made_static_tex.osk");
         mount_if("actors_static.osk", 0);     /* F4: weapons / shields (osk-mesh --list actors_static_needed.txt) */
         mount_if("actors_static_tex.osk", 0); /* F4: their textures (osk-mesh --textures --tex-out) */
+        mount_opt("wardrobe.osk");            /* what none of the game's people wears: the player may, and who he gives it to */
+        mount_opt("wardrobe_tex.osk");
         mount_if("navmesh.osk", osk_nav_cell_key(0x3C, osk_rec_grid_key(5, -11))); /* F5: navmeshes + furniture */
         mount_if("navroute.osk", osk_nav_route_key(0x3C));
     }

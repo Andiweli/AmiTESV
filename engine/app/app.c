@@ -6283,6 +6283,7 @@ static void cb_find_foe(u32 i) {
     best *= best;
     u32 foe = 0, tried = 0;
     int hunts = 0;
+    const int shy = osk_quest_confidence(qs, c->ref_id, CB.caps[i].id) < 2; /* (who comes near a deer makes it run) */
     for (u32 k = 0; k < CB.cap_n && tried < 8; k++) {
         const u32 j = (CB.frame + k) % CB.cap_n;
         if (j == i) continue;
@@ -6300,7 +6301,7 @@ static void cb_find_foe(u32 i) {
             if (!(r > 0.f) || d2 > r * r) continue; /* (0: never, not even two on one spot) */
         }
         if (!app_notices(c, t->ref_id)) continue;
-        best = d2, foe = t->ref_id, hunts = !hates;
+        best = d2, foe = t->ref_id, hunts = !hates && !shy;
     }
     if (!foe) return;
     c->foe = foe;
@@ -6308,7 +6309,7 @@ static void cb_find_foe(u32 i) {
         OskCombatant *t = osk_combatant_get(foe);
         if (t && !t->foe && !(t->flags & OSK_CBT_F_IN_COMBAT) && app_notices(t, c->ref_id)) t->foe = c->ref_id, quest_npc_combat(t->ref_id, c->ref_id, 1);
     }
-    OSK_LOGI("combat: %08x fights %08x", (unsigned)c->ref_id, (unsigned)foe);
+    OSK_LOGI("combat: %08x %s %08x", (unsigned)c->ref_id, shy ? "runs from" : "fights", (unsigned)foe);
     quest_npc_combat(c->ref_id, foe, 1);
 }
 /* An animal runs from a fight as its record's confidence says: a cowardly one always, a cautious one from more than itself (a
@@ -8027,6 +8028,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             OskRecAggro ring = {0};
             if (range <= 0.f || c->mood & OSK_MOOD_FRENZY || !osk_quest_actor_rings(qs, c->ref_id, CB.caps[i].id, &ring)) ring.warn = ring.warn_attack = ring.attack = 0;
             c->ring[0] = ring.warn, c->ring[1] = ring.warn_attack, c->ring[2] = ring.attack;
+            c->shy = qs && range <= 0.f && !(c->mood & (OSK_MOOD_FRENZY | OSK_MOOD_RALLY)) ? osk_quest_actor_shies(qs, c->ref_id, CB.caps[i].id) : 0.f;
         }
         /* one only the player's blows made hostile (no faction or script of its own says so) lets it go: when the player
          * yields (the weapon put away, no blow for 10 s) or the fight broke off (out of reach, no blow for a minute).
@@ -8095,6 +8097,14 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             c->flags |= OSK_CBT_F_IN_COMBAT;
             CB.pc.combat_t = 0.f;
         }
+        if (alive && c->shy > 0.f && !ignore_cbt && !fights && !engage && !free_cam && !s_undetected && !s_combat_ai_disabled) { /* a deer: no fight, it runs */
+            const f32 done = DR.interior ? 2048.f : 4096.f; /* fCombatFleeDistanceInterior, .._Exterior */
+            const int ran = c->shies_t > 0.f;
+            if (d < (ran ? done : c->shy) && app_detects_player(c->ref_id)) c->shies_t = OSK_LOST_AFTER_S;
+            else if (d >= done) c->shies_t = 0.f;
+            else if (ran && !frozen) c->shies_t -= dt;
+            if (!ran && c->shies_t > 0.f) OSK_LOGI("combat: %08x runs from the player (%.0f away)", (unsigned)c->ref_id, (double)d);
+        } else c->shies_t = 0.f;
         if (CB.cap_dragon[i]) { /* a dragon goes for those who fight it: the player only when they hurt it, or when there is no one else */
             f32 near = 5000.f * 5000.f;
             c->foe = 0;
@@ -8113,6 +8123,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             if (!engage || CB.cap_dragon[i] || sqrtf(fx * fx + fy * fy) < d * 1.2f) to = CB.caps[fk].feet, tg = 2;
         }
         if (!tg && alive && c->mood & OSK_MOOD_FEAR && d < 3000.f) to = A.player.pos, tg = 1; /* (nobody fights it: from the player) */
+        if (!tg && c->shies_t > 0.f) to = A.player.pos, tg = 1;
         if (!tg && (threat == OSK_THREAT_WAITS || threat == OSK_THREAT_NOW)) to = A.player.pos, tg = 4;
         if (!tg && wk >= 0) to = CB.caps[wk].feet, tg = 3;
         if ((tg == 1 || tg == 2) && !dragon) cb_picks_arm(c, i, to, tg == 2 ? fminf(CB.caps[fk].radius, CB_DRAGON_WIDE) : 24.f, frozen ? 0.f : dt);
@@ -8132,7 +8143,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             }
             osk_actors_set_combat_target(c->ref_id, to, reach);
             if (tg < 3) cb_foe_seen(c, i, tg == 2 ? fk : -1);
-            if (((CB.frame + i) % 30u) == 0) c->flees = (u8)cb_flees(c, i);
+            if (((CB.frame + i) % 30u) == 0 || !c->target) c->flees = (u8)cb_flees(c, i);
             osk_actors_set_combat_flee(c->ref_id, c->flees);
             if (tg == 4) osk_actors_threatens(c->ref_id, threat == OSK_THREAT_NOW);
             else if (tg == 3) osk_actors_combat_soft(c->ref_id);
@@ -12873,13 +12884,15 @@ static u64 items_iron_fallback(u32 form) { /* G1 meshes when the ARMA rows are u
 
 static int items_mesh_exists(u64 k) { return k && osk_assets_find(k, NULL) != NULL; }
 
-/* The mesh of a worn thing on one of that race and sex: a woman's, else the man's. 0 = there is none. */
-static u64 items_worn_mesh(u32 form, u32 race, int female, int first) {
-    char path[220];
-    for (int sx = female ? 1 : 0; sx >= 0; sx--)
-        if (osk_items_armor_path(form, race, sx, first, path, sizeof path) && items_mesh_exists(osk_path_key(path)))
-            return app_chargen_worn(path, osk_path_key(path));
-    return 0;
+/* The meshes of a worn thing on one of that race and sex, those there are. */
+static u32 items_worn_meshes(u32 form, u32 race, int female, int first, u64 *out, u32 cap, u32 *biped) {
+    char path[4][OSK_ITEM_PATH];
+    u32 slots = 0, got = 0;
+    const u32 n = osk_items_armor_paths(form, race, female, first, path, OSK_ARRAY_COUNT(path), &slots);
+    for (u32 i = 0; i < n && got < cap; i++)
+        if (items_mesh_exists(osk_path_key(path[i]))) out[got++] = app_chargen_worn(path[i], osk_path_key(path[i]));
+    if (biped && got) *biped |= slots;
+    return got;
 }
 static u64 items_bare_mesh(const char *a, const char *b, const char *c) { /* the first there is */
     const char *const p[3] = {a, b, c};
@@ -12888,38 +12901,40 @@ static u64 items_bare_mesh(const char *a, const char *b, const char *c) { /* the
     return 0;
 }
 
+#define ITEMS_WORN_MESHES 14 /* of what is worn, beside the body's own 10 (game/player_body.h) */
 /* Body meshes for the worn set: armour models that exist in the mounted paks, naked body parts for uncovered
  * body/hands/feet slots, the FaceGen head; 1st person: the cuirass's 1stperson model (else bare arms) + gauntlets. */
 static void items_body_equipment(const OskInvEquipStats *es) {
     OskBodyEquip be;
     memset(&be, 0, sizeof be);
-    u32 covered = 0, cuirass = 0, gauntlets = 0;
+    u32 covered = 0, covered_1st = 0;
     const OskCgLook *look = osk_app_player_look();
     const u32 race = look ? look->race : 0x00013746u;
     const int female = look && look->female;
     app_chargen_worn_begin();
-    for (u32 i = 0; i < es->worn_count && be.count_3rd < 6; i++) {
+    for (u32 i = 0; i < es->worn_count; i++) {
         OskItemInfo it;
         osk_items_get(es->worn[i], &it);
         /* T-CHARGEN: the race menu shows the bare head (helmets/hoods/circlets come back when it closes) */
-        if (osk_app_race_menu_open() && (it.biped & 0x1003u)) continue;
-        u64 k = items_worn_mesh(es->worn[i], race, female, 0);
-        if (!k && items_mesh_exists(items_iron_fallback(es->worn[i]))) k = items_iron_fallback(es->worn[i]);
-        if (!k) {
+        if (osk_app_race_menu_open() && (it.biped & 0x1003u) && !(it.biped & 4u)) continue;
+        const u32 room = be.count_3rd < ITEMS_WORN_MESHES ? ITEMS_WORN_MESHES - be.count_3rd : 0;
+        u32 got = items_worn_meshes(es->worn[i], race, female, 0, be.meshes_3rd + be.count_3rd, room, &covered);
+        const u64 iron = got ? 0 : items_iron_fallback(es->worn[i]);
+        if (iron && room && items_mesh_exists(iron)) be.meshes_3rd[be.count_3rd] = iron, got = 1;
+        be.count_3rd += got;
+        if (!got) {
             OSK_LOGW("items: no body mesh for %s (%08x): slot shows the body", it.name, (unsigned)es->worn[i]);
             continue;
         }
-        be.meshes_3rd[be.count_3rd++] = k;
-        u32 b = it.biped ? it.biped : (es->worn[i] == 0x00012E49u ? 4u : es->worn[i] == 0x00012E46u ? 8u : es->worn[i] == 0x00012E4Bu ? 0x80u : 1u);
-        covered |= b;
-        if (b & 4u) cuirass = es->worn[i];
-        if (b & 8u) gauntlets = es->worn[i];
+        covered |= it.biped ? it.biped : (es->worn[i] == 0x00012E49u ? 4u : es->worn[i] == 0x00012E46u ? 8u : es->worn[i] == 0x00012E4Bu ? 0x80u : 1u);
+        const u32 room_1st = be.count_1st < ITEMS_WORN_MESHES ? ITEMS_WORN_MESHES - be.count_1st : 0;
+        be.count_1st += items_worn_meshes(es->worn[i], race, female, 1, be.meshes_1st + be.count_1st, room_1st, &covered_1st);
     }
     /* T-CHARGEN: the player's look (race skin + morphed head parts) when one is set, else the default Nord */
-    if (!app_chargen_body(be.meshes_3rd, &be.count_3rd, 16, covered)) {
+    if (!app_chargen_body(be.meshes_3rd, &be.count_3rd, OSK_ARRAY_COUNT(be.meshes_3rd), covered)) {
         if (!(covered & 4u)) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malebody_1.nif");
-        if (!(covered & 8u) && be.count_3rd < 7) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malehands_1.nif");
-        if (!(covered & 0x80u) && be.count_3rd < 7) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malefeet_1.nif");
+        if (!(covered & 8u)) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malehands_1.nif");
+        if (!(covered & 0x80u)) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malefeet_1.nif");
         be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_HEAD_MESH);
     }
     const int beast = race == 0x00013740u || race == 0x00013745u;
@@ -12928,15 +12943,11 @@ static void items_body_equipment(const OskInvEquipStats *es) {
         if (female) be.skeletons_3rd[ns++] = osk_path_key("meshes/actors/character/character assets female/skeletonbeast_female.hkx");
         be.skeletons_3rd[ns] = osk_path_key("meshes/actors/character/character assets/skeletonbeast.hkx");
     }
-    u64 k1 =cuirass ? items_worn_mesh(cuirass, race, female, 1) : 0;
-    if (!k1 && cuirass == 0x00012E49u) k1 = osk_path_key("meshes/armor/iron/male/1stpersoncuirasslight_1.nif");
-    if (!k1) k1 = items_bare_mesh(female ? ITEMS_CA "1stpersonfemalebody_1.nif" : NULL, ITEMS_CA "1stpersonmalebody_1.nif", NULL);
-    be.meshes_1st[be.count_1st++] = k1;
-    u64 kh = gauntlets ? items_worn_mesh(gauntlets, race, female, 0) : 0;
-    if (!kh && gauntlets) kh = items_iron_fallback(gauntlets);
-    if (!kh) kh = items_bare_mesh(beast ? (female ? ITEMS_CA "1stpersonfemalehandsargonian_1.nif" : ITEMS_CA "1stpersonmalehandsargonian_1.nif") : NULL,
-                                  female ? ITEMS_CA "1stpersonfemalehands_1.nif" : NULL, ITEMS_CA "1stpersonmalehands_1.nif");
-    be.meshes_1st[be.count_1st++] = kh;
+    if (!(covered_1st & 4u))
+        be.meshes_1st[be.count_1st++] = items_bare_mesh(female ? ITEMS_CA "1stpersonfemalebody_1.nif" : NULL, ITEMS_CA "1stpersonmalebody_1.nif", NULL);
+    if (!(covered_1st & 8u))
+        be.meshes_1st[be.count_1st++] = items_bare_mesh(beast ? (female ? ITEMS_CA "1stpersonfemalehandsargonian_1.nif" : ITEMS_CA "1stpersonmalehandsargonian_1.nif") : NULL,
+                                                        female ? ITEMS_CA "1stpersonfemalehands_1.nif" : NULL, ITEMS_CA "1stpersonmalehands_1.nif");
     OskItemInfo w, sh;
     CB.weapon_shader[0] = CB.weapon_shader[1] = 0;
     if (es->weapon && osk_items_get(es->weapon, &w) && items_mesh_exists(w.model_key)) {

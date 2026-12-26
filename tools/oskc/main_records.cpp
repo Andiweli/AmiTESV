@@ -547,6 +547,9 @@ int main(int argc, char **argv) {
         std::string list;
         for (const auto &m : res.actors.meshes_needed) list += m + "\n";
         write_text(out_dir + "/actors_meshes_needed.txt", list);
+        list.clear();
+        for (const auto &m : res.actors.wardrobe) list += m + "\n";
+        write_text(out_dir + "/wardrobe_needed.txt", list);
         std::string vlist;
         for (const auto &v : res.actors.variants) vlist += v.second;
         write_text(out_dir + "/actors_variants.txt", vlist);

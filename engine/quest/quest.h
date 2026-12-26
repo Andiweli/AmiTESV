@@ -1352,6 +1352,8 @@ int osk_quest_actor_hostile_as(OskQuestSys *qs, u32 actor, u32 npc);
 f32 osk_quest_actor_aggro_range(OskQuestSys *qs, u32 actor, u32 npc, f32 sight);
 /* 1: it only minds who comes near, and `rings` is how near (osk/records.h OskRecAggro; the last two its one radius with older
  * records); 0: it attacks on sight, or not at all. */
+/* How near the player may come before it runs from him: deer, hares, foxes ... (an aggro radius, but no courage). 0 = it does not. */
+f32 osk_quest_actor_shies(OskQuestSys *qs, u32 actor, u32 npc);
 struct OskRecAggro;
 int osk_quest_actor_rings(OskQuestSys *qs, u32 actor, u32 npc, struct OskRecAggro *rings);
 int osk_quest_ref_is_actor(const OskQuestSys *qs, u32 ref); /* an NPC (placed or made at run time), or the player */
@@ -1362,7 +1364,7 @@ int osk_quest_actor_hostile_by_nature(OskQuestSys *qs, u32 actor, u32 npc); /* f
 int osk_quest_brawls(OskQuestSys *qs, u32 actor);
 int osk_quest_actors_hostile(OskQuestSys *qs, u32 a, u32 npc_a, u32 b, u32 npc_b);
 /* From how near `a`, one with an aggro radius, attacks `b`, whatever its aggression: anyone who is no friend of its own (a wolf a
- * horse, a deer, somebody on the road). 0 = it does not. */
+ * horse, a deer, somebody on the road; a deer, a hare: it runs from him, osk_quest_confidence). 0 = it does not. */
 f32 osk_quest_actors_near(OskQuestSys *qs, u32 a, u32 npc_a, u32 b, u32 npc_b);
 int osk_quest_confidence(OskQuestSys *qs, u32 actor, u32 npc); /* 0 cowardly .. 4 foolhardy */
 /* `actor` obeys `commander` (0x14 = the player; 0 = nobody any more): conjured, raised or commanded. It is never hostile
