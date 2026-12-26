@@ -34,6 +34,9 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
             files++;
             snprintf(path, sizeof path, "%s%s", root, name);
             if (stat(osk_path_map(path, 0, real, sizeof real), &st) == 0 && (long long)st.st_size == n) continue;
+#ifdef OSK_AMIGA
+            if (stat(real, &st) && (!strcmp(name, "voices_generic.osk") || !strcmp(name, "voices_quests.osk"))) continue; /* left out by choice */
+#endif
             if (!bad++) snprintf(first, sizeof first, "%s", name);
             OSK_LOGW("data: %s is not the converted file (%lld bytes, should be %lld)", name, stat(real, &st) == 0 ? (long long)st.st_size : -1ll, n);
         } else if (!strncmp(line, "complete yes", 12)) complete = 1;
@@ -46,6 +49,16 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
         OSK_LOGW("data: part '%s' has format %d, this version reads %d", osk_data_formats[i].stage, have[i], osk_data_formats[i].format);
     }
     OSK_LOGI("data: manifest %s, %u files, %u not as converted, %d parts older, %d newer", there ? "read" : "MISSING", (unsigned)files, (unsigned)bad, older, newer);
+#ifdef OSK_AMIGA
+    if (!there || (older && !newer))
+        snprintf(msg, cap, "Die Spieldaten stammen von einer älteren Version. Das Spiel läuft damit, aber einige Korrekturen fehlen.\n\n"
+                           "Neue Daten erzeugt der AmiTESV-Konverter am PC.");
+    else if (newer) snprintf(msg, cap, "Die Spieldaten sind für eine neuere Version von AmiTESV.\n\nBitte auch das Programm erneuern.");
+    else if (!files || !complete) snprintf(msg, cap, "Die Spieldaten sind nicht fertig umgewandelt.\n\nBitte den AmiTESV-Konverter am PC noch einmal starten.");
+    else if (bad)
+        snprintf(msg, cap, "%u Dateien im Ordner Daten fehlen oder sind nicht die neuesten (%s%s).\n\nBitte noch einmal vom PC kopieren.", (unsigned)bad, first,
+                 bad > 1 ? ", ..." : "");
+#else
     if (!there || (older && !newer))
         snprintf(msg, cap, "The game files on this OUYA were made by an older version of the game. Parts of the game will not work.\n\n"
                            "Convert them again on your computer and copy them to the folder ouyaRim on the USB drive.");
@@ -56,5 +69,6 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
     else if (bad)
         snprintf(msg, cap, "%u game files on this OUYA are missing or are not the newest ones (%s%s).\n\nCopy them to the folder ouyaRim on the USB drive again.",
                  (unsigned)bad, first, bad > 1 ? ", ..." : "");
+#endif
     return !msg[0];
 }

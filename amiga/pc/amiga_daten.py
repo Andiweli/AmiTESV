@@ -1,4 +1,4 @@
-# The Riverwood data for ouyaRim on the Amiga, cut out of what OpenSK-Vita's converter 1.0.0 made from your own Skyrim.
+# The Riverwood data for ouyaRim on the Amiga, cut out of what OpenSK-Vita's converter 1.1.x made (1.0.0 works too) from your own Skyrim.
 # Runs with the converter's own Python (nothing else is needed): python amiga_daten.py [--ganz] [converted folder [new folder]]
 # With --ganz it is the whole game: every place, person and sound stays, only the textures get smaller and the unused ones go.
 # Which entries are kept: rules by name and place (steps 1, 3 and 5), the short list schluessel.txt (keys that test walks read
@@ -14,7 +14,7 @@ SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_
 LOAD_ART = 12       # models of the loading screens (the game picks one of those that are there)
 MAX_TEX = 256       # longest side of a texture; menus, atlases of the distance and cube maps stay as they are
 MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_books_tex', 'menu_notes_tex', 'stars_tex', 'skyfx',
-           'worldmap', 'particles_tex', 'magicfx_tex', 'actors_npc_tex', 'actors_static_tex', 'player_skin']
+           'worldmap', 'particles_tex', 'magicfx_tex', 'actors_npc_tex', 'actors_npc_fix_tex', 'actors_static_tex', 'player_skin']
 MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
 PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need
@@ -387,10 +387,23 @@ def write(src, dst, sel, say=print, whole_game=False):
         with open(os.path.join(dst, f), 'wb') as t:
             t.write(b)
         total += len(b)
+    manifest(src, dst)
     if whole_game:
         with open(os.path.join(dst, WHOLE), 'w') as t:
             t.write('1\n')
     return total
+
+
+def manifest(src, dst):
+    """the converter's list for the new files: the game looks whether all of them have been copied (engine/app/data_check.c)"""
+    try:
+        with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
+            head = [l for l in f if not l.startswith('file ')]
+    except OSError:
+        return
+    names = [f for f in sorted(os.listdir(dst)) if f.endswith(('.osk', '.oswf', '.oswz'))]
+    with open(os.path.join(dst, 'opensk_manifest.txt'), 'w', encoding='utf-8', newline='\n') as f:
+        f.writelines(head + ['file %s %d\n' % (n, os.path.getsize(os.path.join(dst, n))) for n in names])
 
 
 def converted_folder():
@@ -414,8 +427,8 @@ def main(argv):
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
-            if 'converters 5d2192e1' not in f.read(400):
-                print('Achtung: Diese Daten stammen nicht vom Konverter 1.0.0. Das ist nicht getestet.\n')
+            if 'format records 22\n' not in f.read(2000):
+                print('Achtung: Diese Daten stammen nicht vom Konverter 1.1.3. Das ist nicht getestet.\n')
     except OSError:
         print('Achtung: Die Umwandlung scheint nicht vollständig zu sein (opensk_manifest.txt fehlt).\n')
     if os.path.normcase(os.path.realpath(src)) == os.path.normcase(os.path.realpath(dst)):

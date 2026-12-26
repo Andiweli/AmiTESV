@@ -525,8 +525,14 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     if (ribbon ? !it->particles || !it->particles->nidx : !d->index_count) return;
     if (d->kind == K_PARTICLE && !it->particles) return;
     /* a body or a thing that fades in or out, or a ghost; and what of a body is not as its material says */
-    const u32 fades = !it->lod && it->dither_fade ? it->dither_fade & 0xFFu : 255u;
+    u32 fades = !it->lod && it->dither_fade ? it->dither_fade & 0xFFu : 255u;
     const int veiled = !it->lod && (it->dither_fade & OSK_FADE_VEIL);
+#ifdef OSK_AMIGA /* the nearest is drawn first, so a thing that fades in would let the bare sky through: it is there or it is not */
+    if (fades < 255u && !veiled && it->pass < OSK_PASS_WATER && it->snow != OSK_DRAW_BODY && g->layout != OSK_VF_SKINNED) {
+        if (fades < 128u) return;
+        fades = 255u;
+    }
+#endif
     const int fade = fades < 255u && (veiled || it->pass < OSK_PASS_WATER);
     const OskBodyLook *look = osk_look_of(s_list, it);
     if (s_veil == 1 && d->blend) return;

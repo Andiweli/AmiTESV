@@ -1,6 +1,7 @@
 /* engine/ui/racemenu (T-CHARGEN): see racemenu.h. The slot names ("rm_cat_t6", "text_rm_wide_s", ...) are the
  * CenteredList entries of the movie baked by `osk-hud bake-racemenu`: TopHalf.Entry0..N (t*), SelectedEntry (s),
  * BottomHalf.Entry0..N (b*); each carries the entry art, its text box and the movie's alpha for that slot. */
+#include "core/log.h"
 #include "ui/racemenu.h"
 
 #include <math.h>
@@ -316,7 +317,10 @@ static void amiga_type(OskRaceMenu *m) {
     for (int ch; m->state == OSK_RM_NAME && (ch = am_typed()) != 0;) {
         size_t len = strlen(m->name);
         m->cache_valid = 0;
-        if (ch == '\r') osk_racemenu_name_result(m, m->name);
+        if (ch == '\r') {
+            osk_racemenu_name_result(m, m->name);
+            OSK_LOGI("racemenu: name typed: %s", m->look.name);
+        }
         else if (ch == 0x1B) osk_racemenu_name_result(m, NULL);
         else if (ch == '\b' || ch == 0x7F) {
             while (len && ((u8)m->name[--len] & 0xC0u) == 0x80u) {}

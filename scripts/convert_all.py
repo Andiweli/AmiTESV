@@ -1339,6 +1339,9 @@ def main(argv):
         # textures.osk holds what only a door's or a lit thing's own pieces wear
         if s == "meshes" and "doors" in ran:
             redo.add(s)
+        # the map's land is the farthest blocks'
+        if s == "worldmap" and ran & {"world", "meshes", "lodblk"}:
+            redo.add(s)
         # people's lower-detail levels are made from their meshes
         if s == "actorlod" and ran & {"actors", "player"}:
             redo.add(s)
