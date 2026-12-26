@@ -669,6 +669,8 @@ static void ui_context(OskUiContext *c, const OskAppFrame *F) {
     c->perks = osk_app_player_perks();
 }
 
+static OskQuality Q; /* what this console draws */
+
 static void apply_settings(void) {
     const OskUiSettings *st = osk_ui_settings();
     OskAppOptions o = {.timescale = st->timescale, .invert_y = st->invert_y, .music_volume = st->music_volume, .effects_volume = st->effects_volume,
@@ -1590,7 +1592,6 @@ int main(void) {
 
     /* T-M3 quality profile: ux0:data/opensk/quality.txt ("m1" | "m2" | "m3" [key=value ...]); absent = m3:
      * 60 fps is the shipped setting (m1, 30 fps, only when asked for) */
-    static OskQuality Q;
     {
         char qt[256] = {0};
         FILE *qf = fopen("ux0:data/opensk/quality.txt", "r");
