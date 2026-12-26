@@ -56,8 +56,14 @@ int osk_audio_device_write(const s16 *buf) {
     r->ahir_Position = 0x8000;
     r->ahir_Link = s_prev;
     SendIO((struct IORequest *)r);
-    if (s_prev) WaitIO((struct IORequest *)s_prev);
+    const BYTE failed = s_prev ? WaitIO((struct IORequest *)s_prev) : 0;
     s_prev = r, s_cur ^= 1, s_fill = 0;
+    if (failed) { /* AHI refuses at once: without this the thread would never wait again and nothing else would run */
+        OSK_LOGW("audio: ahi.device error %d, silent from here on", (int)failed);
+        osk_audio_device_close();
+        s_failed = 1;
+        return 0;
+    }
     osk_thread_sleep_us(1); /* a wait of our own: here the thread leaves when the program ends */
     return 0;
 }

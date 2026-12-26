@@ -93,7 +93,18 @@ static u32 class_of(u32 n, u32 *size) { /* 16 .. 32768 */
     *size = (1u << b) + (k + 1) * q;
     return (b - 4) * 4 + k + 1;
 }
+#ifdef OSK_AMIGA_DIRTY /* test builds: memory as a machine leaves it that has been running for a while */
+static void *plain_malloc(size_t n);
 void *osk_am_malloc(size_t n) {
+    static u32 x = 0x1234567u;
+    u32 *p = (u32 *)plain_malloc(n);
+    for (size_t i = 0; p && i < n / 4; i++) x ^= x << 13, x ^= x >> 17, x ^= x << 5, p[i] = i & 3 ? x : 0x08000000u | (x & 0x7FFFFFu);
+    return p;
+}
+static void *plain_malloc(size_t n) {
+#else
+void *osk_am_malloc(size_t n) {
+#endif
     MemHead *h = NULL;
     if (n > 0x7FFFFF00u) return NULL;
     if (n <= 32768u - sizeof *h) {
@@ -662,9 +673,16 @@ int osk_os_file_create(const char *path) {
 }
 int osk_os_file_write(int fd, const void *data, u32 size) { return fd >= 0 && fd < 4 && s_log_path[fd][0] ? append(s_log_path[fd], data, size) : -1; }
 void osk_os_file_close(int fd) { if (fd >= 0 && fd < 4) s_log_path[fd][0] = 0; }
+/* Ablauf.txt: every line of the start, on the disk before the program goes on */
+static void am_trace(const char *line) {
+    char p[300];
+    snprintf(p, sizeof p, "%sAblauf.txt", s_home);
+    append(p, line, (u32)strlen(line));
+}
 static volatile int s_console = -1; /* "log = 1" in Einstellungen.txt: every line into the shell window at once */
 void osk_os_console(int level, const char *line) {
     (void)level;
+    if (s_pictures <= 3) am_trace(line); /* the log itself may keep the last second to itself */
     if (s_console > 0 && Output()) Write(Output(), (APTR)line, (LONG)strlen(line));
 }
 const char *osk_os_default_log_path(void) { return NULL; }
@@ -778,8 +796,6 @@ static int stalled_task(char *b, int cap, const struct Task *t, const char *name
     }
     return n;
 }
-static volatile int s_opening = 1;
-void am_screen_ready(void) { s_opening = 0; }
 static int watch(void *arg) {
     static char b[16000];
     u32 last = 0, still = 0;
@@ -787,13 +803,21 @@ static int watch(void *arg) {
     while (!s_quit) {
         for (int i = 0; i < 20 && !s_quit; i++) {
             osk_thread_sleep_us(250000);
-            if (s_pictures <= 3) osk_log_tick(); /* no frames yet that would do it */
         }
         const u32 now = s_pictures;
         still = now == last ? still + 1 : 0;
         last = now;
-        if (still != (now > 3 ? 4u : s_opening ? 12u : 36u) || s_quit) continue; /* 20 seconds; 1 minute for the screen, 3 for the start */
-        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit 1 bis 3 Minuten (Bild %lu)\n", (unsigned long)now);
+        if (now <= 3 && !s_quit) { /* a sign of life every five seconds, with where the game is */
+            char t[420];
+            Forbid();
+            int n = snprintf(t, sizeof t, "[%lu s]", (unsigned long)(osk_os_time_us() / 1000000u));
+            n += stalled_task(t + n, (int)sizeof t - n - 2, s_main, "main");
+            Permit();
+            snprintf(t + n, sizeof t - (size_t)n, "\n");
+            am_trace(t);
+        }
+        if (still != (now > 3 ? 4u : 12u) || s_quit) continue; /* 20 seconds; 1 minute while it starts */
+        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit einer Minute (Bild %lu)\n", (unsigned long)now);
         Forbid();
         n += stalled_task(b + n, 4000, s_main, "main");
         for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads) && n < 12000; k++)
@@ -811,7 +835,7 @@ void am_watch_start(void) {
         const ULONG a = (ULONG)BADDR(g);
         if ((ULONG)main > a && (ULONG)main < a + ((ULONG *)a)[-1]) s_code = a, s_code_end = a + ((ULONG *)a)[-1];
     }
-    if (s_code) osk_thread_create("watch", watch, NULL, 0, 0, 0);
+    if (s_code) start("watch", watch, NULL, 5, 0, 0); /* above everything else here, or a thread that never waits would hide itself */
 }
 
 /* ------------------------------------------------------------------ start and end */
@@ -829,6 +853,8 @@ int am_os_open(void) {
     if (n && s_home[n - 1] != ':' && s_home[n - 1] != '/') s_home[n] = '/', s_home[n + 1] = 0;
     char p[300];
     snprintf(p, sizeof p, "%sStart.txt", s_home);
+    write_file(p, "", 0);
+    snprintf(p, sizeof p, "%sAblauf.txt", s_home);
     write_file(p, "", 0);
     if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_say("timer.device geht nicht auf.\n"); return 0; }
     s_timer = (struct Library *)s_treq.tr_node.io_Device;

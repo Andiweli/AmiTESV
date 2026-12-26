@@ -7213,9 +7213,12 @@ void osk_q_ai_init(OskQuestSys *qs) {
     qs->n_oncellattach = osk_script_name(qs->vm, "oncellattach");
     qs->n_onunload = osk_script_name(qs->vm, "onunload");
     qs->n_oncelldetach = osk_script_name(qs->vm, "oncelldetach");
+    OSK_LOGI("quest AI: trigger grid");
     trig_grid_build(qs);
+    OSK_LOGI("quest AI: alias lists");
     qafc_build(qs);
     qapk_build(qs);
+    OSK_LOGI("quest AI: alias packages");
     qnpk_build(qs);
     u32 bound = 0;
     for (u32 i = 0; i < sizeof kAiNatives / sizeof kAiNatives[0]; i++)

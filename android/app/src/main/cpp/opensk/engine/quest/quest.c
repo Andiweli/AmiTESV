@@ -223,7 +223,9 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     osk_script_set_object_resolver(qs->vm, vm_object_for_class, qs);
     osk_mem_track(OSK_MEM_SCRIPT, 0); /* the block is tracked by its owner */
     osk_q_bind_natives(qs);
+    OSK_LOGI("quest: places"); /* these steps have no other line for a second or more */
     osk_q2_lcrt_build(qs);
+    OSK_LOGI("quest: AI tables");
     osk_q_ai_init(qs); /* T-QUEST: AI tables + package / trigger / animation-event natives */
     osk_q_more_natives(qs);
     OSK_LOGI("quest: %u quests, %u globals, %u script refs (%u actors start dead), state %u KB", qs->nquest, ng,
