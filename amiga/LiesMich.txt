@@ -12,7 +12,8 @@ Startbild. Die alte Programmdatei "ouyaRim" kann gelöscht werden.
 
 Das Startbild ist die Datei "Startbild.png" neben dem Programm. Du kannst
 sie gegen ein eigenes PNG tauschen (bis 854x480, ohne "interlaced").
-Beim neuen Spiel ist nicht mehr kurz Flusswald zu sehen.
+Beim neuen Spiel ist nicht mehr kurz Flusswald zu sehen. Esc öffnet und
+schließt das Spielmenü zuverlässig.
 
 Seit Fassung 10: Der Ton hat viel mehr Reserve gegen das Krachen. Berge und
 große Felsen sind schon von weitem zu sehen. Die Menüs zeigen Tasten der
@@ -49,6 +50,8 @@ Tasten
   Tab            Inventar, Magie, ...  Q              Favoriten
   T              warten                Pfeiltasten    in Menüs
   Esc            Spielmenü, zurück, Gespräch beenden
+                 Reiter im Spielmenü (Quests, Statistik, System): Tab oder X
+                 weiter, Umschalt zurück
   F5 / F9        schnell speichern / laden
   F10            Spiel sofort beenden
 

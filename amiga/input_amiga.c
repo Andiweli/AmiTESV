@@ -1,6 +1,7 @@
 /* platform/input.h from the keyboard and the mouse. The engine knows the buttons of a gamepad; the keys stand for them, and
  * the mouse turns the view directly (g_osk_mouse_look). A gamepad would only have to fill `pad` in osk_input_poll. */
 #include "amiga.h"
+#include "core/log.h"
 #include "core/profile.h"
 #include "dialogue/dialogue.h"
 #include "game/settings.h"
@@ -17,6 +18,7 @@ f32 g_osk_mouse_look[2];
 int g_osk_race_menu; /* the choice of a face is open (main_android.c) */
 int am_crash_elsewhere(void);
 static u8 s_key[128];     /* down now */
+static u32 s_held[128];   /* the buttons a key stood for when it went down: Esc opens a menu and, held a little longer, must not close it again */
 static u32 s_hit;         /* buttons that went down since the last poll: a tap shorter than a frame still counts */
 static u32 s_mouse, s_prev;
 static int s_quit, s_dx, s_dy;
@@ -41,7 +43,7 @@ static u32 buttons_of(int k) {
     case K_X: return OSK_BTN_EXT_R2;                     /* shout; R in menus */
     case K_C: case K_CTRL: return OSK_BTN_EXT_L3;        /* sneak */
     case K_F: return OSK_BTN_EXT_R3;                     /* first / third person */
-    case K_TAB: return OSK_BTN_SELECT;
+    case K_TAB: return osk_ui_screen() == OSK_UI_PAUSE ? OSK_BTN_R : OSK_BTN_SELECT; /* the next of the journal's three pages */
     case K_Q: case K_UP: case K_WHEEL_UP: return OSK_BTN_UP; /* favourites */
     case K_DOWN: case K_WHEEL_DOWN: return OSK_BTN_DOWN;
     case K_T: case K_RIGHT: return OSK_BTN_RIGHT;        /* wait */
@@ -66,7 +68,10 @@ void osk_input_poll(OskInput *out) {
         ReplyMsg((struct Message *)m);
         if (c == IDCMP_RAWKEY) {
             const int k = code & 0x7F, up = code & IECODE_UP_PREFIX;
-            if (!up && !s_key[k]) s_hit |= buttons_of(k);
+            if (!up && !s_key[k]) s_hit |= s_held[k] = buttons_of(k);
+            if (!up && !s_key[k] && (k == K_ESC || k == K_BACK || k == K_TAB)) /* for the log of someone whose menus don't obey */
+                OSK_LOGI("key %02x: buttons %x, menu %d screen %d box %d talk %d face %d", k, (unsigned)s_held[k], osk_ui_active(),
+                         (int)osk_ui_screen(), osk_ui_box_active(), osk_dialogue_active(), g_osk_race_menu);
             s_key[k] = !up && k != K_WHEEL_UP && k != K_WHEEL_DOWN;
             if (k == K_F10 && !up) s_quit = 1;
         } else if (c == IDCMP_MOUSEBUTTONS) {
@@ -79,7 +84,7 @@ void osk_input_poll(OskInput *out) {
     if (s_quit) osk_android_exit(0);
     u32 b = s_mouse | s_hit;
     s_hit = 0;
-    for (int k = 0; k < 128; k++) if (s_key[k]) b |= buttons_of(k);
+    for (int k = 0; k < 128; k++) if (s_key[k]) b |= s_held[k];
     memset(out, 0, sizeof *out);
     out->lx = (f32)(s_key[K_D] - s_key[K_A]);
     out->ly = (f32)(s_key[K_W] - s_key[K_S]);
