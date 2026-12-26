@@ -516,6 +516,27 @@ void gl_context_take(void) {
     if (!eglMakeCurrent(s_dpy, s_surf, s_surf, s_ctx)) OSK_LOGE("egl: make current failed 0x%x", eglGetError());
 }
 
+#ifdef OSK_AMIGA
+/* Every program a walk through Riverwood drew with, made while the screen is still black: 10 ms each, too much in the middle of play. */
+static void warm_programs(void) {
+    static const u32 k[] = {
+        0x10, 0x2000, 0x18000, 0x4000000, 0x4000010, 0x4000020, 0x4000030, 0x4000040, 0x4000060, 0x4000070,
+        0x4000100, 0x4000110, 0x4000200, 0x4000210, 0x4000420, 0x4000460, 0x4001800, 0x4004000, 0x4004010, 0x4010000,
+        0x4018000, 0xc000000, 0xc000010, 0xc000020, 0xc000030, 0xc000040, 0xc000100, 0xc000110, 0xc000200, 0xc000210,
+        0xc000420, 0xc001800, 0xc004000, 0xc004010, 0xc010000, 0xc018000, 0x14000020, 0x14000030, 0x14000060, 0x14000070,
+        0x14000220, 0x14000230, 0x14000260, 0x14000270, 0x14000420, 0x14000460, 0x14001820, 0x14001860, 0x1c000020, 0x1c000030,
+        0x1c000220, 0x1c000230, 0x1c000420, 0x1c001820, 0x24000020, 0x24000030, 0x24000060, 0x24000070, 0x24000420, 0x24000460,
+        0x2c000020, 0x2c000030, 0x2c000420, 0x40002000, 0x40018000, 0x44000000, 0x44000010, 0x44000100, 0x44000110, 0x44010000,
+        0x800001, 0x1000001, 0x1800001, 0x2000001, 0x2800001, 0x10002, 0x13, 0x14, 0x5, 0x6,
+        0x16, 0x40006, 0x80006, 0xc0006, 0x100006, 0x400006, 0x440006, 0x4c0006, 0x500006, 0x540006,
+        0x580006, 0x7, 0x40007, 0xc0007, 0x100007, 0x140007, 0x180007, 0x8, 0x9, 0xa,
+        0xb};
+    const u64 t0 = now_us();
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) gl_prog(k[i]);
+    OSK_LOGI("gles: %u programs ready after %u ms", (unsigned)s_nprog, (unsigned)((now_us() - t0) / 1000u));
+}
+#endif
+
 OskResult osk_gfx_init(const OskGfxConfig *cfg) {
     g_gl.cfg = *cfg;
     s_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -545,6 +566,9 @@ OskResult osk_gfx_init(const OskGfxConfig *cfg) {
     glFrontFace(cfg->flags & OSK_GFX_F_FRONT_CW ? GL_CW : GL_CCW);
     g_gl.block_gen = 1;
     if (gl_res_init() < 0 || gl_ui_init() < 0 || gl_sky_init() < 0) return OSK_ERR_GENERIC;
+#ifdef OSK_AMIGA
+    warm_programs();
+#endif
     for (int i = 0; i < 3; i++) g_gl.clear[i] = (cfg->clear_rgba >> (8 * i) & 255) / 255.f;
     g_gl.ex.flip_late_us = -1;
     g_gl.ex.scene_ms = -1.f;

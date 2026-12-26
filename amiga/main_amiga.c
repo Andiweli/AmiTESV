@@ -30,7 +30,7 @@ void osk_android_exit(int code) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("ouyaRim fuer AmigaOS, Stufe 1 (Flusswald), Fassung 5, %s\n", __DATE__);
+    am_say("ouyaRim fuer AmigaOS, Stufe 1 (Flusswald), Fassung 6, %s\n", __DATE__);
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
     am_watch_start(); /* before the screen: opening it can stand still, too */
