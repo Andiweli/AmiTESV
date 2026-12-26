@@ -11579,7 +11579,7 @@ static void armor_map_build(void) {
             for (u32 k = 0; k < r->addons.count; k++, n++) {
                 if (!pass) continue;
                 u32 *e = &G.armor_map[n * 3];
-                f32 ar = r->armor_rating;
+                f32 ar = osk_armo_rating(r);
                 e[0] = ad[k];
                 memcpy(&e[1], &ar, 4);
                 e[1] = (e[1] & ~1u) | (r->armor_type == 1u); /* the last bit of the rating says it is heavy */

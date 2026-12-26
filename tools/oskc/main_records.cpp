@@ -181,7 +181,7 @@ static const std::map<u32, std::vector<Field>> &fields() {
                              FB(OskRecMgef, sound_level), FB(OskRecMgef, conditions), FD(OskRecMgef, second_av), FX(OskRecMgef, casting_art), FX(OskRecMgef, hit_art),
                              FX(OskRecMgef, impact_data), FF(OskRecMgef, skill_usage_mult), FX(OskRecMgef, dual_cast),
                              FX(OskRecMgef, enchant_art), FX(OskRecMgef, equip_ability), FX(OskRecMgef, perk),
-                             FA(OskRecMgef, sounds, 'X', 6), FE(OskRecMgef, keywords, 1)}},
+                             FA(OskRecMgef, sounds, 'X', 6), FE(OskRecMgef, keywords, 1), FX(OskRecMgef, menu_object)}},
         {fourcc_of("ENCH"), {FS(OskRecEnch, name), FD(OskRecEnch, cost), FX(OskRecEnch, flags), FB(OskRecEnch, cast_type),
                              FB(OskRecEnch, delivery), FB(OskRecEnch, type), FD(OskRecEnch, charge), FF(OskRecEnch, charge_time),
                              FX(OskRecEnch, base_enchantment), FX(OskRecEnch, worn_restrictions), FE(OskRecEnch, effects, 4), FX(OskRecEnch, cond_mask)}},

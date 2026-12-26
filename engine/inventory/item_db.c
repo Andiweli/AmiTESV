@@ -236,7 +236,7 @@ static int load_info(u32 form, OskItemInfo *o) {
         fill_common(o, &u.a.item);
         o->fourcc = fcc("ARMO"), o->kind = OSK_ITEM_ARMOR;
         o->playable = !(u.a.flags & OSK_RARMO_NOT_PLAYABLE) && !in_list(kNotPlayable, OSK_ARRAY_COUNT(kNotPlayable), form);
-        o->armor_rating = u.a.armor_rating, o->biped = u.a.biped_flags, o->armor_type = u.a.armor_type;
+        o->armor_rating = osk_armo_rating(&u.a), o->biped = u.a.biped_flags, o->armor_type = u.a.armor_type;
         o->enchantment = u.a.enchantment;
         u32 addon = 0;
         if (u.a.addons.count && osk_rec_lookup_list(&D.t[T_ARMO], u.a.addons, 1, &addon, 1)) o->addon = addon;

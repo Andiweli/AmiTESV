@@ -120,6 +120,7 @@ extern int app_magic_try_capture_soul(u32 ref, u32 npc_id);
 extern void app_magic_set_soul_capture_fn(int (*fn)(u32 soul_level, int is_black, u32 *out_gem_form));
 extern f32 app_magic_ward_absorb_dir(f32 dmg, const f32 travel_dir[3], int *broke, f32 *mp_restored);
 extern void osk_ui_lock_set_penalty(f32 penalty_pct);
+extern void osk_ui_set_armor_bonus(f32 rating);
 extern void osk_ui_set_blessing_mods(f32 barter_bonus_pct, f32 pp_penalty_pct, f32 carry_weight_bonus, int weightless_armor);
 extern void osk_ui_set_trade_cb(void (*fn)(s32 gold_value, int is_buy));
 extern void osk_ui_set_pickpocket_cb(void (*fn)(u32 target_ref, int success, u32 item_form, s32 count, s32 item_value));
@@ -3118,7 +3119,6 @@ static struct {
     s8 weapon_skill_av, armor_skill_av;
     u8 heavy_pieces, light_pieces;       /* worn, the chest twice, no shield: what a blow teaches */
     f32 weapon_xp, offhand_xp;           /* the WEAP records' own damage: what a hit with them teaches */
-    f32 raw_armor_rating; /* unscaled ARMO sum before Heavy/Light Armor skill & Juggernaut/Agile Defender perks */
     f32 base_regen[3];    /* player race base regen rates before Recovery / Wind Walker perks */
     u8 full_light;        /* full light armour on (Wind Walker) */
     u32 skills_rev;
@@ -3539,12 +3539,11 @@ static void combat_init(void) {
     for (u32 i = 0; i < sizeof kPlayerArmor / sizeof kPlayerArmor[0]; i++) {
         OskRecArmo a;
         if (!osk_rec_lookup_row(&CB.armo, kPlayerArmor[i], &a, sizeof a)) continue;
-        pc->def.armor_rating += a.armor_rating;
+        pc->def.armor_rating += osk_armo_rating(&a);
         pc->def.armor_pieces++;
         pc->equip_weight += a.item.weight;
     }
     if (!pc->def.armor_pieces) pc->def.armor_rating = 25.f + 10.f + 10.f + 15.f + 20.f, pc->def.armor_pieces = 5; /* iron set, UESP */
-    CB.raw_armor_rating = pc->def.armor_rating;
     OskRecRace r;
     const OskCgLook *init_look = osk_app_player_look();
     const u32 init_race = init_look && init_look->race ? init_look->race : CB_FORM_NORD_RACE;
@@ -4855,7 +4854,7 @@ static void cb_apply_skills(void) {
         if (osk_items_get(es.shield, &sit) && sit.armor_rating > 0.f) CB.pc.def.shield_base_ar = sit.armor_rating;
         else if (CB.armo.ok) {
             OskRecArmo sa;
-            if (osk_rec_lookup_row(&CB.armo, osk_item_base(es.shield), &sa, sizeof sa)) CB.pc.def.shield_base_ar = sa.armor_rating;
+            if (osk_rec_lookup_row(&CB.armo, osk_item_base(es.shield), &sa, sizeof sa)) CB.pc.def.shield_base_ar = osk_armo_rating(&sa);
         }
     }
     CB.pc.def.weapon_base_dmg = es.weapon ? es.weapon_damage : 0.f;
@@ -4868,7 +4867,7 @@ static void cb_apply_skills(void) {
         const int have_it = osk_items_get(es.worn[i], &it);
         OskRecArmo a;
         const int have_a = CB.armo.ok && osk_rec_lookup_row(&CB.armo, osk_item_base(es.worn[i]), &a, sizeof a);
-        const f32 ar = (have_it && it.armor_rating > 0.f) ? it.armor_rating : (have_a ? a.armor_rating : 0.f);
+        const f32 ar = (have_it && it.armor_rating > 0.f) ? it.armor_rating : (have_a ? osk_armo_rating(&a) : 0.f);
         if (ar <= 0.f) continue;
         pcs[pn].base_ar = osk_cperk_armor_rating(perks, osk_item_base(es.worn[i]), ar);
         pcs[pn].is_heavy = (u8)(have_a ? (a.armor_type == 1) : (have_it && it.armor_type == 1));
@@ -4901,7 +4900,7 @@ static void cb_apply_skills(void) {
     aci.deft_movement = (u8)osk_app_has_perk(OSK_PERK_DEFT_MOVEMENT);
     OskArmorCalcOut aco;
     osk_combat_calc_armor(pcs, pn, &aci, &aco);
-    CB.pc.def.armor_rating = (pn ? aco.total_ar : CB.raw_armor_rating) + eb.av_mod[39] + app_magic_av_bonus_own(39) + bbon.armor_rating_bonus;
+    CB.pc.def.armor_rating = aco.total_ar + eb.av_mod[39] + app_magic_av_bonus_own(39) + bbon.armor_rating_bonus;
     CB.pc.def.stagger_resist = aco.stagger_resist;
     CB.pc.def.reflect_chance = aco.reflect_chance;
     CB.pc.def.dodge_chance = aco.dodge_chance;
@@ -4975,6 +4974,7 @@ static void cb_apply_skills(void) {
     cb_player_regen(&eb, &bbon);
     /* Forward blessing penalties/bonuses to Lockpicking, Barter, Pickpocket, and Inventory UI. */
     osk_ui_lock_set_penalty(bbon.lockpick_penalty_pct);
+    osk_ui_set_armor_bonus(app_magic_av_bonus_own(39) + bbon.armor_rating_bonus);
     osk_ui_set_blessing_mods(bbon.barter_bonus_pct, bbon.pickpocket_penalty_pct, bbon.carry_weight_bonus + app_magic_av_bonus_own(32), bbon.weightless_equipped_armor);
     osk_loot_set_level(sk->level);
 }
@@ -5047,8 +5047,8 @@ static void cb_held(OskCombatant *c, u32 npc_id, const u8 *skill) {
             c->reach = (w.reach > 0.f ? w.reach : 1.f) * CB.gmst.combat_distance;
             c->def.stagger_ar = osk_combat_stagger_weapon_ar(w.anim_type, &CB.gmst);
         } else if (armed && osk_rec_lookup_row(&CB.armo, f, &s, sizeof s)) {
-            c->def.shield = 1, c->def.shield_base_ar = c->def.stagger_ar = s.armor_rating;
-            c->def.armor_rating += s.armor_rating * (s.armor_type == 1 ? heavy : light), c->def.armor_pieces++;
+            c->def.shield = 1, c->def.shield_base_ar = c->def.stagger_ar = osk_armo_rating(&s);
+            c->def.armor_rating += osk_armo_rating(&s) * (s.armor_type == 1 ? heavy : light), c->def.armor_pieces++;
         } else if (armed && c->ranged && osk_rec_lookup_row(&CB.ammo, f, &am, sizeof am)) {
             c->ammo = f;
             c->attack.weapon_damage += am.damage;
@@ -13112,7 +13112,7 @@ static void items_apply_equipment(void) {
         u32 heavy = 0, light = 0;
         for (u32 i = 0; i < es.worn_count && i < 8 && CB.armo.ok; i++) {
             OskRecArmo a;
-            if (!osk_rec_lookup_row(&CB.armo, osk_item_base(es.worn[i]), &a, sizeof a) || a.armor_rating <= 0.f) continue;
+            if (!osk_rec_lookup_row(&CB.armo, osk_item_base(es.worn[i]), &a, sizeof a) || osk_armo_rating(&a) <= 0.f) continue;
             const u32 parts = a.biped_flags & 4u ? 2u : 1u; /* the chest (slot 32) counts twice, 0x6e6fc0 */
             heavy += a.armor_type == 1 ? parts : 0u;
             light += a.armor_type == 0 ? parts : 0u;
@@ -13175,7 +13175,6 @@ static void items_apply_equipment(void) {
     if (!pc->ranged && osk_pcombat_drawing(pc)) pc->action = OSK_BODY_ACT_NONE;
     cb_arrow_look(pc->ranged ? es.ammo : 0);
     CB.ammo_damage = es.ammo_damage;
-    CB.raw_armor_rating = es.armor_rating;
     pc->def.armor_rating = es.armor_rating;
     pc->def.armor_pieces = es.armor_pieces;
     pc->def.shield = es.shield != 0;

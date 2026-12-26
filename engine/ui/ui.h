@@ -124,12 +124,14 @@ typedef struct OskUiSettings {
 
 enum { OSK_UI_SPELL = 0, OSK_UI_POWER, OSK_UI_SHOUT, OSK_UI_ACTIVE };
 typedef struct OskUiSpell {
-    u32 form;          /* SPEL or SHOU; an active effect: the SPEL it comes from */
+    u32 form;          /* SPEL or SHOU; an active effect: what it comes from (a spell, a potion, something worn) */
     u8 kind;           /* OSK_UI_SPELL.. */
     u8 equip;          /* 0 no, 1 equipped (shout, power), 2 left hand, 3 right hand, 4 both */
     u8 words;          /* a shout's words the player can use */
     f32 cost;          /* at the player's skill */
     f32 left;          /* active effect: seconds left, 0 = lasting */
+    u32 mgef;          /* active effect: which of its source's (each has a row of its own) */
+    f32 mag;
 } OskUiSpell;
 typedef struct OskUiMagic { /* the app's magic (app_magic.c) */
     u32 (*list)(OskUiSpell *out, u32 cap);

@@ -341,6 +341,9 @@ void osk_inv_set_used_fn(void (*fn)(u32 form, const OskItemEffect *fx, u32 n)); 
 /* Advances active restore/damage/buff effects; adds this frame's health/magicka/stamina delta to delta[3]. Instant
  * effects are returned on the first tick (dt may be 0, e.g. while the menu is open). Returns the active count. */
 u32 osk_inv_effects_tick(f32 dt, f32 delta[3]);
+/* What the player is under of what he drank, ate and wears: for the list of active effects. */
+typedef struct OskInvEffect { u32 form, mgef; f32 mag, left; /* 0: as long as it is worn */ } OskInvEffect;
+u32 osk_inv_effect_list(OskInvEffect *out, u32 cap);
 /* Restore actor value of a magic effect: 0 health, 1 magicka, 2 stamina, -1 not a restore effect. */
 int osk_item_effect_av(u32 mgef);
 

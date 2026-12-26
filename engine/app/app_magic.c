@@ -1701,6 +1701,19 @@ void app_magic_menu_toggle(void) {
 }
 int app_magic_menu_open(void) { return M.menu; }
 
+/* The list of active effects, as Skyrim has it: a row for every effect that does something, by the effect's own name. */
+static int effect_listed(u32 mgef) {
+    OskRecMgef m;
+    return osk_rec_lookup_row(&M.data.mgef, mgef, &m, sizeof m) && !(m.flags & OSK_MGEF_F_HIDE_IN_UI);
+}
+static int ability_effect_on(u32 spell, const OskRecSpel *s, u32 effect, u32 mgef) {
+    OskRecCond c[48];
+    OskRecMgef m;
+    if (s->cond_mask >> effect & 1u && !ability_holds(spell, effect)) return 0;
+    if (!osk_rec_lookup_row(&M.data.mgef, mgef, &m, sizeof m) || !m.conditions || !M.cond_fn) return 1;
+    const u32 n = osk_magic_conditions(&M.data, mgef, 0u, c, OSK_ARRAY_COUNT(c));
+    return !n || M.cond_fn(c, n, 0x14u, 0x14u);
+}
 static u32 spell_list(OskUiSpell *out, u32 cap) {
     u32 n = 0;
     if (!M.ok) return 0;
@@ -1715,12 +1728,36 @@ static u32 spell_list(OskUiSpell *out, u32 cap) {
         if (!shout_listed(i)) continue;
         ADD(.form = M.shouts[i].form_id, .kind = OSK_UI_SHOUT, .equip = M.m.shout == &M.shouts[i], .words = (u8)shout_words_of(i));
     }
-    for (u32 i = 0; i < M.ability_n; i++) ADD(.form = M.abilities[i], .kind = OSK_UI_ACTIVE);
-    for (u32 i = 0; i < OSK_MAGIC_MAX_ACTIVE; i++)
-        if (M.m.active[i].remaining > 0.f && !M.m.active[i].target) ADD(.form = M.m.active[i].spell, .kind = OSK_UI_ACTIVE, .left = M.m.active[i].remaining);
+    for (u32 i = 0; i < M.ability_n; i++) {
+        OskRecSpel s;
+        u32 e[8 * 4];
+        const u32 k = osk_rec_lookup_row(&M.data.spel, M.abilities[i], &s, sizeof s) ? osk_rec_lookup_list(&M.data.spel, s.effects, 4, e, 8) : 0u;
+        for (u32 j = 0; j < k; j++) {
+            f32 mag;
+            memcpy(&mag, &e[j * 4 + 1], 4);
+            if (effect_listed(e[j * 4]) && ability_effect_on(M.abilities[i], &s, j, e[j * 4])) ADD(.form = M.abilities[i], .kind = OSK_UI_ACTIVE, .mgef = e[j * 4], .mag = mag);
+        }
+    }
+    for (u32 i = 0; i < OSK_MAGIC_MAX_ACTIVE; i++) {
+        const OskMagicActive *a = &M.m.active[i];
+        if (a->remaining <= 0.f || a->target || !effect_listed(a->mgef) || (a->peak && a->rate == 0.f)) continue; /* (a stronger one counts in its place) */
+        ADD(.form = a->spell, .kind = OSK_UI_ACTIVE, .left = a->remaining, .mgef = a->mgef, .mag = a->magnitude);
+    }
     u32 spell;
     f32 left;
-    for (u32 i = 0; osk_app_player_summon(i, &spell, &left); i++) ADD(.form = spell, .kind = OSK_UI_ACTIVE, .left = left);
+    for (u32 i = 0; osk_app_player_summon(i, &spell, &left); i++) {
+        u32 mgef = 0;
+        OskRecSpel s;
+        if (osk_rec_lookup_row(&M.data.spel, spell, &s, sizeof s)) {
+            u32 e[8 * 4];
+            const u32 k = osk_rec_lookup_list(&M.data.spel, s.effects, 4, e, 8);
+            for (u32 j = 0; j < k && !mgef; j++) if (effect_listed(e[j * 4])) mgef = e[j * 4];
+        }
+        ADD(.form = spell, .kind = OSK_UI_ACTIVE, .left = left, .mgef = mgef);
+    }
+    OskInvEffect worn[64];
+    for (u32 i = 0, k = osk_inv_effect_list(worn, OSK_ARRAY_COUNT(worn)); i < k; i++)
+        if (effect_listed(worn[i].mgef)) ADD(.form = worn[i].form, .kind = OSK_UI_ACTIVE, .left = worn[i].left, .mgef = worn[i].mgef, .mag = worn[i].mag);
 #undef ADD
     return n;
 }
