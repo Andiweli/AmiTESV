@@ -13243,20 +13243,32 @@ const char *osk_app_no_rest(int sleep) {
     return NULL;
 }
 #ifdef OSK_AMIGA
-/* First stage: only Riverwood and its houses. The player goes along the edge of a circle, further out there is no data. */
+/* Data for Riverwood and its houses only (amiga/pc/amiga_daten.py): the player goes along the edge of a circle, further out there
+ * is nothing. The data of the whole game come with ganz.txt. */
 #define STAGE_X 21600.f
 #define STAGE_Y -45000.f
 #define STAGE_R 8500.f
 f32 g_osk_am_player[5]; /* place, view: for test builds */
+static int stage_only(void) {
+    static int only = -1;
+    if (only < 0) {
+        FILE *f = fopen("ux0:data/opensk/ganz.txt", "rb");
+        only = !f;
+        if (f) fclose(f);
+        OSK_LOGI("amiga: data for %s", only ? "Riverwood" : "the whole game");
+    }
+    return only;
+}
 static int stage_inside(const f32 p[3]) {
+    if (!stage_only()) return 1;
     const f32 dx = p[0] - STAGE_X, dy = p[1] - STAGE_Y;
     return dx * dx + dy * dy <= STAGE_R * STAGE_R;
 }
 #endif
 OskResult osk_app_fast_travel(u32 world, const f32 pos[3], f32 heading) {
 #ifdef OSK_AMIGA
-    if ((world && world != A.cfg.world_form_id) || !stage_inside(pos)) {
-        osk_app_message("Nur Flusswald ist in dieser ersten Stufe enthalten.");
+    if ((world && world != A.cfg.world_form_id && stage_only()) || !stage_inside(pos)) {
+        osk_app_message("Diese Daten enthalten nur Flusswald.");
         return OSK_ERR_NOT_FOUND;
     }
 #endif
@@ -15156,7 +15168,7 @@ static void stage_keep(const f32 from[3]) {
     if (DR.interior || DR.cur_world != A.cfg.world_form_id || stage_inside(A.player.pos)) return;
     const f32 dx = A.player.pos[0] - STAGE_X, dy = A.player.pos[1] - STAGE_Y, k = STAGE_R / sqrtf(dx * dx + dy * dy);
     if (stage_inside(from) || k > 0.8f) A.player.pos[0] = STAGE_X + dx * k, A.player.pos[1] = STAGE_Y + dy * k;
-    if (!told || A.frame_index - told > 300u) osk_app_message("Hier endet die erste Stufe (nur Flusswald).");
+    if (!told || A.frame_index - told > 300u) osk_app_message("Hier enden die Daten (nur Flusswald).");
     told = A.frame_index;
 }
 #endif

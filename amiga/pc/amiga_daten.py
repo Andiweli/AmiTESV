@@ -1,5 +1,6 @@
 # The Riverwood data for ouyaRim on the Amiga, cut out of what OpenSK-Vita's converter 1.0.0 made from your own Skyrim.
-# Runs with the converter's own Python (nothing else is needed): python amiga_daten.py [converted folder [new folder]]
+# Runs with the converter's own Python (nothing else is needed): python amiga_daten.py [--ganz] [converted folder [new folder]]
+# With --ganz it is the whole game: every place, person and sound stays, only the textures get smaller and the unused ones go.
 # Which entries are kept: rules by name and place (steps 1, 3 and 5), the short list schluessel.txt (keys that test walks read
 # and no rule names), and whatever all these name in turn (step 4).
 import array, bisect, collections, csv, json, os, re, shutil, struct, sys
@@ -17,6 +18,8 @@ MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_bo
 MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
 PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need
+TEXTURES = ['textures.osk', 'actors_npc_tex.osk', 'actors_static_tex.osk']  # what --ganz writes anew, besides SHRINK
+WHOLE = 'ganz.txt'  # tells the game that the data are not for Riverwood only (app.c, stage_only)
 PATCH = ('textures_tail.osk', 'atsolid.osk', 'lodsnow.osk')
 NEED = CUT + PART[:1] + PART[3:] + list(PATCH) + ['records.osk', 'scripts.osk', 'actors.osk', 'hud.osk', 'menus.osk', 'hudmenu.oswf',
                             'actors_placements.csv']
@@ -117,29 +120,8 @@ def check(src):
                    '\nBitte zuerst "Install OpenSK-Vita.bat" starten und "Convert" bis zum Ende laufen lassen.')
 
 
-def select(src):
-    paks = sorted(f for f in os.listdir(src) if f.endswith('.osk') and open(os.path.join(src, f), 'rb').read(4) == b'OSKP')
-    cut = [f for f in CUT if f in paks]
-    H, E, N = {}, {}, {}
-    where, byname = collections.defaultdict(list), collections.defaultdict(list)
-    for f in paks:
-        H[f], E[f], N[f] = load(os.path.join(src, f))
-        for i, e in enumerate(E[f]):
-            where[e[0]].append((f, i))
-            if N[f][i]:
-                byname[N[f][i]].append((f, i))
-    skip = {(f, i) for f in SKIP if f in E for i, s in enumerate(N[f]) if re.match(SKIP[f], s)}
-    known = {k for k, w in where.items() if any(f not in SOUND for f, _ in w)}
-    keep, todo = set(), []
-
-    def add(f, i):
-        if (f, i) in keep:
-            return
-        for w in where[E[f][i][0]]:  # a key in several paks: every copy, the one mounted last is used
-            if w[0] in cut and w not in keep and w not in skip:
-                keep.add(w)
-                todo.append(w)
-
+def riverwood(src, paks, cut, part, E, N, where, byname, known, skip, keep, todo, add, files):
+    """puts into keep what the place, its people and all these name need"""
     # 1 the place, its sounds and things
     near = lambda x, y, r: abs(x - 5) <= r and abs(y + 11) <= r
     for f in cut:
@@ -191,7 +173,6 @@ def select(src):
                             if w[0] in cut:
                                 add(*w)
     # 4 what all these name in turn, and the solid shapes of the kept models
-    files = {f: open(os.path.join(src, f), 'rb') for f in cut}
     while todo:
         f, i = todo.pop()
         e, s = E[f][i], N[f][i]
@@ -213,7 +194,6 @@ def select(src):
         if re.sub(r'@[0-9a-f]{8}', '', s) in kept:
             add('collision.osk', i)
     # 5 whole paks but for what far places need
-    part = [f for f in PART if f in paks]
     for f in part[:-1]:
         keep.update((f, i) for i in range(len(E[f])) if (f, i) not in skip)
     far = lambda s: byname[s] and not any(w in keep or w[0] not in cut + part for w in byname[s])
@@ -226,6 +206,37 @@ def select(src):
             t.seek(e[1] + 8)
             if struct.unpack('<Q', t.read(8))[0] in left:
                 keep.add(('actorlod.osk', i))
+
+
+def select(src, whole=False):
+    paks = sorted(f for f in os.listdir(src) if f.endswith('.osk') and open(os.path.join(src, f), 'rb').read(4) == b'OSKP')
+    cut = [f for f in (TEXTURES if whole else CUT) if f in paks]
+    H, E, N = {}, {}, {}
+    where, byname = collections.defaultdict(list), collections.defaultdict(list)
+    for f in paks:
+        H[f], E[f], N[f] = load(os.path.join(src, f))
+        for i, e in enumerate(E[f]):
+            where[e[0]].append((f, i))
+            if N[f][i]:
+                byname[N[f][i]].append((f, i))
+    skip = {(f, i) for f in SKIP if f in E for i, s in enumerate(N[f]) if re.match(SKIP[f], s)}
+    known = {k for k, w in where.items() if any(f not in SOUND for f, _ in w)}
+    keep, todo = set(), []
+
+    def add(f, i):
+        if (f, i) in keep:
+            return
+        for w in where[E[f][i][0]]:  # a key in several paks: every copy, the one mounted last is used
+            if w[0] in cut and w not in keep and w not in skip:
+                keep.add(w)
+                todo.append(w)
+
+    files = {f: open(os.path.join(src, f), 'rb') for f in cut}
+    part = [] if whole else [f for f in PART if f in paks]
+    if whole:
+        keep.update((f, i) for f in cut for i in range(len(E[f])))
+    else:
+        riverwood(src, paks, cut, part, E, N, where, byname, known, skip, keep, todo, add, files)
     # 6 textures that the kept models name but the Amiga never draws with (nearly all normal and environment maps)
     shrink = [f for f in SHRINK if f in paks]
     keep.update((f, i) for f in shrink for i in range(len(E[f])))
@@ -319,7 +330,7 @@ def tails(b, moved, whole, same):
     return body
 
 
-def write(src, dst, sel, say=print):
+def write(src, dst, sel, say=print, whole_game=False):
     cut, H, E, keep, known, files, same = sel
     moved, total = {}, 0
     names = [f for f in sorted(os.listdir(src)) if f.endswith(('.osk', '.oswz')) or
@@ -376,6 +387,9 @@ def write(src, dst, sel, say=print):
         with open(os.path.join(dst, f), 'wb') as t:
             t.write(b)
         total += len(b)
+    if whole_game:
+        with open(os.path.join(dst, WHOLE), 'w') as t:
+            t.write('1\n')
     return total
 
 
@@ -391,9 +405,12 @@ def converted_folder():
 
 
 def main(argv):
+    ganz = '--ganz' in argv
+    argv = [a for a in argv if a != '--ganz']
+    what = 'das ganze Spiel' if ganz else 'Flusswald'
     src = os.path.abspath(argv[0] if argv else converted_folder())
     dst = os.path.abspath(argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'Daten'))
-    print('ouyaRim für den Amiga: Daten für Flusswald\n\nUmgewandeltes Skyrim: %s\nNeuer Ordner:         %s\n' % (src, dst))
+    print('ouyaRim für den Amiga: Daten für %s\n\nUmgewandeltes Skyrim: %s\nNeuer Ordner:         %s\n' % (what, src, dst))
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
@@ -406,13 +423,14 @@ def main(argv):
     if os.path.isdir(dst) and os.listdir(dst):
         raise Stop('Der Ordner "Daten" ist schon da und nicht leer:\n' + dst + '\nBitte zuerst löschen oder umbenennen.')
     os.makedirs(dst, exist_ok=True)
-    if shutil.disk_usage(dst).free < 2 << 30:
-        raise Stop('Es sind weniger als 2 GB frei.')
-    print('Suche heraus, was Flusswald braucht (ein bis zwei Minuten) ...', flush=True)
-    sel = select(src)
+    room = 7 if ganz else 2
+    if shutil.disk_usage(dst).free < room << 30:
+        raise Stop('Es sind weniger als %d GB frei.' % room)
+    print('Suche heraus, was %s braucht (ein bis zwei Minuten) ...' % what, flush=True)
+    sel = select(src, ganz)
     print('Schreibe die Dateien ...', flush=True)
-    total = write(src, dst, sel, lambda s: print(s, flush=True))
-    print('\nFertig: %d MB. Kopiere den Ordner "Daten" jetzt in den Ordner ouyaRim-Flusswald auf dem Amiga.' % (total // 1000000))
+    total = write(src, dst, sel, lambda s: print(s, flush=True), ganz)
+    print('\nFertig: %d MB. Kopiere den Ordner "Daten" jetzt in den Ordner von ouyaRim auf dem Amiga.' % (total // 1000000))
     print('Diese Daten stammen aus deinem Skyrim. Bitte nicht weitergeben.')
 
 

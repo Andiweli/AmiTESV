@@ -27,6 +27,7 @@ K(PF_SNOW|PF_BATCH|PF_FOLD);K(PF_GLOW|PF_BATCH);for(int p=0;p<3;p++)K(PF_GLOW|pl
 u32 sk[5]={0,PF_HAIR,PF_TINT,PF_FACE,PF_FACE|PF_DETAIL},bo[3]={0,PF_BONE8,PF_BONE24};
 for(int s=0;s<5;s++)for(int a=0;a<2;a++)for(int b=0;b<3;b++)for(int p=0;p<3;p++)for(int f=0;f<2;f++)K(PF_SKIN|sk[s]|at[a]|bo[b]|pl[p]|fog[f]);
 for(int s=1;s<5;s++)for(int a=0;a<2;a++)for(int p=0;p<2;p++)for(int f=0;f<2;f++)K(sk[s]|at[a]|pl[p]|fog[f]);
+for(int a=0;a<2;a++)for(int p=0;p<3;p++)for(int f=0;f<3;f++){K(PF_GLOW|at[a]|pl[p]|fog[f]);K(PF_GLOW|PF_SNOW|at[a]|pl[p]|fog[f]);}
 printf("%d %d\\n",seen,N);}
 '''
 open('dump.c','w').write(c);os.makedirs('s',exist_ok=True)
