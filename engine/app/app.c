@@ -2038,7 +2038,8 @@ static int arrival_visual_ready(u64 solid_elapsed_us) {
     int mips_ok = ws->refs_low_mip == 0 || solid_elapsed_us >= (u64)(ARRIVAL_MIP_WAIT_S * 1e6f);
     /* the land and mountains far off too: out of Skuldafn's temple the trees of the slopes stood in the sky for a second */
     const int far_ok = ws->lod_waiting == 0 || solid_elapsed_us >= (u64)(ARRIVAL_FAR_WAIT_S * 1e6f);
-    int ok = ws->scene_complete && ws->refs_placeholder == 0 && ws->refs_wait_tex == 0 && mips_ok && far_ok;
+    const int seated = osk_actors_arriving() == 0 || solid_elapsed_us >= (u64)(ARRIVAL_FAR_WAIT_S * 1e6f);
+    int ok = ws->scene_complete && ws->refs_placeholder == 0 && ws->refs_wait_tex == 0 && mips_ok && far_ok && seated;
     DR.visual_frames = ok ? DR.visual_frames + 1u : 0u;
     return DR.visual_frames >= ARRIVAL_VISUAL_FRAMES;
 }

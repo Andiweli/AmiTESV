@@ -379,6 +379,7 @@ typedef struct Actor {
     f32 home_radius, hidden_t, blocked_t, sched_t;
     f32 fresh_t;                   /* just here with the place itself, or from afar: he is where he belongs, no way to walk first (issue #175) */
     u8 fresh_tried;
+    u8 fresh_wait;                 /* ... how often he found his seat's clips not read yet: the time stands still until they are */
     u8 fresh_stood;                /* ... and a save, his last visit or a quest says where he stood: only a seat right there */
     u8 perch;                      /* how long he has been on something no way leads down from (off_perch) */
     f32 fall_v;                    /* drops to the ground at this speed (settle), 0 = stands */
@@ -744,6 +745,7 @@ static struct {
     u32 *armor_map;                /* sorted pairs {ARMA form, ARMO rating bits} (osk_actors_armor) */
     u32 armor_count;
     u32 furn_loads;                /* furniture uses loaded this update (budget 1) */
+    int furn_waits;                /* the last furn_pick passed something over whose clips are on their way */
     OskAnimMat34 *scratch_model;   /* MAX_BONES matrices for clip measurements outside the actor pool */
 } G;
 
@@ -3741,6 +3743,7 @@ static void furn_there(Actor *a) {
  * Owned furniture: prefers the actor's own (XOWN = its NPC). only: this reference and no other (0 = any). Returns 1 when a
  * marker was taken. */
 static int furn_pick(Actor *a, const f32 around[3], f32 radius, u32 mask, u32 only, const OskCollisionWorld *col) {
+    G.furn_waits = 0;
     if (!G.nav_ok || !mask || !G.sets[a->set].furn) return 0;
     OskNavFurnView fv[64];
     u32 n = osk_nav_furniture(around, radius, mask, fv, 64);
@@ -3756,12 +3759,19 @@ static int furn_pick(Actor *a, const f32 around[3], f32 radius, u32 mask, u32 on
             if (!only && (fv[i].furn->flags & OSK_FURNF_NO_SANDBOX || furn_not_idle(fv[i].furn->base) || (own >= 0 && !furn_sits(own) && !(mask & 1u << OSK_FURN_OTHER)))) continue;
             int side;
             int use = furn_use_for(fv[i].furn, mk, &side);
-            if (use < 0 || !furn_use_ready(&G.sets[a->set], use)) continue; /* A1: loads the use's clips on first use */
+            if (use < 0) continue;
             f32 dx = mk->pos[0] - a->pos[0], dy = mk->pos[1] - a->pos[1];
             f32 score = dx * dx + dy * dy;
             if (fv[i].furn->owner && fv[i].furn->owner == a->npc_id) score *= 0.01f;   /* own bed / chair */
-            score *= 0.5f + rng_f(&a->rng);                                            /* spread actors over spots */
-            if (score < best) { best = score; best_i = (int)i; best_m = (int)m; }
+            u32 own_way = a->ref_id * 2654435761u ^ fv[i].furn->ref * 2246822519u ^ m;
+            score *= 0.5f + rng_f(a->fresh_t > 0.f ? &own_way : &a->rng); /* spread actors over spots (who asks again and again until it is read: for the same one) */
+            if (score >= best) continue; /* (before its clips are asked for: each takes memory) */
+            if (!furn_use_ready(&G.sets[a->set], use)) { /* A1: loads the use's clips on first use */
+                const u8 st = G.sets[a->set].furn_loaded[use];
+                G.furn_waits |= st == 0 || st == 3;
+                continue;
+            }
+            best = score, best_i = (int)i, best_m = (int)m;
         }
     }
     if (best_i < 0) return 0;
@@ -5782,7 +5792,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         a->sched_t = 2.f;
         int e = osk_sched_pick_ref(&G.sched, sm->row, G.hour, G.dow, sched_allow(), a->ref_id);
         if (e >= 0 && e != a->entry) {
-            if (G.jumped && G.frame - G.jumped < 4u) a->fresh_t = FRESH_S, a->fresh_tried = 0, a->fresh_stood = 0;
+            if (G.jumped && G.frame - G.jumped < 4u) a->fresh_t = FRESH_S, a->fresh_tried = a->fresh_wait = 0, a->fresh_stood = 0;
             if (a->fresh_t > 0.f && a->furn_state) furn_cancel(a);
             apply_entry(a, e);
         }
@@ -5839,6 +5849,8 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
                         memcpy(a->pos, a->goal, sizeof a->pos);
                         a->heading = wrap_pi(6.2831853f * rng_f(&a->rng));
                     }
+                    a->fresh_tried &= (u8)~8u;
+                    if (a->fresh_tried & 2 && G.furn_waits && a->fresh_wait < (a->visible ? 10u : 40u)) a->fresh_wait++, a->fresh_tried |= 8, a->fresh_t += 0.25f;
                     a->timer = a->fresh_t > 0.3f ? 0.25f : need && mask ? 1.f + 4.f * rng_f(&a->rng) : 2.f + 25.f * rng_f(&a->rng); /* (its clips are on their way; and not all of them set off at once) */
                     break;
                 }
@@ -6864,6 +6876,15 @@ void osk_actors_shutdown(void) {
     memset(&G, 0, sizeof G);
 }
 
+/* People who came with the place and wait for the clips of the seat or bed they are in: the loading screen waits with them. */
+u32 osk_actors_arriving(void) {
+    u32 n = 0;
+    for (u32 i = 0; G.ok && i < G.cfg.max_actors; i++) {
+        const Actor *a = &G.actors[i];
+        n += a->active && a->fresh_t > 0.f && a->fresh_tried & 8 && a->furn_state == FS_NONE;
+    }
+    return n;
+}
 void osk_actors_set_game_time(f32 hour, u32 day) {
     const f32 on = ((f32)day - (f32)G.day) * 24.f + hour - G.hour;
     if (G.time_forced && (on > 0.25f || on < -0.001f)) { /* he waited, slept, travelled: whose day went on meanwhile is there already */

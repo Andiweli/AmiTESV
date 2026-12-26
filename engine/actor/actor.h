@@ -193,6 +193,7 @@ void osk_actors_set_look_at(u32 ref, u32 target, const f32 pos[3]);
 void osk_actors_set_scene_looks(const u32 *actor, const u32 *target, const u8 *face, u32 n);
 
 /* Game clock for schedules (hours 0..24, GameDaysPassed). Once called, OskFrameView.time_of_day is ignored. */
+u32 osk_actors_arriving(void); /* people still waiting for the clips of the seat they are to be found in */
 void osk_actors_set_game_time(f32 hour, u32 day);
 /* Current player level for ALVL leveled-enemy scaling (default 1: uses converter pick). */
 void osk_actors_set_player_level(u32 level);
