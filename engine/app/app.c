@@ -8709,7 +8709,7 @@ static int q3_walker(void *user, u32 ref, f32 pos[3]) {
     OskActorState as;
     f32 p[3], h[3];
     u64 clip;
-    if (DR.phase != OSK_APP_TRANSITION_NONE || !osk_actors_get_loaded(ref, &as) || as.dead || as.dragon) return 0;
+    if ((DR.phase != OSK_APP_TRANSITION_NONE && DR.phase != OSK_APP_TRANSITION_FADE_IN) || !osk_actors_get_loaded(ref, &as) || as.dead || as.dragon) return 0;
     if (osk_quest_ref_pose(qs, ref, p, h, &clip, NULL, NULL) || osk_quest_rider_seat(qs, ref, p, &h[0])) return 0;
     /* gone through a door, his body still here for a moment: not his any more (its spot indoors became his spot outside:
      * Arngeir, going out to the courtyard, came 65,000 units across Skyrim on foot, his quest marker with him, MQ105 100) */

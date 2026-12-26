@@ -369,8 +369,11 @@ static void arvel() {
         idle(30);
         if (osk_actors_get(0x39655, &a) && std::hypot(a.pos[0] - F->player_pos[0], a.pos[1] - F->player_pos[1]) > 1500) walk(a.pos[0], a.pos[1], 60, 600.f);
     }
-    if (!osk_quest_ref_dead(QS(), 0x39655) && osk_actors_get(0x39655, &a)) go(a.pos[0], a.pos[1] + 120, a.pos[2] + 4); // (he got away round corners)
-    EXPECT(fight(0x39655, 200));
+    for (int i = 0; i < 12 && !osk_quest_ref_dead(QS(), 0x39655); i++) { // (he gets away round corners)
+        if (osk_actors_get(0x39655, &a) && std::hypot(a.pos[0] - F->player_pos[0], a.pos[1] - F->player_pos[1]) > 400) go(a.pos[0], a.pos[1] + 120, a.pos[2] + 4);
+        fight(0x39655, 25);
+    }
+    EXPECT(osk_quest_ref_dead(QS(), 0x39655));
     idle(240);
     EXPECT(search(0x39655));
     EXPECT(has(CLAW) == 1);
