@@ -2,6 +2,7 @@
  * the mouse turns the view directly (g_osk_mouse_look). A gamepad would only have to fill `pad` in osk_input_poll. */
 #include "amiga.h"
 #include "core/profile.h"
+#include "dialogue/dialogue.h"
 #include "game/settings.h"
 #include "platform/input.h"
 #include "ui/ui.h"
@@ -28,7 +29,7 @@ enum { K_1 = 0x01, K_2, K_3, K_4, K_5, K_Q = 0x10, K_W, K_E, K_R, K_T, K_A = 0x2
        K_F10 = 0x59, K_LSHIFT = 0x60, K_RSHIFT, K_CTRL = 0x63, K_WHEEL_UP = 0x7A, K_WHEEL_DOWN };
 
 static u32 buttons_of(int k) {
-    const int menu = osk_ui_active();
+    const int menu = osk_ui_active() || osk_dialogue_active(); /* Esc leaves both */
     switch (k) {
     case K_E: case K_RETURN: case K_ENTER: return OSK_BTN_CROSS;
     case K_BACK: return OSK_BTN_CIRCLE;
