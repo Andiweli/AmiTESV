@@ -11,6 +11,8 @@ void am_say(const char *fmt, ...); /* start-up messages: the shell window and St
 const char *am_home(void);     /* the program's folder, with a trailing / or : */
 int am_setting(const char *name, int otherwise); /* a number from Einstellungen.txt */
 u32 am_mem_used(void);
+void am_picture(void);         /* a picture is on the screen: the watch task looks for these */
+void am_watch_start(void);
 
 /* screen_amiga.c */
 int am_screen_open(void);

@@ -13242,7 +13242,24 @@ const char *osk_app_no_rest(int sleep) {
 #undef REST
     return NULL;
 }
+#ifdef OSK_AMIGA
+/* First stage: only Riverwood and its houses. The player goes along the edge of a circle, further out there is no data. */
+#define STAGE_X 21600.f
+#define STAGE_Y -45000.f
+#define STAGE_R 8500.f
+f32 g_osk_am_player[5]; /* place, view: for test builds */
+static int stage_inside(const f32 p[3]) {
+    const f32 dx = p[0] - STAGE_X, dy = p[1] - STAGE_Y;
+    return dx * dx + dy * dy <= STAGE_R * STAGE_R;
+}
+#endif
 OskResult osk_app_fast_travel(u32 world, const f32 pos[3], f32 heading) {
+#ifdef OSK_AMIGA
+    if ((world && world != A.cfg.world_form_id) || !stage_inside(pos)) {
+        osk_app_message("Nur Flusswald ist in dieser ersten Stufe enthalten.");
+        return OSK_ERR_NOT_FOUND;
+    }
+#endif
     const int hours = fast_travel_hours(pos);
     Travel d;
     memset(&d, 0, sizeof d);
@@ -15133,10 +15150,25 @@ static void cell_fog_apply(void) {
 /* The player's step, with what moves about them. A moving part (a blade, a ram, a gate) pushes whoever it is in, and in a
  * narrow passage the only way out of it can lead through the wall: then they stay where they were, between the two, and
  * the part goes past them. The middle of the capsule never goes through anything that stands still. */
+#ifdef OSK_AMIGA
+static void stage_keep(const f32 from[3]) {
+    static u32 told;
+    if (DR.interior || DR.cur_world != A.cfg.world_form_id || stage_inside(A.player.pos)) return;
+    const f32 dx = A.player.pos[0] - STAGE_X, dy = A.player.pos[1] - STAGE_Y, k = STAGE_R / sqrtf(dx * dx + dy * dy);
+    if (stage_inside(from) || k > 0.8f) A.player.pos[0] = STAGE_X + dx * k, A.player.pos[1] = STAGE_Y + dy * k;
+    if (!told || A.frame_index - told > 300u) osk_app_message("Hier endet die erste Stufe (nur Flusswald).");
+    told = A.frame_index;
+}
+#endif
 static void player_step(const OskInput *mv, f32 dt) {
     f32 from[3], d[3];
     memcpy(from, A.player.pos, sizeof from);
     osk_player_update(&A.player, mv, dt, A.col);
+#ifdef OSK_AMIGA
+    stage_keep(from);
+    memcpy(g_osk_am_player, A.player.pos, sizeof A.player.pos);
+    g_osk_am_player[3] = A.camera.yaw, g_osk_am_player[4] = A.camera.pitch;
+#endif
     if (!A.col) return;
     f32 len = 0.f;
     for (int a = 0; a < 3; a++) d[a] = A.player.pos[a] - from[a], len += d[a] * d[a];

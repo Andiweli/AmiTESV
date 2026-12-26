@@ -165,7 +165,7 @@ EGLBoolean eglQuerySurface(EGLDisplay d, EGLSurface s, EGLint a, EGLint *v) { (v
 EGLBoolean eglSwapInterval(EGLDisplay d, EGLint n) { (void)d; (void)n; return 1; }
 EGLBoolean eglDestroySurface(EGLDisplay d, EGLSurface s) { (void)d; (void)s; return 1; }
 EGLint eglGetError(void) { return EGL_SUCCESS; }
-EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) { (void)d; (void)s; aglSwapBuffers(); return 1; }
+EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) { (void)d; (void)s; aglSwapBuffers(); am_picture(); return 1; }
 struct ANativeWindow *osk_android_window(unsigned *gen) { *gen = 1; return ONE; }
 int osk_android_window_ok(unsigned gen) { return gen == 1; }
 void ANativeWindow_release(ANativeWindow *w) { (void)w; }

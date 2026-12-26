@@ -1,0 +1,55 @@
+ouyaRim für AmigaOS 3.x - Stufe 1: Flusswald
+============================================
+
+Das ist das echte Spiel (keine Aufnahme mehr), aber nur mit Flusswald
+und seinen sechs Häusern. Rund um den Ort ist eine unsichtbare Grenze.
+
+Das brauchst du
+  - PiStorm mit CM4 oder Pi 4, Emu68, Picasso96 in 32 Bit Farbtiefe
+  - rund 400 MB freien Fast-Speicher
+  - rund 1,5 GB Platz
+
+So geht es
+  1. Den ganzen Ordner "ouyaRim-Flusswald" auf den Amiga kopieren.
+  2. Andere 3D-Programme beenden.
+  3. Eine Shell öffnen und eingeben (Pfad anpassen):
+       cd Work:ouyaRim-Flusswald
+       Stack 200000
+       ouyaRim
+  4. Der Start dauert etwas. Zuerst ist der Bildschirm schwarz,
+     dann kommt ein Ladebild, dann stehst du in Flusswald.
+
+Tasten
+  W A S D        gehen                 Maus           umsehen
+  Umschalt       sprinten              linke Taste    rechte Hand
+  Leertaste      springen              rechte Taste   linke Hand
+  E oder Return  benutzen, reden, OK   R              Waffe ziehen
+  Rücktaste      zurück                C oder Ctrl    schleichen
+  F              Ansicht wechseln      X              schreien
+  Tab            Inventar, Magie, ...  Q              Favoriten
+  T              warten                Pfeiltasten    in Menüs
+  Esc            Spielmenü, zurück
+  F5 / F9        schnell speichern / laden
+  F10            Spiel sofort beenden
+
+Einstellungen.txt (mit einem Texteditor ändern)
+  ton = 1        0 schaltet den Ton ab (braucht sonst AHI)
+  maus = 100     Tempo der Maus in Prozent
+  log = 0        1 zeigt das Protokoll gleich in der Shell
+
+Wenn etwas nicht klappt, bitte diese Dateien aufheben:
+  Start.txt, Absturz.txt, Haenger.txt (nicht immer vorhanden),
+  Spielstand/log.txt und T:ogles3.log
+Bleibt das Bild stehen, bitte eine halbe Minute warten: dann schreibt
+das Programm Haenger.txt. Danach den Amiga neu starten.
+
+Auch wenn alles klappt, hilft mir Spielstand/log.txt: dort steht alle
+fünf Sekunden, wie viele Bilder pro Sekunde der Amiga geschafft hat.
+
+Noch nicht dabei: andere Orte, Karte und Schnellreise dorthin, die
+meisten allgemeinen Sprüche der Bewohner (Text ja, Stimme fehlt).
+
+Der Ordner Daten enthält Teile deiner Skyrim-Daten: bitte nicht
+weitergeben. Das Programm beruht auf OpenSK-Vita (MIT-Lizenz) und
+benutzt ogles3.library von https://github.com/AmigaPorts/ogles3.library
+(Lizenzen im Ordner licences).

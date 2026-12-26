@@ -750,6 +750,53 @@ void am_crashed(void) {
 }
 int am_crash_elsewhere(void) { return s_quit == 2; }
 
+/* A picture every now and then, or something waits for ever: then Haenger.txt says where each task stands. The stack words that
+ * point into the program are given relative to main(). */
+static volatile u32 s_pictures;
+void am_picture(void) { s_pictures++; }
+static ULONG s_code, s_code_end;
+static int stalled_task(char *b, int cap, const struct Task *t, const char *name) {
+    int n = snprintf(b, (size_t)cap, "\n%s: state %d, waits for %08lx, has %08lx\n", name, t->tc_State, (unsigned long)t->tc_SigWait, (unsigned long)t->tc_SigRecvd);
+    const UWORD *s = (const UWORD *)t->tc_SPReg;
+    for (int i = 0, hits = 0; hits < 60 && (APTR)(s + i + 2) < t->tc_SPUpper && n < cap - 24; i++) {
+        const ULONG v = (ULONG)s[i] << 16 | s[i + 1];
+        if (v & 1 || v < s_code || v >= s_code_end) continue;
+        n += snprintf(b + n, (size_t)(cap - n), "%ld ", (long)(v - (ULONG)main));
+        hits++;
+    }
+    return n;
+}
+static int watch(void *arg) {
+    static char b[16000];
+    u32 last = 0, still = 0;
+    (void)arg;
+    while (!s_quit) {
+        for (int i = 0; i < 20 && !s_quit; i++) osk_thread_sleep_us(250000);
+        const u32 now = s_pictures;
+        still = now == last ? still + 1 : 0;
+        last = now;
+        if (still != (now > 3 ? 4u : 36u) || s_quit) continue; /* 20 seconds; 3 minutes while it starts */
+        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit 3 Minuten (Bild %lu)\n", (unsigned long)now);
+        Forbid();
+        n += stalled_task(b + n, 4000, s_main, "main");
+        for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads) && n < 12000; k++)
+            if (s_threads[k].in_use && !s_threads[k].done && s_threads[k].task != FindTask(NULL)) n += stalled_task(b + n, 4000, s_threads[k].task, s_threads[k].name);
+        Permit();
+        char p[300];
+        snprintf(p, sizeof p, "%sHaenger.txt", s_home);
+        append(p, b, (u32)n);
+    }
+    return 0;
+}
+void am_watch_start(void) {
+    const struct CommandLineInterface *cli = Cli();
+    for (BPTR g = cli ? cli->cli_Module : 0; g; g = *(BPTR *)BADDR(g)) { /* the hunk with main() */
+        const ULONG a = (ULONG)BADDR(g);
+        if ((ULONG)main > a && (ULONG)main < a + ((ULONG *)a)[-1]) s_code = a, s_code_end = a + ((ULONG *)a)[-1];
+    }
+    if (s_code) osk_thread_create("watch", watch, NULL, 0, 0, 0);
+}
+
 /* ------------------------------------------------------------------ start and end */
 int am_os_open(void) {
     struct Process *me = (struct Process *)FindTask(NULL);

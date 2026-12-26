@@ -33,6 +33,7 @@ int main(int argc, char **argv) {
     am_say("ouyaRim fuer AmigaOS, Stufe 1 (Flusswald), %s\n", __DATE__);
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     if (!am_screen_open()) { am_screen_close(); am_os_close(); return 20; }
+    am_watch_start();
     osk_android_exit(osk_android_main());
     return 0;
 }

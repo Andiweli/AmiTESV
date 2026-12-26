@@ -2,6 +2,7 @@
  * is checked, so wrong sizes show here and not as a crash on the Amiga. */
 #include "nullgl.h"
 #include "core/log.h"
+#include "watch.h"
 #include <proto/dos.h>
 
 #define NB 60000
@@ -14,6 +15,8 @@ static void bad(const char *what, u32 a, u32 b) { if (s_bad++ < 40) OSK_LOGE("nu
 void aglSwapBuffers(void) {
     if (++s_frames % 50 == 0) OSK_LOGI("nullgl: frame %u, %u draws, %u triangles", (unsigned)s_frames, (unsigned)s_draws, (unsigned)s_tris);
     s_draws = s_tris = 0;
+    osk_watch(s_frames);
+    { extern f32 g_osk_am_player[5]; if (s_frames % 25 == 0) OSK_LOGI("player %u: %.0f %.0f %.0f yaw %.2f pitch %.2f", (unsigned)s_frames, (double)g_osk_am_player[0], (double)g_osk_am_player[1], (double)g_osk_am_player[2], (double)g_osk_am_player[3], (double)g_osk_am_player[4]); }
 }
 GLenum glGetError(void) { return 0; }
 const GLubyte *glGetString(GLenum n) { return (const GLubyte *)(n == GL_EXTENSIONS ? "GL_EXT_texture_compression_s3tc GL_OES_vertex_half_float" : "null"); }
