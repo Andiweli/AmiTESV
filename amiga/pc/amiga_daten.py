@@ -410,7 +410,7 @@ def main(argv):
     what = 'das ganze Spiel' if ganz else 'Flusswald'
     src = os.path.abspath(argv[0] if argv else converted_folder())
     dst = os.path.abspath(argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'Daten'))
-    print('ouyaRim für den Amiga: Daten für %s\n\nUmgewandeltes Skyrim: %s\nNeuer Ordner:         %s\n' % (what, src, dst))
+    print('AmiTESV: Daten für %s\n\nUmgewandeltes Skyrim: %s\nNeuer Ordner:         %s\n' % (what, src, dst))
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
@@ -430,7 +430,7 @@ def main(argv):
     sel = select(src, ganz)
     print('Schreibe die Dateien ...', flush=True)
     total = write(src, dst, sel, lambda s: print(s, flush=True), ganz)
-    print('\nFertig: %d MB. Kopiere den Ordner "Daten" jetzt in den Ordner von ouyaRim auf dem Amiga.' % (total // 1000000))
+    print('\nFertig: %d MB. Kopiere den Ordner "Daten" jetzt in den Ordner AmiTESV auf dem Amiga.' % (total // 1000000))
     print('Diese Daten stammen aus deinem Skyrim. Bitte nicht weitergeben.')
 
 

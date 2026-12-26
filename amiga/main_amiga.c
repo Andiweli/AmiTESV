@@ -13,7 +13,7 @@
 #include <proto/intuition.h>
 
 unsigned int __stack_size = 2u << 20;
-char *__stdio_window_specification = "CON:20/20/660/200/ouyaRim/AUTO/CLOSE";
+char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
 int osk_android_main(void);
 
@@ -38,7 +38,7 @@ static int data_there(void) {
     const BPTR l = Lock((CONST_STRPTR)p, ACCESS_READ);
     if (l) { UnLock(l); return 1; }
     am_say("Die Spieldaten fehlen: %s gibt es nicht.\n", p);
-    struct EasyStruct e = {sizeof e, 0, (CONST_STRPTR)"ouyaRim", (CONST_STRPTR)"Die Spieldaten fehlen.\n\nBitte den Ordner \"Daten\" neben das Programm\nkopieren. Er liegt nicht in der ZIP-Datei.\nMehr dazu steht in LiesMich.txt.", (CONST_STRPTR)"Beenden"};
+    struct EasyStruct e = {sizeof e, 0, (CONST_STRPTR)"AmiTESV", (CONST_STRPTR)"Die Spieldaten fehlen.\n\nBitte den Ordner \"Daten\" neben das Programm\nkopieren. Er liegt nicht in der ZIP-Datei.\nMehr dazu steht in LiesMich.txt.", (CONST_STRPTR)"Beenden"};
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 39);
     if (IntuitionBase) {
         EasyRequestArgs(NULL, &e, NULL, NULL);
@@ -51,7 +51,7 @@ static int data_there(void) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("ouyaRim fuer AmigaOS, Fassung 10, %s\n", __DATE__);
+    am_say("AmiTESV, Fassung 11, %s\n", __DATE__);
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
     if (!data_there()) { am_os_close(); return 10; }

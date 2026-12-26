@@ -9,5 +9,5 @@ export F="-std=gnu11 -O2 -fno-strict-aliasing -fno-math-errno -fsigned-char -fom
 { sed "s#^#$C/#" $R/amiga/sources.txt; ls $R/amiga/*.c; [ -n "$NULLGL" ] && ls $R/amiga/test/*.c; } | grep -E "${2:-.}" > $D/list
 xargs -P4 -I{} sh -c 'o=$D/$(echo {}|sed "s#$R/##;s#.*/cpp/##"|tr / _); rm -f "$o.o"; $R/amiga/cc.sh {} $o.o $CPU $F 2> $o.log || echo FAIL {}' < $D/list | sort | tee $D/fail
 [ -s $D/fail ] && exit 1
-m68k-amigaos-gcc $CPU $D/*.o -L$OGLES3/lib -logles3 -lm -o $D/ouyaRim 2> $D/link.log || { grep -oE "undefined reference to.*|multiple definition.*|error:.*" $D/link.log | sort | uniq -c; exit 1; }
-ls -la $D/ouyaRim
+m68k-amigaos-gcc $CPU $D/*.o -L$OGLES3/lib -logles3 -lm -o $D/AmiTESV 2> $D/link.log || { grep -oE "undefined reference to.*|multiple definition.*|error:.*" $D/link.log | sort | uniq -c; exit 1; }
+ls -la $D/AmiTESV

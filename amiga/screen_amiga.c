@@ -21,6 +21,11 @@
 #include <proto/intuition.h>
 #ifdef OSK_AMIGA_NULLGL
 #include "test/nullgl.h"
+/* the emulator has no such library: every fourth pixel in one of the Workbench's colours */
+#undef WritePixelArray
+#define WritePixelArray(p, sx, sy, mod, rp, x, y, w, h, fmt) \
+    for (int j_ = 0; j_ < (h); j_ += 4) for (int i_ = 0; i_ < (w); i_ += 4) \
+        SetAPen(rp, (p)[((sy) + j_) * (mod) + ((sx) + i_) * 3] > 100 ? 2 : 1), RectFill(rp, (x) + i_, (y) + j_, (x) + i_ + 2, (y) + j_ + 2)
 #else
 #include <proto/ogles3.h>
 #endif
@@ -106,6 +111,29 @@ static int open_screen(void) {
     return 0;
 }
 
+/* Startbild.rgb (amiga/pc/startbild.py) in the middle of the black screen. ogles3 draws straight into a screen that the window
+ * covers whole, so it stays until the game shows its first picture. No file, no picture. */
+static void start_picture(void) {
+    char name[300];
+    snprintf(name, sizeof name, "%sStartbild.rgb", am_home());
+    const BPTR f = Open((CONST_STRPTR)name, MODE_OLDFILE);
+    if (!f) return;
+    UBYTE h[8]; /* "ABLD", width, height; then red, green, blue */
+    if (Read(f, h, 8) == 8 && !memcmp(h, "ABLD", 4)) {
+        const int w = h[4] << 8 | h[5], hh = h[6] << 8 | h[7], bytes = w * hh * 3;
+        UBYTE *p = w > 0 && hh > 0 && w <= 1920 && hh <= 1200 ? (UBYTE *)AllocVec((ULONG)bytes, MEMF_ANY) : NULL;
+        if (p && Read(f, p, bytes) == bytes) { /* larger than the screen: its middle */
+            const int cw = w < s_w ? w : s_w, ch = hh < s_h ? hh : s_h;
+            glFinish();
+            WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((hh - ch) / 2), (UWORD)(w * 3), s_win->RPort, (UWORD)((s_w - cw) / 2),
+                            (UWORD)((s_h - ch) / 2), (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
+            am_say("  Startbild %dx%d\n", w, hh);
+        }
+        if (p) FreeVec(p);
+    }
+    Close(f);
+}
+
 int am_screen_open(void) {
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
@@ -127,6 +155,7 @@ int am_screen_open(void) {
     for (int i = 0; i < 3; i++) { glClear(GL_COLOR_BUFFER_BIT); aglSwapBuffers(); }
     am_say("  6 erste Bilder gezeigt\n");
     if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
+    start_picture();
     if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
     am_say("%s, %s\nBildschirm %dx%d, Spielbild %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
     am_say("  7 Spiel laden (weiter in Spielstand/log.txt)\n");
