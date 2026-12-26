@@ -681,6 +681,13 @@ static void apply_settings(void) {
                        .fade_actor = st->fade_actor, .fade_item = st->fade_item, .fade_object = st->fade_object, .fov = st->fov};
     osk_app_apply_options(&o);
     osk_gfx_set_shadows(!st->no_shadows);
+    /* the settings menu's frame rate (issue #168): how long each frame stays; the detail is that of 60 */
+    if (Q.id == OSK_QUALITY_M3) {
+        Q.pacing = st->frame_rate == 1 ? OSK_QUALITY_PACING_40 : OSK_QUALITY_PACING_VBLANK;
+        Q.vblank_interval = st->frame_rate == 2 ? 2u : 1u;
+        osk_gfx_set_vblank_interval(Q.vblank_interval);
+        osk_gfx_set_pacing(Q.pacing == OSK_QUALITY_PACING_40 ? OSK_GFX_PACING_40 : OSK_GFX_PACING_VBLANK);
+    }
 }
 
 static int save_now(int reason) { return osk_app_saves_now((OskAutosaveReason)reason); }

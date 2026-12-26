@@ -120,6 +120,7 @@ typedef struct OskUiSettings {
     s32 autosave_minutes;        /* "Save on Pause": minutes since the last save (default 15); off = autosave_character 0 */
     f32 fov;                     /* degrees at 4:3, OSK_FOV_MIN..MAX; 0 = the game's own (fDefaultWorldFOV) */
     s32 no_shadows;              /* the sun's shadows switched off (0 = on, as before the setting) */
+    s32 frame_rate;              /* most frames a second: 0 = 60, 1 = 40, 2 = 30 (issue #168: the battery lasts longer) */
 } OskUiSettings;
 
 enum { OSK_UI_SPELL = 0, OSK_UI_POWER, OSK_UI_SHOUT, OSK_UI_ACTIVE };
