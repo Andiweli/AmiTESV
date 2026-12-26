@@ -9,6 +9,8 @@ CUT = ['voices_quests', 'voices_generic', 'textures', 'meshes', 'music', 'world_
        'meshes_lodblk', 'voices', 'sounds', 'navmesh', 'worlds', 'collision', 'actors_static_tex', 'interiors']
 CUT = [c + '.osk' for c in CUT]
 SOUND = ('voices_generic.osk', 'voices_quests.osk', 'music.osk', 'sounds.osk', 'voices.osk')
+SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_tex.osk']  # kept whole, textures made smaller
+MAX_TEX = 256       # longest side of a texture; menus, atlases of the distance and cube maps stay as they are
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
 PATCH = ('textures_tail.osk', 'atsolid.osk', 'lodsnow.osk', 'actorlod.osk')
 NEED = CUT + list(PATCH) + ['records.osk', 'scripts.osk', 'anims.osk', 'actors.osk', 'hud.osk', 'menus.osk', 'hudmenu.oswf',
@@ -47,6 +49,50 @@ def load(p):
             s = names[e[6]:names.index(b'\0', e[6])].decode('latin1').lower().replace('\\', '/')
         out.append(s)
     return h, entries, out
+
+
+def texture_drop(b):
+    """how many of the largest levels go; 0 = leave the texture alone"""
+    magic, _v, flags, w, h, mips, fmt, layout, cls = struct.unpack_from('<4sHHHHBBBB', b)
+    if magic != b'OSKT' or flags & 1 or layout != 0 or cls in (5, 6) or w & w - 1 or h & h - 1:
+        return 0
+    n = 0
+    while n + 1 < mips and max(w, h) >> n > MAX_TEX:
+        n += 1
+    return n
+
+
+def shrink_texture(b):
+    """the texture without its largest levels: they are stored one after the other, the largest first"""
+    n = texture_drop(b)
+    if not n:
+        return b
+    h = bytearray(b[:128])
+    w, t, mips = *struct.unpack_from('<HH', b, 8), b[12]
+    start, size = struct.unpack_from('<II', b, 20)
+    off = struct.unpack_from('<16I', b, 28)
+    struct.pack_into('<HHB', h, 8, max(1, w >> n), max(1, t >> n), mips - n)
+    struct.pack_into('<II', h, 20, 128, size - off[n])
+    struct.pack_into('<16I', h, 28, *([o - off[n] for o in off[n:mips]] + [0] * (16 - mips + n)))
+    struct.pack_into('<I', h, 92, size - off[n])
+    return bytes(h) + b[start + off[n]:start + size]
+
+
+def materials(b):
+    """per material: the textures the Amiga draws with, and the others it names (engine/asset/resource.c, OSK_AMIGA)"""
+    if b[:4] != b'OSKM':
+        return
+    count, at = struct.unpack_from('<H', b, 18)[0], struct.unpack_from('<I', b, 92)[0]
+    for i in range(count):
+        diffuse, normal, glow, env, mask, flags, cls = struct.unpack_from('<5QIB', b, at + i * 112)
+        used, other = {diffuse, glow}, {normal, env, mask}
+        if cls in (6, 11) or flags & 1 << 14 or cls == 8 and flags & 1 << 16:
+            used.add(normal)
+        if flags & 3 << 21:
+            used.add(mask)
+        elif cls == 9:
+            used.add(env)
+        yield used, other - used
 
 
 def check(src):
@@ -152,7 +198,78 @@ def select(src):
     for i, s in enumerate(N['collision.osk']):  # variants "name@number.nif"
         if re.sub(r'@[0-9a-f]{8}', '', s) in kept:
             add('collision.osk', i)
-    return cut, H, E, keep, known, files
+    # 5 textures that the kept models name but the Amiga never draws with (nearly all normal and environment maps)
+    shrink = [f for f in SHRINK if f in paks]
+    keep.update((f, i) for f in shrink for i in range(len(E[f])))
+    here = lambda f, i: f not in cut or (f, i) in keep
+    allf = dict(files, **{f: open(os.path.join(src, f), 'rb') for f in paks if f not in files})
+
+    def data(f, i):
+        allf[f].seek(E[f][i][1])
+        return allf[f].read(E[f][i][2])
+
+    used, other, blobs = set(), set(), []
+    for f in paks:
+        if f in SOUND or f in PATCH:
+            continue
+        for i, e in enumerate(E[f]):
+            if not here(f, i) or e[4] in (2, 8, 9, 10, 11, 12):
+                continue
+            if e[4] == 1:
+                for u, o in materials(data(f, i)):
+                    used |= u
+                    other |= o
+            else:
+                blobs.append((f, i))
+    other -= used
+    named = collections.defaultdict(set)
+    for f, i in blobs:
+        b = data(f, i)
+        for o in (0, 4):
+            named[f] |= other.intersection(u64(b[o:]))
+    other -= set().union(*named.values())
+    drop = {(f, i) for f, i in keep if E[f][i][4] == 2 and E[f][i][0] in other}
+    keep -= drop
+    if os.environ.get('AMIGA_DATEN_LOG'):
+        print('weggelassen:', len(drop), 'Texturen,', sum(E[f][i][2] for f, i in drop) // 1000000, 'MB; anderswo genannt:',
+              {f: len(v) for f, v in named.items() if v})
+    return cut + shrink, H, E, keep, known, allf
+
+
+def tails(b, moved, whole):
+    """textures_tail.osk for the new places and sizes, without the textures that are gone"""
+    at = struct.unpack_from('<Q', b, struct.unpack_from('<Q', b, 16)[0] + 8)[0]
+    n, eo, do, _ds = struct.unpack_from('<4I', b, at + 8)
+    rows = []
+    for i in range(n):
+        r = bytearray(b[at + eo + i * 48:at + eo + i * 48 + 48])
+        key, off, _size, to, ts = struct.unpack_from('<QQIII', r)
+        if (key, off) in moved:
+            new, new_size, lost, full = moved[key, off]
+            if lost > r[42]:
+                continue
+            struct.pack_into('<QI', r, 8, new, new_size)
+            if lost:
+                w, h = struct.unpack_from('<HH', r, 32)
+                struct.pack_into('<I', r, 28, full)
+                struct.pack_into('<HH', r, 32, max(1, w >> lost), max(1, h >> lost))
+                r[38] -= lost
+                r[42] -= lost
+                struct.pack_into('<I', r, 44, 128)
+        elif (key, off) not in whole:
+            continue
+        rows.append((r, b[at + do + to:at + do + to + ts]))
+    d = bytearray()
+    for r, t in rows:
+        d += b'\0' * (-len(d) % 16)
+        struct.pack_into('<I', r, 20, len(d))
+        d += t
+    head = bytearray(b[at:at + 64])
+    end = 64 + 48 * len(rows)
+    start = end + -end % 64
+    struct.pack_into('<4I', head, 8, len(rows), 64, start, len(d))
+    body = bytes(head) + b''.join(bytes(r) for r, _t in rows) + b'\0' * (start - end) + bytes(d)
+    return body
 
 
 def write(src, dst, sel, say=print):
@@ -170,9 +287,13 @@ def write(src, dst, sel, say=print):
                     w.write(b'\0' * (-w.tell() % 64))
                     o = w.tell()
                     files[f].seek(e[1])
-                    w.write(files[f].read(e[2]))
-                    toc.append((e[0], o) + e[2:6] + (0xffffffff,))
-                    moved[e[0], e[1]] = o
+                    b = files[f].read(e[2])
+                    lost = texture_drop(b) if e[4] == 2 and e[2] == e[3] else 0
+                    if lost:
+                        b = shrink_texture(b)
+                    w.write(b)
+                    toc.append((e[0], o, len(b), len(b) if lost else e[3]) + e[4:6] + (0xffffffff,))
+                    moved[e[0], e[1]] = o, len(b), lost, len(b) - 128
                 w.write(b'\0' * (-w.tell() % 64))
                 o = w.tell()
                 for e in sorted(toc):  # the entries stay in the order of their keys
@@ -187,14 +308,23 @@ def write(src, dst, sel, say=print):
         if f not in PATCH:
             total += os.path.getsize(d)
             say('  %3d von %d  %s' % (n + 1, len(names), f))
+    whole = {(e[0], e[1]) for f in E if f not in cut for e in E[f]}
     for f in PATCH:  # these name their source by key and place in the file: the new places
         with open(os.path.join(src, f), 'rb') as t:
             b = bytearray(t.read())
-        for o in (0, 4):
+        if f == 'textures_tail.osk':
+            old, at = bytes(b), struct.unpack_from('<Q', b, 16)[0]
+            body, e = tails(old, moved, whole), list(struct.unpack_from('<QQIIHHI', old, at))
+            e[1:4], e[6] = [64, len(body), len(body)], 0xffffffff
+            h = bytearray(old[:64])
+            o = 64 + len(body) + -len(body) % 64
+            struct.pack_into('<QQQ', h, 16, o, 0, 0)
+            b = bytes(h) + body + b'\0' * (o - 64 - len(body)) + struct.pack('<QQIIHHI', *e)
+        for o in (0, 4) if f != 'textures_tail.osk' else ():
             a = u64(bytes(b[o:]))
             for j in range(len(a) - 1):
                 if a[j] in known and (a[j], a[j + 1]) in moved:
-                    struct.pack_into('<Q', b, o + j * 8 + 8, moved[a[j], a[j + 1]])
+                    struct.pack_into('<Q', b, o + j * 8 + 8, moved[a[j], a[j + 1]][0])
         with open(os.path.join(dst, f), 'wb') as t:
             t.write(b)
         total += len(b)

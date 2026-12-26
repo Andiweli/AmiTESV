@@ -1594,7 +1594,17 @@ static int on_mesh_payload(u32 idx) {
                                                                                             : mats[i].env_key;
         /* slot 4 (T-CHARS2, mesh v1.8): derived skin subsurface + specular texture / eye env mask (env_mask_key) */
         const u64 slot4 = res_material_extra_key(&mats[i]);
+#ifdef OSK_AMIGA /* only what android/gles_draw.c samples; amiga/pc/amiga_daten.py leaves the others out of the paks */
+        const u8 sc = mats[i].shader_class;
+        const u32 mf = mats[i].flags;
+        const int nrm = sc == OSK_SHADER_WATER || (mf & OSK_MAT_WATER) || sc == OSK_SHADER_MAP_CLOUD ||
+                        (sc == OSK_SHADER_LOD && (mf & OSK_MAT_MODEL_SPACE_NORMALS));
+        const int env = (mf & (OSK_MAT_PALETTE_COLOR | OSK_MAT_PALETTE_ALPHA)) || sc == OSK_SHADER_FACEGEN;
+        (void)slot4;
+        const u64 keys[RES_MAT_DEPS] = {mats[i].diffuse_key, nrm ? mats[i].normal_key : 0, mats[i].glow_key, env ? slot3 : 0, 0};
+#else
         const u64 keys[RES_MAT_DEPS] = {mats[i].diffuse_key, mats[i].normal_key, mats[i].glow_key, slot3, slot4};
+#endif
         for (u32 k = 0; k < RES_MAT_DEPS; k++)
             m->deps[i * RES_MAT_DEPS + k] = keys[k] ? osk_res_texture_acquire(keys[k], s->priority) : 0;
         const u32 pal = m->deps[i * RES_MAT_DEPS + 3];
