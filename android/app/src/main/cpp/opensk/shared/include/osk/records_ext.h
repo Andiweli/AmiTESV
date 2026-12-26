@@ -23,6 +23,7 @@
 
 #include <osk/records.h>
 #include <osk/records_dialogue.h>
+#include <osk/le_begin.h>
 
 /* ---------------- SCRL ---------------- */
 typedef struct OskRecScrl {
@@ -271,5 +272,7 @@ OSK_STATIC_ASSERT(sizeof(OskRecPerkCond) == 36, "OskRecPerkCond");
 OSK_STATIC_ASSERT(sizeof(OskRecPerkEntries) == 32, "OskRecPerkEntries");
 OSK_STATIC_ASSERT(sizeof(OskRecQuestAliasExtra) == 16, "OskRecQuestAliasExtra");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

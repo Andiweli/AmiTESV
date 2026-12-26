@@ -32,6 +32,7 @@
 #define OSK_RECORDS_FORMAT_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_RECORDS_MAGIC OSK_FOURCC('O', 'S', 'K', 'R')
 #define OSK_RECORDS_VERSION 1
@@ -353,5 +354,7 @@ static_assert(sizeof(OskRecMovt) == 60, "OskRecMovt");
 static_assert(sizeof(OskRecGmst) == 16, "OskRecGmst");
 static_assert(sizeof(OskRecAvif) == 28, "OskRecAvif");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

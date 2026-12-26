@@ -21,6 +21,7 @@
 #define OSK_RECORDS_DIALOGUE_H
 
 #include <osk/records.h>
+#include <osk/le_begin.h>
 
 /* ---------------- conditions ---------------- */
 enum { /* CTDA type byte: low 5 bits flags, high 3 bits compare operator */
@@ -291,5 +292,7 @@ OSK_STATIC_ASSERT(sizeof(OskRecInfoSound) == 16, "OskRecInfoSound");
 OSK_STATIC_ASSERT(sizeof(OskRecScen) == 40, "OskRecScen");
 OSK_STATIC_ASSERT(sizeof(OskRecSmnd) == 40, "OskRecSmnd");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

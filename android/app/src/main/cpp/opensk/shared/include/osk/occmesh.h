@@ -29,6 +29,7 @@
 #define OSK_OCCMESH_H
 
 #include "types.h"
+#include <osk/le_begin.h>
 
 #define OSK_OCCMESH_MAGIC OSK_FOURCC('O', 'S', 'O', 'M')
 #define OSK_OCCMESH_VERSION 1
@@ -71,5 +72,7 @@ typedef struct OskOccTerrainCell {
     f32 h[25]; /* 5x5 coarse conservative heights h[iy * 5 + ix], strictly below fine terrain */
 } OskOccTerrainCell;
 OSK_STATIC_ASSERT(sizeof(OskOccTerrainCell) == 116, "OskOccTerrainCell size");
+
+#include <osk/le_end.h>
 
 #endif

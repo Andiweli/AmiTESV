@@ -35,6 +35,7 @@
 #include "mesh.h"
 #include "pak.h"
 #include "skin.h"
+#include <osk/le_begin.h>
 
 #define OSK_ACTORLOD_MAGIC OSK_FOURCC('O', 'S', 'A', 'L')
 #define OSK_ACTORLOD_VERSION 1
@@ -136,5 +137,7 @@ static inline const char *osk_actorlod_attach(void *mesh, u32 mesh_size, u32 lod
     h->flags |= OSK_MESH_F_ACTORLOD;
     return NULL;
 }
+
+#include <osk/le_end.h>
 
 #endif

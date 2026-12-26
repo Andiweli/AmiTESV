@@ -20,6 +20,7 @@
 #define OSK_RECORDS_QUEST_H
 
 #include <osk/records.h>
+#include <osk/le_begin.h>
 
 /* ---------------- QUST ---------------- */
 enum {
@@ -200,5 +201,7 @@ OSK_STATIC_ASSERT(sizeof(OskRecQust) == 64, "OskRecQust");
 OSK_STATIC_ASSERT(sizeof(OskRecQuestAlias) == 64, "OskRecQuestAlias");
 OSK_STATIC_ASSERT(sizeof(OskRecRefLoc) == 64, "OskRecRefLoc");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

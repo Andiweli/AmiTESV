@@ -18,6 +18,7 @@
 #define OSK_WORLD_H
 
 #include "types.h"
+#include <osk/le_begin.h>
 
 #define OSK_WORLD_MAGIC OSK_FOURCC('O', 'S', 'K', 'W')
 #define OSK_CELL_MAGIC OSK_FOURCC('O', 'S', 'K', 'C')
@@ -240,5 +241,7 @@ typedef struct OskCellBatch {
 } OskCellBatch;         /* 96 B */
 OSK_STATIC_ASSERT(sizeof(OskCellBatchTable) == 16, "OskCellBatchTable size");
 OSK_STATIC_ASSERT(sizeof(OskCellBatch) == 96, "OskCellBatch size");
+
+#include <osk/le_end.h>
 
 #endif

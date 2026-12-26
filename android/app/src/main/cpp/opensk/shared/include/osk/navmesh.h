@@ -32,6 +32,7 @@
 #include <osk/types.h>
 #include <osk/hash.h>
 #include <osk/pak.h>
+#include <osk/le_begin.h>
 
 #define OSK_NAV_MAGIC OSK_FOURCC('O', 'S', 'K', 'N')
 #define OSK_NAV_VERSION 1
@@ -186,5 +187,7 @@ OSK_STATIC_ASSERT(sizeof(OskNavDoor) == 8, "OskNavDoor");
 OSK_STATIC_ASSERT(sizeof(OskNavFurn) == 36, "OskNavFurn");
 OSK_STATIC_ASSERT(sizeof(OskNavMarker) == 24, "OskNavMarker");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

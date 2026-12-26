@@ -11,6 +11,7 @@
 #define OSK_FPCAM_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_FPCAM_KEY_PATH "anim/fpcam.bin"
 #define OSK_FPCAM_MAGIC OSK_FOURCC('O', 'S', 'K', 'F')
@@ -28,5 +29,7 @@ typedef struct OskFpcamTrack {
     u32 pad;
 } OskFpcamTrack;
 OSK_STATIC_ASSERT(sizeof(OskFpcamTrack) == 24, "OskFpcamTrack size");
+
+#include <osk/le_end.h>
 
 #endif

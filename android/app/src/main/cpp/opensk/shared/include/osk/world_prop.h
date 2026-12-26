@@ -33,6 +33,7 @@
 #include <osk/hash.h>
 #include <osk/pak.h>
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_PROP_ANIM_MAGIC OSK_FOURCC('O', 'S', 'P', 'A')
 #define OSK_PROP_ANIM_VERSION 1
@@ -90,5 +91,7 @@ OSK_STATIC_ASSERT(sizeof(OskPropSeq) == 24, "OskPropSeq size");
 OSK_STATIC_ASSERT(sizeof(OskPropTrack) == 36, "OskPropTrack size");
 OSK_STATIC_ASSERT(sizeof(OskPropKey) == 36, "OskPropKey size");
 OSK_STATIC_ASSERT(sizeof(OskPropTextKey) == 8, "OskPropTextKey size");
+
+#include <osk/le_end.h>
 
 #endif

@@ -34,6 +34,7 @@
  */
 #pragma once
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_DOOR_PARTS 16 /* 13: the floor that opens onto Blackreach (Raldbthar, Mzinchaleft) */
 #define OSK_DOOR_KEYS 9 /* evenly spread over the opening, shut first */
@@ -95,3 +96,5 @@ typedef struct OskRecDestModel {
 } OskRecDestModel;  /* 32 B */
 OSK_STATIC_ASSERT(sizeof(OskRecDestModel) == 32, "OskRecDestModel size");
 #define OSK_DEST_MODEL_U32S 8u
+
+#include <osk/le_end.h>

@@ -18,6 +18,7 @@
 #define OSK_RECORDS_MAGIC_H
 
 #include <osk/records.h>
+#include <osk/le_begin.h>
 
 /* MGEF DATA flags */
 enum {
@@ -285,5 +286,7 @@ static_assert(sizeof(OskRecArto) == 16, "OskRecArto");
 static_assert(sizeof(OskRecExpl) == 64, "OskRecExpl");
 static_assert(sizeof(OskRecIpds) == 16, "OskRecIpds");
 #endif
+
+#include <osk/le_end.h>
 
 #endif

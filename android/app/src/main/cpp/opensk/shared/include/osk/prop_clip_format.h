@@ -18,6 +18,7 @@
 #define OSKC_PROP_CLIP_FORMAT_H
 
 #include <osk/records.h>
+#include <osk/le_begin.h>
 
 #define OSK_PROP_KEYS 9
 
@@ -60,5 +61,7 @@ typedef struct OskRecPropText {
 
 OSK_STATIC_ASSERT(sizeof(OskRecPropModel) == 16 && sizeof(OskRecPropClip) == 32, "OskRecPropClip size");
 OSK_STATIC_ASSERT(sizeof(OskRecPropNode) == 260 && sizeof(OskRecPropText) == 8, "OskRecPropNode size");
+
+#include <osk/le_end.h>
 
 #endif

@@ -29,6 +29,7 @@
 #define OSK_MESH_H
 
 #include "types.h"
+#include <osk/le_begin.h>
 
 #define OSK_MESH_MAGIC OSK_FOURCC('O', 'S', 'K', 'M')
 #define OSK_MESH_VERSION 1
@@ -491,5 +492,7 @@ typedef struct OskMatAnimKey {
     f32 value[3];           /* scalar tracks use value[0] (value[1..2] = 0) */
 } OskMatAnimKey;            /* 16 B */
 OSK_STATIC_ASSERT(sizeof(OskMatAnimKey) == 16, "OskMatAnimKey size");
+
+#include <osk/le_end.h>
 
 #endif

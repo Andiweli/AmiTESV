@@ -25,6 +25,7 @@
 #define OSK_CELL_EXT_FORMAT_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_CELLX_MAGIC OSK_FOURCC('O', 'S', 'K', 'X')
 #define OSK_CELLX_KIND OSK_FOURCC('C', 'E', 'X', 'T')
@@ -176,5 +177,7 @@ typedef struct OskCellExtHeader {
     u32 reserved[4];
 } OskCellExtHeader;           /* 224 B */
 OSK_STATIC_ASSERT(sizeof(OskCellExtHeader) == 224, "OskCellExtHeader size");
+
+#include <osk/le_end.h>
 
 #endif

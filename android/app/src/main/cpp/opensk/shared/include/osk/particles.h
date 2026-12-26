@@ -69,6 +69,7 @@
 #define OSK_PARTICLES_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_PSYS_KEY_PATH "fx/particles.bin"
 #define OSK_PSYS_MENU_KEY_PATH "fx/menu_particles.bin" /* the models the menus show (osk-particles --menu): no bases */
@@ -167,5 +168,7 @@ typedef struct OskPsysEmitter {
     f32 sphere[4];        /* mesh-space bounds of this emitter's particles */
 } OskPsysEmitter;         /* 464 B */
 OSK_STATIC_ASSERT(sizeof(OskPsysEmitter) == 464, "OskPsysEmitter size");
+
+#include <osk/le_end.h>
 
 #endif

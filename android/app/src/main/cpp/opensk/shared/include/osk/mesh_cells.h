@@ -2,6 +2,7 @@
 #ifndef OSK_MESH_CELLS_H
 #define OSK_MESH_CELLS_H
 #include "mesh.h"
+#include <osk/le_begin.h>
 
 /* NULL means absent or malformed; consumers retain the old cut path. Validate every level, including the base. */
 static inline const OskMeshCellRange *osk_mesh_cell_table(const OskMeshHeader *h, u32 size) {
@@ -47,4 +48,6 @@ static inline u32 osk_mesh_cell_runs(const OskMeshCellRange *cells, u32 covered,
     if (skipped) *skipped = skip / 3u;
     return n;
 }
+#include <osk/le_end.h>
+
 #endif

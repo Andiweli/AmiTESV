@@ -18,6 +18,7 @@
 #define OSK_PHYSICS_FORMAT_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_PHYSICS_KEY_PATH "physics/bodies.bin"
 #define OSK_PHYSICS_MAGIC OSK_FOURCC('O', 'S', 'K', 'Y')
@@ -62,5 +63,7 @@ typedef struct OskPhysBody {
                               * bucket): its planes are N groups, each a marker {0, 0, 0, count} and then count planes */
 } OskPhysBody;
 OSK_STATIC_ASSERT(sizeof(OskPhysBody) == 112, "OskPhysBody size");
+
+#include <osk/le_end.h>
 
 #endif

@@ -5,6 +5,7 @@
 #define OSK_MAP_H
 
 #include "types.h"
+#include <osk/le_begin.h>
 
 #define OSK_MAP_MAGIC OSK_FOURCC('O', 'S', 'K', 'M')
 #define OSK_MAP_VERSION 2
@@ -29,5 +30,7 @@ typedef struct OskMapMarker {
     char name[46];
 } OskMapMarker;
 OSK_STATIC_ASSERT(sizeof(OskMapMarker) == 88, "OskMapMarker size");
+
+#include <osk/le_end.h>
 
 #endif

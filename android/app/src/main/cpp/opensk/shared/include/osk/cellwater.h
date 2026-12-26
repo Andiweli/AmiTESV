@@ -13,6 +13,7 @@
 #define OSK_CELLWATER_H
 
 #include "types.h"
+#include <osk/le_begin.h>
 
 #define OSK_CELLWATER_MAGIC OSK_FOURCC('O', 'S', 'C', 'W')
 #define OSK_CELLWATER_VERSION 2
@@ -45,5 +46,7 @@ typedef struct OskWaterPatch {
 OSK_STATIC_ASSERT(sizeof(OskWaterPatch) == 40, "OskWaterPatch size");
 
 static inline u32 osk_cellwater_grid(s32 gx, s32 gy) { return ((u32)(u16)(s16)gy << 16) | (u32)(u16)(s16)gx; }
+
+#include <osk/le_end.h>
 
 #endif

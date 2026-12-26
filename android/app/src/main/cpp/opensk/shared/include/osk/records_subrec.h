@@ -18,6 +18,7 @@
 #define OSK_RECORDS_SUBREC_H
 
 #include <osk/records.h>
+#include <osk/le_begin.h>
 
 /* ---------------- DLVW ---------------- */
 typedef struct OskRecDlvw {
@@ -153,5 +154,7 @@ static inline const u32 *osk_rec_fsub(const void *payload, u32 form, u32 tag, u3
         if (e[i].tag == tag && e[i].scope == scope && e[i].field == field) return &e[i].value;
     return 0;
 }
+
+#include <osk/le_end.h>
 
 #endif

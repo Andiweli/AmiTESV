@@ -19,6 +19,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#include <osk/le_begin.h>
 
 enum {
     OSK_ASET_FLYING = 1u << 0, /* quest-directed actors fly to their quest position (dragons) */
@@ -339,5 +340,7 @@ static inline const OskArmSetDesc *osk_arm_set(const char *skeleton) {
 #ifdef __cplusplus
 }
 #endif
+
+#include <osk/le_end.h>
 
 #endif

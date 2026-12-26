@@ -12,6 +12,7 @@
 #define OSK_RAGDOLL_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_RAGDOLL_KEY_PATH "actors/ragdoll.bin"
 #define OSK_RAGDOLL_MAGIC OSK_FOURCC('O', 'S', 'K', 'G')
@@ -42,5 +43,7 @@ typedef struct OskRagdollBody {
     f32 limit[5]; /* LIMITED: cone, plane min / max, twist min / max; HINGE: min, max (radians) */
 } OskRagdollBody;
 OSK_STATIC_ASSERT(sizeof(OskRagdollBody) == 144, "OskRagdollBody size");
+
+#include <osk/le_end.h>
 
 #endif

@@ -49,6 +49,7 @@
 #define OSK_SKY_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_SKY_KEY_PATH "sky/clouds.bin"
 #define OSK_SKY_MAGIC OSK_FOURCC('O', 'S', 'K', 'Y')
@@ -201,5 +202,7 @@ static inline const u64 *osk_sky_texture_keys(const void *payload) {
     const OskSkyHeader *h = (const OskSkyHeader *)payload;
     return h->texture_offset ? (const u64 *)((const u8 *)payload + h->texture_offset) : (const u64 *)0;
 }
+
+#include <osk/le_end.h>
 
 #endif

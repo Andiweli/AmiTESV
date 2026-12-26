@@ -14,6 +14,7 @@
 #define OSK_ENV_FORMAT_H
 
 #include <osk/types.h>
+#include <osk/le_begin.h>
 
 #define OSK_ENV_MAGIC OSK_FOURCC('O', 'S', 'K', 'E')
 #define OSK_ENV_VERSION 1
@@ -217,5 +218,7 @@ OSK_STATIC_ASSERT(sizeof(OskEnvLighting) == 84, "OskEnvLighting size");
 OSK_STATIC_ASSERT(sizeof(OskEnvInterior) == 104, "OskEnvInterior size");
 OSK_STATIC_ASSERT(sizeof(OskEnvWeather) % 4 == 0, "OskEnvWeather align");
 OSK_STATIC_ASSERT(sizeof(OskEnvHeader) == 136, "OskEnvHeader size");
+
+#include <osk/le_end.h>
 
 #endif
