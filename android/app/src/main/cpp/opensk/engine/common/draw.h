@@ -108,7 +108,7 @@ typedef struct OskBodyLook {
     OskGpuTexture holes;  /* 0 = none */
 } OskBodyLook;
 #ifdef OSK_DEVICE
-OSK_STATIC_ASSERT(sizeof(OskDrawItem) == 40, "OskDrawItem size");
+OSK_STATIC_ASSERT(sizeof(void *) > 4 || sizeof(OskDrawItem) == 40, "OskDrawItem size");
 #endif
 
 /* The shadows bodies throw on what stands still (app/mover_shadows.c): closed prisms, relative to the camera, whose

@@ -376,6 +376,43 @@ static void warm_note(u32 key) {
     if (f) fprintf(f, "%x\n", (unsigned)key), fclose(f);
 }
 
+#ifdef OSK_AMIGA
+/* shaders/keys.txt has the programs that come precompiled. For another one ogles3 starts a compiler of 19 MB in the middle of
+ * the game and waits for it, for minutes or for ever: the nearest that is there is taken instead (a light less, no snow). */
+const char *am_home(void);
+static u32 s_there[2048], s_there_n;
+static int there(u32 key) {
+    for (u32 h = key * 0x9E3779B1u >> 21; s_there[h] != ~0u; h = (h + 1) & 2047) if (s_there[h] == key) return 1;
+    return 0;
+}
+static u32 nearest_there(u32 key) {
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        memset(s_there, 0xFF, sizeof s_there);
+        char path[300];
+        unsigned v;
+        snprintf(path, sizeof path, "%sshaders/keys.txt", am_home());
+        FILE *f = fopen(path, "r");
+        while (f && s_there_n < 1800u && fscanf(f, "%x", &v) == 1) {
+            u32 h = v * 0x9E3779B1u >> 21;
+            while (s_there[h] != ~0u && s_there[h] != v) h = (h + 1) & 2047;
+            s_there_n += s_there[h] != v, s_there[h] = v;
+        }
+        if (f) fclose(f);
+        OSK_LOGI("gles: %u programs come precompiled", (unsigned)s_there_n);
+    }
+    if (!s_there_n || there(key)) return key;
+    static const struct { u32 from, to; } k_less[] = {{PF_HOLES, 0}, {PF_PL4, PF_PL2}, {PF_PL2, 0}, {PF_BONE8, PF_BONE24}, {PF_BONE24, 0}, {PF_DETAIL, 0},
+        {PF_SNOW, 0}, {PF_TREE, 0}, {PF_TINT, 0}, {PF_HAIR, 0}, {PF_FACE, 0}, {PF_FALLOFF, 0}, {PF_LODSNOW, 0}, {PF_PALA, 0}, {PF_PALC, 0}, {PF_FAR, 0}, {PF_GLOW, 0}};
+    u32 k = key;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_less); i++)
+        if (k & k_less[i].from && there(k = (k & ~k_less[i].from) | k_less[i].to)) break;
+    OSK_LOGW("gles: program 0x%x is not in shaders/, %s 0x%x", (unsigned)key, there(k) ? "taking" : "nor is anything like it:", (unsigned)(there(k) ? k : key));
+    return there(k) ? k : key;
+}
+#endif
+
 GlProg *gl_prog(u32 key) {
     static u32 idx[512]; /* open addressing: program number + 1 */
     u32 h = key * 0x9E3779B1u >> 23;
@@ -388,6 +425,10 @@ GlProg *gl_prog(u32 key) {
     idx[h] = ++s_nprog;
     const u64 t0 = now_us();
     p->key = key;
+#ifdef OSK_AMIGA
+    const u32 asked = key;
+    key = nearest_there(key);
+#endif
     static const struct { u32 f; const char *n; } k_def[] = {
         {PF_AT, "AT"}, {PF_SKIN, "SKIN"}, {PF_PL2, "PLN 2"}, {PF_PL4, "PLN 4"}, {PF_TREE, "TREE"}, {PF_HAIR, "HAIR"}, {PF_TINT, "TINT"},
         {PF_FACE, "FACE"}, {PF_DETAIL, "DETAIL"}, {PF_GLOW, "GLOW"}, {PF_SNOW, "SNOW"}, {PF_LODSNOW, "LODSNOW"}, {PF_NOVA, "NOVA"},
@@ -447,7 +488,11 @@ GlProg *gl_prog(u32 key) {
     g_gl.ex.programs_created++;
     g_gl.ex.program_us += (u32)(now_us() - t0);
     OSK_LOGI("gles: program 0x%x (%u) %u us", (unsigned)key, (unsigned)k, (unsigned)(now_us() - t0));
+#ifdef OSK_AMIGA
+    if (s_warm) warm_note(asked); /* only a note for us: all that is precompiled is in keys.txt */
+#else
     if (s_warm) warm_note(key);
+#endif
     return p;
 }
 
