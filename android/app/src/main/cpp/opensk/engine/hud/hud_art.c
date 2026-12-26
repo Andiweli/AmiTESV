@@ -292,7 +292,7 @@ static TextStyle anchor_style(const OskHudSprite *a, const char *fname, f32 px_o
 
 static u32 anchor_colour(const OskHudSprite *a, u32 rgba_override, f32 alpha) {
     u32 col;
-    memcpy(&col, &a->fill_x0, 4);
+    col = osk_le32_at(a, offsetof(OskHudSprite, fill_x0));
     if (rgba_override) col = rgba_override;
     return alpha_mul(col, alpha);
 }

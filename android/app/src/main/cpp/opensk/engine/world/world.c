@@ -791,8 +791,8 @@ static int parse_cell(u32 idx) {
             }
         }
     }
-    memcpy(s->bmin, h->bounds_min, sizeof s->bmin);
-    memcpy(s->bmax, h->bounds_max, sizeof s->bmax);
+    osk_le32_copy(s->bmin, h->bounds_min, sizeof s->bmin);
+    osk_le32_copy(s->bmax, h->bounds_max, sizeof s->bmax);
     if (!(s->bmin[0] <= s->bmax[0] && s->bmin[1] <= s->bmax[1] && s->bmin[2] <= s->bmax[2])) {
         s->bmin[0] = s->bmin[1] = s->bmin[2] = 1e30f;
         s->bmax[0] = s->bmax[1] = s->bmax[2] = -1e30f;
@@ -2073,8 +2073,8 @@ static void build_rooms(u32 idx) {
         const OskCellPrim *p = &c->prims[i];
         if (p->kind != OSK_PRIM_ROOM) continue;
         W.room_form[W.room_count] = p->ref_form_id;
-        obb_from(p->world, p->extents, W.room_obb[W.room_count], W.room_aabb[W.room_count]);
-        obb_corners(p->world, p->extents, 32.0f, W.room_v[W.room_count]);
+        obb_from(OSK_F12(p->world), OSK_F3(p->extents), W.room_obb[W.room_count], W.room_aabb[W.room_count]);
+        obb_corners(OSK_F12(p->world), OSK_F3(p->extents), 32.0f, W.room_v[W.room_count]);
         W.room_volume[W.room_count] = fabsf(p->extents[0] * p->extents[1] * p->extents[2]);
         W.room_count++;
     }
@@ -2083,8 +2083,8 @@ static void build_rooms(u32 idx) {
         if (p->kind != OSK_PRIM_PORTAL) continue;
         W.portal_rooms[W.portal_count][0] = (u8)room_index(p->link_a);
         W.portal_rooms[W.portal_count][1] = (u8)room_index(p->link_b);
-        obb_from(p->world, p->extents, W.portal_obb[W.portal_count], W.portal_aabb[W.portal_count]);
-        obb_corners(p->world, p->extents, 24.0f, W.portal_v[W.portal_count]);
+        obb_from(OSK_F12(p->world), OSK_F3(p->extents), W.portal_obb[W.portal_count], W.portal_aabb[W.portal_count]);
+        obb_corners(OSK_F12(p->world), OSK_F3(p->extents), 24.0f, W.portal_v[W.portal_count]);
         W.portal_count++;
     }
     /* A portal to a room this cell's data does not hold (converted before room markers without XRMR were kept, or more
@@ -2802,10 +2802,10 @@ static int occ_box_usable(const CellSlot *s, const OskOccluderBox *b, const f32 
     const OskCellRef *refs = s->refs;
     if (b->ref_index >= s->ref_total || refs[b->ref_index].form_id != b->ref_form_id) return 1;
     if (s->ref_stamp[b->ref_index] != WO.build) { /* frame ref not drawn at full scale */
-        const f32 *sp = refs[b->ref_index].sphere;
+        const f32 *sp = OSK_F4(refs[b->ref_index].sphere);
         return osk_frustum_sphere(&W.frustum, sp, sp[3]) == OSK_CULL_OUT ? 2 : 8;
     }
-    const f32 *w = refs[b->ref_index].world;
+    const f32 *w = OSK_F12(refs[b->ref_index].world);
     /* camera in object space (inverse of the 3x4) */
     f32 a = w[0], bb = w[1], c = w[2], d = w[4], e = w[5], f = w[6], g = w[8], hh = w[9], i = w[10];
     f32 A = e * i - f * hh, B = -(d * i - f * g), C = d * hh - e * g, det = a * A + bb * B + c * C;
@@ -2826,7 +2826,7 @@ static int occ_box_usable(const CellSlot *s, const OskOccluderBox *b, const f32 
         const OskCellRef *r = &refs[ri];
         if (s->ref_stamp[ri] == WO.build) {
             if (W.cfg.occlusion_lod_px > 0.0f && cl[k].lod_err < 3e38f && lod_error_bound(r, cam) > cl[k].lod_err) return 5;
-        } else if (osk_frustum_sphere(&W.frustum, r->sphere, r->sphere[3]) != OSK_CULL_OUT) {
+        } else if (osk_frustum_sphere(&W.frustum, OSK_F4(r->sphere), r->sphere[3]) != OSK_CULL_OUT) {
             return 6; /* in view but not drawn at full scale (loading, fading, hidden, size-culled) */
         }
     }
@@ -2846,7 +2846,7 @@ static void occ_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 ncand
             const OskOccluderBox *b = &WO.boxes[s->occ_first + k];
             st->occ_boxes_considered++;
             int why = occ_box_usable(s, b, v->cam_pos);
-            if (!why && !osk_occ_add_box(s->refs[b->ref_index].world, b->min, b->max)) why = 7; /* off screen / near */
+            if (!why && !osk_occ_add_box(OSK_F12(s->refs[b->ref_index].world), OSK_F3(b->min), OSK_F3(b->max))) why = 7; /* off screen / near */
             if (why < 9) st->occ_reject[why]++;
             st->occ_boxes_used += why == 0;
         }
@@ -3357,11 +3357,11 @@ static void oa_submit(const OskFrameView *v) {
             const f32 hz = fabsf(p->extents[2]) - 8.0f;
             if (is_box ? (hx < 16.0f || hy < 16.0f || hz < 16.0f) : (hx < 24.0f || hz < 24.0f)) continue;
             f32 obb[16], aabb[6];
-            obb_from(p->world, p->extents, obb, aabb);
+            obb_from(OSK_F12(p->world), OSK_F3(p->extents), obb, aabb);
             if (osk_frustum_aabb(&W.frustum, aabb, aabb + 3) == OSK_CULL_OUT) continue;
             if (obb_touches(obb, v->cam_pos[0], v->cam_pos[1], v->cam_pos[2], 48.0f)) continue;
             OskOccAsyncPlane *pl = &OA.buf->planes[OA.buf->plane_count++];
-            memcpy(pl->world, p->world, sizeof pl->world);
+            osk_le32_copy(pl->world, p->world, sizeof pl->world);
             pl->ext[0] = hx;
             pl->ext[1] = hy;
             pl->ext[2] = hz;
@@ -3773,7 +3773,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                     f32 dx = cb->sphere[0] - cp.cam[0], dy = cb->sphere[1] - cp.cam[1], dz = cb->sphere[2] - cp.cam[2];
                     f32 dist = sqrtf(dx * dx + dy * dy + dz * dz);
                     batch_select(s, b, dist);
-                    if (cp.test_planes && osk_frustum_sphere(&W.frustum, cb->sphere, cb->sphere[3]) == OSK_CULL_OUT) continue;
+                    if (cp.test_planes && osk_frustum_sphere(&W.frustum, OSK_F4(cb->sphere), cb->sphere[3]) == OSK_CULL_OUT) continue;
                     if (cb->sphere[3] * cb->sphere[3] < cp.size_k * dist * dist) continue;
                     f32 prio = osk_res_priority(dist, cb->sphere[3], W.proj_scale, 1.0f);
                     OskResMesh full = s->batch_res[b], lod = s->batch_lod_res[b];
@@ -3789,7 +3789,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                     st->batches_visible++;
                     st->batch_lod += m == lod;
                     u32 before = out->count;
-                    emit_mesh(out, m, cb->world, dist, v, 0, NULL, 0, 0, 0);
+                    emit_mesh(out, m, OSK_F12(cb->world), dist, v, 0, NULL, 0, 0, 0);
                     st->batch_draws += out->count - before;
                 }
                 /* refs: the unbatched segment always, the batched segment only when some batch fell back */
@@ -3874,7 +3874,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                         }
                         const int pv_hid = pv_bit != NONE && pvs_hidden(pv_bit + src_i);
                         const f32 rprio = osk_res_priority(dist, s->sr[i], W.proj_scale, 1.0f);
-                        const f32 *wm = ref->world;
+                        const f32 *wm = OSK_F12(ref->world);
                         const OskResSubmeshInfo *em_subs = NULL;
                         u32 em_n = 0, em_ds = OSK_RES_DRAW_NONE;
                         f32 em_bmin[3], em_bmax[3];
@@ -4833,7 +4833,7 @@ const OskDoorLink *osk_world_door_for_ref(u32 cell_id, u32 ref_index) {
 static f32 light_cone(const OskWorldCell *c, const OskCellLightExt *x, f32 dir[3]) {
     dir[0] = dir[1] = 0.f, dir[2] = 1.f;
     if (!(x->flags & 0x400u) || x->ref_index >= c->ref_count) return 0.f;
-    const f32 *w = c->refs[x->ref_index].world;
+    const f32 *w = OSK_F12(c->refs[x->ref_index].world);
     const f32 l = sqrtf(w[0] * w[0] + w[4] * w[4] + w[8] * w[8]);
     if (!(l > 1e-6f)) return 0.f;
     for (int a = 0; a < 3; a++) dir[a] = -w[a * 4] / l;
@@ -4877,7 +4877,7 @@ u32 osk_world_light_candidates(const f32 cam[3], f32 range_pad, const f32 *view_
             f32 dist = sqrtf(dx * dx + dy * dy + dz * dz);
             if (dist > l->radius + range_pad) continue;
             if (view_proj) { /* a light whose sphere misses the view lights nothing in it */
-                if (!osk_frustum_sphere(&fr, l->pos, l->radius)) continue;
+                if (!osk_frustum_sphere(&fr, OSK_F3(l->pos), l->radius)) continue;
             }
             const u8 *em = NULL;
             if (l->color[3] & LIGHT_LOOKUP) {
@@ -5574,7 +5574,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
             if (lz > z_max_pad + r || lz < z_min_pad - r) continue;
             OskResMesh m = s->batch_res[b];
             if (!m || !osk_res_mesh_gpu(m)) m = s->batch_lod_res[b];
-            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, cb->world);
+            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, OSK_F12(cb->world));
         }
 
         const u8 *hid = we_mask(ci + 1);
@@ -5593,7 +5593,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
                 if (dw_hidden(&s->refs[ri]) || wm_hidden(&s->refs[ri]) || ph_hidden(s, ri) || pr_hidden(s, ri)) continue;
                 OskResMesh m = s->mesh_res[s->ref_mesh[i]];
                 if (!m || !osk_res_mesh_gpu(m)) continue;
-                emit_shadow_mesh(out, m, s->refs[ri].world);
+                emit_shadow_mesh(out, m, OSK_F12(s->refs[ri].world));
             }
         }
         /* Emit nearby terrain quadrants into shadow map so EVSM blurs casters against real ground depth

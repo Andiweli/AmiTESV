@@ -329,7 +329,7 @@ int osk_collision_add_terrain(OskCollisionWorld *w, const void *payload, size_t 
     const int r = osk_collision_add_terrain_heights(w, h.grid_x, h.grid_y, heights, diag);
     Cell *c = r == OSK_OK ? find_cell(w, h.grid_x, h.grid_y) : NULL;
     for (u32 q = 0; c && q < 4; q++) {
-        memcpy(&c->texture[q * OSK_TERRAIN_QUAD_LAYERS], h.quad[q].layer_keys, sizeof h.quad[q].layer_keys);
+        osk_le64_copy(&c->texture[q * OSK_TERRAIN_QUAD_LAYERS], h.quad[q].layer_keys, sizeof h.quad[q].layer_keys);
         memset(c->top[q], 0, sizeof c->top[q]);
         const size_t off = h.quad[q].weight_offset, n = (size_t)qv * qv;
         if (!off || off > size || n * 4 > size - off) continue;
@@ -701,7 +701,7 @@ static void visit_instance_tris(void *user, const Instance *in) {
     while (sp) {
         u32 ni = stack[--sp];
         const OskColNode *n = &nodes[ni];
-        if (!aabb_overlap(mn, mx, n->min, n->max)) continue;
+        if (!aabb_overlap(mn, mx, OSK_F3(n->min), OSK_F3(n->max))) continue;
         if (!n->count) {
             if (sp + 2 <= BVH_STACK) {
                 stack[sp++] = n->first;
@@ -960,7 +960,7 @@ static void ray_instance(void *user, const Instance *in) {
     while (sp) {
         u32 ni = stack[--sp];
         const OskColNode *n = &nodes[ni];
-        if (!ray_box(o, d, n->min, n->max, r->best)) continue;
+        if (!ray_box(o, d, OSK_F3(n->min), OSK_F3(n->max), r->best)) continue;
         if (!n->count) {
             if (sp + 2 <= BVH_STACK) {
                 stack[sp++] = n->first;

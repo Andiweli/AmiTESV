@@ -549,7 +549,7 @@ static int ref_loc_stored(const OskQuestSys *qs, u32 form, f32 pos[3], f32 rot[3
     if (!l) {
         const OskRecAiRef *a = qs->t.aref ? (const OskRecAiRef *)osk_rec_find(qs->t.aref, form) : NULL;
         if (a) {
-            if (pos) memcpy(pos, a->pos, 12);
+            if (pos) osk_le32_copy(pos, a->pos, 12);
             if (rot) { rot[0] = rot[1] = 0; rot[2] = a->rot_z; }
             if (world) *world = a->world;
             if (cell) *cell = a->cell;
@@ -557,14 +557,14 @@ static int ref_loc_stored(const OskQuestSys *qs, u32 form, f32 pos[3], f32 rot[3
         }
         const OskRecTrig *t = qs->t.trig ? (const OskRecTrig *)osk_rec_find(qs->t.trig, form) : NULL;
         if (!t) return 0;
-        if (pos) memcpy(pos, t->pos, 12);
+        if (pos) osk_le32_copy(pos, t->pos, 12);
         if (rot) memset(rot, 0, 12);
         if (world) *world = t->world;
         if (cell) *cell = t->cell;
         return 1;
     }
-    if (pos) memcpy(pos, l->pos, 12);
-    if (rot) memcpy(rot, l->rot, 12);
+    if (pos) osk_le32_copy(pos, l->pos, 12);
+    if (rot) osk_le32_copy(rot, l->rot, 12);
     if (world) *world = l->world;
     if (cell) *cell = l->cell;
     return 1;
@@ -610,7 +610,7 @@ int osk_quest_door_front(const OskQuestSys *qs, u32 ref, f32 out[3]) {
     const u32 other = osk_quest_door_partner(qs, ref);
     const OskRecDoor *d = other ? (const OskRecDoor *)osk_rec_find(qs->t.door, other) : NULL;
     if (!d || d->dest_door != ref) return 0;
-    memcpy(out, d->dest_pos, 12);
+    osk_le32_copy(out, d->dest_pos, 12);
     return 1;
 }
 
@@ -741,7 +741,7 @@ static u32 place_location(const OskQuestSys *qs, const f32 p[3], u32 w, u32 c) {
 u32 osk_q_editor_location(const OskQuestSys *qs, u32 ref) {
     const OskRecRefLoc *l = osk_q_refl(qs, ref);
     if (!l) return 0;
-    const u32 at = place_location(qs, l->pos, l->world, l->cell);
+    const u32 at = place_location(qs, OSK_F3(l->pos), l->world, l->cell);
     return !l->location ? at : at && osk_quest_location_in(qs, at, l->location) ? at : l->location;
 }
 
@@ -756,7 +756,7 @@ u32 osk_q_ref_location(const OskQuestSys *qs, u32 ref) {
     if (r && (r->flags & RS_MOVED)) { memcpy(p, r->pos, 12); w = r->world; c = r->cell; have = 1; }
     else if (l && (l->flags & OSK_REFL_ACTOR) && qs->wf.ref_position) have = qs->wf.ref_position(qs->wf.user, ref, p, &w, &c);
     if (!have) { /* where it was placed: the cell's, not its own (XLCN names the town of somebody who is at home in a house) */
-        const u32 at = l ? place_location(qs, l->pos, l->world, l->cell) : 0;
+        const u32 at = l ? place_location(qs, OSK_F3(l->pos), l->world, l->cell) : 0;
         return at ? at : osk_q_editor_location(qs, ref);
     }
     return place_location(qs, p, w, c);

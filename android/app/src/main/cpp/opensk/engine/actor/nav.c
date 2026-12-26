@@ -845,9 +845,9 @@ u32 osk_nav_route(const f32 from[3], const f32 to[3], f32 pts[][3], u32 max) {
     u32 goal = 0, start[3], starts = 0, hn = 0;
     f32 gd = 1e30f, sd[3];
     for (u32 i = 0; i < n; i++) {
-        const f32 d = route_dist(nd[i].pos, to);
+        const f32 d = route_dist(OSK_F3(nd[i].pos), to);
         if (d < gd) gd = d, goal = i;
-        const f32 s = route_dist(nd[i].pos, from);
+        const f32 s = route_dist(OSK_F3(nd[i].pos), from);
         u32 k = starts < 3 ? starts++ : 3;
         for (; k && sd[k - 1] > s; k--)
             if (k < 3) sd[k] = sd[k - 1], start[k] = start[k - 1];
@@ -863,20 +863,20 @@ u32 osk_nav_route(const f32 from[3], const f32 to[3], f32 pts[][3], u32 max) {
         for (u32 k = 0; k < starts; k++) { /* it may have to go round to the nearest one */
             g[start[k]] = 1.5f * sd[k];
             prev[start[k]] = (u16)start[k];
-            route_push(q, &hn, g[start[k]] + 0.8f * dist3(nd[start[k]].pos, to), start[k]);
+            route_push(q, &hn, g[start[k]] + 0.8f * dist3(OSK_F3(nd[start[k]].pos), to), start[k]);
         }
         int found = 0;
         while (hn && !found) {
             const RouteHeap t = route_pop(q, &hn);
             if (t.node == goal) { found = 1; break; }
-            if (t.f > g[t.node] + 0.8f * dist3(nd[t.node].pos, to) + 1.f) continue;
+            if (t.f > g[t.node] + 0.8f * dist3(OSK_F3(nd[t.node].pos), to) + 1.f) continue;
             for (u32 l = 0; l < nd[t.node].link_count; l++) {
                 const OskNavRouteLink *k = &ln[nd[t.node].link_first + l];
                 const f32 c = g[t.node] + 8.f * (f32)k->cost;
                 if (k->node >= n || c >= g[k->node] - 0.01f || hn >= h->link_count + 4u) continue;
                 g[k->node] = c;
                 prev[k->node] = (u16)t.node;
-                route_push(q, &hn, c + 0.8f * dist3(nd[k->node].pos, to), k->node);
+                route_push(q, &hn, c + 0.8f * dist3(OSK_F3(nd[k->node].pos), to), k->node);
             }
         }
         if (found) {
@@ -886,10 +886,10 @@ u32 osk_nav_route(const f32 from[3], const f32 to[3], f32 pts[][3], u32 max) {
             if (len > 1) {
                 u32 b = goal;
                 while (prev[b] != a) b = prev[b];
-                if (dist3(from, nd[b].pos) < dist3(nd[a].pos, nd[b].pos)) skip = 1;
+                if (dist3(from, OSK_F3(nd[b].pos)) < dist3(OSK_F3(nd[a].pos), OSK_F3(nd[b].pos))) skip = 1;
             }
             for (u32 i = len, c = goal; i-- > skip; c = prev[c])
-                if (i - skip < max) memcpy(pts[i - skip], nd[c].pos, sizeof pts[0]);
+                if (i - skip < max) osk_le32_copy(pts[i - skip], nd[c].pos, sizeof pts[0]);
             out = len - skip < max ? len - skip : max;
             if (out < max) memcpy(pts[out++], to, sizeof pts[0]);
         }

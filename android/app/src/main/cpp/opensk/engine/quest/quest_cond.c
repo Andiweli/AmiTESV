@@ -442,7 +442,7 @@ static f32 numeric_input(const OskRecPkaiInput *in) {
     if (!in) return 0.f;
     if (in->kind == OSK_AIIN_BOOL) return (f32)(in->a != 0);
     if (in->kind == OSK_AIIN_INT) return (f32)(s32)in->a;
-    if (in->kind == OSK_AIIN_FLOAT || in->kind == OSK_AIIN_OBJECT_LIST) memcpy(&f, &in->a, 4);
+    if (in->kind == OSK_AIIN_FLOAT || in->kind == OSK_AIIN_OBJECT_LIST) f = osk_bits_f32(in->a);
     return f;
 }
 /* The subject is inside a package's location input (its radius; "in cell", "at package location" ...). */
@@ -467,7 +467,7 @@ static int in_package_location(OskQuestSys *qs, u32 subj, u32 actor, u32 index) 
         f32 p[3];
         u32 w = 0, c = 0;
         if (!l || !osk_q_ref_loc(qs, subj, p, NULL, &w, &c) || (l->cell ? l->cell != c : c || (w && l->world && w != l->world))) return 0;
-        return in->b <= 0 || dist3(p, l->pos) <= (f32)in->b;
+        return in->b <= 0 || dist3(p, OSK_F3(l->pos)) <= (f32)in->b;
     }
     }
     if (is_lctn(qs, at)) return loc_is_or_child(qs, ref_location(qs, subj), at);
@@ -577,7 +577,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_STARTING_POS: case CF_GET_STARTING_ANGLE: {
         const OskRecRefLoc *l = osk_q_refl(qs, subj);
-        RET(!l ? 0.f : func == CF_GET_STARTING_POS ? axis_of(l->pos, p1) : axis_of(l->rot, p1) * 57.29578f);
+        RET(!l ? 0.f : func == CF_GET_STARTING_POS ? axis_of(OSK_F3(l->pos), p1) : axis_of(OSK_F3(l->rot), p1) * 57.29578f);
     }
     case CF_GET_SCALE: RET(subj ? osk_quest_ref_scale(qs, subj) : 0.f);
     case CF_GET_LINE_OF_SIGHT: RET(osk_q_los(qs, subj, RP(p1)));
@@ -1878,7 +1878,7 @@ int osk_q2_fill_alias_step(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, Q
             continue;
         }
         if (!sc->closest) { sc->found = f; break; }
-        f32 d = dist3(r->pos, qs->player_pos);
+        f32 d = dist3(OSK_F3(r->pos), qs->player_pos);
         if (sc->write_cache) { /* keep the 32 nearest matches for the next identical alias of this start */
             u32 at = sc->cn < 32 ? sc->cn++ : 32;
             if (at == 32) { if (d >= sc->cd[31]) goto pick; at = 31; }

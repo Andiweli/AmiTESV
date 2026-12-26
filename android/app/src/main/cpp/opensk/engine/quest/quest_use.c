@@ -48,7 +48,7 @@ static int box_of(const OskQuestSys *qs, const QNearUse *n, Box *b) {
     const OskRecTrig *t = qs->t.trig ? (const OskRecTrig *)osk_rec_find(qs->t.trig, n->ref) : NULL;
     if (!t) return 0;
     for (int k = 0; k < 3; k++) b->lo[k] = -t->half[k], b->hi[k] = t->half[k]; /* no model: the box it was drawn as */
-    memcpy(b->m, t->rot, sizeof b->m);
+    osk_le32_copy(b->m, t->rot, sizeof b->m);
     return 1;
 }
 /* Where the ray (unit) goes into the box, `grow` larger on every side; -1 = past it. From inside: 0. */

@@ -362,10 +362,10 @@ void osk_particles_cell_event(int event, const OskWorldCell *c) {
         k->ref_index = r;
         k->form_id = ref->form_id;
         k->set = b->set_index;
-        memcpy(k->world, ref->world, sizeof k->world);
+        osk_le32_copy(k->world, ref->world, sizeof k->world);
         const OskPsysSet *s = &P.sets[b->set_index];
         k->scale = sqrtf(ref->world[0] * ref->world[0] + ref->world[4] * ref->world[4] + ref->world[8] * ref->world[8]);
-        m34_point(ref->world, s->sphere, k->center);
+        m34_point(OSK_F12(ref->world), OSK_F4(s->sphere), k->center);
         k->radius = s->sphere[3] * k->scale;
         k->dist = 1e30f;
         k->enabled = 1;
@@ -403,14 +403,14 @@ static void activate(u32 ci, u32 rng_seed) {
         s->fx = k->fx;
         s->emitter = set->emitter_first + j;
         memcpy(s->W, k->world, sizeof s->W);
-        m34_mul(s->E, s->W, e->xform);
+        m34_mul(s->E, s->W, OSK_F12(e->xform));
         s->scale = k->scale;
         if (e->flags & OSK_PSYS_F_GRAVITY_WORLD) {
-            memcpy(s->grav, e->gravity, sizeof s->grav);
-            memcpy(s->gcenter, e->gravity_center, sizeof s->gcenter);
+            osk_le32_copy(s->grav, e->gravity, sizeof s->grav);
+            osk_le32_copy(s->gcenter, e->gravity_center, sizeof s->gcenter);
         } else {
-            m34_dir(s->W, e->gravity, s->grav);
-            m34_point(s->W, e->gravity_center, s->gcenter);
+            m34_dir(s->W, OSK_F3(e->gravity), s->grav);
+            m34_point(s->W, OSK_F3(e->gravity_center), s->gcenter);
         }
         s->rng = (rng_seed ^ (k->form_id * 0x9E3779B1u) ^ (j * 0x85EBCA6Bu)) | 1u;
         u32 cap = e->max_particles ? e->max_particles : P.cfg.max_per_emitter;
@@ -617,7 +617,7 @@ static void spawn(Slot *s, const OskPsysEmitter *e, Particle *q) {
 
 static void color_at(const OskPsysEmitter *e, f32 t, f32 c[4]) {
     if (!(e->flags & OSK_PSYS_F_SIMPLE_COLOR)) {
-        memcpy(c, e->color0, 16);
+        osk_le32_copy(c, e->color0, 16);
         return;
     }
     const f32 *k = e->color_t;
@@ -1136,7 +1136,7 @@ OskFxId osk_particles_fx_start(u64 mesh_key, const f32 world[12], f32 duration) 
         k->fx_left = duration;
         memcpy(k->world, world, sizeof k->world);
         k->scale = sqrtf(world[0] * world[0] + world[4] * world[4] + world[8] * world[8]);
-        m34_point(world, set->sphere, k->center);
+        m34_point(world, OSK_F4(set->sphere), k->center);
         k->radius = set->sphere[3] * k->scale;
         k->enabled = 1;
         activate(P.ncand - 1, P.frame * 0x27D4EB2Du + id * 0x9E3779B1u);
@@ -1160,17 +1160,17 @@ void osk_particles_fx_move(OskFxId id, const f32 world[12]) {
         f32 sc = sqrtf(world[0] * world[0] + world[4] * world[4] + world[8] * world[8]);
         if (sc > 1e-4f) k->scale = sc;
         const OskPsysSet *set = &P.sets[k->set];
-        m34_point(world, set->sphere, k->center);
+        m34_point(world, OSK_F4(set->sphere), k->center);
         for (u32 i = 0; i < P.cfg.max_emitters; i++) {
             Slot *s = &P.slot[i];
             if (s->cand != ci) continue;
             const OskPsysEmitter *e = &P.em[s->emitter];
             memcpy(s->W, world, sizeof s->W);
             if (sc > 1e-4f) s->scale = sc;
-            m34_mul(s->E, s->W, e->xform);
+            m34_mul(s->E, s->W, OSK_F12(e->xform));
             if (!(e->flags & OSK_PSYS_F_GRAVITY_WORLD)) {
-                m34_dir(s->W, e->gravity, s->grav);
-                m34_point(s->W, e->gravity_center, s->gcenter);
+                m34_dir(s->W, OSK_F3(e->gravity), s->grav);
+                m34_point(s->W, OSK_F3(e->gravity_center), s->gcenter);
             }
         }
     }
@@ -1491,7 +1491,7 @@ u32 osk_particles_menu_frame(u64 mesh_key, const f32 world[12], f32 prewarm_s, f
             k->set = i;
             memcpy(k->world, world, sizeof k->world);
             k->scale = sqrtf(world[0] * world[0] + world[4] * world[4] + world[8] * world[8]);
-            m34_point(world, P.sets[i].sphere, k->center);
+            m34_point(world, OSK_F4(P.sets[i].sphere), k->center);
             k->radius = P.sets[i].sphere[3] * k->scale;
             P.cfg.prewarm_s = prewarm_s;
             activate(0, P.st.activations + 1);

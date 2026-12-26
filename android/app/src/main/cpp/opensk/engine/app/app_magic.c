@@ -1327,7 +1327,7 @@ void app_magic_init(const AppMagicInit *in) {
         if (osk_magic_load_shout(&M.data, kShouts[i], &M.shouts[M.shout_n])) {
             M.shout_ok[M.shout_n] = 1;
             if (osk_rec_lookup_row(&M.data.shou, kShouts[i], &sr, sizeof sr))
-                memcpy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
+                osk_le32_copy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
             M.have_shout = 1;
             M.shout_n++;
         }
@@ -1342,7 +1342,7 @@ void app_magic_init(const AppMagicInit *in) {
         if (osk_magic_load_shout(&M.data, fid, &M.shouts[M.shout_n]) && M.shouts[M.shout_n].word_count > 0 && M.shouts[M.shout_n].name[0]) {
             M.shout_ok[M.shout_n] = 1;
             if (osk_rec_lookup_row(&M.data.shou, fid, &sr, sizeof sr))
-                memcpy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
+                osk_le32_copy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
             M.have_shout = 1;
             M.shout_n++;
         }

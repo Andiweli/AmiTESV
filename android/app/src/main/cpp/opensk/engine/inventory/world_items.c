@@ -197,7 +197,7 @@ void osk_witems_cell_event(int ready, const OskWorldCell *c) {
             e->ref_index = (u16)i;
             e->type = type;
             e->kind = kind;
-            memcpy(e->sphere, r->sphere, sizeof e->sphere);
+            osk_le32_copy(e->sphere, r->sphere, sizeof e->sphere);
             if (type == OSK_WTARGET_USE && kind == OSK_WUSE_PLANT) plant_stands(e->ref);
         }
     }

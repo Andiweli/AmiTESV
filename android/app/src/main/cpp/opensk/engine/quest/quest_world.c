@@ -554,7 +554,7 @@ static int location_marker(const OskQuestSys *qs, u32 loc, f32 pos[3], u32 *worl
         if (!l) return 0;
         const OskRecRefLoc *m = l->marker ? osk_q_refl(qs, l->marker) : NULL;
         if (m && m->world && !m->cell) {
-            memcpy(pos, m->pos, 12);
+            osk_le32_copy(pos, m->pos, 12);
             *world = m->world;
             return 1;
         }

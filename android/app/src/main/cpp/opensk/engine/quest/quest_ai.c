@@ -206,9 +206,9 @@ static int ref_spot(const OskQuestSys *qs, u32 ref, Spot *s) {
 static int editor_spot(const OskQuestSys *qs, u32 ref, Spot *s) {
     memset(s, 0, sizeof *s);
     const OskRecRefLoc *l = osk_q_refl(qs, ref);
-    if (l) { memcpy(s->pos, l->pos, 12); s->world = l->world; s->cell = l->cell; return 1; }
+    if (l) { osk_le32_copy(s->pos, l->pos, 12); s->world = l->world; s->cell = l->cell; return 1; }
     const OskRecAiRef *a = qs->t.aref ? (const OskRecAiRef *)osk_rec_find(qs->t.aref, ref) : NULL;
-    if (a) { memcpy(s->pos, a->pos, 12); s->world = a->world; s->cell = a->cell; return 1; }
+    if (a) { osk_le32_copy(s->pos, a->pos, 12); s->world = a->world; s->cell = a->cell; return 1; }
     return 0;
 }
 static u32 linked_ref(const OskQuestSys *qs, u32 ref, u32 keyword) {
@@ -357,7 +357,7 @@ static const OskRecDoor *door_toward(const OskQuestSys *qs, u32 w, u32 c, const 
         const int is_hop = have_hop && (hop.c ? d->dest_cell == hop.c : (!d->dest_cell && d->dest_world == hop.w));
         if (is_hop) {
             const f32 dx = d->pos[0] - px, dy = d->pos[1] - py;
-            const f32 dd2 = sqrtf(dx * dx + dy * dy) + (ends ? dist2d(d->dest_pos, goal) : 0.f);
+            const f32 dd2 = sqrtf(dx * dx + dy * dy) + (ends ? dist2d(OSK_F3(d->dest_pos), goal) : 0.f);
             if (dd2 >= bd2) continue;
             if (osk_quest_ref_disabled((OskQuestSys *)qs, keys[i]) || door_marker(qs, keys[i])) continue;
             bd2 = dd2; best = d; bf = keys[i];
@@ -408,7 +408,7 @@ static int cell_entry(const OskQuestSys *qs, u32 cell, Spot *s) {
     const OskRecDoor *rows = (const OskRecDoor *)((const u8 *)qs->t.door + h->rows_offset);
     for (u32 i = 0; i < h->count; i++)
         if (rows[i].dest_cell == cell) {
-            memcpy(s->pos, rows[i].dest_pos, 12);
+            osk_le32_copy(s->pos, rows[i].dest_pos, 12);
             s->world = 0;
             s->cell = cell;
             return 1;
@@ -631,7 +631,7 @@ static f32 leaf_float(const OskQuestSys *qs, const AiActor *a, u32 n, f32 none) 
     for (u32 i = 0; i < lf->input_count; i++) {
         f32 v;
         if (in[i].kind != OSK_AIIN_FLOAT || n--) continue;
-        memcpy(&v, &in[i].a, 4);
+        v = osk_bits_f32(in[i].a);
         return v;
     }
     return none;
@@ -818,7 +818,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
             for (u32 i = 0; i < lf->input_count; i++) {
                 if (in[i].kind == OSK_AIIN_FLOAT) {
                     f32 fv = 0.f;
-                    memcpy(&fv, &in[i].a, 4);
+                    fv = osk_bits_f32(in[i].a);
                     if (fv > 0.f) { dur = fv; break; }
                 } else if (in[i].kind == OSK_AIIN_INT && (s32)in[i].a > 0) {
                     dur = (f32)(s32)in[i].a;
@@ -1354,10 +1354,10 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
             if (a->t > 5.f) { set_logical(qs, a->ref, a->goal, a->goal_world, a->goal_cell); qs->ai_st.door_hops++; }
             return 0;
         }
-        memcpy(tgt, door->pos, 12);
+        osk_le32_copy(tgt, door->pos, 12);
         const int w = walker_step(qs, a, &cur, tgt, 110.f, dt);
         if (w > 0) { /* through the door */
-            set_logical(qs, a->ref, door->dest_pos, door->dest_world, door->dest_cell);
+            set_logical(qs, a->ref, OSK_F3(door->dest_pos), door->dest_world, door->dest_cell);
             qs->ai_st.door_hops++;
             return 0;
         }
@@ -1380,7 +1380,7 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
     }
     if (d <= step + 1.f) {
         if (door) {
-            set_logical(qs, a->ref, door->dest_pos, door->dest_world, door->dest_cell);
+            set_logical(qs, a->ref, OSK_F3(door->dest_pos), door->dest_world, door->dest_cell);
             qs->ai_st.door_hops++;
             dismount(qs, a); /* the horse stays outside */
             return 0;
@@ -1410,7 +1410,7 @@ static void flee_inputs(OskQuestSys *qs, const AiActor *a, int *from, f32 *radiu
     *from = 1, *radius = 0.f, *dist = 0.f;
     for (u32 i = 0; lf && i < lf->input_count; i++) {
         f32 v;
-        memcpy(&v, &in[i].a, 4);
+        v = osk_bits_f32(in[i].a);
         if (in[i].kind == OSK_AIIN_BOOL && !nb++) *from = in[i].a != 0;
         if (in[i].kind == OSK_AIIN_FLOAT && ++nf == 1) *radius = v;
         else if (in[i].kind == OSK_AIIN_FLOAT && nf == 3) *dist = v;
@@ -1843,7 +1843,7 @@ static void follow_step(OskQuestSys *qs, AiActor *a, f32 dt) {
             const OskRecPkaiLeaf *lf = &leaves_of(qs, p)[a->leaf];
             const OskRecPkaiInput *in = inputs_of(qs, p) + lf->input_first;
             for (u32 i = 0, nf = 0; i < lf->input_count && nf < 2u; i++)
-                if (in[i].kind == OSK_AIIN_FLOAT) memcpy(nf++ ? &hi : &lo, &in[i].a, 4);
+                if (in[i].kind == OSK_AIIN_FLOAT) *(nf++ ? &hi : &lo) = osk_bits_f32(in[i].a);
         }
         if (hi < lo) { const f32 t = lo; lo = hi, hi = t; }
         if (hi < lo + 64.f) hi = lo + 64.f; /* (the game's template "Follow" hands Min Radius on for both; there he falls in with their pace, here he waits a step) */
@@ -1896,7 +1896,7 @@ static void ai_doors(OskQuestSys *qs, const AiActor *a, int lock) {
     const OskRecDoor *rows = (const OskRecDoor *)((const u8 *)qs->t.door + h->rows_offset);
     for (u32 i = 0; i < h->count; i++) {
         const OskRecDoor *d = &rows[i];
-        if (a->goal_cell ? d->cell != a->goal_cell : d->cell || d->world != a->goal_world || dist2d(d->pos, a->goal) > radius) continue;
+        if (a->goal_cell ? d->cell != a->goal_cell : d->cell || d->world != a->goal_world || dist2d(OSK_F3(d->pos), a->goal) > radius) continue;
         if (!d->cell != !d->dest_cell && osk_q_door_hours(qs, keys[i]) >= 0) continue; /* kept by its owners' hours */
         const OskRecDoor *o = d->dest_door ? (const OskRecDoor *)osk_rec_find(qs->t.door, d->dest_door) : NULL;
         if ((d->flags & 0x100u) && osk_q_ref_is_locked(qs, keys[i]) != lock) osk_quest_ref_set_locked(qs, keys[i], lock);
@@ -1965,7 +1965,7 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
             for (u32 i = 0; i < lf->input_count; i++) {
                 if (in[i].kind != OSK_AIIN_FLOAT) continue;
                 f32 v;
-                memcpy(&v, &in[i].a, 4);
+                v = osk_bits_f32(in[i].a);
                 if (nf == 0 && v > 0.f) wait = v;
                 if (nf == 3 && v > 0.f) behind = v;
                 nf++;
@@ -5746,11 +5746,11 @@ u32 osk_quest_door_near(const OskQuestSys *qs, u32 world, u32 cell, const f32 po
     for (u32 i = 0; i < h->count; i++) {
         if (!same_space(rows[i].world, rows[i].cell, world, cell)) continue;
         if (osk_quest_ref_disabled((OskQuestSys *)qs, keys[i])) continue;
-        f32 d = dist2d(rows[i].pos, pos);
+        f32 d = dist2d(OSK_F3(rows[i].pos), pos);
         if (d >= bd) continue;
         bd = d;
         best = keys[i];
-        memcpy(door_pos, rows[i].pos, 12);
+        osk_le32_copy(door_pos, rows[i].pos, 12);
     }
     return best;
 }
@@ -5763,7 +5763,7 @@ int osk_quest_door_dest(OskQuestSys *qs, u32 door, f32 dest_pos[3], u32 *dest_wo
     int locked = osk_q_door_hours(qs, door) >= 0 || (d->cell && !d->dest_cell) ? 0
                : r && (r->flags & RS_LOCKED_SET) ? (r->flags & RS_LOCKED) != 0 : (d->flags & 0x100) != 0;
     if (locked) return 0;
-    memcpy(dest_pos, d->dest_pos, 12);
+    osk_le32_copy(dest_pos, d->dest_pos, 12);
     *dest_world = d->dest_cell ? 0 : d->dest_world;
     *dest_cell = d->dest_cell;
     return 1;
@@ -5774,8 +5774,8 @@ u32 osk_quest_door_route(const OskQuestSys *qs, u32 world, u32 cell, const f32 p
     u32 form = 0;
     const OskRecDoor *d = door_toward(qs, world, cell, pos, NULL, to_world, to_cell, &form, 1);
     if (!d) return 0;
-    if (door_pos) memcpy(door_pos, d->pos, 12);
-    if (dest_pos) memcpy(dest_pos, d->dest_pos, 12);
+    if (door_pos) osk_le32_copy(door_pos, d->pos, 12);
+    if (dest_pos) osk_le32_copy(dest_pos, d->dest_pos, 12);
     if (dest_world) *dest_world = d->dest_world;
     if (dest_cell) *dest_cell = d->dest_cell;
     return form;
@@ -5932,7 +5932,7 @@ u32 osk_quest_shout_object_near(OskQuestSys *qs, const f32 pos[3], f32 range, f3
         if (!shout_trigger_form(qs, keys[i]) && !shout_trigger_form(qs, l->base)) continue;
         if (osk_quest_ref_disabled(qs, keys[i])) continue;
         best = keys[i], bd = d2;
-        memcpy(out_pos, l->pos, 12);
+        osk_le32_copy(out_pos, l->pos, 12);
     }
     return best;
 }
@@ -5963,7 +5963,7 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
                 const OskRecRefLoc *l = &rows[ri];
                 if (fabsf(l->pos[0] - pos[0]) > range || fabsf(l->pos[1] - pos[1]) > range) continue;
                 ref = keys[ri];
-                memcpy(p, l->pos, 12);
+                osk_le32_copy(p, l->pos, 12);
             } else {
                 while (qi < qs->nquest && (!(qs->qstate[qi].flags & QS_RUNNING) || ai >= qs->qrows[qi].aliases.count)) qi++, ai = 0;
                 if (qi >= qs->nquest) break;

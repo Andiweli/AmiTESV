@@ -936,11 +936,12 @@ void *osk_cg_build_part(const OskCgLook *l, const OskCgPart *part, u32 *size, u3
         int tinted = 0;
         for (u32 i = 0; i < h->material_count; i++) {
             if (hm[i].shader_class != OSK_SHADER_HAIR || !(hm[i].effect_lighting | hm[i].sky_object | hm[i].sky_layer)) continue;
-            u8 *t[3] = {&hm[i].effect_lighting, &hm[i].sky_object, &hm[i].sky_layer};
+            u8 t[3];
             for (int k = 0; k < 3; k++) {
                 f32 v = hc[k] * 256.f + 0.5f;
-                *t[k] = (u8)(v > 255.f ? 255.f : v < 1.f ? 1.f : v);
+                t[k] = (u8)(v > 255.f ? 255.f : v < 1.f ? 1.f : v);
             }
+            hm[i].effect_lighting = t[0], hm[i].sky_object = t[1], hm[i].sky_layer = t[2];
             tinted = 1;
         }
         if (!tinted) write_colors(vtx, nv, NULL, hc);

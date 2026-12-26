@@ -192,7 +192,7 @@ static void doors_into(u32 space, const f32 pos[3], u32 reg, f32 cost, u16 next,
         const u16 d = R.by_dest[at];
         Node *n = &R.node[d];
         if ((n->state & (N_DONE | N_CHECKED)) || R.marker[d] || (R.blind[d] && door_space(&R.row[d]) != pspace)) continue;
-        const f32 c = cost + per_door + walk(R.row[d].dest_pos, R.nav[d]->arrive, pos, reg);
+        const f32 c = cost + per_door + walk(OSK_F3(R.row[d].dest_pos), R.nav[d]->arrive, pos, reg);
         if (c >= limit || ((n->state & N_SEEN) && c >= n->cost)) continue;
         n->cost = c;
         n->next = next;
@@ -318,10 +318,10 @@ again:
         const u32 space = door_space(r), reg = R.nav[d]->stand;
         if (loops(space, reg, n->next, tspace, treg)) continue;
         if (space == pspace) {
-            const f32 c = n->cost + walk(qs->player_pos, preg, r->pos, reg);
+            const f32 c = n->cost + walk(qs->player_pos, preg, OSK_F3(r->pos), reg);
             if (c < best) { best = c; first = d; }
         }
-        doors_into(space, r->pos, reg, n->cost, d, pspace, per_door, best);
+        doors_into(space, OSK_F3(r->pos), reg, n->cost, d, pspace, per_door, best);
     }
     if (best >= COST_NO_WAY && first != NO_DOOR && per_door == 0.f) {
         per_door = COST_DOOR;
@@ -333,10 +333,10 @@ again:
         way_add(t, tworld, to, 0);
         return 0;
     }
-    for (u16 d = first; d != NO_DOOR; d = R.node[d].next) way_add(t, R.row[d].cell ? 0 : R.row[d].world, R.row[d].pos, R.keys[d]);
+    for (u16 d = first; d != NO_DOOR; d = R.node[d].next) way_add(t, R.row[d].cell ? 0 : R.row[d].world, OSK_F3(R.row[d].pos), R.keys[d]);
     way_add(t, tworld, to, 0);
     if (first == NO_DOOR) return 1;
-    memcpy(t->pos, R.row[first].pos, 12);
+    osk_le32_copy(t->pos, R.row[first].pos, 12);
     t->world = R.row[first].cell ? 0 : R.row[first].world;
     t->cell = R.row[first].cell;
     t->door = R.keys[first];

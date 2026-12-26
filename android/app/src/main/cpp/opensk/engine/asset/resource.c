@@ -1577,9 +1577,9 @@ static int on_mesh_payload(u32 idx) {
     m->lod_cells = (osk_mesh_cell_table((const OskMeshHeader *)p, size) != NULL) || btr_l4;
     m->material_count = (u16)nmat;
     m->dep_count = (u16)(nmat * RES_MAT_DEPS);
-    memcpy(m->sphere, h->sphere, sizeof m->sphere);
-    memcpy(m->bounds, h->bounds_min, sizeof(f32) * 3);
-    memcpy(m->bounds + 3, h->bounds_max, sizeof(f32) * 3);
+    osk_le32_copy(m->sphere, h->sphere, sizeof m->sphere);
+    osk_le32_copy(m->bounds, h->bounds_min, sizeof(f32) * 3);
+    osk_le32_copy(m->bounds + 3, h->bounds_max, sizeof(f32) * 3);
     m->subs = (OskResSubmeshInfo *)(m + 1);
     m->deps = (u32 *)(m->subs + nsub);
     if (nbb) { /* after the deps: u32 aligned, the records hold only u16/u8/f32 */

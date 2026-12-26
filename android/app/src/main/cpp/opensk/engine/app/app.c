@@ -729,7 +729,7 @@ static u32 scol_wall_add(const OskWorldCell *c, u32 i) {
     const OskColShape *box = p ? scol_unit_box() : NULL;
     if (!box) return 0;
     f32 m[12];
-    memcpy(m, c->refs[i].world, sizeof m);
+    osk_le32_copy(m, c->refs[i].world, sizeof m);
     for (int a = 0; a < 3; a++) {
         const f32 h = p->extents[a] < 1.f ? 1.f : p->extents[a];
         m[a] *= h, m[4 + a] *= h, m[8 + a] *= h;
@@ -813,7 +813,7 @@ static void scol_ref_set(SColCell *cc, u32 i, int want) {
     }
     const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(cc->c->mesh_keys[r->mesh_index], 0);
     if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) return;
-    const u32 n = sm ? scol_add(sm, r->world, cc->id, owner, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(cc->c, i);
+    const u32 n = sm ? scol_add(sm, OSK_F12(r->world), cc->id, owner, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(cc->c, i);
     cc->instances += n;
     SC.instances += n;
     cc->in[i >> 3] |= (u8)(1u << (i & 7u));
@@ -883,7 +883,7 @@ static int scol_cell_try_add(SColCell *cc, u64 t_end) {
         if (!scol_ref_collides(c, i)) continue;
         const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(c->mesh_keys[r->mesh_index], 0);
         if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) continue;
-        n += sm ? scol_add(sm, r->world, cc->id, (cc->id << 16) | i, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(c, i);
+        n += sm ? scol_add(sm, OSK_F12(r->world), cc->id, (cc->id << 16) | i, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(c, i);
         cc->in[i >> 3] |= (u8)(1u << (i & 7u));
     }
     cc->instances += n;
@@ -1383,7 +1383,7 @@ static void swing_frame(f32 dt) {
                 s->open = open;
                 const int a = swing_anim(s->base);
                 const OskSoundDesc *sd = a >= 0 ? osk_audio_find_desc(open ? SW.anim[a].a.open_sound : SW.anim[a].a.close_sound) : NULL;
-                if (sd && DR.phase == OSK_APP_TRANSITION_NONE) osk_audio_play_desc(sd, r->pos, 1.f);
+                if (sd && DR.phase == OSK_APP_TRANSITION_NONE) osk_audio_play_desc(sd, OSK_F3(r->pos), 1.f);
                 OSK_LOGI("app: door %08x %s", (unsigned)s->form, open ? "opens" : "shuts");
             }
         }
@@ -1438,7 +1438,7 @@ static void swing_frame(f32 dt) {
                 if (!s->frame) scol_acquire(swing_frame_key(a)), s->frame = 1;
                 const SColMesh *m = scol_find(swing_frame_key(a), 0);
                 if (!m || m->state == SC_NONE || m->state == SC_BAD) s->frame = 3;
-                else if (m->state == SC_READY) scol_add(m, r->world, s->cell, (s->cell << 16) | s->idx, 0), s->frame = 2;
+                else if (m->state == SC_READY) scol_add(m, OSK_F12(r->world), s->cell, (s->cell << 16) | s->idx, 0), s->frame = 2;
             }
             if (now && raised && s->parts < 2) {
                 for (u32 p = 0; !s->parts && p < a->parts; p++) scol_acquire(swing_part_key(&a->part[p]));
@@ -1453,7 +1453,7 @@ static void swing_frame(f32 dt) {
                     f32 at[12], world[12];
                     if (!m || m->state != SC_READY) continue;
                     swing_part((const f32(*)[7])SW.anim[ai].key[p], 1.f, at);
-                    swing_mul(r->world, at, world);
+                    swing_mul(OSK_F12(r->world), at, world);
                     scol_add(m, world, s->cell, (s->cell << 16) | s->idx, 0);
                 }
                 if (!wait) s->parts = 2;
@@ -1463,7 +1463,7 @@ static void swing_frame(f32 dt) {
         if (pc) {
             u32 n;
             const u32 *data = (const u32 *)osk_rec_lookup_list_ptr(ui_tab("DPCE"), (OskRecList){pc->first, pc->count * OSK_PIECE_U32S(pc->keys)}, 1, &n);
-            nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, r->world, r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
+            nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, OSK_F12(r->world), r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
             continue;
         }
         OskWorldDoor *o = &draw[nd++];
@@ -1477,15 +1477,15 @@ static void swing_frame(f32 dt) {
             OskWorldDoorPart *q = &o->part[o->parts++];
             f32 m[12];
             swing_part((const f32(*)[7])SW.anim[ai].key[p], s->t, m);
-            swing_mul(r->world, m, q->world);
-            swing_sphere(q->world, a->part[p].sphere, scale, q->sphere);
+            swing_mul(OSK_F12(r->world), m, q->world);
+            swing_sphere(q->world, OSK_F4(a->part[p].sphere), scale, q->sphere);
             q->mesh = (u64)a->part[p].mesh[1] << 32 | a->part[p].mesh[0];
             if (!p) memcpy(s->leaf, q->sphere, sizeof s->leaf);
         }
         if (a->frame_sphere[3] > 0.f) {
             OskWorldDoorPart *q = &o->part[o->parts++];
-            memcpy(q->world, r->world, sizeof q->world);
-            swing_sphere(r->world, a->frame_sphere, scale, q->sphere);
+            osk_le32_copy(q->world, r->world, sizeof q->world);
+            swing_sphere(OSK_F12(r->world), OSK_F4(a->frame_sphere), scale, q->sphere);
             q->mesh = swing_frame_key(a);
         }
     }
@@ -1789,7 +1789,7 @@ static int door_go_ex(const OskDoorLink *l, int is_auto) {
     memset(&d, 0, sizeof d);
     d.interior_cell = (l->flags & OSK_DOORLINK_DEST_INTERIOR) ? l->dest_cell_form_id : 0;
     d.world = d.interior_cell ? DR.cur_world : l->dest_world_form_id;
-    memcpy(d.pos, l->dest_pos, sizeof d.pos);
+    osk_le32_copy(d.pos, l->dest_pos, sizeof d.pos);
     d.heading = l->dest_rot[2];
     OskQuestSys *qs = osk_quest_app_sys();
     if (qs) { /* T-QUEST6: the door's scripts hear the activation (OnActivate / alias scripts); a locked door is picked */
@@ -3880,9 +3880,9 @@ static int app_jail_find(OskHold hold) { /* s_jail: where the hold's cell is (fo
     const void *dt = osk_quest_tables(qs)->door;
     const OskRecDoor *jd = dt ? (const OskRecDoor *)osk_rec_find(dt, fx->jail_marker) : NULL;
     if (jd && (jd->dest_cell || jd->dest_world)) {
-        memcpy(s_jail.pos, jd->dest_pos, sizeof s_jail.pos);
+        osk_le32_copy(s_jail.pos, jd->dest_pos, sizeof s_jail.pos);
         s_jail.world = jd->dest_world, s_jail.cell = jd->dest_cell;
-        memcpy(s_jail.out_pos, jd->pos, sizeof s_jail.out_pos);
+        osk_le32_copy(s_jail.out_pos, jd->pos, sizeof s_jail.out_pos);
         s_jail.out_world = jd->world, s_jail.out_cell = jd->cell, s_jail.has_out = 1;
     } else if (!osk_quest_ref_position(qs, fx->jail_marker, s_jail.pos, &s_jail.world, &s_jail.cell)) {
         return 0;
@@ -8940,8 +8940,8 @@ static int seated_place(const OskQuestTables *t, u32 furn, u32 *base, f32 pos[3]
     const OskRecAiRef *a = t->aref ? (const OskRecAiRef *)osk_rec_find(t->aref, furn) : NULL;
     if (!l && !a) return 0;
     *base = l ? l->base : a->base;
-    memcpy(pos, l ? l->pos : a->pos, 12);
-    if (l) memcpy(rot, l->rot, 12);
+    osk_le32_copy(pos, l ? l->pos : a->pos, 12);
+    if (l) osk_le32_copy(rot, l->rot, 12);
     else rot[0] = rot[1] = 0.f, rot[2] = a->rot_z;
     return 1;
 }
@@ -9655,10 +9655,10 @@ static u32 q3_world_acti(void *user, u32 world, u32 cell, const f32 pos[3], f32 
             } else n++;
             out[at].ref = rf->form_id;
             out[at].base = rf->base_form_id;
-            memcpy(out[at].pos, rf->pos, 12);
-            memcpy(out[at].rot, rf->rot, 12);
+            osk_le32_copy(out[at].pos, rf->pos, 12);
+            osk_le32_copy(out[at].rot, rf->rot, 12);
             out[at].scale = rf->scale > 0.f ? rf->scale : 1.f;
-            memcpy(out[at].sphere, rf->sphere, 16);
+            osk_le32_copy(out[at].sphere, rf->sphere, 16);
             if (rf->flags & OSK_REFF_SPHERE_ESTIMATED) out[at].sphere[3] = 0.f;
         }
     }
@@ -10160,7 +10160,7 @@ static void hazards_read(void) { /* at the start: no file is read in a frame */
         if (t.hdr.row_size > sizeof r || !osk_rec_lookup_row_at(&t, i, &r, sizeof r) || r.type != OSK_FOURCC('P', 'H', 'Z', 'D') || !app_magic_hazard_known(r.base)) continue;
         s_hz[s_hz_n].ref = t.keys[i], s_hz[s_hz_n].hazd = r.base, s_hz[s_hz_n].cell = r.world ? 0 : r.cell, s_hz[s_hz_n].world = r.world;
         s_hz[s_hz_n].parent = r.enable_parent, s_hz[s_hz_n].off = (r.flags & OSK_PLCD_DISABLED) != 0, s_hz[s_hz_n].opposite = (r.flags & OSK_PLCD_EP_OPPOSITE) != 0;
-        memcpy(s_hz[s_hz_n++].pos, r.pos, 12);
+        osk_le32_copy(s_hz[s_hz_n++].pos, r.pos, 12);
     }
     osk_rec_lookup_close(&t);
     if (s_hz_n) OSK_LOGI("app: %u hazards stand in the world", s_hz_n);
@@ -11614,9 +11614,11 @@ static int use_harvest(const OskWorldItemTarget *t) {
 static int is_owned(u32 ref, u32 cell) {
     OskQuestSys *qs = osk_quest_app_sys();
     OskRecOwn o = {0};
-    if (!osk_quest_owner(qs, ref, &o.owner) && !ui_row("UOWN", ref, &o, sizeof o) && !osk_quest_owner(qs, cell, &o.owner) &&
-        !ui_row("UOWN", cell, &o, sizeof o))
-        return 0;
+    u32 by = 0;
+    if (osk_quest_owner(qs, ref, &by)) o.owner = by;
+    else if (ui_row("UOWN", ref, &o, sizeof o)) {}
+    else if (osk_quest_owner(qs, cell, &by)) o.owner = by;
+    else if (!ui_row("UOWN", cell, &o, sizeof o)) return 0;
     if (!o.owner || o.owner == 7u) return 0; /* nobody, the player */
     return !(qs && osk_quest_in_faction(qs, 0x14u, o.owner));
 }
@@ -12073,7 +12075,7 @@ static void items_autoloot(OskInput *in, f32 dt) {
                 if (osk_witems_is_taken(ref->form_id) || !osk_world_ref_enabled(cells[c]->id, r)) continue;
                 f32 dx = ref->pos[0] - A.player.pos[0], dy = ref->pos[1] - A.player.pos[1], d2 = dx * dx + dy * dy;
                 if (d2 < best && d2 < 1500.f * 1500.f && fabsf(ref->pos[2] - A.player.pos[2]) < 200.f)
-                    best = d2, memcpy(pos, ref->sphere, sizeof pos), found = 1;
+                    best = d2, osk_le32_copy(pos, ref->sphere, sizeof pos), found = 1;
             }
     }
     if (!found) { /* retry later (cells / the fight may not be ready yet) */
@@ -13070,7 +13072,7 @@ static void map_place(OskAppFrame *F) {
     found = DR.interior_cell;
     for (u32 k = 0; k < c->door_count; k++)
         if (c->doors[k].dest_world_form_id) {
-            memcpy(F->map_pos, c->doors[k].dest_pos, sizeof F->map_pos);
+            osk_le32_copy(F->map_pos, c->doors[k].dest_pos, sizeof F->map_pos);
             F->map_heading = c->doors[k].dest_rot[2];
             F->map_world = c->doors[k].dest_world_form_id;
             return;
@@ -13187,7 +13189,7 @@ const OskUiLocalMap *osk_app_local_map(void) {
         for (u32 k = 0; k < c[i]->door_count && L.door_count < OSK_ARRAY_COUNT(L.doors); k++) {
             const OskDoorLink *d = &c[i]->doors[k];
             if (d->ref_index >= c[i]->ref_count) continue;
-            const f32 *w = c[i]->refs[d->ref_index].world;
+            const f32 *w = OSK_F12(c[i]->refs[d->ref_index].world);
             for (u32 a = 0; a < 3; a++) L.doors[L.door_count].pos[a] = w[a * 4 + 3];
             char *name = L.doors[L.door_count++].name;
             form_name(d->dest_cell_form_id, name, sizeof L.doors[0].name);
@@ -16603,7 +16605,7 @@ static int app_cell_travel(const char *name) {
         const u32 n = (u32)strlen(plain), w = (u32)strlen(want);
         if (n > 3 && n > best_len && n <= w && !strcmp(want + w - n, plain)) best = d, best_len = n;
     }
-    return best && con_go(best->dest_pos, best->dest_rot_z, 0, best->dest_cell);
+    return best && con_go(OSK_F3(best->dest_pos), best->dest_rot_z, 0, best->dest_cell);
 }
 static int con_coc(void *u, const char *cell) { (void)u; return app_cell_travel(cell); }
 static int con_kill(void *u, u32 ref) {

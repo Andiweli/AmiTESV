@@ -180,7 +180,7 @@ int osk_sched_entry_dest(const OskSchedTables *t, const OskRecActorSched *row, u
         return 1;
     if (e->flags & OSK_SCHED_F_STAY) return 0;
     *loc = osk_sched_entry_loc(e);
-    memcpy(pos, e->pos, 12);
+    osk_le32_copy(pos, e->pos, 12);
     return 1;
 }
 
@@ -278,8 +278,8 @@ u32 osk_sched_route(const OskSchedTables *t, OskSchedLoc from, const f32 pos[3],
         }
     }
     if (!best) return 0;
-    memcpy(approach, best_partner->dest_pos, 12);
-    memcpy(exit_pos, best->dest_pos, 12);
+    osk_le32_copy(approach, best_partner->dest_pos, 12);
+    osk_le32_copy(exit_pos, best->dest_pos, 12);
     if (exit_heading) *exit_heading = best->dest_rot[2];
     *next = door_dest(best);
     return best->ref_form_id;

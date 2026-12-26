@@ -200,7 +200,7 @@ static const OskCellRef *prop_ref(const Prop *p) {
 static void col_release(Prop *p, int at_rest) {
     const OskCellRef *r = prop_ref(p);
     if (p->col_in && H.has_col && H.col.release && r)
-        H.col.release(H.col.user, (u32)(p - P.e), p->cell, p->ref, at_rest, p->mesh, r->world);
+        H.col.release(H.col.user, (u32)(p - P.e), p->cell, p->ref, at_rest, p->mesh, OSK_F12(r->world));
     p->col_in = p->col_n = p->col_todo = 0;
 }
 static void swap_in(Prop *p) {
@@ -237,8 +237,8 @@ static void prop_bind(Prop *p, u32 cell, u32 ref) {
     p->scale = r->scale > 0.f ? r->scale : 1.f;
     p->ref_flags = r->flags;
     p->look = (u32)osk_world_snow_lookup(r->base_form_id) | osk_world_shade_lookup(r->form_id) << 8;
-    memcpy(p->base, r->world, sizeof p->base);
-    memcpy(p->world, r->world, sizeof p->world);
+    osk_le32_copy(p->base, r->world, sizeof p->base);
+    osk_le32_copy(p->world, r->world, sizeof p->world);
     u32 size = 0;
     const void *payload = H.clip && p->mesh ? H.clip(H.clip_user, p->mesh, r->base_form_id, &size) : NULL;
     p->clip = payload ? osk_prop_anim_bind(payload, size) : NULL;
@@ -405,7 +405,7 @@ static void base_matrix(const Prop *p, const OskCellRef *r, f32 out[12]) {
     if (p->gliding) glide_at(p, p->tt / p->tdur, out);
     else if (w_script_moved(p->form, pos, rot)) w_euler_matrix(pos, rot, p->scale, out); /* a MoveTo, or a save's */
     else if (p->held) glide_at(p, 1.f, out);
-    else memcpy(out, r->world, 12 * sizeof out[0]);
+    else osk_le32_copy(out, r->world, 12 * sizeof out[0]);
 }
 int osk_world_ref_translate_to(u32 ref_id, const f32 pos[3], const f32 rot[3], f32 speed, f32 rot_speed) {
     for (int a = 0; a < 3; a++)
@@ -493,7 +493,7 @@ static void prop_pose(Prop *p) {
     f32 base[12], m[12];
     base_matrix(p, r, base);
     const int off = we_ref_off(p->cell, p->ref), whole = whole_pose(p, m), pose = whole || (p->seq && tracks_posed(p));
-    const int away = memcmp(base, r->world, sizeof base) != 0;
+    const int away = memcmp(base, OSK_F12(r->world), sizeof base) != 0;
     if (memcmp(base, p->base, sizeof base) || off != p->off) p->col_todo = 1;
     if (p->playing || pose != (p->posed == 2)) p->col_todo = 1;
     memcpy(p->base, base, sizeof base);
@@ -629,7 +629,7 @@ u32 wp_build(u32 flip, const WpDraw **out) {
                 f32 m[12];
                 osk_prop_anim_sample(p->clip, &t[k], p->t, m);
                 osk_m34_mul(p->base, m, m);
-                osk_m34_point(m, t[k].sphere, s);
+                osk_m34_point(m, OSK_F4(t[k].sphere), s);
                 s[3] = t[k].sphere[3] * p->scale;
                 draw_add(flip, p, P.pt[ps].mesh[k], m, s, 1);
             }
@@ -732,7 +732,7 @@ int osk_world_ref_matrix(u32 ref_id, f32 out[12]) {
     f32 pos[3], rot[3];
     const OskCellRef *r = &osk_world_cell(cell)->refs[ref];
     if (w_script_moved(ref_id, pos, rot)) w_euler_matrix(pos, rot, r->scale > 0.f ? r->scale : 1.f, out);
-    else memcpy(out, r->world, sizeof r->world);
+    else osk_le32_copy(out, r->world, sizeof r->world);
     return 1;
 }
 static const Prop *prop_at(u32 cell, u32 ref) {
@@ -762,7 +762,7 @@ u32 wp_moved_parts(u32 cell_id, u32 ref_index, OskWorldPropPart *out, f32 (*sphe
         osk_prop_anim_sample(p->clip, &t[i], p->t, m);
         osk_m34_mul(p->base, m, out[i].world);
         out[i].mesh = t[i].flags & OSK_PROP_TRACK_PASSABLE ? 0 : track_mesh(&t[i]);
-        osk_m34_point(out[i].world, t[i].sphere, sphere[i]);
+        osk_m34_point(out[i].world, OSK_F4(t[i].sphere), sphere[i]);
         sphere[i][3] = t[i].sphere[3] * p->scale;
     }
     return n;

@@ -524,11 +524,11 @@ static OskGpuMesh mesh_create(void *user, void *cookie, const OskMaterialTexture
     g->layout = (u8)h->vertex_format;
     g->synth = (u8)osk_synth_kind(h);
     g->sub_count = h->submesh_count;
-    memcpy(g->pos_scale, h->pos_scale, 12);
-    memcpy(g->pos_bias, h->pos_bias, 12);
-    memcpy(g->sphere, h->sphere, 16);
-    memcpy(g->bmin, h->bounds_min, 12);
-    memcpy(g->bmax, h->bounds_max, 12);
+    osk_le32_copy(g->pos_scale, h->pos_scale, 12);
+    osk_le32_copy(g->pos_bias, h->pos_bias, 12);
+    osk_le32_copy(g->sphere, h->sphere, 16);
+    osk_le32_copy(g->bmin, h->bounds_min, 12);
+    osk_le32_copy(g->bmax, h->bounds_max, 12);
     g->subs = (GlSub *)calloc(g->sub_count ? g->sub_count : 1, sizeof *g->subs);
     g->mats = (OskMaterial *)malloc((h->material_count ? h->material_count : 1) * sizeof *g->mats);
     if (!g->subs || !g->mats) { mesh_kill(g); return 0; }
@@ -584,7 +584,7 @@ static OskGpuMesh mesh_create(void *user, void *cookie, const OskMaterialTexture
         d->index_first = sm[i].index_first;
         d->index_count = skipped(m) ? 0 : sm[i].index_count;
         d->vertex_off = sm[i].vertex_first * stride;
-        memcpy(d->sphere, sm[i].sphere, 16);
+        osk_le32_copy(d->sphere, sm[i].sphere, 16);
         for (u32 l = 0; l < g->levels; l++) d->lod_first[l] = lr[l * g->sub_count + i].index_first, d->lod_count[l] = lr[l * g->sub_count + i].index_count;
         d->palette = ss ? ss[i].palette_count : 0;
         sub_program(d, m, g);
@@ -660,8 +660,8 @@ static OskGpuMesh terrain_create(void *user, void *cookie, const OskGpuTexture l
     g->terrain = 1;
     g->layout = OSK_VF_TERRAIN;
     g->sub_count = 4;
-    memcpy(g->pos_scale, h->pos_scale, 12);
-    memcpy(g->pos_bias, h->pos_bias, 12);
+    osk_le32_copy(g->pos_scale, h->pos_scale, 12);
+    osk_le32_copy(g->pos_bias, h->pos_bias, 12);
     g->subs = (GlSub *)calloc(4, sizeof *g->subs);
     if (!g->subs) { mesh_kill(g); return 0; }
     const f32 uvs = 24.f / (f32)OSK_CELL_SIZE, x0 = (f32)h->grid_x * OSK_CELL_SIZE, y0 = (f32)h->grid_y * OSK_CELL_SIZE;

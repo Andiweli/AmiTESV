@@ -1119,7 +1119,7 @@ static void emitters_update(const OskSoundscapeInput *in, const OskSscCell *cell
         if (!osk_audio_is_playing(slot->voice)) {
             slot->voice = 0;
             if (slot->retrigger <= 0.0f) {
-                slot->voice = osk_audio_play_desc_ex(cand[c].d, cand[c].e->pos, 1.0f, slot->looping ? 1.0f : 0.0f);
+                slot->voice = osk_audio_play_desc_ex(cand[c].d, OSK_F3(cand[c].e->pos), 1.0f, slot->looping ? 1.0f : 0.0f);
                 if (slot->voice)
                     S.st.emitters_started++;
                 slot->retrigger = slot->looping ? 1.0f : 4.0f + 8.0f * rnd(); /* [M] one-shot repeat 4..12 s */

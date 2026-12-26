@@ -485,7 +485,7 @@ static f32 load_effects(OskMagicData *d, OskRecLookup *tbl, const LoadHead *h, O
         fx->assoc = m.assoc_item;
         fx->projectile = m.projectile;
         fx->casting_light = m.casting_light;
-        memcpy(fx->sounds, m.sounds, sizeof fx->sounds);
+        osk_le32_copy(fx->sounds, m.sounds, sizeof fx->sounds);
         /* conditioned effects (MGEF CTDA or the spell's per-effect CTDA): gated when kGate knows the conditions, else
          * skipped. Voice spells with others use them to pick a per-target variant of the same effect (Unrelenting Force 3:
          * two Stagger effects, both conditioned): the first effect of each archetype is kept. */
@@ -510,7 +510,7 @@ static f32 load_effects(OskMagicData *d, OskRecLookup *tbl, const LoadHead *h, O
             out->skill = fx->skill;
             out->min_skill = m.min_skill;
             out->fx = fx_family(&m);
-            memcpy(out->sounds, m.sounds, sizeof out->sounds);
+            osk_le32_copy(out->sounds, m.sounds, sizeof out->sounds);
             osk_magic_load_light(d, m.casting_light, &out->hand_light);
             if (m.archetype == OSK_MGEF_ARCH_LIGHT) osk_magic_load_light(d, m.assoc_item, &out->effect_light);
             art_of(d, &m, out);
@@ -526,7 +526,7 @@ static f32 load_effects(OskMagicData *d, OskRecLookup *tbl, const LoadHead *h, O
             out->skill = m.skill;
             out->min_skill = m.min_skill;
             out->fx = fx_family(&m);
-            memcpy(out->sounds, m.sounds, sizeof out->sounds);
+            osk_le32_copy(out->sounds, m.sounds, sizeof out->sounds);
             osk_magic_load_light(d, m.casting_light, &out->hand_light);
             if (m.archetype == OSK_MGEF_ARCH_LIGHT) osk_magic_load_light(d, m.assoc_item, &out->effect_light);
             art_of(d, &m, out);

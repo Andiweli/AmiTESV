@@ -2515,8 +2515,8 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     a->entry = -1;
     a->furn_res = -1;
     a->qi_slot = -1; /* T-INTROVIS */
-    memcpy(a->pos, r->pos, sizeof a->pos);
-    memcpy(a->home, r->pos, sizeof a->home);
+    osk_le32_copy(a->pos, r->pos, sizeof a->pos);
+    osk_le32_copy(a->home, r->pos, sizeof a->home);
     a->heading = r->rot[2];
     a->home_radius = G.cfg.wander_radius;
     OskSimActor *sm = sim_of(a);
@@ -2710,7 +2710,7 @@ static void cand_from_list(const void *tab, const OskRecList *l, const f32 cam[3
         ref_state(ids[k], &qst);
         if (!actor_enabled(r, &qst)) continue;
         if (qst.moved && !ref_state_here(&qst)) continue; /* moved to another location */
-        const f32 *p = qst.moved ? qst.pos : r->pos;
+        const f32 *p = qst.moved ? qst.pos : OSK_F3(r->pos);
         f32 dx = p[0] - cam[0], dy = p[1] - cam[1], d2 = dx * dx + dy * dy;
         if (d2 > r2) continue;
         cand_add(cand, nc, ids[k], d2);
@@ -3087,7 +3087,7 @@ static int furn_pick(Actor *a, const f32 around[3], f32 radius, u32 mask, u32 on
     a->furn_kind = f->kind;
     a->furn_ref = f->ref;
     a->furn_marker = (u8)best_m;
-    memcpy(a->furn_pos, mk->pos, sizeof a->furn_pos);
+    osk_le32_copy(a->furn_pos, mk->pos, sizeof a->furn_pos);
     a->furn_heading = mk->heading;
     /* the enter pose: undo the enter clip's root motion from the marker; clips without root motion start one step
      * away on the entry side, facing the marker heading */
@@ -5740,7 +5740,7 @@ static void sims_init(void) {
         sm->row = &rows[i];
         sm->loc.world = r->world;
         sm->loc.cell = r->world ? 0 : r->cell;
-        memcpy(sm->pos, r->pos, sizeof sm->pos);
+        osk_le32_copy(sm->pos, r->pos, sizeof sm->pos);
         sm->heading = r->rot[2];
         sm->entry = -1;
         sm->last_hour = -1.f;
@@ -6602,7 +6602,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
              * High Hrothgar's door, never on his throne, and the run stood in Dragonsreach 300 s) */
             if (!qst.moved && a->q_moved && !a->talking && !a->combat) {
                 if (ar) { /* (released at its editor spot: the low state and the remembered place are that) */
-                    memcpy(a->pos, ar->pos, sizeof a->pos), memcpy(a->furn_from, ar->pos, sizeof a->furn_from);
+                    osk_le32_copy(a->pos, ar->pos, sizeof a->pos), osk_le32_copy(a->furn_from, ar->pos, sizeof a->furn_from);
                     a->heading = a->furn_from_h = ar->rot[2];
                 }
                 actor_release(a);
@@ -6651,7 +6651,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
             if (!r) continue;
             sm->loc.world = r->world;
             sm->loc.cell = r->world ? 0 : r->cell;
-            memcpy(sm->pos, r->pos, sizeof sm->pos);
+            osk_le32_copy(sm->pos, r->pos, sizeof sm->pos);
             sm->heading = r->rot[2];
             sm->travel_left = 0.f;
         }
@@ -10683,7 +10683,7 @@ OskResult osk_actors_load(const void *data, u32 size) {
             if (r) {
                 sm->loc.world = r->world;
                 sm->loc.cell = r->world ? 0 : r->cell;
-                memcpy(sm->pos, r->pos, sizeof sm->pos);
+                osk_le32_copy(sm->pos, r->pos, sizeof sm->pos);
                 sm->heading = r->rot[2];
             }
             sm->entry = -1;

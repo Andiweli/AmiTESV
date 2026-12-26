@@ -67,17 +67,17 @@ u32 osk_pieces_draw(const OskRecPieces *s, const u32 *data, f32 t, int near, u32
                     OskWorldDoor *out, u32 cap) {
     Out o = {out, 0, cap, form, base, world, scale, NULL};
     if (!s->count || s->keys < 2 || !data) return 0;
-    if (t <= 0.f) entry(&o, SLOT_BEFORE, 0), part(&o, s->before, s->before_sphere, NULL);
-    if (t >= 1.f || near) entry(&o, SLOT_AFTER, t < 1.f), part(&o, s->after, s->after_sphere, NULL);
+    if (t <= 0.f) entry(&o, SLOT_BEFORE, 0), part(&o, OSK_U2(s->before), OSK_F4(s->before_sphere), NULL);
+    if (t >= 1.f || near) entry(&o, SLOT_AFTER, t < 1.f), part(&o, OSK_U2(s->after), OSK_F4(s->after_sphere), NULL);
     if (t >= 1.f || (t <= 0.f && !near)) return o.n;
     const int hold = t <= 0.f;
-    if (s->during[0] | s->during[1]) entry(&o, SLOT_STILL, hold), part(&o, s->during, s->during_sphere, NULL);
+    if (s->during[0] | s->during[1]) entry(&o, SLOT_STILL, hold), part(&o, OSK_U2(s->during), OSK_F4(s->during_sphere), NULL);
     const OskRecPiece *q = (const OskRecPiece *)data;
     for (u32 p = 0; p < s->count; p++) {
         f32 m[12];
         if (p % OSK_WORLD_DOOR_PARTS == 0) entry(&o, (u8)(SLOT_PIECES + p / OSK_WORLD_DOOR_PARTS), hold);
         osk_piece_at(s, data, p, t, m);
-        part(&o, q[p].mesh, q[p].sphere, m);
+        part(&o, OSK_U2(q[p].mesh), OSK_F4(q[p].sphere), m);
         if (o.cur && o.cur->parts && (t < q[p].on || t >= q[p].off)) o.cur->part[o.cur->parts - 1].sphere[3] = -1.f; /* not seen: the place in the entry stays */
     }
     return o.n;

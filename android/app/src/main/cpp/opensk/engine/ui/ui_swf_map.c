@@ -157,10 +157,10 @@ static void pins(void) {
     C.n = 0;
     for (u32 i = 0; i < nm; i++) {
         const OskMapMarker *at = &m[i].at;
-        if (local && (W.ctx->interior_cell || at->world != W.ctx->world_form || !in_area(at->pos))) continue;
+        if (local && (W.ctx->interior_cell || at->world != W.ctx->world_form || !in_area(OSK_F3(at->pos)))) continue;
         /* flag bit 0: on the map from the start, as a place only heard of */
         if (!m[i].discovered && !(at->flags & 1u) && !ui_map_all()) continue;
-        if ((p = add_pin(data, at->pos, at->type, m[i].discovered))) p->place = (s32)i;
+        if ((p = add_pin(data, OSK_F3(at->pos), at->type, m[i].discovered))) p->place = (s32)i;
     }
     const OskUiLocalMap *l = W.ctx->local;
     for (u32 i = 0; local && i < l->door_count; i++)
@@ -356,14 +356,15 @@ static void move_answer(void *user, int button) {
 static void place_mark(const Pin *p) {
     static const char *const yes_no[] = {"Yes", "No"}, *const move_it[] = {"Move It", "Leave It", "Remove It"};
     f32 *at = C.mark_at;
-    const f32 *ground = W.ctx->map_pos; /* as high as the nearest place */
+    f32 ground[3]; /* as high as the nearest place */
+    memcpy(ground, W.ctx->map_pos, sizeof ground);
     for (int i = 0; !p && i < 3; i++) {
         const f32 ahead = (C.eye[2] - ground[2]) / tanf(C.down);
         at[0] = C.eye[0] + sinf(C.yaw) * ahead;
         at[1] = C.eye[1] + cosf(C.yaw) * ahead;
         at[2] = ground[2];
         const OskUiMarker *m = osk_ui_map_nearest(at, ui_map_world(), 0, NULL);
-        if (m) ground = m->at.pos;
+        if (m) osk_le32_copy(ground, m->at.pos, sizeof ground);
     }
     if (p) memcpy(at, p->pos, sizeof p->pos);
     if (p && p->place >= 0) osk_ui_box("You have not discovered this location yet.\nPlace marker?", yes_no, 2, place_answer, NULL);

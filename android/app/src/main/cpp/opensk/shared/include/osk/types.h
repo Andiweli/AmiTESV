@@ -52,4 +52,6 @@ typedef enum OskResult {
     OSK_ERR_CANCELLED = -100
 } OskResult;
 
+#include <osk/le.h>
+
 #endif

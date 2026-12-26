@@ -352,7 +352,7 @@ u32 osk_phys_add(const OskPhysBody *def, const f32 world[12], u64 user, int wake
     Body *b = new_slot();
     if (!b) return OSK_PHYS_NONE;
     b->def = def, b->user = user;
-    memcpy(b->rot, def->rot, sizeof b->rot), memcpy(b->com, def->com, sizeof b->com);
+    osk_le32_copy(b->rot, def->rot, sizeof b->rot), osk_le32_copy(b->com, def->com, sizeof b->com);
     place(b, world);
     const f32 s = b->scale, m = def->mass > 0.05f ? def->mass : 0.05f;
     b->im = 1.f / m;
