@@ -74,8 +74,16 @@ static void flush_locked(void) { flush_locked_ex(1); }
 /* Waits (lock held) until the writer has written the handed-off buffer. */
 static void drain_writer_locked(void)
 {
-    while (g_log.async && atomic_load_explicit(&g_log.wpending, memory_order_acquire))
+    const u64 t0 = osk_os_time_us();
+    while (g_log.async && atomic_load_explicit(&g_log.wpending, memory_order_acquire)) {
         osk_os_sleep_us(1000);
+        /* Seen once in the Amiga emulator: the writer never ran again, and the game waited for it for ever. A log is not worth
+         * that: from here on lines are written directly, and what the writer still held is lost. */
+        if (osk_os_time_us() - t0 > 3000000u) {
+            g_log.async = 0;
+            atomic_store_explicit(&g_log.wpending, 0, memory_order_release);
+        }
+    }
 }
 
 static int writer_main(void *arg)

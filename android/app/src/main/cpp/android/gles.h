@@ -169,6 +169,7 @@ void gl_batch_begin(void); /* gles_batch.c */
 int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r);
 void gl_batch_flush(void);
 void gl_batch_draw(const GlSub *d, u32 key, const f32 org[3], GLuint vbo, u32 first, u32 count, f32 d0, f32 d1);
+const f32 *gl_snow(u32 look); /* NULL = none */
 f32 gl_clip_dist(const f32 c[3]); /* gles_draw.c */
 void gl_batch_info(u32 *batches, u32 *parts, u32 *kb);
 void gl_fx_weather(const OskGfxWeather *w); /* gles_fx.c */

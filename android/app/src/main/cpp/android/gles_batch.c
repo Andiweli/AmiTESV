@@ -37,6 +37,7 @@ typedef struct Part {
     f32 w[12];
     u32 seen, steady;
     u32 base, nv;
+    u16 snow;
     s16 batch;               /* where its vertices are, or (in = 0) where they should go; -1 not known */
     u16 sub;
     u8 in, shade, no;
@@ -57,11 +58,14 @@ static u32 mix(u32 h, const void *p, u32 words) {
     return h;
 }
 static u32 look_hash(const GlSub *d, u32 key) {
-    const u32 v[4] = {key, d->tex, d->glow, (u32)d->clamp | (u32)d->two_sided << 8};
+    const u32 v[4] = {key, d->tex, (key & 15u) == K_WATER ? d->normal : d->glow, (u32)d->clamp | (u32)d->two_sided << 8 | (u32)(d->decal & 0xff) << 16};
     return mix(mix(2166136261u, v, 4), d->mat[OSK_M_EMIT], (OSK_M_COUNT - OSK_M_EMIT) * 4);
 }
+static int same_tex(const Batch *b, const GlSub *d, u32 key) {
+    return b->d.tex == d->tex && ((key & 15u) == K_WATER ? b->d.normal == d->normal : b->d.glow == d->glow);
+}
 static int same_look(const Batch *b, const GlSub *d, u32 key) {
-    return b->key == key && b->d.tex == d->tex && b->d.glow == d->glow && b->d.clamp == d->clamp && b->d.two_sided == d->two_sided &&
+    return b->key == key && same_tex(b, d, key) && b->d.decal == d->decal && b->d.clamp == d->clamp && b->d.two_sided == d->two_sided &&
            !memcmp(b->d.mat[OSK_M_EMIT], d->mat[OSK_M_EMIT], (OSK_M_COUNT - OSK_M_EMIT) * 16);
 }
 
@@ -135,6 +139,8 @@ static void part_write(const Batch *b, const Part *p, const GlMesh *g, const GlS
         M[r * 4 + 3] = W[r * 4 + 3] - b->org[r];
         for (int c = 0; c < 3; c++) M[r * 4 + 3] += W[r * 4 + c] * g->pos_bias[c], M[r * 4 + c] = W[r * 4 + c] * g->pos_scale[c];
     }
+    const f32 *sn = b->key & PF_SNOW ? gl_snow(p->snow) : NULL;
+    const int raw = (b->key & 15u) != K_LIT; /* a tree's billboard: how far a corner is from the middle; water has none */
     for (u32 i = 0; i < p->nv; i++, s += st, o++) {
         const s16 *q = (const s16 *)(const void *)s;
         const s8 *n = (const s8 *)(s + 8);
@@ -144,10 +150,15 @@ static void part_write(const Batch *b, const Part *p, const GlMesh *g, const GlS
             t[r] = W[r * 4] * n[0] + W[r * 4 + 1] * n[1] + W[r * 4 + 2] * n[2];
             l += t[r] * t[r];
         }
+        if (raw) { memcpy(o->n, n, 4); memcpy(o->uv, s + 12, 8); continue; }
         l = l > 1e-9f ? 127.f / sqrtf(l) : 0.f;
         for (int r = 0; r < 3; r++) o->n[r] = n8(t[r] * l);
         o->n[3] = n8(sun);
         memcpy(o->uv, s + 12, 8);
+        if (sn) { /* how much snow lies there, once for all (gles_core.c, SNOW): each kind of thing has its own values */
+            const f32 w = (t[2] * l / 127.f * sn[0] * (o->c[3] / 255.f) + sn[1]) * .3f + .25f;
+            o->c[3] = (u8)((w < 0.f ? 0.f : w > .88f ? .88f : w) * 255.f + .5f);
+        }
     }
 }
 
@@ -209,8 +220,8 @@ void gl_batch_begin(void) { /* a new frame */
 
 int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r) {
     if (s_off || !g->cpu || !it->world || d->index_count > PART_IDX_MAX) return 0;
-    const u32 v[2] = {it->mesh, (u32)it->submesh | (u32)it->sun_shade << 16};
-    u32 id = mix(mix(2166136261u, v, 2), it->world, 12);
+    const u32 v[3] = {it->mesh, (u32)it->submesh | (u32)it->sun_shade << 16, key & PF_SNOW ? it->snow : 0u};
+    u32 id = mix(mix(2166136261u, v, 3), it->world, 12);
     if (!id) id = 1;
     Part *p = NULL, *spare = NULL;
     for (u32 i = 0; i < PROBE; i++) {
@@ -222,7 +233,7 @@ int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key
     if (!p) { /* first time here */
         if (!spare) return 0;
         memset(spare, 0, sizeof *spare);
-        spare->id = id, spare->mesh = it->mesh, spare->sub = it->submesh, spare->shade = it->sun_shade;
+        spare->id = id, spare->mesh = it->mesh, spare->sub = it->submesh, spare->shade = it->sun_shade, spare->snow = (u16)v[2];
         memcpy(spare->w, it->world, 48);
         spare->batch = -1, spare->seen = s_frame;
         return 0;
@@ -243,7 +254,7 @@ int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key
         return 0;
     }
     Batch *b = &s_b[p->batch];
-    if (b->key != key || b->d.tex != d->tex || b->d.glow != d->glow) {
+    if (b->key != key || !same_tex(b, d, key)) {
         if (b->key == key) part_drop(p); /* it got other textures (else: lights reach it, only for now) */
         return 0;
     }

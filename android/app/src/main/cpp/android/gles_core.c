@@ -319,7 +319,16 @@ GlProg *gl_prog(u32 key) {
     snprintf(def + n, sizeof def - (size_t)n, "#define LAYERS %u\n", (unsigned)(key >> 23 & 7));
     const u32 k = key & 15;
     const int ui = k == K_UI;
-    const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", k_src[k].vs, key);
+    /* A batch has the amount of snow in its vertices (part_write), and no uniform for it. Put in here and not in the shader, so
+     * that the text of every other program (the name of its precompiled binary) stays as it is. */
+    static char snow[sizeof k_lit_vs + 80];
+    const char *vs = k_src[k].vs, *const sn = "uniform vec4 uSn;\n";
+    if ((key & (PF_SNOW | PF_BATCH)) == (PF_SNOW | PF_BATCH) && strstr(vs, sn)) {
+        const char *const at = strstr(vs, sn);
+        snprintf(snow, sizeof snow, "%.*s#define uSn vec4(vec3(0.0),(aCol.a-0.25)/0.3)\n%s", (int)(at - vs), vs, at + strlen(sn));
+        vs = snow;
+    }
+    const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
     const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, k_src[k].fs, key);
     p->id = glCreateProgram();
     glAttachShader(p->id, v);
@@ -526,7 +535,7 @@ static void warm_programs(void) {
         0xc000420, 0xc001800, 0xc004000, 0xc004010, 0xc010000, 0xc018000, 0x14000020, 0x14000030, 0x14000060, 0x14000070,
         0x14000220, 0x14000230, 0x14000260, 0x14000270, 0x14000420, 0x14000460, 0x14001820, 0x14001860, 0x1c000020, 0x1c000030,
         0x1c000220, 0x1c000230, 0x1c000420, 0x1c001820, 0x24000020, 0x24000030, 0x24000060, 0x24000070, 0x24000420, 0x24000460,
-        0x2c000020, 0x2c000030, 0x2c000420, 0x40002000, 0x40018000, 0x44000000, 0x44000010, 0x44000100, 0x44000110, 0x44010000,
+        0x2c000020, 0x2c000030, 0x2c000420, 0x40002000, 0x40018000, 0x44000000, 0x44000010, 0x44000100, 0x44000110, 0x44004000, 0x44010000,
         0x800001, 0x1000001, 0x1800001, 0x2000001, 0x2800001, 0x10002, 0x13, 0x14, 0x5, 0x6,
         0x16, 0x40006, 0x80006, 0xc0006, 0x100006, 0x400006, 0x440006, 0x4c0006, 0x500006, 0x540006,
         0x580006, 0x7, 0x40007, 0xc0007, 0x100007, 0x140007, 0x180007, 0x8, 0x9, 0xa,

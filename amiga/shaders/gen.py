@@ -23,7 +23,7 @@ for(int a=0;a<2;a++)for(int k=0;k<2;k++)K(K_LODLAND|PF_NOVA|at[a]|(k?PF_CUT:0));
 K(K_TREELOD|PF_AT);K(K_GRASS|PF_AT);K(K_WATER);K(K_SKY);K(K_SUN);K(K_SKYLAYER);K(K_UI);K(K_SHADOW);K(K_MAPCLOUD);
 for(int a=0;a<2;a++){for(int t=0;t<2;t++){u32 b=at[a]|(t?PF_TREE:0);K(b|PF_BATCH|PF_FOLD);for(int p=0;p<3;p++)for(int f=0;f<3;f++)for(int s=0;s<2;s++)K(b|pl[p]|fog[f]|(s?PF_SNOW:0));}
  for(int s=0;s<2;s++){u32 b=at[a]|PF_NOVA|(s?PF_LODSNOW:0);K(b|PF_BATCH|(s?0:PF_FOLD));for(int k=0;k<2;k++)for(int f=0;f<3;f++)K(b|(k?PF_CUT:0)|fog[f]);}}
-K(PF_GLOW|PF_BATCH);for(int p=0;p<3;p++)K(PF_GLOW|pl[p]);
+K(PF_SNOW|PF_BATCH|PF_FOLD);K(PF_GLOW|PF_BATCH);for(int p=0;p<3;p++)K(PF_GLOW|pl[p]);
 u32 sk[5]={0,PF_HAIR,PF_TINT,PF_FACE,PF_FACE|PF_DETAIL},bo[3]={0,PF_BONE8,PF_BONE24};
 for(int s=0;s<5;s++)for(int a=0;a<2;a++)for(int b=0;b<3;b++)for(int p=0;p<3;p++)for(int f=0;f<2;f++)K(PF_SKIN|sk[s]|at[a]|bo[b]|pl[p]|fog[f]);
 for(int s=1;s<5;s++)for(int a=0;a<2;a++)for(int p=0;p<2;p++)for(int f=0;f<2;f++)K(sk[s]|at[a]|pl[p]|fog[f]);
