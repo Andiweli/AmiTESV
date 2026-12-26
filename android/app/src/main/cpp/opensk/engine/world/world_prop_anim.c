@@ -237,8 +237,8 @@ static void prop_bind(Prop *p, u32 cell, u32 ref) {
     p->scale = r->scale > 0.f ? r->scale : 1.f;
     p->ref_flags = r->flags;
     p->look = (u32)osk_world_snow_lookup(r->base_form_id) | osk_world_shade_lookup(r->form_id) << 8;
-    osk_le32_copy(p->base, r->world, sizeof p->base);
-    osk_le32_copy(p->world, r->world, sizeof p->world);
+    memcpy(p->base, r->world, sizeof p->base);
+    memcpy(p->world, r->world, sizeof p->world);
     u32 size = 0;
     const void *payload = H.clip && p->mesh ? H.clip(H.clip_user, p->mesh, r->base_form_id, &size) : NULL;
     p->clip = payload ? osk_prop_anim_bind(payload, size) : NULL;
@@ -405,7 +405,7 @@ static void base_matrix(const Prop *p, const OskCellRef *r, f32 out[12]) {
     if (p->gliding) glide_at(p, p->tt / p->tdur, out);
     else if (w_script_moved(p->form, pos, rot)) w_euler_matrix(pos, rot, p->scale, out); /* a MoveTo, or a save's */
     else if (p->held) glide_at(p, 1.f, out);
-    else osk_le32_copy(out, r->world, 12 * sizeof out[0]);
+    else memcpy(out, r->world, 12 * sizeof out[0]);
 }
 int osk_world_ref_translate_to(u32 ref_id, const f32 pos[3], const f32 rot[3], f32 speed, f32 rot_speed) {
     for (int a = 0; a < 3; a++)
@@ -732,7 +732,7 @@ int osk_world_ref_matrix(u32 ref_id, f32 out[12]) {
     f32 pos[3], rot[3];
     const OskCellRef *r = &osk_world_cell(cell)->refs[ref];
     if (w_script_moved(ref_id, pos, rot)) w_euler_matrix(pos, rot, r->scale > 0.f ? r->scale : 1.f, out);
-    else osk_le32_copy(out, r->world, sizeof r->world);
+    else memcpy(out, r->world, sizeof r->world);
     return 1;
 }
 static const Prop *prop_at(u32 cell, u32 ref) {

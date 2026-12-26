@@ -337,7 +337,7 @@ static void prop_pads_scan_cell(u32 cell, const OskWorldCell *c) {
         if (!pad) continue;
         PropPad *p = &s_pads.e[s_pads.n++];
         p->ref = r->form_id, p->base = r->base_form_id, p->cell = cell, p->pad = pad;
-        osk_le32_copy(p->m, r->world, sizeof p->m);
+        memcpy(p->m, r->world, sizeof p->m);
         f32 half = 0.f;
         const f32 mid[3] = {0.5f * (pad->min[0] + pad->max[0]), 0.5f * (pad->min[1] + pad->max[1]), 0.5f * (pad->min[2] + pad->max[2])};
         for (int a = 0; a < 3; a++) half += (pad->max[a] - mid[a]) * (pad->max[a] - mid[a]);
@@ -505,7 +505,7 @@ static int app_prop_place(void *user, u32 slot, u32 cell, u32 ref, const OskWorl
     const OskWorldCell *c = osk_world_cell(cell);
     for (u32 i = 0; i < nl; i++) {
         const int same = i < s->n && s->mesh[i] == live[i].mesh;
-        osk_le32_copy(s->was[i], same ? s->now[i] : c ? c->refs[ref].world : live[i].world, sizeof s->was[i]);
+        memcpy(s->was[i], same ? s->now[i] : c ? c->refs[ref].world : live[i].world, sizeof s->was[i]);
         memcpy(s->now[i], live[i].world, sizeof s->now[i]);
         s->mesh[i] = live[i].mesh;
     }

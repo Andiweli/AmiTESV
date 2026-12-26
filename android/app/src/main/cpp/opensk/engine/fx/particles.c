@@ -362,7 +362,7 @@ void osk_particles_cell_event(int event, const OskWorldCell *c) {
         k->ref_index = r;
         k->form_id = ref->form_id;
         k->set = b->set_index;
-        osk_le32_copy(k->world, ref->world, sizeof k->world);
+        memcpy(k->world, ref->world, sizeof k->world);
         const OskPsysSet *s = &P.sets[b->set_index];
         k->scale = sqrtf(ref->world[0] * ref->world[0] + ref->world[4] * ref->world[4] + ref->world[8] * ref->world[8]);
         m34_point(ref->world, OSK_F4(s->sphere), k->center);

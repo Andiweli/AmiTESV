@@ -729,7 +729,7 @@ static u32 scol_wall_add(const OskWorldCell *c, u32 i) {
     const OskColShape *box = p ? scol_unit_box() : NULL;
     if (!box) return 0;
     f32 m[12];
-    osk_le32_copy(m, c->refs[i].world, sizeof m);
+    memcpy(m, c->refs[i].world, sizeof m);
     for (int a = 0; a < 3; a++) {
         const f32 h = p->extents[a] < 1.f ? 1.f : p->extents[a];
         m[a] *= h, m[4 + a] *= h, m[8 + a] *= h;
@@ -1484,7 +1484,7 @@ static void swing_frame(f32 dt) {
         }
         if (a->frame_sphere[3] > 0.f) {
             OskWorldDoorPart *q = &o->part[o->parts++];
-            osk_le32_copy(q->world, r->world, sizeof q->world);
+            memcpy(q->world, r->world, sizeof q->world);
             swing_sphere(r->world, OSK_F4(a->frame_sphere), scale, q->sphere);
             q->mesh = swing_frame_key(a);
         }
@@ -9660,7 +9660,7 @@ static u32 q3_world_acti(void *user, u32 world, u32 cell, const f32 pos[3], f32 
             osk_le32_copy(out[at].pos, rf->pos, 12);
             osk_le32_copy(out[at].rot, rf->rot, 12);
             out[at].scale = rf->scale > 0.f ? rf->scale : 1.f;
-            osk_le32_copy(out[at].sphere, rf->sphere, 16);
+            memcpy(out[at].sphere, rf->sphere, 16);
             if (rf->flags & OSK_REFF_SPHERE_ESTIMATED) out[at].sphere[3] = 0.f;
         }
     }
@@ -12077,7 +12077,7 @@ static void items_autoloot(OskInput *in, f32 dt) {
                 if (osk_witems_is_taken(ref->form_id) || !osk_world_ref_enabled(cells[c]->id, r)) continue;
                 f32 dx = ref->pos[0] - A.player.pos[0], dy = ref->pos[1] - A.player.pos[1], d2 = dx * dx + dy * dy;
                 if (d2 < best && d2 < 1500.f * 1500.f && fabsf(ref->pos[2] - A.player.pos[2]) < 200.f)
-                    best = d2, osk_le32_copy(pos, ref->sphere, sizeof pos), found = 1;
+                    best = d2, memcpy(pos, ref->sphere, sizeof pos), found = 1;
             }
     }
     if (!found) { /* retry later (cells / the fight may not be ready yet) */

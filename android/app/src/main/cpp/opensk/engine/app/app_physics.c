@@ -221,7 +221,7 @@ void app_phys_cell_event(int event, const OskWorldCell *c) {
         k->cell_id = c->id, k->ref_index = i;
         k->cell_form = c->form_id, k->ref_form = r->form_id;
         k->def = def;
-        osk_le32_copy(k->c, r->sphere, 12);
+        memcpy(k->c, r->sphere, 12);
         k->r = r->sphere[3];
         cand_compute_local_c(k, r->world);
         k->moved = moved_find(r->form_id);
@@ -294,7 +294,7 @@ void app_phys_load(const OskSaveImage *img) {
 /* ------------------------------------------------------------------ bodies */
 static void ref_world(const Cand *k, f32 out[12]) {
     const OskWorldCell *c = osk_world_cell(k->cell_id);
-    if (c && k->ref_index < c->ref_count) osk_le32_copy(out, c->refs[k->ref_index].world, 48);
+    if (c && k->ref_index < c->ref_count) memcpy(out, c->refs[k->ref_index].world, 48);
 }
 
 static u32 scripted[SCRIPTED_MAX], nscripted;
@@ -384,7 +384,7 @@ void app_phys_set_motion_type(u32 ref_form, s32 mode) {
                 k->cell_id = c->id, k->ref_index = r_i;
                 k->cell_form = c->form_id, k->ref_form = r->form_id;
                 k->def = def;
-                osk_le32_copy(k->c, r->sphere, 12);
+                memcpy(k->c, r->sphere, 12);
                 k->r = r->sphere[3];
                 cand_compute_local_c(k, r->world);
                 k->moved = moved_find(r->form_id);

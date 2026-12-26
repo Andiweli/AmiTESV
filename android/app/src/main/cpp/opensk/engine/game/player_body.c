@@ -540,7 +540,7 @@ static const BSkinCacheEntry *skin_cache_insert(BRig *r, u64 src_key, const OskM
                 if (k >= 0) bone = (u16)k;
             }
             tmp.entry_skel[j] = bone;
-            memcpy(tmp.entry_inv[j], b < sh->bone_count ? inv + b * 12 : inv, sizeof(OskAnimMat34));
+            osk_le32_copy(tmp.entry_inv[j], b < sh->bone_count ? inv + b * 12 : inv, sizeof(OskAnimMat34));
         }
         B.tracked += tmp.entries * (2 + sizeof(OskAnimMat34)) + sizeof(OskSkinSubmesh) * tmp.submesh_count;
     }

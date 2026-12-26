@@ -1964,7 +1964,7 @@ static void skin_parse(SkinSlot *s) {
             }
         }
         s->entry_skel[j] = skel;
-        memcpy(s->entry_inv[j], b < sh->bone_count ? inv + b * 12 : inv, sizeof(OskAnimMat34));
+        osk_le32_copy(s->entry_inv[j], b < sh->bone_count ? inv + b * 12 : inv, sizeof(OskAnimMat34));
     }
     osk_heap_free(G.heap, s->raw);
     s->raw = NULL;
