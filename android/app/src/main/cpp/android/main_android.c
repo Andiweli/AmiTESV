@@ -160,7 +160,7 @@ static void ouya_buttons(u8 *buf) {
             for (u32 y = 0; y < s[i].h; y++)
                 for (u32 x = 0; x < s[i].w; x++)
                     ((u32 *)(void *)(buf + a->data_off))[(s[i].v + y) * a->width + s[i].u + x] =
-                        osk_ouya_btn24()[y * 24u / s[i].h * 192u + k_btn[k].u24 + x * k_btn[k].w24 / s[i].w];
+                        osk_rgba_bytes(osk_ouya_btn24()[y * 24u / s[i].h * 192u + k_btn[k].u24 + x * k_btn[k].w24 / s[i].w]);
         }
 }
 static void rm_art_load(const char *root) { /* the pak folder (data_root.txt) first, as hud.osk / menus.osk */

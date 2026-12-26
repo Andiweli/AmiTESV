@@ -351,7 +351,7 @@ static int ck_form_type(u32 fourcc) {
     static const char k[][5] = {"ACTI", "ARMO", "BOOK", "CONT", "DOOR", "INGR", "LIGH", "MISC", "STAT", "GRAS", "TREE", "----", "WEAP",
                                 "NPC_", "LVLN", "SPEL", "ENCH", "ALCH", "LVLI", "KEYM", "AMMO", "FLOR", "FURN", "SOUN", "LTEX", "CSTY",
                                 "LSCR", "LVSP", "ANIO", "WATR", "IDLM", "EFSH", "PROJ", "TACT", "EXPL", "TXST", "DEBR"};
-    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (!memcmp(k[i], &fourcc, 4)) return (int)i;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (osk_le32_at(k[i], 0) == fourcc) return (int)i;
     return -1;
 }
 static u32 base_type(const OskQuestSys *qs, u32 subj) {

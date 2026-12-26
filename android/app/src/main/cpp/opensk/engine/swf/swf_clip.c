@@ -819,8 +819,7 @@ static void draw_clip(P *p, Clip *c, const float *pm, const float *pmul, const f
             if (c->ch != p->btn[i] || !swfi_bounds(p, c, one, b, 0)) continue;
             const float wide = k_btn[i].w24 == 48 ? 96.f : 48.f, u = k_btn[i].u48, v = k_btn[i].v48;
             const float uv[4] = {u / 256.f, v / 128.f, (u + wide) / 256.f, (v + 48.f) / 128.f};
-            const u32 q[10] = {(u32)SWF_BUTTONS, [9] = 0xFFFFFFFFu};
-            draw_quad(p, ds, m, q[0].v, q[9].v, b, uv, mul, add, clip);
+            draw_quad(p, ds, m, (u32)SWF_BUTTONS, 0xFFFFFFFFu, b, uv, mul, add, clip);
             return;
         }
     }

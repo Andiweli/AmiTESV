@@ -1,3 +1,4 @@
+#include "asset/pak_native.h"
 #include "asset/stream.h"
 
 #include <stdatomic.h>

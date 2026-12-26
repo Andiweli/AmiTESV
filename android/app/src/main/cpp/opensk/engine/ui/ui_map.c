@@ -43,7 +43,7 @@ int osk_ui_set_map(const void *file, u32 size) {
     M.n = h->marker_count;
     for (u32 i = 0; i < M.n; i++) M.m[i].at = m[i], M.m[i].discovered = 0;
     M.nchild = h->child_count;
-    memcpy(M.child, m + M.n, M.nchild * 4u);
+    osk_le32_copy(M.child, m + M.n, M.nchild * 4u);
     return 0;
 }
 

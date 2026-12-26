@@ -10,9 +10,11 @@
 #include <osk/physics.h>
 #include <osk/records.h>
 #include <osk/script.h>
+#include <osk/sky.h>
 #include <osk/world.h>
 
 #include "game/collision.h"
+#include "gfx/gfx_meshlod.h"
 
 static int in(u32 size, u64 off, u64 count, u32 elem) { return off + count * elem <= size; }
 static void swap16(u8 *p, u32 n) { osk_le16_copy(p, p, (size_t)n * 2u); }
@@ -31,8 +33,14 @@ static void mesh(u8 *p, u32 size) {
     if (h->version != OSK_MESH_VERSION || h->vertex_stride < 20u || h->vertex_format < OSK_VF_STATIC || h->vertex_format > OSK_VF_SKINNED ||
         !in(size, h->vertex_offset, h->vertex_count, h->vertex_stride) || !in(size, h->index_offset, h->index_count, 2))
         return;
+    u32 n = h->index_count; /* the simpler versions' indices follow */
+    const OskMeshLodTable *t = osk_meshlod_table(h, size);
+    const OskMeshLodRange *r = t ? osk_meshlod_ranges(t) : NULL;
+    for (u32 i = 0; r && i < (u32)t->level_count * h->submesh_count; i++)
+        if (r[i].index_first + r[i].index_count > n && in(size, h->index_offset, (u64)r[i].index_first + r[i].index_count, 2))
+            n = r[i].index_first + r[i].index_count;
     vertices(p + h->vertex_offset, h->vertex_count, h->vertex_stride, 1);
-    swap16(p + h->index_offset, h->index_count);
+    swap16(p + h->index_offset, n);
 }
 
 static void terrain(u8 *p, u32 size) {
@@ -43,6 +51,20 @@ static void terrain(u8 *p, u32 size) {
         if (!in(size, h->quad[q].vertex_offset, n, 16)) return;
     for (int q = 0; q < 4; q++) vertices(p + h->quad[q].vertex_offset, n, 16, 0);
     swap16(p + h->index_offset, h->index_count);
+}
+
+/* where things stand: used all the time, and pointed at by what is drawn */
+static void cell(u8 *p, u32 size) {
+    const OskCellHeader *h = (const OskCellHeader *)p;
+    if (size < sizeof *h || h->version != OSK_WORLD_VERSION || !in(size, h->ref_offset, h->ref_count, sizeof(OskCellRef))) return;
+    OskCellRef *r = (OskCellRef *)(void *)(p + h->ref_offset);
+    for (u32 i = 0; i < h->ref_count; i++) swap32((u8 *)r[i].world, 12), swap32((u8 *)r[i].sphere, 4);
+    const u32 at = osk_cell_batch_table_offset(h);
+    if (!at || !in(size, at, 1, sizeof(OskCellBatchTable))) return;
+    const OskCellBatchTable *t = (const OskCellBatchTable *)(const void *)(p + at);
+    if (t->magic != OSK_CELL_BATCH_MAGIC || !in(size, at + sizeof *t, t->batch_count, sizeof(OskCellBatch))) return;
+    OskCellBatch *b = (OskCellBatch *)(void *)(p + at + sizeof *t);
+    for (u32 i = 0; i < t->batch_count; i++) swap32((u8 *)b[i].world, 12), swap32((u8 *)b[i].sphere, 4);
 }
 
 static void skeleton(u8 *p, u32 size) {
@@ -124,6 +146,13 @@ static void physics(u8 *p, u32 size) {
     if (in(size, at, n, 4)) swap32(p + at, (u32)n);
 }
 
+static void sky(u8 *p, u32 size) {
+    const OskSkyHeader *h = (const OskSkyHeader *)p;
+    if (size < sizeof *h || !in(size, h->vertex_offset, h->vertex_count, OSK_SKY_VERTEX_STRIDE) || !in(size, h->index_offset, h->index_count, 2)) return;
+    vertices(p + h->vertex_offset, h->vertex_count, OSK_SKY_VERTEX_STRIDE, 1);
+    swap16(p + h->index_offset, h->index_count);
+}
+
 static void particles(u8 *p, u32 size) {
     const OskPsysHeader *h = (const OskPsysHeader *)p;
     if (size < sizeof *h || !in(size, h->point_offset, h->point_count, 16) || !in(size, h->uv_offset, h->uv_count, 8)) return;
@@ -147,12 +176,16 @@ void osk_payload_native(void *payload, u32 size) {
     switch (osk_le32_at(p, 0)) {
     case OSK_MESH_MAGIC: if (size >= sizeof(OskMeshHeader)) mesh(p, size); break;
     case OSK_TERRAIN_MAGIC: terrain(p, size); break;
+    case OSK_CELL_MAGIC: cell(p, size); break;
     case OSK_SKEL_MAGIC: skeleton(p, size); break;
     case OSK_ANIM_MAGIC: clip(p, size); break;
     case OSK_COLSHAPE_MAGIC: collision(p, size); break;
     case OSK_ACTORLOD_MAGIC: actorlod(p, size); break;
     case OSK_RECORDS_MAGIC: records(p, size); break;
-    case OSK_PHYSICS_MAGIC: physics(p, size); break;
+    case OSK_PHYSICS_MAGIC: /* the sky's models start with the same four letters */
+        if (osk_le32_at(p, 4) == (OSK_SKY_VERSION | (u32)sizeof(OskSkyHeader) << 16)) sky(p, size);
+        else physics(p, size);
+        break;
     case OSK_PSYS_MAGIC: particles(p, size); break;
     case OSK_SCR_MAGIC_CLASS: script_class(p, size); break;
     default: break;

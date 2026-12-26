@@ -813,7 +813,7 @@ static void scol_ref_set(SColCell *cc, u32 i, int want) {
     }
     const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(cc->c->mesh_keys[r->mesh_index].v, 0);
     if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) return;
-    const u32 n = sm ? scol_add(sm, OSK_F12(r->world), cc->id, owner, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(cc->c, i);
+    const u32 n = sm ? scol_add(sm, r->world, cc->id, owner, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(cc->c, i);
     cc->instances += n;
     SC.instances += n;
     cc->in[i >> 3] |= (u8)(1u << (i & 7u));
@@ -883,7 +883,7 @@ static int scol_cell_try_add(SColCell *cc, u64 t_end) {
         if (!scol_ref_collides(c, i)) continue;
         const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(c->mesh_keys[r->mesh_index].v, 0);
         if (r->base_form_id != SCOL_WALL_BASE && (!sm || sm->state != SC_READY)) continue;
-        n += sm ? scol_add(sm, OSK_F12(r->world), cc->id, (cc->id << 16) | i, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(c, i);
+        n += sm ? scol_add(sm, r->world, cc->id, (cc->id << 16) | i, (r->flags & OSK_REFF_DOOR) != 0) : scol_wall_add(c, i);
         cc->in[i >> 3] |= (u8)(1u << (i & 7u));
     }
     cc->instances += n;
@@ -1438,7 +1438,7 @@ static void swing_frame(f32 dt) {
                 if (!s->frame) scol_acquire(swing_frame_key(a)), s->frame = 1;
                 const SColMesh *m = scol_find(swing_frame_key(a), 0);
                 if (!m || m->state == SC_NONE || m->state == SC_BAD) s->frame = 3;
-                else if (m->state == SC_READY) scol_add(m, OSK_F12(r->world), s->cell, (s->cell << 16) | s->idx, 0), s->frame = 2;
+                else if (m->state == SC_READY) scol_add(m, r->world, s->cell, (s->cell << 16) | s->idx, 0), s->frame = 2;
             }
             if (now && raised && s->parts < 2) {
                 for (u32 p = 0; !s->parts && p < a->parts; p++) scol_acquire(swing_part_key(&a->part[p]));
@@ -1453,7 +1453,7 @@ static void swing_frame(f32 dt) {
                     f32 at[12], world[12];
                     if (!m || m->state != SC_READY) continue;
                     swing_part((const f32(*)[7])SW.anim[ai].key[p], 1.f, at);
-                    swing_mul(OSK_F12(r->world), at, world);
+                    swing_mul(r->world, at, world);
                     scol_add(m, world, s->cell, (s->cell << 16) | s->idx, 0);
                 }
                 if (!wait) s->parts = 2;
@@ -1463,7 +1463,7 @@ static void swing_frame(f32 dt) {
         if (pc) {
             u32 n;
             const OskLeU32 *data = (const OskLeU32 *)osk_rec_lookup_list_ptr(ui_tab("DPCE"), (OskRecList){pc->first, pc->count * OSK_PIECE_U32S(pc->keys)}, 1, &n);
-            nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, OSK_F12(r->world), r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
+            nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, r->world, r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
             continue;
         }
         OskWorldDoor *o = &draw[nd++];
@@ -1477,7 +1477,7 @@ static void swing_frame(f32 dt) {
             OskWorldDoorPart *q = &o->part[o->parts++];
             f32 m[12];
             swing_part((const f32(*)[7])SW.anim[ai].key[p], s->t, m);
-            swing_mul(OSK_F12(r->world), m, q->world);
+            swing_mul(r->world, m, q->world);
             swing_sphere(q->world, OSK_F4(a->part[p].sphere), scale, q->sphere);
             q->mesh = (u64)a->part[p].mesh[1] << 32 | a->part[p].mesh[0];
             if (!p) memcpy(s->leaf, q->sphere, sizeof s->leaf);
@@ -1485,7 +1485,7 @@ static void swing_frame(f32 dt) {
         if (a->frame_sphere[3] > 0.f) {
             OskWorldDoorPart *q = &o->part[o->parts++];
             osk_le32_copy(q->world, r->world, sizeof q->world);
-            swing_sphere(OSK_F12(r->world), OSK_F4(a->frame_sphere), scale, q->sphere);
+            swing_sphere(r->world, OSK_F4(a->frame_sphere), scale, q->sphere);
             q->mesh = swing_frame_key(a);
         }
     }
@@ -2619,10 +2619,10 @@ static void sky_night_frame(OskSkyNightDraw *nd, int sky) {
         c[k] = s->colors[OSK_WC_STARS][k] < night ? s->colors[OSK_WC_STARS][k] : night;
     }
     if (c[0] > 0.08f || c[1] > 0.08f || c[2] > 0.08f) {
-        const u64 *keys = osk_sky_texture_keys(A.stars_payload);
+        const OskLeU64 *keys = osk_sky_texture_keys(A.stars_payload);
         nd->star_layers = ((const OskSkyHeader *)A.stars_payload)->layer_count;
         if (nd->star_layers > OSK_SKY_MAX_STAR_LAYERS) nd->star_layers = OSK_SKY_MAX_STAR_LAYERS;
-        for (u32 i = 0; i < nd->star_layers; i++) nd->stars_tex[i] = keys[i] ? sky_layer_texture(keys[i]) : 0;
+        for (u32 i = 0; i < nd->star_layers; i++) nd->stars_tex[i] = keys[i].v ? sky_layer_texture(keys[i].v) : 0;
         memcpy(nd->stars_color, c, sizeof nd->stars_color);
         memcpy(nd->stars_rot, s->stars_rot, sizeof nd->stars_rot);
     }
@@ -13191,7 +13191,7 @@ const OskUiLocalMap *osk_app_local_map(void) {
         for (u32 k = 0; k < c[i]->door_count && L.door_count < OSK_ARRAY_COUNT(L.doors); k++) {
             const OskDoorLink *d = &c[i]->doors[k];
             if (d->ref_index >= c[i]->ref_count) continue;
-            const f32 *w = OSK_F12(c[i]->refs[d->ref_index].world);
+            const f32 *w = c[i]->refs[d->ref_index].world;
             for (u32 a = 0; a < 3; a++) L.doors[L.door_count].pos[a] = w[a * 4 + 3];
             char *name = L.doors[L.door_count++].name;
             form_name(d->dest_cell_form_id, name, sizeof L.doors[0].name);

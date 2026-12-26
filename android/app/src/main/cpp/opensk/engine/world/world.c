@@ -2805,7 +2805,7 @@ static int occ_box_usable(const CellSlot *s, const OskOccluderBox *b, const f32 
         const f32 *sp = OSK_F4(refs[b->ref_index].sphere);
         return osk_frustum_sphere(&W.frustum, sp, sp[3]) == OSK_CULL_OUT ? 2 : 8;
     }
-    const f32 *w = OSK_F12(refs[b->ref_index].world);
+    const f32 *w = refs[b->ref_index].world;
     /* camera in object space (inverse of the 3x4) */
     f32 a = w[0], bb = w[1], c = w[2], d = w[4], e = w[5], f = w[6], g = w[8], hh = w[9], i = w[10];
     f32 A = e * i - f * hh, B = -(d * i - f * g), C = d * hh - e * g, det = a * A + bb * B + c * C;
@@ -2846,7 +2846,7 @@ static void occ_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 ncand
             const OskOccluderBox *b = &WO.boxes[s->occ_first + k];
             st->occ_boxes_considered++;
             int why = occ_box_usable(s, b, v->cam_pos);
-            if (!why && !osk_occ_add_box(OSK_F12(s->refs[b->ref_index].world), OSK_F3(b->min), OSK_F3(b->max))) why = 7; /* off screen / near */
+            if (!why && !osk_occ_add_box(s->refs[b->ref_index].world, OSK_F3(b->min), OSK_F3(b->max))) why = 7; /* off screen / near */
             if (why < 9) st->occ_reject[why]++;
             st->occ_boxes_used += why == 0;
         }
@@ -3797,7 +3797,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                     st->batches_visible++;
                     st->batch_lod += m == lod;
                     u32 before = out->count;
-                    emit_mesh(out, m, OSK_F12(cb->world), dist, v, 0, NULL, 0, 0, 0);
+                    emit_mesh(out, m, cb->world, dist, v, 0, NULL, 0, 0, 0);
                     st->batch_draws += out->count - before;
                 }
                 /* refs: the unbatched segment always, the batched segment only when some batch fell back */
@@ -3882,7 +3882,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                         }
                         const int pv_hid = pv_bit != NONE && pvs_hidden(pv_bit + src_i);
                         const f32 rprio = osk_res_priority(dist, s->sr[i], W.proj_scale, 1.0f);
-                        const f32 *wm = OSK_F12(ref->world);
+                        const f32 *wm = ref->world;
                         const OskResSubmeshInfo *em_subs = NULL;
                         u32 em_n = 0, em_ds = OSK_RES_DRAW_NONE;
                         f32 em_bmin[3], em_bmax[3];
@@ -4841,7 +4841,7 @@ const OskDoorLink *osk_world_door_for_ref(u32 cell_id, u32 ref_index) {
 static f32 light_cone(const OskWorldCell *c, const OskCellLightExt *x, f32 dir[3]) {
     dir[0] = dir[1] = 0.f, dir[2] = 1.f;
     if (!(x->flags & 0x400u) || x->ref_index >= c->ref_count) return 0.f;
-    const f32 *w = OSK_F12(c->refs[x->ref_index].world);
+    const f32 *w = c->refs[x->ref_index].world;
     const f32 l = sqrtf(w[0] * w[0] + w[4] * w[4] + w[8] * w[8]);
     if (!(l > 1e-6f)) return 0.f;
     for (int a = 0; a < 3; a++) dir[a] = -w[a * 4] / l;
@@ -5582,7 +5582,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
             if (lz > z_max_pad + r || lz < z_min_pad - r) continue;
             OskResMesh m = s->batch_res[b];
             if (!m || !osk_res_mesh_gpu(m)) m = s->batch_lod_res[b];
-            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, OSK_F12(cb->world));
+            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, cb->world);
         }
 
         const u8 *hid = we_mask(ci + 1);
@@ -5601,7 +5601,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
                 if (dw_hidden(&s->refs[ri]) || wm_hidden(&s->refs[ri]) || ph_hidden(s, ri) || pr_hidden(s, ri)) continue;
                 OskResMesh m = s->mesh_res[s->ref_mesh[i]];
                 if (!m || !osk_res_mesh_gpu(m)) continue;
-                emit_shadow_mesh(out, m, OSK_F12(s->refs[ri].world));
+                emit_shadow_mesh(out, m, s->refs[ri].world);
             }
         }
         /* Emit nearby terrain quadrants into shadow map so EVSM blurs casters against real ground depth

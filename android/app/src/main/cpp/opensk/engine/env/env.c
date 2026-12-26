@@ -1110,7 +1110,7 @@ int osk_env_init_rooms(OskEnv *env, const void *payload, u32 size)
     env->rooms = NULL;
     env->room_table_count = 0;
     if (!payload || size < 8 || ((uintptr_t)payload & 3u)) return OSK_ERR_FORMAT;
-    memcpy(h, payload, 8);
+    osk_le32_copy(h, payload, 8);
     if (h[0] != OSK_ENV_ROOMS_MAGIC || h[1] > (size - 8) / sizeof(OskEnvRoom)) return OSK_ERR_FORMAT;
     env->rooms = (const OskEnvRoom *)((const u8 *)payload + 8);
     env->room_table_count = h[1];

@@ -27,7 +27,7 @@ static void shapes(void) {
         for (int x = 0; x < 32; x++) {
             const f32 u = (x + .5f) / 16.f - 1.f, v = (y + .5f) / 16.f - 1.f;
             const f32 a[3] = {sat(1.f - u * u - v * v), sat(1.f - v * v * .9f), sat((1.f - u * u - v * v) * 2.5f)};
-            for (int i = 0; i < 3; i++) t[i][y * 32 + x] = 0xFFFFFFu | (u32)u8n(a[i]) << 24;
+            for (int i = 0; i < 3; i++) t[i][y * 32 + x] = osk_rgba_bytes(0xFFFFFFu | (u32)u8n(a[i]) << 24);
         }
     s_dot = gl_tex_make(t[0], 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, 1);
     s_streak = gl_tex_make(t[1], 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, 1);

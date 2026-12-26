@@ -390,7 +390,7 @@ static const OskTerrainHeader *terrain_get(s32 gx, s32 gy) {
 
 /* ---------------------------------------------------------------- expansion */
 static u32 ghash(u32 a, u32 b, u32 c) {
-    u32 v[3] = {a, b, c};
+    const OskLeU32 v[3] = {{a}, {b}, {c}};
     return (u32)osk_fnv1a64(v, sizeof v, OSK_FNV64_OFFSET);
 }
 static f32 gfrac(u32 h) { return (f32)(h & 0xFFFFFF) / 16777216.f; }

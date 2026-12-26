@@ -198,9 +198,9 @@ static inline const char *osk_sky_moon_texture(u32 moon, u32 phase) {
 }
 
 /* Texture keys of a validated payload's layers, NULL when it has none. The payload must be 8-byte aligned. */
-static inline const u64 *osk_sky_texture_keys(const void *payload) {
+static inline const OskLeU64 *osk_sky_texture_keys(const void *payload) {
     const OskSkyHeader *h = (const OskSkyHeader *)payload;
-    return h->texture_offset ? (const u64 *)((const u8 *)payload + h->texture_offset) : (const u64 *)0;
+    return h->texture_offset ? (const OskLeU64 *)((const u8 *)payload + h->texture_offset) : (const OskLeU64 *)0;
 }
 
 #include <osk/le_end.h>

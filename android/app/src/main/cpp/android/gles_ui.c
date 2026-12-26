@@ -168,6 +168,7 @@ static u32 rgba8(const f32 c[4]) {
 }
 static void full_quad(OskGpuTexture t, u32 c, int solid) {
     TV v[4];
+    c = osk_rgba_bytes(c);
     for (u32 i = 0; i < 4; i++) {
         const f32 x = i & 1, y = i >> 1;
         v[i] = (TV){x * UI_W, y * UI_H, solid ? k_su : x, solid ? k_sv : y, c, 0};
@@ -181,6 +182,7 @@ void gl_fill(const f32 c[4]) { full_quad(s_img[0], rgba8(c), 1); }
 static TV *emit(int img, f32 x, f32 y, f32 w, f32 h, f32 u0, f32 v0, f32 u1, f32 v1, u32 c) {
     if (!g_gl.in_frame || s_q >= MAX_Q) return NULL;
     TV *v = s_v + s_q * 4;
+    c = osk_rgba_bytes(c);
     v[0] = (TV){x, y, u0, v0, c, 0};
     v[1] = (TV){x + w, y, u1, v0, c, 0};
     v[2] = (TV){x, y + h, u0, v1, c, 0};
@@ -299,7 +301,7 @@ void osk_gfx_ui_poly(int img, const float x[4], const float y[4], float u0, floa
     if (img < 0 || img >= (int)s_nimg || (img && !s_img[img])) return;
     if (!img) u0 = u1 = k_su, v0 = v1 = k_sv;
     TV *v = emit(img, 0, 0, 1, 1, u0, v0, u1, v1, rgba);
-    for (int i = 0; v && i < 4; i++) v[at[i]].x = x[i], v[at[i]].y = y[i], v[at[i]].add = add & 0xFFFFFFu;
+    for (int i = 0; v && i < 4; i++) v[at[i]].x = x[i], v[at[i]].y = y[i], v[at[i]].add = osk_rgba_bytes(add & 0xFFFFFFu);
 }
 void osk_gfx_ui_quad(int img, float x, float y, float w, float h, float u0, float v0, float u1, float v1, u32 rgba) {
     if (img > 0 && img < (int)s_nimg && s_img[img] && w > 0.f && h > 0.f && rgba >> 24) emit(img, x, y, w, h, u0, v0, u1, v1, rgba);
@@ -317,10 +319,10 @@ static void blur(u32 *d, const u32 *s, int hz) {
             for (int i = -2; i <= 2; i++) {
                 int xx = hz ? x + i : x, yy = hz ? y : y + i;
                 xx = xx < 0 ? 0 : xx >= BD_W ? BD_W - 1 : xx, yy = yy < 0 ? 0 : yy >= BD_H ? BD_H - 1 : yy;
-                const u32 c = s[yy * BD_W + xx];
+                const u32 c = osk_rgba_bytes(s[yy * BD_W + xx]);
                 rb += (c & 0xFF00FFu) * k[i + 2], g += (c >> 8 & 0xFFu) * k[i + 2];
             }
-            d[y * BD_W + x] = 0xFF000000u | (rb >> 4 & 0xFF00FFu) | (g >> 4 & 0xFFu) << 8;
+            d[y * BD_W + x] = osk_rgba_bytes(0xFF000000u | (rb >> 4 & 0xFF00FFu) | (g >> 4 & 0xFFu) << 8);
         }
 }
 static int backdrop_grab(void) {
@@ -332,10 +334,10 @@ static int backdrop_grab(void) {
     for (u32 y = 0; y < BD_H; y++)
         for (u32 x = 0; x < BD_W; x++) {
             const u32 *r = p + (u32)(g_gl.h - 1 - (int)((y * 4 + 1) * (u32)g_gl.h / UI_H)) * (u32)g_gl.w + (x * 4 + 1) * (u32)g_gl.w / UI_W;
-            const u32 a = r[0], b = r[2], c = r[-2 * g_gl.w], e = r[2 - 2 * g_gl.w];
+            const u32 a = osk_rgba_bytes(r[0]), b = osk_rgba_bytes(r[2]), c = osk_rgba_bytes(r[-2 * g_gl.w]), e = osk_rgba_bytes(r[2 - 2 * g_gl.w]);
             const u32 rb = (a & 0xFF00FFu) + (b & 0xFF00FFu) + (c & 0xFF00FFu) + (e & 0xFF00FFu);
             const u32 g = (a >> 8 & 255) + (b >> 8 & 255) + (c >> 8 & 255) + (e >> 8 & 255);
-            t[0][y * BD_W + x] = 0xFF000000u | (rb >> 2 & 0xFF00FFu) | g >> 2 << 8;
+            t[0][y * BD_W + x] = osk_rgba_bytes(0xFF000000u | (rb >> 2 & 0xFF00FFu) | g >> 2 << 8);
         }
     free(p);
     blur(t[1], t[0], 1);

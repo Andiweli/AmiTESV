@@ -53,6 +53,14 @@ static inline void osk_le64_copy(void *dst, const void *src, size_t bytes) {
 static inline u32 osk_le32_at(const void *payload, size_t offset) { /* the bits at a place, whatever is declared there */
     return ((const OskLeU32 *)(const void *)((const u8 *)payload + offset))->v;
 }
+/* a colour 0xAABBGGRR as the four bytes R, G, B, A in memory (for vertices and textures), and back */
+static inline u32 osk_rgba_bytes(u32 c) {
+#if OSK_BIG_ENDIAN
+    return __builtin_bswap32(c);
+#else
+    return c;
+#endif
+}
 static inline f32 osk_bits_f32(u32 bits) { /* a float that a u32 field carries */
     f32 f;
     memcpy(&f, &bits, 4);

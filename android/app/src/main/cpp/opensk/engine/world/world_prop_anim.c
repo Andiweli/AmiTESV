@@ -200,7 +200,7 @@ static const OskCellRef *prop_ref(const Prop *p) {
 static void col_release(Prop *p, int at_rest) {
     const OskCellRef *r = prop_ref(p);
     if (p->col_in && H.has_col && H.col.release && r)
-        H.col.release(H.col.user, (u32)(p - P.e), p->cell, p->ref, at_rest, p->mesh, OSK_F12(r->world));
+        H.col.release(H.col.user, (u32)(p - P.e), p->cell, p->ref, at_rest, p->mesh, r->world);
     p->col_in = p->col_n = p->col_todo = 0;
 }
 static void swap_in(Prop *p) {
@@ -493,7 +493,7 @@ static void prop_pose(Prop *p) {
     f32 base[12], m[12];
     base_matrix(p, r, base);
     const int off = we_ref_off(p->cell, p->ref), whole = whole_pose(p, m), pose = whole || (p->seq && tracks_posed(p));
-    const int away = memcmp(base, OSK_F12(r->world), sizeof base) != 0;
+    const int away = memcmp(base, r->world, sizeof base) != 0;
     if (memcmp(base, p->base, sizeof base) || off != p->off) p->col_todo = 1;
     if (p->playing || pose != (p->posed == 2)) p->col_todo = 1;
     memcpy(p->base, base, sizeof base);

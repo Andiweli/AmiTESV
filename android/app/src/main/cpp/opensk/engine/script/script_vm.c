@@ -521,8 +521,7 @@ static int class_dir(const OskScriptVM *vm, u32 name, OskScrClassDir *out) {
     u32 lo = 0, hi = vm->ix->class_count;
     while (lo < hi) {
         const u32 mid = (lo + hi) / 2;
-        u32 n;
-        memcpy(&n, d + (size_t)mid * sizeof *out + offsetof(OskScrClassDir, name), sizeof n);
+        const u32 n = osk_le32_at(d + (size_t)mid * sizeof *out + offsetof(OskScrClassDir, name), 0);
         if (n < name) lo = mid + 1; else hi = mid;
     }
     if (lo >= vm->ix->class_count) return 0;

@@ -131,7 +131,11 @@ static u32 level_upload(u32 fmt, int level, u32 w, u32 h, const u8 *px) {
         return w * h * (ch == 1 ? 1u : 4u);
     }
     case OSK_TEX_RGBA8: glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, (GLsizei)w, (GLsizei)h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); return w * h * 4;
-    case OSK_TEX_RGB565: glTexImage2D(GL_TEXTURE_2D, level, GL_RGB, (GLsizei)w, (GLsizei)h, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, px); return w * h * 2;
+    case OSK_TEX_RGB565:
+#if OSK_BIG_ENDIAN /* (the pixels are ours: a file's, read for this) */
+        osk_le16_copy((void *)(uintptr_t)px, px, w * h * 2u);
+#endif
+        glTexImage2D(GL_TEXTURE_2D, level, GL_RGB, (GLsizei)w, (GLsizei)h, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, px); return w * h * 2;
     default: glTexImage2D(GL_TEXTURE_2D, level, GL_LUMINANCE, (GLsizei)w, (GLsizei)h, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, px); return w * h;
     }
 }

@@ -223,7 +223,7 @@ void app_phys_cell_event(int event, const OskWorldCell *c) {
         k->def = def;
         osk_le32_copy(k->c, r->sphere, 12);
         k->r = r->sphere[3];
-        cand_compute_local_c(k, OSK_F12(r->world));
+        cand_compute_local_c(k, r->world);
         k->moved = moved_find(r->form_id);
         if (k->moved >= 0) M.mv[k->moved].cand = M.ncand, pick_where_it_lies(k);
     }
@@ -386,7 +386,7 @@ void app_phys_set_motion_type(u32 ref_form, s32 mode) {
                 k->def = def;
                 osk_le32_copy(k->c, r->sphere, 12);
                 k->r = r->sphere[3];
-                cand_compute_local_c(k, OSK_F12(r->world));
+                cand_compute_local_c(k, r->world);
                 k->moved = moved_find(r->form_id);
                 ci = (s32)M.ncand++;
                 if (k->moved >= 0) M.mv[k->moved].cand = (u32)ci + 1u;
