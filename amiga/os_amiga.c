@@ -45,11 +45,21 @@ static ULONG read_eclock(struct EClockVal *v) { /* through its vector: the inlin
     __asm volatile("jsr a6@(-60:W)" : "=r"(d0), "+r"(a0) : "r"(a6) : "d1", "a1", "cc", "memory");
     return d0;
 }
+/* only the low word is used: the high word is counted here (AROS now and then hands out a wrong one). It wraps every 100 minutes. */
+static u32 s_last, s_wraps;
 u64 osk_os_time_us(void) {
     struct EClockVal e;
     if (!s_timer) return 0;
+    Forbid();
     read_eclock(&e);
-    return ((((u64)e.ev_hi << 32 | e.ev_lo) - s_t0) * s_mul) >> 20;
+    const u32 step = (u32)e.ev_lo - s_last;
+    if (step < 0x80000000u) { /* never backwards */
+        if ((u32)e.ev_lo < s_last) s_wraps++;
+        s_last = e.ev_lo;
+    }
+    const u64 now = (u64)s_wraps << 32 | s_last;
+    Permit();
+    return ((now - s_t0) * s_mul) >> 20;
 }
 int osk_am_clock(int which, struct timespec *t) {
     (void)which;
@@ -67,7 +77,7 @@ typedef struct MemHead { u32 size, magic; } MemHead; /* right before every point
 #define MAGIC_BIG 0x4F534C42u
 #define MAGIC_ALIGNED 0x4F534C41u /* size = bytes back to the real pointer */
 #define CHUNK (1u << 20)
-#define CLASSES 44
+#define CLASSES 45 /* class_of(32768) is 44 */
 typedef struct BigBlock { struct BigBlock *next, *prev; u32 bytes, pad; MemHead h; } BigBlock;
 static void *s_free[CLASSES];
 static u8 *s_chunk;
@@ -287,6 +297,7 @@ static OskThread *start(const char *name, OskThreadFn fn, void *arg, int pri, u3
                               NP_Priority, pri, TAG_DONE)) {
             Forbid();
             while (!t->started) Wait(SIGF_SINGLE);
+            SetSignal(0, SIGF_SINGLE);
             Permit();
         } else {
             t->in_use = 0;
@@ -308,6 +319,7 @@ int osk_thread_join(OskThread *t) {
     t->joiner = FindTask(NULL);
     SetSignal(0, SIGF_SINGLE);
     while (!t->done) Wait(SIGF_SINGLE);
+    SetSignal(0, SIGF_SINGLE);
     const int r = t->result;
     t->in_use = 0;
     Permit();
@@ -403,12 +415,14 @@ static int waitable_wait(void *p, s64 us, int consume) {
     if (!w->count && us) {
         Waiter me;
         me.task = FindTask(NULL);
+        SetSignal(0, SIGF_SINGLE);
         AddTail((struct List *)&w->waiting, (struct Node *)&me.node);
         while (!w->count && !(s_quit && me.task != s_main)) {
             const ULONG got = Wait(SIGF_SINGLE | timer);
             if (got & timer) break;
         }
         Remove((struct Node *)&me.node);
+        SetSignal(0, SIGF_SINGLE); /* a second wake-up may be pending: ObtainSemaphore() would take it for its own */
     }
     if (!w->count) ok = 0;
     else if (consume) w->count--;
@@ -476,7 +490,7 @@ int osk_android_remove(const char *path) {
 }
 
 /* open files are numbered: AmigaDOS has one position per file, so a read is seek + read under the file's own lock */
-#define FILES 48
+#define FILES 256
 static struct AmFile { BPTR f; struct SignalSemaphore lock; } s_file[FILES];
 static OskFileSyncStats s_sync;
 static struct Task *s_game;
@@ -757,7 +771,7 @@ int am_os_open(void) {
     struct EClockVal e;
     const ULONG f = read_eclock(&e);
     s_mul = (u32)((1000000ull << 20) / f);
-    s_t0 = (u64)e.ev_hi << 32 | e.ev_lo;
+    s_t0 = s_last = e.ev_lo;
     me->pr_Task.tc_TrapCode = (APTR)am_trap;
     s_console = am_setting("log", 0);
     return 1;

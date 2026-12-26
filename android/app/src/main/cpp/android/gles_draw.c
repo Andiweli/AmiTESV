@@ -274,6 +274,9 @@ static void mesh_pointers(const GlProg *p, const GlMesh *g, const GlSub *d) {
         if (a >> A_NRM & 1) glVertexAttribPointer(A_NRM, 4, GL_BYTE, GL_TRUE, 16, b + 8);
         if (a >> A_COL & 1) glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 16, b + 12);
         if (a >> A_WT & 1) glVertexAttribPointer(A_WT, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, (const u8 *)(uintptr_t)d->weight_off);
+#ifdef OSK_AMIGA /* land has no uv: a program that wants one would read on in whatever buffer had it last */
+        if (a >> A_UV & 1) glVertexAttribPointer(A_UV, 2, GL_HALF_FLOAT_OES, GL_FALSE, 16, b + 8);
+#endif
         return;
     }
     const GLsizei st = (GLsizei)osk_vertex_stride(g->layout);

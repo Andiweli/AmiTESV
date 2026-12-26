@@ -79,7 +79,10 @@ void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean no, GLsizei st
 }
 static void check(u32 top) {
     for (u32 i = 0; i < 6; i++)
-        if (s_on >> i & 1 && (!A[i].buf || A[i].off + top * A[i].st + A[i].bytes > B[A[i].buf].size)) bad("vertices past the end", A[i].off + top * A[i].st + A[i].bytes, B[A[i].buf].size);
+        if (s_on >> i & 1 && (!A[i].buf || A[i].off + top * A[i].st + A[i].bytes > B[A[i].buf].size)) {
+            bad("vertices past the end", A[i].off + top * A[i].st + A[i].bytes, B[A[i].buf].size);
+            bad("... attribute, stride", i, A[i].st), bad("... buffer, bound", A[i].buf, s_ab), bad("... offset, highest", A[i].off, top), bad("... enabled, indices", s_on, B[s_eb].size);
+        }
 }
 void glDrawElements(GLenum m, GLsizei n, GLenum t, const void *p) {
     (void)m; (void)t;
