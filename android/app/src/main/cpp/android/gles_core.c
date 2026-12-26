@@ -330,6 +330,9 @@ GlProg *gl_prog(u32 key) {
     }
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
     const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, k_src[k].fs, key);
+#ifdef OSK_AMIGA /* without its file in shaders/ the library starts a compiler of 19 MB here and waits for it: the picture stands still */
+    OSK_LOGI("gles: program 0x%x wanted", (unsigned)key);
+#endif
     p->id = glCreateProgram();
     glAttachShader(p->id, v);
     glAttachShader(p->id, f);

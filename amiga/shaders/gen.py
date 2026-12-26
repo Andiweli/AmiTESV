@@ -18,6 +18,7 @@ static u32 L[2000];static int N;static void K(u32 k){for(int i=0;i<N;i++)if(L[i]
 int main(int c,char**v){for(int i=1;i<c;i++){u32 k;sscanf(v[i],"%x",&k);K(k);}int seen=N;
 u32 fog[3]={PF_FOLD,PF_FOLD|PF_LINFOG,0},pl[3]={0,PF_PL2,PF_PL4},pal[4]={0,PF_PALC,PF_PALA,PF_PALC|PF_PALA},at[2]={0,PF_AT};
 for(int a=0;a<2;a++)for(int d=0;d<2;d++)for(int p=0;p<(a?1:4);p++){u32 k=at[a]|(d?PF_ADD:0)|pal[p];K(K_EFFECT|k);K(K_EFFECT|k|PF_FALLOFF);K(K_PARTICLE|k);}
+for(int d=0;d<2;d++)for(int p=0;p<4;p++)for(int f=0;f<2;f++)K(K_EFFECT|PF_FAR|(d?PF_ADD:0)|pal[p]|(f?PF_FALLOFF:0)); /* auroras and the like */
 for(int n=1;n<=5;n++)for(int p=0;p<3;p++)K(K_TERRAIN|PF_LAYERS(n)|pl[p]);
 for(int a=0;a<2;a++)for(int k=0;k<2;k++)K(K_LODLAND|PF_NOVA|at[a]|(k?PF_CUT:0));
 K(K_TREELOD|PF_AT);K(K_GRASS|PF_AT);K(K_WATER);K(K_SKY);K(K_SUN);K(K_SKYLAYER);K(K_UI);K(K_SHADOW);K(K_MAPCLOUD);
@@ -26,7 +27,7 @@ for(int a=0;a<2;a++){for(int t=0;t<2;t++){u32 b=at[a]|(t?PF_TREE:0);K(b|PF_BATCH
 K(PF_SNOW|PF_BATCH|PF_FOLD);K(PF_GLOW|PF_BATCH);for(int p=0;p<3;p++)K(PF_GLOW|pl[p]);
 u32 sk[5]={0,PF_HAIR,PF_TINT,PF_FACE,PF_FACE|PF_DETAIL},bo[3]={0,PF_BONE8,PF_BONE24};
 for(int s=0;s<5;s++)for(int a=0;a<2;a++)for(int b=0;b<3;b++)for(int p=0;p<3;p++)for(int f=0;f<2;f++)K(PF_SKIN|sk[s]|at[a]|bo[b]|pl[p]|fog[f]);
-for(int s=1;s<5;s++)for(int a=0;a<2;a++)for(int p=0;p<2;p++)for(int f=0;f<2;f++)K(sk[s]|at[a]|pl[p]|fog[f]);
+for(int s=1;s<5;s++)for(int a=0;a<2;a++)for(int p=0;p<3;p++)for(int f=0;f<2;f++)K(sk[s]|at[a]|pl[p]|fog[f]);
 for(int a=0;a<2;a++)for(int p=0;p<3;p++){K(PF_GLOW|at[a]|pl[p]);K(PF_GLOW|PF_SNOW|at[a]|pl[p]);} /* never folded fog: gles_draw.c */
 printf("%d %d\\n",seen,N);}
 '''
