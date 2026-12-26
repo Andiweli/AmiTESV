@@ -1,0 +1,39 @@
+AmiTESV-Konverter
+=================
+
+Macht aus deinem eigenen Skyrim den Ordner "Daten", den AmiTESV auf dem Amiga braucht.
+Spieldaten sind hier nicht enthalten.
+
+Was du brauchst
+- Windows 10 oder 11 (64 Bit)
+- The Elder Scrolls V: Skyrim von 2011 über Steam, in der aktuellen Version und mit den drei
+  Erweiterungen (Legendary Edition). Die Special Edition geht nicht.
+- rund 25 GB freien Platz auf dem Laufwerk, auf dem dieser Ordner liegt
+- ffmpeg für Musik und Stimmen. Fehlt es, bietet der Konverter an, es von Windows einrichten zu lassen.
+
+So geht es
+1. Die ZIP-Datei ganz entpacken, am besten in einen kurzen Pfad wie D:\AmiTESV-Konverter.
+2. "AmiTESV-Konverter starten.bat" doppelklicken.
+   Meldet Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen", dann
+   "Trotzdem ausführen". Die Programme sind nicht signiert.
+3. Die Fragen beantworten: das ganze Spiel oder nur Flusswald, und beim ganzen Spiel, ob die Stimmen
+   aller Nebenfiguren mit sollen (2,8 GB). Skyrim wird meistens von selbst gefunden.
+4. Warten: etwa eine halbe Stunde. Du kannst das Fenster schließen, beim nächsten Start geht es
+   an derselben Stelle weiter.
+5. Den fertigen Ordner "Daten" auf den Amiga in den Ordner AmiTESV kopieren, neben das Programm.
+
+Neue Version des Konverters
+Den neuen Konverter über den alten Ordner entpacken und noch einmal starten. Es wird nur neu gemacht,
+was sich geändert hat. Danach liegt in "Daten-nur-neue" genau das, was auf dem Amiga zu ersetzen ist.
+
+Wenn etwas nicht geht
+- "Im Ordner bin fehlen Programme": Der Virenschutz hat sie weggenommen. Windows-Sicherheit, "Viren- &
+  Bedrohungsschutz", "Schutzverlauf": dort wiederherstellen.
+- Bricht ein Schritt ab, nennt die Meldung eine Datei im Ordner Arbeit\logs. Sie sagt, woran es lag.
+- Den Ordner "Arbeit" (rund 7 GB) kannst du löschen, wenn alles auf dem Amiga ist. Dann fängt der
+  nächste Lauf wieder von vorne an.
+
+Die erzeugten Daten stammen aus deinem Skyrim. Sie sind nur für dich, bitte nicht weitergeben.
+
+Grundlage ist der Konverter von OpenSK-Vita 1.1.3 (https://github.com/j-w-i/OpenSK-Vita, MIT-Lizenz) mit
+Korrekturen für ferne Berge und Ulfrics Knebel. Lizenzen liegen im Ordner "licenses".

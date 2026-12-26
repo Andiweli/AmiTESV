@@ -1,4 +1,4 @@
-AmiTESV 0.9.0 für AmigaOS 3.x
+AmiTESV 1.1.3 für AmigaOS 3.x
 =============================
 
 Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
@@ -7,20 +7,26 @@ Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
   - Daten nur für Flusswald (0,7 GB): Das Dorf mit seinen sechs Häusern
     und einer unsichtbaren Grenze rundherum.
 
-Neu in 0.9.0: Ordner und Programm heißen AmiTESV, beim Laden steht ein
-Startbild. Die alte Programmdatei "ouyaRim" kann gelöscht werden.
+Neu in 1.1.3
+  - Grundlage ist jetzt ouyaRim 1.1.3: viele Korrekturen bei Aufgaben,
+    Kampf, Reiten, Werwolf und mehr.
+  - Aufgaben gehen auch bei wenigen Bildern pro Sekunde richtig weiter.
+  - In der Karrenfahrt ist kein Fadenkreuz mehr zu sehen, und "Flusswald"
+    wird nicht mehr mehrmals eingeblendet.
+  - Den Namen des Charakters tippst du auf der Tastatur: Return ist OK,
+    Esc geht zurück.
+  - Das Startbild steht beim Laden auf der Workbench. Der Bildschirm des
+    Spiels kommt nach vorne, sobald es etwas zu zeigen gibt.
+  - Es bleibt kein Ausgabefenster mehr offen. Die benutzte Auflösung steht
+    in Start.txt.
 
-Das Startbild ist die Datei "Startbild.png" neben dem Programm. Du kannst
-sie gegen ein eigenes PNG tauschen (bis 854x480, ohne "interlaced").
-Beim neuen Spiel ist nicht mehr kurz Flusswald zu sehen. Esc öffnet und
-schließt das Spielmenü zuverlässig.
-
-Seit Fassung 10: Der Ton hat viel mehr Reserve gegen das Krachen. Berge und
-große Felsen sind schon von weitem zu sehen. Die Menüs zeigen Tasten der
-Tastatur und die Maus statt der Knöpfe eines Gamepads.
-
-Die Daten aus Fassung 7 bis 10 passen unverändert, ältere bitte nicht
-mischen.
+Von 0.9.0 umsteigen
+  1. Den alten Ordner "shaders" löschen, dann alles aus der ZIP-Datei über
+     den Ordner AmiTESV kopieren. Spielstände bleiben erhalten.
+  2. Die bisherigen Daten laufen weiter, das Titelmenü weist aber darauf
+     hin, dass sie älter sind. Mit neuen Daten kommen auch die Korrekturen
+     dazu, die in den Daten stecken. Neue Daten erzeugt der
+     AmiTESV-Konverter am PC.
 
 Das brauchst du
   - PiStorm mit CM4 oder Pi 4, Emu68, Picasso96 in 32 Bit Farbtiefe
@@ -35,8 +41,8 @@ So geht es
        cd Work:AmiTESV
        Stack 200000
        AmiTESV
-  4. Der Start dauert etwas. Zuerst steht das Startbild da,
-     dann kommt ein Ladebild und das Titelmenü (Pfeiltasten, Return).
+  4. Der Start dauert etwas. Das Startbild steht auf der Workbench, dann
+     kommen ein Ladebild und das Titelmenü (Pfeiltasten, Return).
      Mit der Datei Spielstand/autostart.txt (Inhalt: 1) geht es ohne Menü
      gleich nach Flusswald.
 
@@ -58,6 +64,7 @@ Tasten
 Einstellungen.txt (mit einem Texteditor ändern)
   ton = 1        0 schaltet den Ton ab (braucht sonst AHI)
   maus = 100     Tempo der Maus in Prozent
+  startbild = 1  0 lässt das Startbild auf der Workbench weg
   log = 0        1 zeigt das Protokoll gleich in der Shell
 
 Wenn etwas nicht klappt, bitte diese Dateien aufheben:
