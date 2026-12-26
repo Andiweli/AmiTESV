@@ -13,6 +13,8 @@ int am_setting(const char *name, int otherwise); /* a number from Einstellungen.
 u32 am_mem_used(void);
 void am_picture(void);         /* a picture is on the screen: the watch task looks for these */
 void am_watch_start(void);
+void am_screen_ready(void);
+void am_console(int on);       /* 0 while our screen is in front */
 
 /* screen_amiga.c */
 int am_screen_open(void);

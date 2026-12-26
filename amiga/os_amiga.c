@@ -13,6 +13,7 @@
 #include "save/save.h"
 
 #include <devices/timer.h>
+#include <dos/dosextens.h>
 #include <dos/dostags.h>
 #include <exec/execbase.h>
 #include <exec/memory.h>
@@ -633,12 +634,19 @@ u64 osk_savefs_now(void) {
 
 /* ---- log: the file is closed after every piece, or a crash would leave it empty ---- */
 static char s_log_path[4][300];
+static volatile u32 s_pictures;
+static void to_disk(void) { /* a file system keeps the last second in memory; when the machine stands still that is what matters */
+    const BPTR home = GetProgramDir();
+    const struct FileLock *l = home ? (struct FileLock *)BADDR(home) : NULL;
+    if (l && l->fl_Task) DoPkt(l->fl_Task, ACTION_FLUSH, 0, 0, 0, 0, 0);
+}
 static int append(const char *path, const void *data, u32 size) {
     BPTR h = Open((STRPTR)path, MODE_READWRITE);
     if (!h) return -1;
     Seek(h, 0, OFFSET_END);
     const LONG w = Write(h, (APTR)data, (LONG)size);
     Close(h);
+    if (s_pictures <= 3) to_disk(); /* while it starts */
     return w == (LONG)size ? (int)size : -1;
 }
 int osk_os_file_create(const char *path) {
@@ -661,16 +669,21 @@ void osk_os_console(int level, const char *line) {
 }
 const char *osk_os_default_log_path(void) { return NULL; }
 
+/* With our screen in front nothing goes to the shell window: a console that holds its output back (one typed character is
+ * enough) would stop the game behind a black picture. */
+static volatile int s_no_console;
+void am_console(int on) { s_no_console = !on; }
 void am_say(const char *fmt, ...) {
     char b[600], p[300];
     va_list a;
     va_start(a, fmt);
     vsnprintf(b, sizeof b, fmt, a);
     va_end(a);
-    fputs(b, stdout);
-    fflush(stdout);
     snprintf(p, sizeof p, "%sStart.txt", s_home);
     append(p, b, (u32)strlen(b));
+    if (s_no_console) return;
+    fputs(b, stdout);
+    fflush(stdout);
 }
 int am_setting(const char *name, int otherwise) {
     char p[300], l[120], k[40];
@@ -752,7 +765,6 @@ int am_crash_elsewhere(void) { return s_quit == 2; }
 
 /* A picture every now and then, or something waits for ever: then Haenger.txt says where each task stands. The stack words that
  * point into the program are given relative to main(). */
-static volatile u32 s_pictures;
 void am_picture(void) { s_pictures++; }
 static ULONG s_code, s_code_end;
 static int stalled_task(char *b, int cap, const struct Task *t, const char *name) {
@@ -766,17 +778,22 @@ static int stalled_task(char *b, int cap, const struct Task *t, const char *name
     }
     return n;
 }
+static volatile int s_opening = 1;
+void am_screen_ready(void) { s_opening = 0; }
 static int watch(void *arg) {
     static char b[16000];
     u32 last = 0, still = 0;
     (void)arg;
     while (!s_quit) {
-        for (int i = 0; i < 20 && !s_quit; i++) osk_thread_sleep_us(250000);
+        for (int i = 0; i < 20 && !s_quit; i++) {
+            osk_thread_sleep_us(250000);
+            if (s_pictures <= 3) osk_log_tick(); /* no frames yet that would do it */
+        }
         const u32 now = s_pictures;
         still = now == last ? still + 1 : 0;
         last = now;
-        if (still != (now > 3 ? 4u : 36u) || s_quit) continue; /* 20 seconds; 3 minutes while it starts */
-        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit 3 Minuten (Bild %lu)\n", (unsigned long)now);
+        if (still != (now > 3 ? 4u : s_opening ? 12u : 36u) || s_quit) continue; /* 20 seconds; 1 minute for the screen, 3 for the start */
+        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit 1 bis 3 Minuten (Bild %lu)\n", (unsigned long)now);
         Forbid();
         n += stalled_task(b + n, 4000, s_main, "main");
         for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads) && n < 12000; k++)

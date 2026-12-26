@@ -51,16 +51,21 @@ static int usable(struct Screen *s) {
 }
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     ULONG err = 0, w = 0, h = 0;
+    am_console(0);
+    am_say("  1 Bildschirm oeffnen\n");
     s_scr = OpenScreenTags(NULL, id ? SA_DisplayID : SA_LikeWorkbench, id ? id : TRUE, id ? SA_Depth : TAG_IGNORE, depth, SA_Type, CUSTOMSCREEN,
                            SA_ShowTitle, FALSE, SA_Quiet, TRUE, SA_Draggable, FALSE, SA_ErrorCode, (ULONG)&err, TAG_DONE);
-    if (!s_scr) { am_say("    geht nicht auf (Fehler %lu)\n", (unsigned long)err); return 0; }
+    if (!s_scr) { am_console(1); am_say("    geht nicht auf (Fehler %lu)\n", (unsigned long)err); return 0; }
+    am_say("  2 offen, Modus 0x%08lx\n", (unsigned long)GetVPModeID(&s_scr->ViewPort));
     SetRGB32(&s_scr->ViewPort, 0, 0, 0, 0);
     int ok = usable(s_scr);
     if (!ok) { ScreenToFront(s_scr); Delay(50); ok = usable(s_scr); }
+    if (ok) am_say("  3 Fenster oeffnen\n");
     if (ok) s_win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)s_scr, WA_Left, 0, WA_Top, 0, WA_Width, s_scr->Width, WA_Height, s_scr->Height,
                                    WA_Borderless, TRUE, WA_Backdrop, TRUE, WA_Activate, TRUE, WA_RMBTrap, TRUE, WA_ReportMouse, TRUE,
                                    WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE | IDCMP_DELTAMOVE | IDCMP_INACTIVEWINDOW, TAG_DONE);
     if (s_win) {
+        am_say("  4 OpenGL starten\n");
         s_ctx = aglCreateContextTags2(&err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, 0,
                                       OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE, OGLES3_CCT_GET_WIDTH, (ULONG)&w,
                                       OGLES3_CCT_GET_HEIGHT, (ULONG)&h, TAG_DONE);
@@ -74,6 +79,7 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     }
     CloseScreen(s_scr);
     s_scr = NULL;
+    am_console(1);
     return 0;
 }
 static int open_screen(void) {
@@ -111,7 +117,7 @@ int am_screen_open(void) {
 #endif
     if (!(s_gl = OGLES3Open() != 0)) { am_say("ogles3.library fehlt: sie muss in LIBS: oder hier im Ordner libs liegen.\n"); return 0; }
     if (!open_screen()) { am_say("Es gibt keinen passenden RTG-Bildschirm mit 32 Bit Farbtiefe.\n"); return 0; }
-    if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
+    am_say("  5 OpenGL laeuft, %dx%d\n", s_w, s_h);
     aglMakeCurrent(s_ctx);
     s_vw = s_w, s_vh = s_h; /* all of a 16:9 screen; other shapes get black bars */
     if (s_w * 9 > s_h * 16 * 102 / 100) s_vw = s_h * 16 / 9;
@@ -119,8 +125,11 @@ int am_screen_open(void) {
     s_vx = (s_w - s_vw) / 2, s_vy = (s_h - s_vh) / 2;
     glClearColor(0, 0, 0, 1);
     for (int i = 0; i < 3; i++) { glClear(GL_COLOR_BUFFER_BIT); aglSwapBuffers(); }
+    am_say("  6 erste Bilder gezeigt\n");
+    if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
     if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
     am_say("%s, %s\nBildschirm %dx%d, Spielbild %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
+    am_say("  7 Spiel laden (weiter in Spielstand/log.txt)\n");
     return 1;
 }
 void am_screen_close(void) {
@@ -133,6 +142,7 @@ void am_screen_close(void) {
         s_win = NULL;
     }
     if (s_scr) CloseScreen(s_scr), s_scr = NULL;
+    am_console(1);
     if (s_pointer) FreeMem(s_pointer, 16), s_pointer = NULL;
     if (s_gl) OGLES3Close(), s_gl = 0;
     if (CyberGfxBase) CloseLibrary(CyberGfxBase), CyberGfxBase = NULL;
