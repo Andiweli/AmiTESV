@@ -44,6 +44,50 @@ static int s_gl, s_w, s_h, s_vx, s_vy, s_vw, s_vh;
 
 struct Window *am_window(void) { return s_win; }
 
+/* Startbild.png in a small window in the middle of the Workbench while the game loads: our own screen stays behind it till the
+ * first picture is drawn. No file, no picture; "startbild = 0" in Einstellungen.txt: our screen comes first, black. */
+static struct Window *s_splash;
+static int s_front; /* our screen is before the Workbench */
+static void splash_open(void) {
+    char name[300];
+    if (!am_setting("startbild", 1)) return;
+    snprintf(name, sizeof name, "%sStartbild.png", am_home());
+    FILE *f = fopen(name, "rb");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    rewind(f);
+    unsigned char *file = n > 0 && n < 8 << 20 ? malloc((size_t)n) : NULL, *p = NULL;
+    int w = 0, h = 0;
+    if (file && fread(file, 1, (size_t)n, f) == (size_t)n) p = am_png(file, n, &w, &h);
+    fclose(f), free(file);
+    if (!p) { am_say("  Startbild.png ist nicht lesbar\n"); return; }
+    struct Screen *wb = LockPubScreen(NULL);
+    if (wb) { /* larger than the screen: its middle */
+        const int cw = w < wb->Width ? w : wb->Width, ch = h < wb->Height ? h : wb->Height;
+#ifndef OSK_AMIGA_NULLGL
+        if (GetCyberMapAttr(wb->RastPort.BitMap, CYBRMATTR_ISCYBERGFX))
+#endif
+        s_splash = OpenWindowTags(NULL, WA_PubScreen, (ULONG)wb, WA_Left, (wb->Width - cw) / 2, WA_Top, (wb->Height - ch) / 2, WA_Width, cw,
+                                  WA_Height, ch, WA_Borderless, TRUE, WA_Activate, FALSE, WA_SmartRefresh, TRUE, WA_RMBTrap, TRUE,
+                                  WA_NoCareRefresh, TRUE, TAG_DONE);
+        if (s_splash) {
+            WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((h - ch) / 2), (UWORD)(w * 3), s_splash->RPort, 0, 0, (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
+            am_say("  Startbild %dx%d\n", w, h);
+        }
+        UnlockPubScreen(NULL, wb);
+    }
+    free(p);
+}
+void am_splash_close(void) {
+    if (s_splash) CloseWindow(s_splash);
+    s_splash = NULL;
+}
+static void clear_pictures(void) {
+    glClearColor(0, 0, 0, 1);
+    for (int i = 0; i < 3; i++) { glClear(GL_COLOR_BUFFER_BIT); aglSwapBuffers(); }
+}
+
 static int fits(ULONG pf) { return pf == PIXFMT_BGRA32 || pf == PIXFMT_RGBA32; } /* what ogles3 can draw into */
 static int usable(struct Screen *s) {
 #ifdef OSK_AMIGA_NULLGL
@@ -59,24 +103,29 @@ static int usable(struct Screen *s) {
 }
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     ULONG err = 0, w = 0, h = 0;
+    s_front = s_splash == NULL;
     am_console(0);
     am_say("  1 Bildschirm oeffnen\n");
     s_scr = OpenScreenTags(NULL, id ? SA_DisplayID : SA_LikeWorkbench, id ? id : TRUE, id ? SA_Depth : TAG_IGNORE, depth, SA_Type, CUSTOMSCREEN,
-                           SA_ShowTitle, FALSE, SA_Quiet, TRUE, SA_Draggable, FALSE, SA_ErrorCode, (ULONG)&err, TAG_DONE);
+                           SA_ShowTitle, FALSE, SA_Quiet, TRUE, SA_Behind, s_splash != NULL, SA_Draggable, FALSE, SA_ErrorCode, (ULONG)&err, TAG_DONE);
     if (!s_scr) { am_console(1); am_say("    geht nicht auf (Fehler %lu)\n", (unsigned long)err); return 0; }
     am_say("  2 offen, Modus 0x%08lx\n", (unsigned long)GetVPModeID(&s_scr->ViewPort));
     SetRGB32(&s_scr->ViewPort, 0, 0, 0, 0);
     int ok = usable(s_scr);
-    if (!ok) { ScreenToFront(s_scr); Delay(50); ok = usable(s_scr); }
+    if (!ok) { ScreenToFront(s_scr); s_front = 1; Delay(50); ok = usable(s_scr); }
     if (ok) am_say("  3 Fenster oeffnen\n");
     if (ok) s_win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)s_scr, WA_Left, 0, WA_Top, 0, WA_Width, s_scr->Width, WA_Height, s_scr->Height,
-                                   WA_Borderless, TRUE, WA_Backdrop, TRUE, WA_Activate, TRUE, WA_RMBTrap, TRUE, WA_ReportMouse, TRUE,
+                                   WA_Borderless, TRUE, WA_Backdrop, TRUE, WA_Activate, s_front, WA_RMBTrap, TRUE, WA_ReportMouse, TRUE,
                                    WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE | IDCMP_DELTAMOVE | IDCMP_INACTIVEWINDOW, TAG_DONE);
     if (s_win) {
         am_say("  4 OpenGL starten\n");
+        for (int again = 0; again < 2 && !s_ctx; again++) {
+            if (again && s_front) break;
+            if (again) ScreenToFront(s_scr), ActivateWindow(s_win), s_front = 1, Delay(50); /* not while it is behind the Workbench, then */
         s_ctx = aglCreateContextTags2(&err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, 0,
                                       OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE, OGLES3_CCT_GET_WIDTH, (ULONG)&w,
                                       OGLES3_CCT_GET_HEIGHT, (ULONG)&h, TAG_DONE);
+        }
 #ifdef OSK_AMIGA_NULLGL
         w = 960, h = 544;
 #endif
@@ -95,7 +144,7 @@ static int open_screen(void) {
     int n = 0, i, j;
     struct Screen *wb = LockPubScreen(NULL);
     if (wb) { ww = (ULONG)wb->Width, wh = (ULONG)wb->Height; UnlockPubScreen(NULL, wb); }
-    am_say("Bildschirm wie die Workbench (%lux%lu)\n", (unsigned long)ww, (unsigned long)wh);
+    am_say("Workbench: %lux%lu\n", (unsigned long)ww, (unsigned long)wh);
     if (try_mode(0, 0)) return 1;
     for (id = INVALID_ID; (id = NextDisplayInfo(id)) != INVALID_ID;) { /* others: the closest below the Workbench's size first */
         if (!IsCyberModeID(id) || !fits(GetCyberIDAttr(CYBRIDATTR_PIXFMT, id))) continue;
@@ -114,30 +163,6 @@ static int open_screen(void) {
     return 0;
 }
 
-/* Startbild.png in the middle of the black screen. ogles3 draws straight into a screen that the window
- * covers whole, so it stays until the game shows its first picture. No file, no picture. */
-static void start_picture(void) {
-    char name[300];
-    snprintf(name, sizeof name, "%sStartbild.png", am_home());
-    FILE *f = fopen(name, "rb");
-    if (!f) return;
-    fseek(f, 0, SEEK_END);
-    const long n = ftell(f);
-    rewind(f);
-    unsigned char *file = n > 0 && n < 8 << 20 ? malloc((size_t)n) : NULL, *p = NULL;
-    int w = 0, h = 0;
-    if (file && fread(file, 1, (size_t)n, f) == (size_t)n) p = am_png(file, n, &w, &h);
-    fclose(f), free(file);
-    if (p) { /* larger than the screen: its middle */
-        const int cw = w < s_w ? w : s_w, ch = h < s_h ? h : s_h;
-        glFinish();
-        WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((h - ch) / 2), (UWORD)(w * 3), s_win->RPort, (UWORD)((s_w - cw) / 2),
-                        (UWORD)((s_h - ch) / 2), (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
-        am_say("  Startbild %dx%d\n", w, h);
-        free(p);
-    } else am_say("  Startbild.png ist nicht lesbar\n");
-}
-
 int am_screen_open(void) {
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
@@ -145,27 +170,34 @@ int am_screen_open(void) {
 #ifdef OSK_AMIGA_NULLGL
     if (!IntuitionBase || !GfxBase) return 0;
 #else
-    if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_say("Es fehlt cybergraphics.library (Picasso96 / RTG).\n"); return 0; }
+    if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_fail("Es fehlt cybergraphics.library (Picasso96 / RTG)."); return 0; }
 #endif
-    if (!(s_gl = OGLES3Open() != 0)) { am_say("ogles3.library fehlt: sie muss in LIBS: oder hier im Ordner libs liegen.\n"); return 0; }
-    if (!open_screen()) { am_say("Es gibt keinen passenden RTG-Bildschirm mit 32 Bit Farbtiefe.\n"); return 0; }
+    if (!(s_gl = OGLES3Open() != 0)) { am_fail("ogles3.library fehlt: sie muss in LIBS:\noder hier im Ordner libs liegen."); return 0; }
+    splash_open();
+    if (!open_screen()) {
+        am_splash_close();
+        am_fail("Es gibt keinen passenden RTG-Bildschirm\nmit 32 Bit Farbtiefe.");
+        return 0;
+    }
     am_say("  5 OpenGL laeuft, %dx%d\n", s_w, s_h);
     aglMakeCurrent(s_ctx);
     s_vw = s_w, s_vh = s_h; /* all of a 16:9 screen; other shapes get black bars */
     if (s_w * 9 > s_h * 16 * 102 / 100) s_vw = s_h * 16 / 9;
     else if (s_w * 9 < s_h * 16 * 98 / 100) s_vh = s_w * 9 / 16;
     s_vx = (s_w - s_vw) / 2, s_vy = (s_h - s_vh) / 2;
-    glClearColor(0, 0, 0, 1);
-    for (int i = 0; i < 3; i++) { glClear(GL_COLOR_BUFFER_BIT); aglSwapBuffers(); }
-    am_say("  6 erste Bilder gezeigt\n");
+    if (s_front) {
+        am_splash_close();
+        clear_pictures();
+        am_say("  6 erste Bilder gezeigt\n");
+    }
     if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
-    start_picture();
     if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
     am_say("%s, %s\nBildschirm %dx%d, Spielbild %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
     am_say("  7 Spiel laden (weiter in Spielstand/log.txt)\n");
     return 1;
 }
 void am_screen_close(void) {
+    am_splash_close();
     if (s_ctx) { glFinish(); aglDestroyContext(s_ctx); s_ctx = NULL; }
     if (s_win) {
         struct Message *m;
@@ -208,7 +240,19 @@ EGLBoolean eglQuerySurface(EGLDisplay d, EGLSurface s, EGLint a, EGLint *v) { (v
 EGLBoolean eglSwapInterval(EGLDisplay d, EGLint n) { (void)d; (void)n; return 1; }
 EGLBoolean eglDestroySurface(EGLDisplay d, EGLSurface s) { (void)d; (void)s; return 1; }
 EGLint eglGetError(void) { return EGL_SUCCESS; }
-EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) { (void)d; (void)s; aglSwapBuffers(); am_picture(); return 1; }
+EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) {
+    (void)d; (void)s;
+    if (!s_front) { /* the game has its first picture: now its screen comes before the Workbench */
+        s_front = 1;
+        ScreenToFront(s_scr);
+        ActivateWindow(s_win);
+        am_splash_close();
+        am_say("  8 erstes Bild\n");
+    }
+    aglSwapBuffers();
+    am_picture();
+    return 1;
+}
 struct ANativeWindow *osk_android_window(unsigned *gen) { *gen = 1; return ONE; }
 int osk_android_window_ok(unsigned gen) { return gen == 1; }
 void ANativeWindow_release(ANativeWindow *w) { (void)w; }

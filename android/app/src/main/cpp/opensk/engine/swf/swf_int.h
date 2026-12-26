@@ -72,7 +72,7 @@ typedef struct Text {
     float x0, y0, x1, y1; /* box, stage px of its own space */
     char *s;              /* plain text, UTF-8 */
     char *html_src;
-    u32 len;
+    u32 len, more; /* bytes; those that only go on with a letter (scripts count letters: swf_text.c t_letters) */
     Run *run;
     u32 nrun;
     Fmt def;
@@ -156,6 +156,7 @@ struct SwfPlayer {
     const OskLeU32 *h;
     SwfExt ext;
     void *user;
+    char alias[2][64]; /* swf_alias */
     /* heap */
     Obj *objs;
     u32 nobj, gc_at;

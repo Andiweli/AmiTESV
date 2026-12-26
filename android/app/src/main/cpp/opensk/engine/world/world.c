@@ -103,6 +103,7 @@ typedef struct CellSlot {
     u16 *ref_emit;         /* n4 entries (inside soa): pre-resolved emittance curve index (0xFFFF = none); NULL = no unbatched emit */
     u32 pvs_gen, pvs_bit;  /* T-PVS: first bit of this cell's refs, valid while pvs_gen == PV.gen (bit NONE = no data) */
     u8 has_emit;           /* some unbatched ref is in the external-emittance table (world_emit.c) */
+    u16 nstand, *stand;    /* stand-ins whose sphere is a guess (stand_ins) */
     u8 halo_done;          /* 1 = preload_halo found all large meshes & batches GPU-resident; re-verified periodically */
     /* T-W3: last build_draws that drew this cell's refs (0 = never); a cell drawn again after a gap scales in */
     u32 drawn_frame;
@@ -158,6 +159,7 @@ typedef struct WorldIdx {
 
 typedef struct WorldState {
     double lod_sim_time;
+    double cart_way; /* how far the cart being drawn has driven: its wheels (0 for everything else) */
     f32 sim_dt;
     u32 fade_clock;         /* range fade-out clock: + min(dt / 2, 0.1) * 65536 per update (Skyrim's fade-out step) */
     u32 fade_in_clock;      /* range fade-in clock: + min(dt / fFadeInTime 1.2, 0.1) * 65536 per update */
@@ -563,6 +565,74 @@ static void batch_select(CellSlot *s, u32 b, f32 dist) {
     }
 }
 
+/* Stand-ins (world.h): the cell's tables get what they are. A model each has a place of its own in a longer copy of the
+ * mesh table behind the payload, and behind that the references whose sphere is still a guess. */
+static struct { OskWorldCellComesFn comes; OskWorldStandInFn what; OskWorldStandInBoundsFn bounds; void *user; } s_stand;
+void osk_world_set_stand_in_fns(OskWorldCellComesFn comes, OskWorldStandInFn what, OskWorldStandInBoundsFn bounds, void *user) {
+    s_stand.comes = comes, s_stand.what = what, s_stand.bounds = bounds, s_stand.user = user;
+}
+static void stand_ins(CellSlot *s) {
+    s->nstand = 0;
+    if (!s_stand.what) return;
+    OskCellHeader *h = (OskCellHeader *)(void *)s->payload;
+    OskCellRef *refs = (OskCellRef *)(void *)(s->payload + h->ref_offset);
+    OskWorldStandIn si;
+    u32 n = 0;
+    if (h->ref_count > W.cfg.max_refs_per_cell) return;
+    memset(W.scratch, 0, h->ref_count * sizeof *W.scratch);
+    for (u32 i = 0; i < h->ref_count; i++) {
+        if (!s_stand.what(s_stand.user, refs[i].form_id, &si)) continue;
+        if (si.base && si.mesh) { W.scratch[i] = 1, n++; continue; }
+        refs[i].mesh_index = 0xFFFFu, refs[i].sphere[3] = 0.f;
+        refs[i].flags |= OSK_REFF_MARKER;
+    }
+    if (!n || h->mesh_count + n >= 0xFFFFu) return;
+    const u32 keys = OSK_ALIGN_UP(s->payload_size, 16u), idx = keys + (h->mesh_count + n) * 8u, size = OSK_ALIGN_UP(idx + n * 2u, 16u);
+    u8 *p = (u8 *)oskshim_heap_alloc(W.cell_heap, size);
+    if (!p) return; /* no room: they are left out this time */
+    memcpy(p, s->payload, s->payload_size);
+    memcpy(p + keys, s->payload + h->mesh_offset, h->mesh_count * 8u);
+    oskshim_heap_free(W.cell_heap, s->payload);
+    s->payload = p, s->payload_size = size;
+    h = (OskCellHeader *)(void *)p, refs = (OskCellRef *)(void *)(p + h->ref_offset);
+    h->mesh_offset = keys;
+    u64 *key = (u64 *)(void *)(p + keys);
+    s->stand = (u16 *)(void *)(p + idx);
+    for (u32 i = 0; i < h->ref_count && s->nstand < n; i++) {
+        if (!W.scratch[i] || !s_stand.what(s_stand.user, refs[i].form_id, &si) || !si.base || !si.mesh) continue;
+        const f32 k = refs[i].scale > 0.f ? refs[i].scale : 1.f;
+        key[h->mesh_count] = si.mesh;
+        refs[i].base_form_id = si.base;
+        refs[i].mesh_index = (u16)h->mesh_count++;
+        refs[i].flags = (u16)((refs[i].flags & ~(u32)OSK_REFF_MARKER) | OSK_REFF_SPHERE_ESTIMATED);
+        osk_le32_copy(refs[i].sphere, refs[i].pos, 12);
+        refs[i].sphere[3] = si.radius * k;
+        s->stand[s->nstand++] = (u16)i;
+    }
+}
+/* Their models have come in: how big they are, and where their middle is. */
+static void stand_in_bounds(u32 idx) {
+    CellSlot *s = &W.cells[idx];
+    OskCellRef *refs = (OskCellRef *)(void *)(s->payload + ((const OskCellHeader *)s->payload)->ref_offset);
+    for (u32 j = 0; j < s->nstand;) {
+        const u16 i = s->stand[j];
+        OskCellRef *r = &refs[i];
+        f32 mn[3], mx[3], c[3], q = 0.f;
+        if (r->mesh_index >= s->mesh_count || !s->mesh_res[r->mesh_index] || !osk_res_mesh_bounds(s->mesh_res[r->mesh_index], mn, mx)) { j++; continue; }
+        for (int a = 0; a < 3; a++) c[a] = 0.5f * (mn[a] + mx[a]), q += (mx[a] - mn[a]) * (mx[a] - mn[a]) * 0.25f;
+        for (int a = 0; a < 3; a++) r->sphere[a] = r->world[a * 4] * c[0] + r->world[a * 4 + 1] * c[1] + r->world[a * 4 + 2] * c[2] + r->world[a * 4 + 3];
+        r->sphere[3] = sqrtf(q) * (r->scale > 0.f ? r->scale : 1.f);
+        r->flags &= (u16)~OSK_REFF_SPHERE_ESTIMATED;
+        for (u32 k = 0; k < s->nunb; k++)
+            if (s->ref_src[k] == i) {
+                s->sx[k] = r->sphere[0], s->sy[k] = r->sphere[1], s->sz[k] = r->sphere[2], s->sr[k] = r->sphere[3];
+                break;
+            }
+        if (s_stand.bounds) s_stand.bounds(s_stand.user, idx + 1, i, r->sphere);
+        s->stand[j] = s->stand[--s->nstand];
+    }
+}
+
 static int parse_cell(u32 idx) {
     CellSlot *s = &W.cells[idx];
     const OskCellHeader *h = (const OskCellHeader *)s->payload;
@@ -573,6 +643,9 @@ static int parse_cell(u32 idx) {
         OSK_LOGE("world: bad cell payload (%d,%d)", s->gx, s->gy);
         return 0;
     }
+    if (s_stand.comes) s_stand.comes(s_stand.user, h, (const OskCellRef *)(s->payload + h->ref_offset));
+    stand_ins(s);
+    h = (const OskCellHeader *)s->payload, size = s->payload_size;
     const OskCellRef *refs = (const OskCellRef *)(s->payload + h->ref_offset);
     const OskLeU64 *mesh_keys = (const OskLeU64 *)(s->payload + h->mesh_offset);
     /* O1 static batches (osk/world.h v1.4): validated table, else the cell is drawn ref by ref */
@@ -1957,6 +2030,7 @@ void osk_world_update(const f32 cam_pos[3], const f32 cam_vel[3]) {
         u64 now = 0;
         for (u32 i = 0; i < W.max_cells; i++) {
             CellSlot *s = &W.cells[i];
+            if (s->used && s->cstate == C_READY && s->nstand && !((W.frame + i) & 3u)) stand_in_bounds(i);
             if (!s->used || s->cstate != C_READY || s->settled) continue;
             u32 m = 0;
             for (; m < s->mesh_count; m++) {
@@ -2511,6 +2585,7 @@ static int emit_mesh_ready(OskDrawList *out, OskResMesh m, OskGpuMesh g, const O
     u32 nbb = 0;
     const OskMeshBillboard *bb = NULL;
     for (u32 i = 0; i < n; i++) {
+        if (subs[i].scabbard) continue; /* (TESV.exe 0x4739e0: a loose weapon has none) */
         /* Beyond 22 cells (~1.3 km), distant L32 .btr water planes are fog-dissolved / sub-pixel: skip the extra
          * translucent water draw while keeping oceans/lakes within 22 cells (Sea of Ghosts, Lake Honrich) intact. */
         if (lod >= 32u && subs[i].pass == OSK_PASS_WATER && dist > 22.0f * OSK_CELL_SIZE) continue;
@@ -2519,7 +2594,7 @@ static int emit_mesh_ready(OskDrawList *out, OskResMesh m, OskGpuMesh g, const O
             if (!bb) bb = osk_res_mesh_billboards(m, &nbb);
             f32 *bw = subs[i].billboard <= nbb ? (f32 *)osk_frame_alloc(12 * sizeof(f32), 16) : NULL;
             if (bw) {
-                osk_billboard_world(bw, world, &bb[subs[i].billboard - 1], v->cam_pos, v->view + 4);
+                osk_billboard_world(bw, world, &bb[subs[i].billboard - 1], v->cam_pos, v->view);
                 wi = bw;
                 W.stats.billboards++;
             }
@@ -2527,7 +2602,7 @@ static int emit_mesh_ready(OskDrawList *out, OskResMesh m, OskGpuMesh g, const O
         if (subs[i].idle && idle_motion_on()) { /* wheels turn, flags sway */
             f32 *iw = (f32 *)osk_frame_alloc(12 * sizeof(f32), 16);
             if (iw) {
-                osk_idle_world(iw, wi, subs[i].idle, W.lod_sim_time);
+                osk_idle_world(iw, wi, subs[i].idle, subs[i].idle >= OSK_IDLE_CART_FRONT ? W.cart_way : W.lod_sim_time);
                 wi = iw;
             }
         }
@@ -4832,7 +4907,15 @@ const OskDoorLink *osk_world_pick_door(const f32 o[3], const f32 d[3], f32 reach
             f32 perp2 = c2 - t * t;
             if (perp2 > rad * rad) continue;
             if (sqrtf(c2) - rad > reach) continue; /* sphere surface out of reach */
-            if (t < -rad) continue;                /* behind the viewer */
+            /* He looks towards it. Close by, inside its sphere, every way he looked hit it, also with his back to it (come in by
+             * a door he read "Open Skyrim" wherever he looked, and CROSS took him out again): there it is the way he faces that
+             * counts, 45 degrees to either side (not up or down: its middle may be at his chest). */
+            if (c2 > rad * rad) {
+                if (t <= 0.f) continue;
+            } else {
+                const f32 h = v[0] * d[0] + v[1] * d[1];
+                if (h < 0.f || h * h < 0.5f * (v[0] * v[0] + v[1] * v[1]) * (d[0] * d[0] + d[1] * d[1])) continue;
+            }
             if (t < best_t) {
                 best_t = t;
                 best = l;
@@ -4975,7 +5058,7 @@ u32 osk_world_occ_debug(const f32 *const **worlds, const u32 **meshes) {
  * rotation convention as the converter's REFR matrix: R = Rx(-x) Ry(-y) Rz(-z), scale of the placement). Cost: one
  * flag test per visible ref while the list is not empty (+ a compare over at most WM_MAX forms for persistent refs),
  * one sphere test and one emit per moved ref. */
-#define WM_MAX 16
+#define WM_MAX 32 /* (the pipes, jets and water of Irkngthand: 19) */
 static struct {
     u32 n;
     struct {
@@ -4986,6 +5069,7 @@ static struct {
         u32 dead_frame; /* W.frame it was dropped at */
         u64 key;
         OskResMesh mesh;
+        double way;     /* driven so far, forwards (units) */
         f32 scale, center[3], radius; /* placement scale, sphere centre in the ref's local frame (unscaled), radius */
         f32 world[2][12];             /* this and the last build's matrix (the draw items point here) */
     } e[WM_MAX];
@@ -5090,6 +5174,9 @@ void osk_world_set_moved_refs(const OskWorldMovedRef *refs, u32 count) {
                 WM.n++;
             }
             WM.e[i].form = refs[k].form_id;
+        } else {
+            const f32 fwd = (refs[k].pos[0] - WM.e[i].pos[0]) * sinf(refs[k].rot[2]) + (refs[k].pos[1] - WM.e[i].pos[1]) * cosf(refs[k].rot[2]);
+            if (fabsf(fwd) < 100.f) WM.e[i].way += fwd; /* (further in a frame: it was put there) */
         }
         memcpy(WM.e[i].pos, refs[k].pos, sizeof WM.e[i].pos);
         memcpy(WM.e[i].rot, refs[k].rot, sizeof WM.e[i].rot);
@@ -5111,7 +5198,9 @@ static void wm_emit(const OskFrameView *v, OskDrawList *out) {
         f32 dist = sqrtf(dx * dx + dy * dy + dz * dz);
         osk_res_touch(WM.e[i].mesh, osk_res_priority(dist, WM.e[i].radius, W.proj_scale, 1.0f));
         const u32 first = out->count;
+        W.cart_way = WM.e[i].way / (WM.e[i].scale > 0.f ? WM.e[i].scale : 1.f);
         emit_mesh(out, WM.e[i].mesh, m, dist, v, 0, NULL, WM.e[i].snow, 0, 0);
+        W.cart_way = 0.;
         if (W.sun_probe && W.mode == MODE_EXTERIOR) {
             for (int a = 0; a < 3; a++) c[a] += v->sun_dir[a] * (WM.e[i].radius < 60.f ? WM.e[i].radius : 60.f); /* out of itself */
             const u8 shade = W.sun_probe(WM.e[i].form, c);
@@ -5481,7 +5570,7 @@ static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world) {
     OskGpuMesh g = osk_res_mesh_draw_info(m, &subs, &n, NULL);
     if (!g) return;
     for (u32 i = 0; i < n; i++) {
-        if (subs[i].pass != OSK_PASS_OPAQUE && subs[i].pass != OSK_PASS_ALPHA_TEST) continue;
+        if ((subs[i].pass != OSK_PASS_OPAQUE && subs[i].pass != OSK_PASS_ALPHA_TEST) || subs[i].scabbard) continue;
         if (out->shadow_caster_count >= out->shadow_caster_capacity) return;
         OskDrawItem *it = &out->shadow_casters[out->shadow_caster_count++];
         memset(it, 0, sizeof *it);

@@ -12,7 +12,7 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 0.9.0 (26.12.2026)";
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.1.3 (26.12.2026)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
@@ -27,7 +27,7 @@ void osk_android_exit(int code) {
         osk_log_flush();
     }
     am_screen_close();
-    if (am_trap_no) am_say("Das Spiel ist abgestuerzt. Naeheres steht in Absturz.txt.\n");
+    if (am_trap_no) am_fail("Das Spiel ist abgest\xfcrzt.\nN\xe4heres steht in Absturz.txt.");
     am_os_close();
     exit(code);
 }
@@ -38,21 +38,15 @@ static int data_there(void) {
     snprintf(p, sizeof p, "%sDaten/world_tamriel.osk", am_home());
     const BPTR l = Lock((CONST_STRPTR)p, ACCESS_READ);
     if (l) { UnLock(l); return 1; }
-    am_say("Die Spieldaten fehlen: %s gibt es nicht.\n", p);
-    struct EasyStruct e = {sizeof e, 0, (CONST_STRPTR)"AmiTESV", (CONST_STRPTR)"Die Spieldaten fehlen.\n\nBitte den Ordner \"Daten\" neben das Programm\nkopieren. Er liegt nicht in der ZIP-Datei.\nMehr dazu steht in LiesMich.txt.", (CONST_STRPTR)"Beenden"};
-    IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 39);
-    if (IntuitionBase) {
-        EasyRequestArgs(NULL, &e, NULL, NULL);
-        CloseLibrary((struct Library *)IntuitionBase);
-        IntuitionBase = NULL;
-    }
+    am_say("%s gibt es nicht.\n", p);
+    am_fail("Die Spieldaten fehlen.\n\nBitte den Ordner \"Daten\" neben das Programm\nkopieren. Er liegt nicht in der ZIP-Datei.\nMehr dazu steht in LiesMich.txt.");
     return 0;
 }
 
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("AmiTESV 0.9.0, %s\n", __DATE__);
+    am_say("AmiTESV 1.1.3, %s\n", __DATE__);
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
     if (!data_there()) { am_os_close(); return 10; }

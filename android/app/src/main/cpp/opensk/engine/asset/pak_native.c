@@ -158,6 +158,8 @@ static void particles(u8 *p, u32 size) {
     if (size < sizeof *h || !in(size, h->point_offset, h->point_count, 16) || !in(size, h->uv_offset, h->uv_count, 8)) return;
     swap32(p + h->point_offset, h->point_count * 4u);
     swap16(p + h->uv_offset, h->uv_count * 4u);
+    const OskPsysMore *m = (const OskPsysMore *)(p + h->more_offset);
+    if (h->more_offset && in(size, h->more_offset, 1, sizeof *m) && in(size, m->key_offset, m->key_count, 8)) swap32(p + m->key_offset, m->key_count * 2u);
 }
 
 static void script_class(u8 *p, u32 size) {

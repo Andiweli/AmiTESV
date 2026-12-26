@@ -101,6 +101,7 @@ void glEnable(GLenum c) { (void)c; }
 void glDisable(GLenum c) { (void)c; }
 void glClearColor(GLfloat a, GLfloat b, GLfloat c, GLfloat d) { (void)a; (void)b; (void)c; (void)d; }
 void glClear(GLbitfield m) { (void)m; }
+void glBlendColor(GLfloat r, GLfloat g, GLfloat b, GLfloat a) { (void)r; (void)g; (void)b; (void)a; }
 void glBlendFunc(GLenum s, GLenum d) { (void)s; (void)d; }
 void glDepthMask(GLboolean v) { (void)v; }
 void glDepthFunc(GLenum v) { (void)v; }

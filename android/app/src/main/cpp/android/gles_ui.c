@@ -1,4 +1,5 @@
 /* Text, HUD and menu quads (port of vita/gfx_text.c), overlays and the blurred menu backdrop. Coordinates: 960 x 544. */
+#include "gfx/gfx_texlayout.h"
 #include "gles.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -11,7 +12,7 @@
 #define GLYPH_W 5
 #define GLYPH_H 7
 #define MAX_Q 1536
-#define MAX_IMG 48
+#define MAX_IMG 96
 
 typedef struct TV { f32 x, y, u, v; u32 color, add; } TV;
 typedef struct Glyph { char c; const char *rows[GLYPH_H]; } Glyph;
@@ -254,6 +255,29 @@ static int ui_image_bc3(const void *blocks, u32 w, u32 h) {
     if (!x) osk_gfx_gpu_api()->texture_alloc_cancel(NULL, ck);
     return take(i, x);
 }
+/* the letters of Chinese and Japanese: this GPU has no BC4, so coverage as ui_image has it */
+static int ui_image_bc4(const void *blocks, u32 w, u32 h) {
+    if (!blocks || w < 4 || h < 4 || (w & (w - 1)) || (h & (h - 1))) return -1;
+    u8 *px = (u8 *)malloc(w * h);
+    if (!px) return -1;
+    for (u32 by = 0; by < h / 4; by++)
+        for (u32 bx = 0; bx < w / 4; bx++) {
+            const u8 *s = (const u8 *)blocks + gfx_tl_swizzle_index(bx, by, w / 4, h / 4) * 8;
+            u32 a[8] = {s[0], s[1]};
+            if (a[0] > a[1])
+                for (u32 k = 1; k < 7; k++) a[k + 1] = ((7 - k) * a[0] + k * a[1]) / 7;
+            else {
+                for (u32 k = 1; k < 5; k++) a[k + 1] = ((5 - k) * a[0] + k * a[1]) / 5;
+                a[6] = 0, a[7] = 255;
+            }
+            u64 bits = 0;
+            for (u32 k = 0; k < 6; k++) bits |= (u64)s[2 + k] << (8 * k);
+            for (u32 i = 0; i < 16; i++) px[(by * 4 + i / 4) * w + bx * 4 + i % 4] = (u8)a[bits >> (3 * i) & 7];
+        }
+    const int r = ui_image(px, w, h, 1, 1);
+    free(px);
+    return r;
+}
 typedef struct ImgCall { const void *px; u32 w, h; int a8, bil, kind, r; } ImgCall;
 static void ui_image_free(int i);
 static int backdrop_grab(void);
@@ -264,6 +288,7 @@ static void img_run(void *a) {
     case 0: c->r = ui_image(c->px, c->w, c->h, c->a8, c->bil); break;
     case 1: c->r = ui_image_bc3(c->px, c->w, c->h); break;
     case 2: ui_image_free(c->a8); break;
+    case 5: c->r = ui_image_bc4(c->px, c->w, c->h); break;
     case 3: c->r = backdrop_grab(); break;
     default: backdrop_draw(c->w);
     }
@@ -278,17 +303,24 @@ int osk_gfx_ui_image_bc3(const void *px, u32 w, u32 h) {
     gl_call(img_run, &c);
     return c.r;
 }
+int osk_gfx_ui_image_bc4(const void *px, u32 w, u32 h) {
+    ImgCall c = {px, w, h, 0, 0, 5, -1};
+    gl_call(img_run, &c);
+    return c.r;
+}
 void osk_gfx_ui_image_free(int i) {
     ImgCall c = {.a8 = i, .kind = 2};
     gl_call(img_run, &c);
 }
-int osk_gfx_backdrop_grab(void) {
+void osk_gfx_backdrop_arm(int on) { (void)on; }
+int osk_gfx_backdrop_grab(f32 z_near, f32 z_far) {
+    (void)z_near, (void)z_far;
     ImgCall c = {.kind = 3, .r = -1};
     gl_call(img_run, &c);
     return c.r;
 }
-void osk_gfx_backdrop_draw(u32 rgba) {
-    ImgCall c = {.w = rgba, .kind = 4};
+void osk_gfx_backdrop_draw(int soft) {
+    ImgCall c = {.w = soft != 0, .kind = 4};
     gl_call(img_run, &c);
 }
 static void ui_image_free(int i) {
@@ -310,7 +342,7 @@ void osk_gfx_ui_quad(int img, float x, float y, float w, float h, float u0, floa
 /* ---- menu backdrop ---- */
 #define BD_W 240
 #define BD_H 136
-static OskGpuTexture s_bd;
+static OskGpuTexture s_bd, s_bd_full; /* softened, and as it was */
 static void blur(u32 *d, const u32 *s, int hz) {
     static const u32 k[5] = {1, 4, 6, 4, 1};
     for (int y = 0; y < BD_H; y++)
@@ -339,6 +371,14 @@ static int backdrop_grab(void) {
             const u32 g = (a >> 8 & 255) + (b >> 8 & 255) + (c >> 8 & 255) + (e >> 8 & 255);
             t[0][y * BD_W + x] = osk_rgba_bytes(0xFF000000u | (rb >> 2 & 0xFF00FFu) | g >> 2 << 8);
         }
+    { /* the right way up, without what the alpha held */
+        u32 *f = (u32 *)malloc((u32)g_gl.w * (u32)g_gl.h * 4);
+        if (s_bd_full) gl_tex_free(s_bd_full), s_bd_full = 0;
+        for (int y = 0; f && y < g_gl.h; y++)
+            for (int x = 0; x < g_gl.w; x++) f[y * g_gl.w + x] = p[(g_gl.h - 1 - y) * g_gl.w + x] | 0xFF000000u;
+        if (f) s_bd_full = gl_tex_make(f, (u32)g_gl.w, (u32)g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, 1);
+        free(f);
+    }
     free(p);
     blur(t[1], t[0], 1);
     blur(t[0], t[1], 0);
@@ -346,7 +386,9 @@ static int backdrop_grab(void) {
     s_bd = gl_tex_make(t[0], BD_W, BD_H, GL_RGBA, GL_UNSIGNED_BYTE, 1);
     return s_bd ? 0 : -1;
 }
-static void backdrop_draw(u32 rgba) {
-    if (g_gl.in_frame && s_bd) full_quad(s_bd, rgba, 0);
+static void backdrop_draw(u32 soft) { /* 'ISMTween': softened, 15 % darker */
+    if (!g_gl.in_frame || !s_bd) return;
+    if (soft || !s_bd_full) full_quad(s_bd, soft ? 0xFFD9D9D9u : 0xFFFFFFFFu, 0);
+    else full_quad(s_bd_full, 0xFFFFFFFFu, 0);
 }
 

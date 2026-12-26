@@ -14,6 +14,7 @@ osk_add_module(game     DEPS osk_core osk_world osk_anim osk_combat)
 # The rigid-body solver is the hot float loop of physics frames: -O3 and fast math (no NaN/inf
 # reliance; fminf/fmaxf/sqrtf inline to VFP/NEON). Host builds use the same flags so tests see it.
 set_source_files_properties(game/physics.c PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
+set_source_files_properties(game/ragdoll.c PROPERTIES COMPILE_OPTIONS "-O3")
 osk_add_module(inventory DEPS osk_core osk_asset osk_world osk_game) # I1: items, inventories, loot, world pickups
 osk_add_module(fx       DEPS osk_core osk_asset osk_world HOST_LIBS m VITA_LIBS m) # T-PARTICLES
 osk_add_module(magic    DEPS osk_core osk_combat osk_game osk_asset HOST_LIBS m VITA_LIBS m)
@@ -23,7 +24,7 @@ osk_add_module(audio    DEPS osk_core osk_platform VITA_LIBS SceAudio_stub HOST_
 osk_add_module(dialogue DEPS osk_core osk_quest osk_script osk_audio)
 osk_add_module(save     DEPS osk_core osk_platform)
 osk_add_module(chargen  DEPS osk_core osk_asset HOST_LIBS m VITA_LIBS m) # T-CHARGEN: race menu data + player look
-osk_add_module(swf      HOST_LIBS m VITA_LIBS m) # Skyrim's interface movies at run time
+osk_add_module(swf      DEPS osk_core HOST_LIBS m VITA_LIBS m) # Skyrim's interface movies at run time
 osk_add_module(ui       DEPS osk_core osk_asset osk_quest osk_save osk_inventory osk_chargen osk_hud osk_swf osk_game osk_fx)
 # Save header build hash (informational): git hash prefix at configure time.
 execute_process(COMMAND git rev-parse --short=8 HEAD WORKING_DIRECTORY ${OSK_ROOT}

@@ -16,6 +16,7 @@
  * Text uses the baked Futura Condensed glyph atlases (fontconfig.txt symbols) with the fields' letterSpacing and
  * kerning. Platform-free, no allocation. */
 #include <osk/hud.h>
+#include <osk/utf8.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -127,17 +128,31 @@ static const OskHudFont *font(const char *sym, f32 px) {
     return best;
 }
 
-static const OskHudGlyph *glyph(const OskHudFont *f, u32 code) {
-    const OskHudGlyph *g = A.glyphs + f->first_glyph;
+int hud_glyph(const OskHudFont *f, const OskHudGlyph *all, const OskHudImage *images, u32 code, HudGlyph *o) {
+    const OskHudGlyph *g = all + f->first_glyph;
     u32 lo = 0, hi = f->glyph_count;
     while (lo < hi) {
         u32 mid = (lo + hi) / 2;
-        if (g[mid].code == code) return &g[mid];
         if (g[mid].code < code) lo = mid + 1;
         else hi = mid;
     }
-    return NULL;
+    if (lo < f->glyph_count && g[lo].code == code) {
+        const OskHudImage *im = &images[f->image];
+        g += lo;
+        *o = (HudGlyph){g->advance_q4 / 16.f, g->x_off, g->y_off, g->w, g->h, (f32)g->u / im->width, (f32)g->v / im->height,
+                        ((f32)g->u + g->w) / im->width, ((f32)g->v + g->h) / im->height, f->image};
+        return 1;
+    }
+    OskLetterPic p;
+    if (!osk_letters_get(code, f->size_px, f->size_px, &p)) return 0;
+    *o = (HudGlyph){p.advance, p.x, p.y, p.w, p.h, p.u0, p.v0, p.u1, p.v1, OSK_HUD_LETTERS | (u32)p.image};
+    return 1;
 }
+void hud_glyph_quad(OskHudList *o, const HudGlyph *g, u32 image_base, f32 x, f32 y, u32 rgba) {
+    if (o->quad_count >= OSK_HUD_MAX_QUADS || g->w <= 0.f || g->h <= 0.f || !(rgba >> 24)) return;
+    o->quads[o->quad_count++] = (OskHudQuad){x, y, g->w, g->h, g->u0, g->v0, g->u1, g->v1, rgba, g->image & OSK_HUD_LETTERS ? g->image : image_base + g->image};
+}
+static int glyph(const OskHudFont *f, u32 code, HudGlyph *g) { return hud_glyph(f, A.glyphs, A.images, code, g); }
 
 /* Kerning between `l` and `r` in font `f` (screen px), 0 when none. */
 static f32 kerning(const OskHudFont *f, u32 l, u32 r) {
@@ -196,12 +211,12 @@ typedef struct TextStyle {
 static f32 run_width(const TextStyle *ts, const char *s, u32 n) {
     f32 w = 0.f;
     u32 prev = 0;
-    for (u32 i = 0; i < n && s[i]; i++) {
-        u32 c = (unsigned char)s[i];
-        const OskHudGlyph *g = glyph(ts->f, c);
-        if (!g) continue;
+    for (const char *e = n == 0xFFFFFFFFu ? NULL : s + n; *s && (!e || s < e);) {
+        const u32 c = osk_utf8_next(&s);
+        HudGlyph g;
+        if (!glyph(ts->f, c, &g)) continue;
         if (prev && ts->kern) w += kerning(ts->f, prev, c);
-        w += g->advance_q4 / 16.f + ts->spacing;
+        w += g.advance + ts->spacing;
         prev = c;
     }
     return w;
@@ -209,13 +224,13 @@ static f32 run_width(const TextStyle *ts, const char *s, u32 n) {
 
 static void run_draw(OskHudList *o, const TextStyle *ts, f32 pen, f32 base, u32 rgba, const char *s, u32 n) {
     u32 prev = 0;
-    for (u32 i = 0; i < n && s[i]; i++) {
-        u32 c = (unsigned char)s[i];
-        const OskHudGlyph *g = glyph(ts->f, c);
-        if (!g) continue;
+    for (const char *e = n == 0xFFFFFFFFu ? NULL : s + n; *s && (!e || s < e);) {
+        const u32 c = osk_utf8_next(&s);
+        HudGlyph g;
+        if (!glyph(ts->f, c, &g)) continue;
         if (prev && ts->kern) pen += kerning(ts->f, prev, c);
-        if (g->w) quad(o, ts->f->image, floorf(pen + 0.5f) + g->x_off, base + g->y_off, g->w, g->h, g->u, g->v, g->w, g->h, rgba);
-        pen += g->advance_q4 / 16.f + ts->spacing;
+        hud_glyph_quad(o, &g, 0, floorf(pen + 0.5f) + g.x, base + g.y, rgba);
+        pen += g.advance + ts->spacing;
         prev = c;
     }
 }
@@ -232,13 +247,13 @@ static void run_shadow(OskHudList *o, const TextStyle *ts, f32 pen, f32 base, u3
         const f32 ox = dx + b * (f32)i, oy = dy + b * (f32)i;
         u32 prev = 0;
         f32 p = pen; /* the text's own pen (run_draw), each glyph moved by the offset */
-        for (u32 j = 0; j < n && s[j]; j++) {
-            u32 c = (unsigned char)s[j];
-            const OskHudGlyph *g = glyph(ts->f, c);
-            if (!g) continue;
+        for (const char *t = s, *e = n == 0xFFFFFFFFu ? NULL : s + n; *t && (!e || t < e);) {
+            const u32 c = osk_utf8_next(&t);
+            HudGlyph g;
+            if (!glyph(ts->f, c, &g)) continue;
             if (prev && ts->kern) p += kerning(ts->f, prev, c);
-            if (g->w) quad(o, ts->f->image, floorf(p + 0.5f) + ox + g->x_off, base + oy + g->y_off, g->w, g->h, g->u, g->v, g->w, g->h, col);
-            p += g->advance_q4 / 16.f + ts->spacing;
+            hud_glyph_quad(o, &g, 0, floorf(p + 0.5f) + ox + g.x, base + oy + g.y, col);
+            p += g.advance + ts->spacing;
             prev = c;
         }
     }
@@ -310,25 +325,26 @@ static void text_anchor(OskHudList *o, const char *anchor, const char *fname, u3
 static u32 wrap_lines(const TextStyle *ts, f32 maxw, const char *s, const char **start, u32 *len, u32 cap) {
     u32 lines = 0;
     while (*s && lines < cap) {
-        u32 n = 0, cut = 0, prev = 0;
+        u32 n = 0, cut = 0, prev = 0, last = 0;
         f32 w = 0.f; /* run_width(s, n + 1), accumulated (linear in the line length) */
         while (s[n] && s[n] != '\n') {
-            if (s[n] == ' ') cut = n;
-            u32 c = (unsigned char)s[n];
-            const OskHudGlyph *g = glyph(ts->f, c);
-            if (g) {
+            const char *next = s + n;
+            const u32 c = osk_utf8_next(&next);
+            if (hud_break(last, c)) cut = n;
+            last = c;
+            HudGlyph g;
+            if (glyph(ts->f, c, &g)) {
                 if (prev && ts->kern) w += kerning(ts->f, prev, c);
-                w += g->advance_q4 / 16.f + ts->spacing;
+                w += g.advance + ts->spacing;
                 prev = c;
             }
             if (n && w > maxw) break;
-            n++;
+            n = (u32)(next - s);
         }
         if (s[n] && s[n] != '\n' && cut) n = cut;
         start[lines] = s;
         len[lines++] = n;
-        s += n;
-        while (*s == ' ' || *s == '\n') s++;
+        s = hud_line_start(s + n);
     }
     return lines;
 }
@@ -388,21 +404,23 @@ static f32 letter_alpha(f32 f) {
     return 1.f - (f - 49.f) / 15.f;
 }
 
-static f32 title_frames(const char *t) { return t[0] ? (f32)strlen(t) - 1.f + LETTER_FRAMES : 0.f; }
+static f32 title_frames(const char *t) {
+    u32 n = 0;
+    while (*t) osk_utf8_next(&t), n++;
+    return n ? (f32)n - 1.f + LETTER_FRAMES : 0.f;
+}
 
 static void note_title(OskHudList *o, const char *title, f32 frame) {
     const OskHudSprite *L = sprite("text_quest_letter");
     const OskHudFont *f = L ? font(MEDIUM, L->aux[2]) : NULL;
     if (!f) return;
     const f32 sc = stage_scale();
-    char up[OSK_HUD_TEXT_LEN * 2];
-    u32 n = 0;
-    for (; title[n] && n < sizeof up - 1; n++) up[n] = (char)(title[n] >= 'a' && title[n] <= 'z' ? title[n] - 32 : title[n]);
-    up[n] = 0;
+    u32 n = 0, up[OSK_HUD_TEXT_LEN * 2];
+    for (const char *t = title; *t && n < OSK_ARRAY_COUNT(up);) up[n++] = osk_letter_upper(osk_utf8_next(&t));
     f32 w[OSK_HUD_TEXT_LEN * 2], total = 0.f;
     for (u32 k = 0; k < n; k++) {
-        const OskHudGlyph *g = glyph(f, (unsigned char)up[k]);
-        f32 adv = g && f->size_px > 0.f ? g->advance_q4 / 16.f * 55.f / f->size_px : 0.f; /* at the field's 55 px */
+        HudGlyph g;
+        f32 adv = glyph(f, up[k], &g) && f->size_px > 0.f ? g.advance * 55.f / f->size_px : 0.f; /* at the field's 55 px */
         w[k] = (up[k] == ' ' || adv <= 0.f) ? 15.f : adv - 5.f;
         total += w[k];
     }
@@ -411,7 +429,8 @@ static void note_title(OskHudList *o, const char *title, f32 frame) {
         if (k) cx += 0.5f * (w[k - 1] + w[k]);
         f32 a = letter_alpha(frame - (f32)k);
         if (a <= 0.f || up[k] == ' ') continue;
-        char one[2] = {up[k], 0};
+        char one[5];
+        one[osk_utf8_put(one, up[k])] = 0;
         text_box(o, MEDIUM, L->aux[2], L->x + (cx + 23.f) * sc, L->y, L->aux[0], 2, alpha_mul(0xFFFFFFFFu, a), one);
     }
 }
@@ -523,7 +542,10 @@ int osk_hud_skill_update(OskHud *h, const char *title, u32 level, f32 start, f32
 
 /* ---- top-left messages (Messages.as, MAX_SHOWN 4, Y_SPACING 15 frames x 2 stage px, END_ANIM_FRAME 80; MessageText
  * clip: 0..13 fade in then stop, FadeOut 14..79: hold to 72, fade over 73..79) */
+static void (*s_said)(const char *);
+void osk_hud_on_message(void (*said)(const char *)) { s_said = said; }
 int osk_hud_message(OskHud *h, const char *text) {
+    if (s_said && text && *text) s_said(text);
     if (!text || !*text || h->msg_qn >= OSK_HUD_MSG_QUEUE) return -1;
     OskHudMsg *m = &h->msg_q[h->msg_qn++];
     memset(m, 0, sizeof *m);
@@ -830,7 +852,7 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
     }
     g0 = o->quad_count;
     /* ---- crosshair */
-    if (in->crosshair && !in->dead) spr_full(o, sprite(in->prompt && in->prompt[0] == '~' ? "crosshair_target" : "crosshair"), 1.f);
+    if (in->crosshair && !in->dead) spr_full(o, sprite(in->back || (in->prompt && in->prompt[0] == '~') ? "crosshair_target" : "crosshair"), 1.f);
     grow(o, g0, mid_x, mid_y, hs);
     g0 = o->quad_count; /* the prompt grows down from its top, clear of the subtitles below for as long as it can */
     /* ---- activation prompt "~ Verb Name" or "~ Verb\nName\nmore" (HUDMenu.SetCrosshairTarget): RolloverText holds two centred lines, the
@@ -844,7 +866,7 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
             while (*p == ' ') p++;
             u32 verb_col = in->prompt_steal ? 0xFF3838FFu : 0xFFFFFFFFu;
             if (*p == '!') verb_col = 0xFF3838FFu, p++; /* a crime */
-            char verb[32];
+            char verb[64];
             int n = 0;
             const char end = strchr(p, '\n') ? '\n' : ' ';
             while (*p && *p != end && n < (int)sizeof verb - 1) verb[n++] = *p++;
@@ -875,6 +897,16 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
     {
         const OskHudSprite *ra = sprite("text_rollover");
         grow(o, g0, mid_x, ra ? ra->y : mid_y, hs);
+    }
+    if (in->back && !in->dead) {
+        const OskHudSprite *ra = sprite("text_rollover"), *b = sprite("btn_PS3_B");
+        TextStyle ts = {0};
+        if (ra) ts = anchor_style(ra, MEDIUM, 0.f), ts.shadow = 1;
+        if (ts.f) {
+            const f32 right = OSK_HUD_W * 0.979f, y = OSK_HUD_H * 0.941f - ts.f->line_height * 0.5f, w = run_width(&ts, in->back, (u32)strlen(in->back));
+            line_box(o, &ts, right - w - 3.f, y, w + 3.f, 0, 0xFFFFFFFFu, in->back, (u32)strlen(in->back));
+            if (b) quad(o, b->image, floorf(right - w - b->w - 6.f), floorf(OSK_HUD_H * 0.941f - b->h * 0.5f), b->w, b->h, b->u, b->v, b->w, b->h, 0xFFFFFFFFu);
+        }
     }
     /* ---- meters: health / magicka / stamina / charge (clip fade timeline + Meter.Update easing) */
     {
@@ -919,25 +951,6 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
         meter(o, "charge_r", h->pct[4] / 100.f, al[4]);
         spr_full(o, sprite("flash_stamina"), flash_alpha(&h->flash_f[1], kFlashStamina, 30, fr));
         if (se) grow(o, g0, se->x + se->w, se->y + se->h, ms);
-    }
-    /* ---- underwater breath bar & poison badge overlays (drawn as rects/texts after art quads) */
-    if (!in->dead && in->breath_shown && o->rect_count + 3 <= OSK_HUD_MAX_RECTS) {
-        const int bw = 200, bh = 8, bx = (OSK_HUD_W - bw) / 2, by = 486;
-        f32 bf = clamp01(in->breath);
-        int fw = (int)(bf * (f32)bw + 0.5f);
-        o->rects[o->rect_count++] = (OskHudRect){(s16)(bx - 2), (s16)(by - 2), (s16)(bw + 4), (s16)(bh + 4), 0xC0303030u};
-        o->rects[o->rect_count++] = (OskHudRect){(s16)bx, (s16)by, (s16)bw, (s16)bh, 0xA0000000u};
-        if (fw > 0)
-            o->rects[o->rect_count++] = (OskHudRect){(s16)(bx + (bw - fw) / 2), (s16)by, (s16)fw, (s16)bh,
-                                                     bf < 0.25f ? 0xFF3040F0u : 0xFFE8C840u};
-    }
-    if (!in->dead && (in->poisoned[0] || in->poisoned[1]) && o->rect_count + 1 <= OSK_HUD_MAX_RECTS &&
-        o->text_count + 1 <= OSK_HUD_MAX_TEXTS) {
-        const int px = in->poisoned[1] ? (OSK_HUD_W - 110) : 40, py = 468;
-        o->rects[o->rect_count++] = (OskHudRect){(s16)(px - 4), (s16)(py - 2), 80, 18, 0xB0103810u};
-        OskHudText *pt = &o->texts[o->text_count++];
-        pt->x = (s16)px, pt->y = (s16)py, pt->rgba = 0xFF40E848u;
-        snprintf(pt->text, sizeof pt->text, "POISON");
     }
     /* ---- arrow count (ShowArrowCount; ArrowInfoInstance: 0..14 fade in, PlayReverse at 299; hide = reverse from 15) */
     g0 = o->quad_count;
@@ -1011,9 +1024,7 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
     if (*loc && lf < 169.f) {
         f32 a = lf < 9.f ? lf / 9.f : lf <= 160.f ? 1.f : (169.f - lf) / 9.f;
         char up[OSK_HUD_TEXT_LEN];
-        size_t i = 0;
-        for (; loc[i] && i < sizeof up - 1; i++) up[i] = (char)(loc[i] >= 'a' && loc[i] <= 'z' ? loc[i] - 32 : loc[i]);
-        up[i] = 0;
+        osk_utf8_upper(up, sizeof up, loc);
         const OskHudSprite *la = sprite("text_location");
         g0 = o->quad_count;
         text_anchor(o, "text_location", MEDIUM, 0, a, up);

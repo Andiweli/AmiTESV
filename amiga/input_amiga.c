@@ -13,6 +13,7 @@
 #include <intuition/intuition.h>
 #include <proto/exec.h>
 #include <proto/intuition.h>
+#include <proto/keymap.h>
 
 f32 g_osk_mouse_look[2];
 int g_osk_race_menu; /* the choice of a face is open (main_android.c) */
@@ -31,7 +32,42 @@ enum { K_1 = 0x01, K_2, K_3, K_4, K_5, K_Q = 0x10, K_W, K_E, K_R, K_T, K_A = 0x2
        K_SPACE = 0x40, K_BACK, K_TAB, K_ENTER, K_RETURN, K_ESC, K_UP = 0x4C, K_DOWN, K_RIGHT, K_LEFT, K_F1 = 0x50, K_F5 = 0x54, K_F9 = 0x58,
        K_F10 = 0x59, K_LSHIFT = 0x60, K_RSHIFT, K_CTRL = 0x63, K_WHEEL_UP = 0x7A, K_WHEEL_DOWN };
 
+/* A name is being typed (ui/racemenu.c): the keys are letters then, as the keymap of the Workbench has them, and no buttons. */
+static int s_typing;
+static u8 s_typed[32];
+static u32 s_typed_in, s_typed_out;
+struct Library *KeymapBase;
+
+void am_typing(int on) {
+    if (on && !KeymapBase) KeymapBase = OpenLibrary("keymap.library", 37);
+    s_typing = on;
+    s_typed_in = s_typed_out = 0;
+}
+/* The next character, Latin-1; 0 = none. */
+int am_typed(void) { return s_typed_out != s_typed_in ? s_typed[s_typed_out++ % sizeof s_typed] : 0; }
+
+static void type_key(int k, UWORD qualifier, const void *before) {
+    char b[8];
+    LONG n = 0;
+    const int again = (qualifier & IEQUALIFIER_REPEAT) != 0;
+    if (k == K_RETURN || k == K_ENTER) b[0] = '\r', n = !again;
+    else if (k == K_ESC) b[0] = 0x1B, n = !again;
+    else if (k == K_BACK) b[0] = '\b', n = 1;
+    else if (KeymapBase && k < 0x46) {
+        struct InputEvent e;
+        memset(&e, 0, sizeof e);
+        e.ie_Class = IECLASS_RAWKEY;
+        e.ie_Code = (UWORD)k;
+        e.ie_Qualifier = qualifier;
+        if (before) e.ie_EventAddress = *(APTR *)before; /* the keys before it: accents */
+        n = MapRawKey(&e, b, sizeof b, NULL);
+    }
+    for (LONG i = 0; i < n; i++)
+        if (b[i] && s_typed_in - s_typed_out < sizeof s_typed) s_typed[s_typed_in++ % sizeof s_typed] = (u8)b[i];
+}
+
 static u32 buttons_of(int k) {
+    if (s_typing) return 0;
     const int menu = osk_ui_active() || osk_dialogue_active() || g_osk_race_menu; /* Esc leaves them */
     switch (k) {
     case K_E: case K_RETURN: case K_ENTER: return OSK_BTN_CROSS;
@@ -64,7 +100,9 @@ void osk_input_poll(OskInput *out) {
     while (w && (m = (struct IntuiMessage *)GetMsg(w->UserPort))) {
         const ULONG c = m->Class;
         const UWORD code = m->Code;
+        const UWORD qualifier = m->Qualifier;
         const WORD x = m->MouseX, y = m->MouseY;
+        if (c == IDCMP_RAWKEY && s_typing && !(code & IECODE_UP_PREFIX)) type_key(code & 0x7F, qualifier, m->IAddress); /* (IAddress lasts till the reply) */
         ReplyMsg((struct Message *)m);
         if (c == IDCMP_RAWKEY) {
             const int k = code & 0x7F, up = code & IECODE_UP_PREFIX;
@@ -86,8 +124,10 @@ void osk_input_poll(OskInput *out) {
     s_hit = 0;
     for (int k = 0; k < 128; k++) if (s_key[k]) b |= s_held[k];
     memset(out, 0, sizeof *out);
-    out->lx = (f32)(s_key[K_D] - s_key[K_A]);
-    out->ly = (f32)(s_key[K_W] - s_key[K_S]);
+    if (!s_typing) {
+        out->lx = (f32)(s_key[K_D] - s_key[K_A]);
+        out->ly = (f32)(s_key[K_W] - s_key[K_S]);
+    }
     if (out->lx != 0.f && out->ly != 0.f) out->lx *= 0.7071f, out->ly *= 0.7071f;
     out->buttons = b;
     out->pressed = b & ~s_prev;

@@ -30,11 +30,12 @@ typedef struct SwfVal {
 typedef SwfVal (*SwfExt)(void *user, SwfPlayer *p, const char *name, int argc, const SwfVal *argv);
 
 typedef struct SwfImage {
-    u32 w, h, fmt; /* fmt 0 RGBA8, 1 A8, 2 swizzled BC3 (power-of-two sides) */
+    u32 w, h, fmt; /* fmt 0 RGBA8, 1 A8, 2 swizzled BC3, 3 swizzled BC4 coverage (power-of-two sides) */
     const u8 *px;
 } SwfImage;
 
 #define SWF_PICTURE -2 /* a picture from outside the movie (MovieClipLoader.loadClip) */
+#define SWF_LETTERS -16 /* and below: SWF_LETTERS - the GPU's image of a letter (core/letters.h) */
 /* Corners top-left, top-right, bottom-right, bottom-left. img -1 = plain colour. rgba 0xAABBGGRR. */
 typedef struct SwfQuad {
     int img;
@@ -76,6 +77,7 @@ SwfVal swf_method(SwfPlayer *p, SwfVal obj, const char *name, int argc, const Sw
 typedef SwfVal (*SwfNative)(SwfPlayer *p, SwfVal self, int argc, const SwfVal *argv);
 SwfVal swf_func(SwfPlayer *p, SwfNative fn);
 /* GameDelegate: deliver a call the movie registered with addCallBack / answer request `id`. */
+void swf_alias(SwfPlayer *p, const char *key, const char *before); /* one of the game's "$" texts gets `before` in front in this movie */
 SwfVal swf_delegate(SwfPlayer *p, const char *name, int argc, const SwfVal *argv);
 void swf_respond(SwfPlayer *p, SwfVal id, int argc, const SwfVal *argv);
 void *swf_user(SwfPlayer *p);

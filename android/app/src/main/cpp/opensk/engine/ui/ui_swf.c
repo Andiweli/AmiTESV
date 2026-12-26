@@ -1,5 +1,6 @@
 /* See ui_swf.h. One movie at a time. It loads in slices while the blurred world is already on screen, its pictures go to
  * the GPU once and only the tables and scripts stay in memory. */
+#include "core/letters.h"
 #include "ui/ui_swf.h"
 
 #include <math.h>
@@ -14,6 +15,7 @@
 #include "platform/file.h"
 #include "platform/thread.h"
 #include "ui/ui_data.h"
+#include "ui/ui_help.h"
 #include "ui/ui_internal.h"
 #include "ui/ui_swf_int.h"
 
@@ -45,6 +47,7 @@ static const struct {
     {OSK_UI_LOCK, "lockpickingmenu", &swf_menu_lock},
     {OSK_UI_BOOK, "bookmenu", &swf_menu_book},
     {OSK_UI_BOX, "messagebox", &swf_menu_box},
+    {OSK_UI_TUTORIAL, "tutorialmenu", &swf_menu_help},
     {OSK_UI_SKILLS, "statsmenu", &swf_menu_skills},
     {OSK_UI_LEVELUP, "levelupmenu", &swf_menu_levelup},
 };
@@ -207,6 +210,31 @@ static int pictures(u8 **pak, u32 size, int *img, u32 *nimg) {
     if (code) *pak = code;
     return 1;
 }
+static int (*s_letters_up)(const SwfImage *im);
+static int letters_page(const void *px, u32 w, u32 h) {
+    const SwfImage im = {w, h, 3, px};
+    return s_letters_up(&im);
+}
+void osk_ui_letters_load(const char *root, int (*image)(const SwfImage *im)) {
+    OskFile f;
+    char path[300];
+    snprintf(path, sizeof path, "%sletters.osk", root ? root : "");
+    if (osk_letters_there() || osk_file_open(&f, path) != OSK_OK) return;
+    const u64 size = osk_file_size(&f);
+    u8 *b = size >= sizeof(OskLettersFile) && size <= 24u << 20 ? malloc((size_t)size) : NULL;
+    const int whole = b && osk_file_read_at(&f, 0, b, (size_t)size) == (s64)size;
+    osk_file_close(&f);
+    s_letters_up = image;
+    if (!whole || osk_letters_open(b, (u32)size, letters_page)) {
+        OSK_LOGW("letters: %s is no good (%u bytes)", path, (unsigned)size);
+        free(b);
+        return;
+    }
+    const OskLettersFile *h = (const OskLettersFile *)(const void *)b;
+    OSK_LOGI("letters: %u letters, %u pages, %u KB", (unsigned)h->count, (unsigned)h->page_count, (unsigned)((size - h->pages_off) >> 10));
+    b = realloc(b, h->pages_off); /* the GPU has the rest */
+    if (b) osk_letters_moved(b);
+}
 int ui_swf_side_open(SwfSide *s, const char *name, SwfExt ext) {
     OskFile f;
     u32 size, fetched;
@@ -241,6 +269,7 @@ static int load(void) {
     W.p = swf_open(M.pak, M.size, request, NULL);
     if (!W.p) return -1;
     W.menu->open();
+    ui_help_menu(k_menus[M.cur].screen);
     OSK_LOGI("menu: %s %u KB (%u from the card, %u kept): shown after %.0f ms (pictures %.1f, scripts %.1f)", k_menus[M.cur].file,
              (unsigned)(M.size >> 10), (unsigned)(M.fetched >> 10), (unsigned)(kept >> 10), (double)(osk_time_us() - M.t0) / 1000.0, (double)(t2 - t1) / 1000.0, (double)(osk_time_us() - t2) / 1000.0);
     return 1;
@@ -305,7 +334,7 @@ int ui_swf_box(OskUiScreen wanted, const OskInput *in, u32 pressed, const OskUiC
     s_box_gone = wanted == OSK_UI_NONE;
     if (!wanted && s_movie[1].cur < 0) return 0;
     turn_to(1);
-    if (wanted) shown = ui_swf_update(wanted, in, pressed & ~(u32)OSK_BTN_CIRCLE, c, dt, &r);
+    if (wanted) shown = ui_swf_update(wanted, in, wanted == OSK_UI_TUTORIAL ? pressed : pressed & ~(u32)OSK_BTN_CIRCLE, c, dt, &r);
     else close_movie();
     turn_to(0);
     return shown;
@@ -356,7 +385,7 @@ static void emit(void *user, const SwfQuad *q) {
         return;
     }
     if (q->img == SWF_BUTTONS) { if (ui_swf_buttons()) L.host.poly(ui_swf_buttons(), q); return; }
-    L.host.poly(q->img >= 0 && (u32)q->img < M.nimg ? M.img[q->img] : 0, q);
+    L.host.poly(ui_swf_quad_image(q, M.img, M.nimg), q);
 }
 int osk_ui_swf_draw(void) {
     const OskUiScreen s = on_screen();
@@ -380,6 +409,9 @@ u32 osk_ui_swf_item(void) { return W.p ? W.item : 0; }
 const char *ui_swf_root(void) { return L.root; }
 void ui_swf_sound(const char *name) {
     if (L.host.sound) L.host.sound(name);
+}
+void ui_swf_sound_loop(const char *name, int on) {
+    if (L.host.sound_loop) L.host.sound_loop(name, on);
 }
 void ui_swf_item_sound(u32 form, int up) {
     if (L.host.item_sound) L.host.item_sound(form, up);

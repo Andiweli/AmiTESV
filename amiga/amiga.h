@@ -7,7 +7,8 @@ struct Window;
 /* os_amiga.c */
 int am_os_open(void);          /* clock, main task, home folder; 0 = failed (reason printed) */
 void am_os_close(void);        /* ends every thread and gives everything back; does not return while one still runs */
-void am_say(const char *fmt, ...); /* start-up messages: the shell window and Start.txt */
+void am_say(const char *fmt, ...); /* start-up messages: Start.txt, with "log = 1" the shell window too */
+void am_fail(const char *text); /* a requester: what the player must know */
 const char *am_home(void);     /* the program's folder, with a trailing / or : */
 int am_setting(const char *name, int otherwise); /* a number from Einstellungen.txt */
 u32 am_mem_used(void);
@@ -19,6 +20,7 @@ void am_console(int on);       /* 0 while our screen is in front */
 int am_screen_open(void);
 void am_screen_close(void);
 struct Window *am_window(void);
+void am_splash_close(void);    /* the start picture on the Workbench */
 
 /* input_amiga.c */
 int am_quit_wanted(void);

@@ -19,6 +19,8 @@
 #include <exec/memory.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
+#include <intuition/intuition.h>
+#include <proto/intuition.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -687,8 +689,9 @@ void osk_os_console(int level, const char *line) {
 }
 const char *osk_os_default_log_path(void) { return NULL; }
 
-/* With our screen in front nothing goes to the shell window: a console that holds its output back (one typed character is
- * enough) would stop the game behind a black picture. */
+/* Start.txt has it all; the shell window only with "log = 1": started from the Workbench, one line would open a window that
+ * stays after the game. What the player must know is a requester (am_fail). With our screen in front nothing goes to the shell
+ * at all: a console that holds its output back (one typed character is enough) would stop the game behind a black picture. */
 static volatile int s_no_console;
 void am_console(int on) { s_no_console = !on; }
 void am_say(const char *fmt, ...) {
@@ -699,9 +702,18 @@ void am_say(const char *fmt, ...) {
     va_end(a);
     snprintf(p, sizeof p, "%sStart.txt", s_home);
     append(p, b, (u32)strlen(b));
-    if (s_no_console) return;
+    if (s_no_console || s_console <= 0) return;
     fputs(b, stdout);
     fflush(stdout);
+}
+void am_fail(const char *text) {
+    struct EasyStruct e = {sizeof e, 0, (CONST_STRPTR)"AmiTESV", (CONST_STRPTR)"%s", (CONST_STRPTR)"OK"};
+    struct IntuitionBase *IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 39);
+    ULONG arg[1] = {(ULONG)text};
+    am_say("%s\n", text);
+    if (!IntuitionBase) return;
+    EasyRequestArgs(NULL, &e, NULL, arg);
+    CloseLibrary((struct Library *)IntuitionBase);
 }
 int am_setting(const char *name, int otherwise) {
     char p[300], l[120], k[40];
@@ -856,7 +868,7 @@ int am_os_open(void) {
     write_file(p, "", 0);
     snprintf(p, sizeof p, "%sAblauf.txt", s_home);
     write_file(p, "", 0);
-    if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_say("timer.device geht nicht auf.\n"); return 0; }
+    if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_fail("timer.device geht nicht auf."); return 0; }
     s_timer = (struct Library *)s_treq.tr_node.io_Device;
     struct EClockVal e;
     const ULONG f = read_eclock(&e);
@@ -880,7 +892,7 @@ void am_os_close(void) {
         Permit();
         Delay(2);
         if (i == 500) {
-            am_say("Ein Teil des Programms laesst sich nicht beenden. Bitte den Amiga neu starten.\n");
+            am_fail("Ein Teil des Programms l\xe4sst sich nicht beenden.\nBitte den Amiga neu starten.");
             Wait(0); /* its code must stay loaded */
         }
     }

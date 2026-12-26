@@ -62,7 +62,7 @@ static u32 look_hash(const GlSub *d, u32 key) {
     return mix(mix(2166136261u, v, 4), d->mat[OSK_M_EMIT], (OSK_M_COUNT - OSK_M_EMIT) * 4);
 }
 static int same_tex(const Batch *b, const GlSub *d, u32 key) {
-    return b->d.tex == d->tex && ((key & 15u) == K_WATER ? b->d.normal == d->normal : b->d.glow == d->glow);
+    return b->d.tex == d->tex && (!(key & PF_SNOWPX) || b->d.normal == d->normal) && ((key & 15u) == K_WATER ? b->d.normal == d->normal : b->d.glow == d->glow);
 }
 static int same_look(const Batch *b, const GlSub *d, u32 key) {
     return b->key == key && same_tex(b, d, key) && b->d.decal == d->decal && b->d.clamp == d->clamp && b->d.two_sided == d->two_sided &&
