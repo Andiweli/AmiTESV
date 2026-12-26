@@ -142,7 +142,7 @@ OPTIONAL_STAGES = ["pvs"]
 #   wardrobe: a new stage (wardrobe.osk, wardrobe_tex.osk, 63 MB: the clothes and armour none of the game's people has on, and
 #   sleeves and gauntlets as they are seen in first person: worn by the player they were not there, or bare arms).
 STAGE_FORMAT = {"env": 3, "records": 23, "scripts": 3, "doors": 12, "questai": 11, "actors": 9, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 2, "anims": 9, "collision": 5, "effects": 15, "ui": 7, "audio": 5, "voices": 4,
+                "world2": 4, "lodblk": 3, "anims": 9, "collision": 5, "effects": 15, "ui": 7, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 
 
@@ -1365,6 +1365,9 @@ def main(argv):
                 redo.add(s)
         # textures.osk holds what only a door's or a lit thing's own pieces wear
         if s == "meshes" and "doors" in ran:
+            redo.add(s)
+        # the map's land is the farthest blocks'
+        if s == "worldmap" and ran & {"world", "meshes", "lodblk"}:
             redo.add(s)
         # people's lower-detail levels are made from their meshes
         if s == "wardrobe" and ran & {"records", "actors", "player", "meshes", "chargen"}:
