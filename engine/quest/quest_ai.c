@@ -1523,8 +1523,9 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
  * original: Falion, 7450 units from his circle before four hours' wait, stood 282 from it after; on foot he stops at 610 of his
  * 700, where VC01's line, within 500, is not said and the quest hangs.) */
 #define SKIP_SETTLES_S 3.f /* the new hour's packages are found and begin */
-void osk_quest_hour_passes(OskQuestSys *qs) {
+void osk_quest_hour_passes(OskQuestSys *qs, f32 seconds) {
     if (!qs) return;
+    if (seconds > 0.f) qs->fx_clock += seconds; /* what lasts so many seconds */
     qs->skipped_t = SKIP_SETTLES_S;
     memset(qs->ai_arrived, 0, sizeof qs->ai_arrived);
 }

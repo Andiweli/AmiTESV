@@ -13579,14 +13579,24 @@ int osk_app_take_use_request(u32 *base) {
     IT.use_req = 0;
     return *base != 0;
 }
+f32 osk_app_timescale(void) { return A.env_ok && A.env.timescale > 0.f ? A.env.timescale : 20.f; }
 void osk_app_hour_passes(int sleeping, int first, int last) {
     OskQuestSys *qs = osk_quest_app_sys();
     const double now = (double)A.env.day + A.env.hour / 24.0;
     if (sleeping && first && qs) osk_quest_sleep_event(qs, 1, (f32)now, (f32)(now + 1.0 / 24.0));
     if (A.env_ok) osk_env_set_time(&A.env, (f32)fmod(A.env.hour + 1.0, 24.0), A.env.day + (A.env.hour + 1.0 >= 24.0));
-    osk_quest_hour_passes(qs);
+    const f32 hour = 3600.f / osk_app_timescale(); /* what lasts some of the player's seconds has run on by as many */
+    osk_quest_hour_passes(qs, hour);
     f32 d[3] = {0.f, 0.f, 0.f};
-    osk_inv_effects_tick(3600.f / 20.f, d); /* what lasts minutes is over (the timescale is 20) */
+    osk_inv_effects_tick(hour, d);
+    app_magic_time_passes(hour);
+    for (u32 i = 0; i < SUMMON_MAX; i++) if (s_summon.e[i].ref && !s_summon.e[i].fading) s_summon.e[i].left -= hour;
+    for (u32 i = 0; i < OSK_COMBATANTS_MAX; i++) {
+        OskCombatant *c = osk_combatant_at(i);
+        if (c && c->mood_t > hour) c->mood_t -= hour;
+        else if (c && c->mood_t > 0.f) c->mood_t = 1e-5f; /* (the next frame ends it) */
+    }
+    osk_combatants_update(hour, &CB.gmst);
     if (CB.ok && !CB.pc.dead) memcpy(CB.pc.av.cur, CB.pc.av.base, sizeof CB.pc.av.cur);
     world_sys_ensure();
     osk_blessings_advance_game_hours(&s_bless, 1.f);

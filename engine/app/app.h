@@ -342,6 +342,7 @@ int osk_app_take_actor_menu(u32 *ref, u32 *npc, char name[OSK_NAME_LEN]);
 int osk_app_take_use_request(u32 *base);
 /* An hour goes by at once (the sleep / wait menu): the clock, the player's bars, effects. first / last: of the stay. */
 void osk_app_hour_passes(int sleeping, int first, int last);
+f32 osk_app_timescale(void); /* the world's seconds in one of the player's */
 /* The transfer screen moved an item from a container/corpse into the player inventory: fires the quest 'AIPL'
  * story event (acquire type 1 steal / 0 container) and logs it. */
 void osk_app_item_acquired(u32 form, s32 count, u32 container_ref, int stolen);
