@@ -255,13 +255,20 @@ static void mesh_pointers(const GlProg *p, const GlMesh *g, const GlSub *d) {
     static u32 last_off, last_fmt;
     static u32 last_at, last_frame;
     const u32 a = p->attribs;
-    const int same = g_gl.vbo == g->vbo; /* else something else (particles, sky) may have set the pointers since */
+#ifdef OSK_AMIGA
+    const GLuint vbo = d->vbo;
+    const u32 off = 0;
+#else
+    const GLuint vbo = g->vbo;
+    const u32 off = d->vertex_off;
+#endif
+    const int same = g_gl.vbo == vbo; /* else something else (particles, sky) may have set the pointers since */
     gl_attribs(a);
-    gl_vbo(g->vbo);
+    gl_vbo(vbo);
     gl_ibo(g->ibo);
-    if (same && last_vbo == g->vbo && last_off == d->vertex_off && last_fmt == g->layout && (last_at & a) == a && last_frame == g_gl.block_gen) return;
-    last_vbo = g->vbo, last_off = d->vertex_off, last_fmt = g->layout, last_at = a, last_frame = g_gl.block_gen;
-    const u8 *b = (const u8 *)(uintptr_t)d->vertex_off;
+    if (same && last_vbo == vbo && last_off == off && last_fmt == g->layout && (last_at & a) == a && last_frame == g_gl.block_gen) return;
+    last_vbo = vbo, last_off = off, last_fmt = g->layout, last_at = a, last_frame = g_gl.block_gen;
+    const u8 *b = (const u8 *)(uintptr_t)off;
     if (g->terrain) {
         glVertexAttribPointer(A_POS, 3, GL_SHORT, GL_FALSE, 16, b);
         if (a >> A_NRM & 1) glVertexAttribPointer(A_NRM, 4, GL_BYTE, GL_TRUE, 16, b + 8);

@@ -1,0 +1,91 @@
+/* platform/input.h from the keyboard and the mouse. The engine knows the buttons of a gamepad; the keys stand for them, and
+ * the mouse turns the view directly (g_osk_mouse_look). A gamepad would only have to fill `pad` in osk_input_poll. */
+#include "amiga.h"
+#include "core/profile.h"
+#include "game/settings.h"
+#include "platform/input.h"
+#include "ui/ui.h"
+
+#include <dos/dos.h>
+#include <devices/inputevent.h>
+#include <intuition/intuition.h>
+#include <proto/exec.h>
+#include <proto/intuition.h>
+
+f32 g_osk_mouse_look[2];
+int am_crash_elsewhere(void);
+static u8 s_key[128];     /* down now */
+static u32 s_hit;         /* buttons that went down since the last poll: a tap shorter than a frame still counts */
+static u32 s_mouse, s_prev;
+static int s_quit, s_dx, s_dy;
+static f32 s_dead = 0.2f, s_speed;
+
+void osk_input_set_deadzone(f32 d) { s_dead = d < 0.f ? 0.f : d > 0.9f ? 0.9f : d; }
+
+/* raw key codes are places on the keyboard: "Y" here is the key left of X on a German one */
+enum { K_1 = 0x01, K_2, K_3, K_4, K_5, K_Q = 0x10, K_W, K_E, K_R, K_T, K_A = 0x20, K_S, K_D, K_F, K_G, K_YZ = 0x31, K_X, K_C, K_V, K_B,
+       K_SPACE = 0x40, K_BACK, K_TAB, K_ENTER, K_RETURN, K_ESC, K_UP = 0x4C, K_DOWN, K_RIGHT, K_LEFT, K_F1 = 0x50, K_F5 = 0x54, K_F9 = 0x58,
+       K_F10 = 0x59, K_LSHIFT = 0x60, K_RSHIFT, K_CTRL = 0x63, K_WHEEL_UP = 0x7A, K_WHEEL_DOWN };
+
+static u32 buttons_of(int k) {
+    const int menu = osk_ui_active();
+    switch (k) {
+    case K_E: case K_RETURN: case K_ENTER: return OSK_BTN_CROSS;
+    case K_BACK: return OSK_BTN_CIRCLE;
+    case K_ESC: return menu ? OSK_BTN_CIRCLE : OSK_BTN_START;
+    case K_R: return OSK_BTN_SQUARE;
+    case K_SPACE: return OSK_BTN_TRIANGLE;
+    case K_LSHIFT: case K_RSHIFT: return OSK_BTN_EXT_L2; /* sprint; L in menus */
+    case K_X: return OSK_BTN_EXT_R2;                     /* shout; R in menus */
+    case K_C: case K_CTRL: return OSK_BTN_EXT_L3;        /* sneak */
+    case K_F: return OSK_BTN_EXT_R3;                     /* first / third person */
+    case K_TAB: return OSK_BTN_SELECT;
+    case K_Q: case K_UP: case K_WHEEL_UP: return OSK_BTN_UP; /* favourites */
+    case K_DOWN: case K_WHEEL_DOWN: return OSK_BTN_DOWN;
+    case K_T: case K_RIGHT: return OSK_BTN_RIGHT;        /* wait */
+    case K_LEFT: return OSK_BTN_LEFT;
+    case K_F5: return OSK_BTN_L | OSK_BTN_START;         /* quick save */
+    case K_F9: return OSK_BTN_R | OSK_BTN_START;         /* quick load */
+    }
+    return 0;
+}
+
+int am_quit_wanted(void) { return s_quit; }
+
+void osk_input_poll(OskInput *out) {
+    struct Window *w = am_window();
+    struct IntuiMessage *m;
+    if (s_speed == 0.f) s_speed = (f32)am_setting("maus", 100) * 0.00003f;
+    if ((SetSignal(0, 0) & SIGBREAKF_CTRL_C) || am_crash_elsewhere()) s_quit = 1;
+    while (w && (m = (struct IntuiMessage *)GetMsg(w->UserPort))) {
+        const ULONG c = m->Class;
+        const UWORD code = m->Code;
+        const WORD x = m->MouseX, y = m->MouseY;
+        ReplyMsg((struct Message *)m);
+        if (c == IDCMP_RAWKEY) {
+            const int k = code & 0x7F, up = code & IECODE_UP_PREFIX;
+            if (!up && !s_key[k]) s_hit |= buttons_of(k);
+            s_key[k] = !up && k != K_WHEEL_UP && k != K_WHEEL_DOWN;
+            if (k == K_F10 && !up) s_quit = 1;
+        } else if (c == IDCMP_MOUSEBUTTONS) {
+            const u32 b = (code & 0x7F) == IECODE_LBUTTON ? OSK_BTN_R : (code & 0x7F) == IECODE_RBUTTON ? OSK_BTN_L : (u32)OSK_BTN_EXT_R3;
+            if (code & IECODE_UP_PREFIX) s_mouse &= ~b;
+            else s_mouse |= b, s_hit |= b;
+        } else if (c == IDCMP_MOUSEMOVE) s_dx += x, s_dy += y; /* IDCMP_DELTAMOVE: steps, not places */
+        else if (c == IDCMP_INACTIVEWINDOW) memset(s_key, 0, sizeof s_key), s_mouse = 0;
+    }
+    if (s_quit) osk_android_exit(0);
+    u32 b = s_mouse | s_hit;
+    s_hit = 0;
+    for (int k = 0; k < 128; k++) if (s_key[k]) b |= buttons_of(k);
+    memset(out, 0, sizeof *out);
+    out->lx = (f32)(s_key[K_D] - s_key[K_A]);
+    out->ly = (f32)(s_key[K_W] - s_key[K_S]);
+    if (out->lx != 0.f && out->ly != 0.f) out->lx *= 0.7071f, out->ly *= 0.7071f;
+    out->buttons = b;
+    out->pressed = b & ~s_prev;
+    s_prev = b;
+    g_osk_mouse_look[0] = (f32)s_dx * s_speed;
+    g_osk_mouse_look[1] = (f32)-s_dy * s_speed;
+    s_dx = s_dy = 0;
+}

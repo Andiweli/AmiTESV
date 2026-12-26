@@ -74,6 +74,10 @@ typedef struct GlTex {
 } GlTex;
 
 typedef struct GlSub {
+#ifdef OSK_AMIGA
+    GLuint vbo;                   /* this part's own vertices: ogles3 keeps converted copies of a whole buffer for 8 layouts, and
+                                     each vertex_off would be one more */
+#endif
     u32 index_first, index_count, vertex_off; /* index_first: in u16 units; vertex_off: bytes in the VBO */
     u32 lod_first[OSK_MESH_MAX_LODS], lod_count[OSK_MESH_MAX_LODS];
     f32 sphere[4];

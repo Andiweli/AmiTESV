@@ -1540,7 +1540,11 @@ static void autoui_frame(OskInput *in, f32 dt) {
     if (n && n->wait < 1.f && n->wait > 0.f) AT.next = AT.t + n->wait; /* navigation taps: fixed delay */
 }
 
+#ifdef OSK_AMIGA
+static int s_rt_want = 0; /* one processor */
+#else
 static int s_rt_want = 1; /* gles_rt.c */
+#endif
 
 int osk_android_main(void) {
     if (osk_platform_init() != OSK_OK) return 1;
@@ -1592,7 +1596,11 @@ int osk_android_main(void) {
     { /* T-CPU60 job workers (INTERFACES.md "T-CPU60"): ux0:data/opensk/jobs.txt = "<workers> [nopin]", default "2".
        * Workers run on cores 1 / 2 (submit prep, actor animation); with workers the game thread is pinned to core 0 so
        * it never shares a core with one ("nopin" leaves its affinity alone). "0" = everything on the game thread. */
+#ifdef OSK_AMIGA
+        u32 workers = 0; /* one processor */
+#else
         u32 workers = 2;
+#endif
         int pin = 1;
         char jt[32] = {0};
         FILE *jf = fopen("ux0:data/opensk/jobs.txt", "r");

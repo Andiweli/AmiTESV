@@ -1,0 +1,23 @@
+/* PRIVATE: between the files in amiga/ */
+#ifndef OSK_AMIGA_H
+#define OSK_AMIGA_H
+#include <osk/types.h>
+struct Window;
+
+/* os_amiga.c */
+int am_os_open(void);          /* clock, main task, home folder; 0 = failed (reason printed) */
+void am_os_close(void);        /* ends every thread and gives everything back; does not return while one still runs */
+void am_say(const char *fmt, ...); /* start-up messages: the shell window and Start.txt */
+const char *am_home(void);     /* the program's folder, with a trailing / or : */
+int am_setting(const char *name, int otherwise); /* a number from Einstellungen.txt */
+u32 am_mem_used(void);
+
+/* screen_amiga.c */
+int am_screen_open(void);
+void am_screen_close(void);
+struct Window *am_window(void);
+
+/* input_amiga.c */
+int am_quit_wanted(void);
+extern f32 g_osk_mouse_look[2]; /* this frame's turn by mouse, radians: right, up (engine/game/camera.c) */
+#endif

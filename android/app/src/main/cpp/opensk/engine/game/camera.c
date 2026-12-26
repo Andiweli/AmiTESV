@@ -31,6 +31,10 @@ void osk_camera_basis(const OskCamera *c, f32 forward[3], f32 right[3], f32 up[3
     if (up) gm_copy(up, u);
 }
 
+#ifdef OSK_AMIGA
+extern f32 g_osk_mouse_look[2]; /* amiga/input_amiga.c: this frame's turn by mouse in radians, right and up */
+#endif
+
 static f32 look_curve(const OskGameSettings *s, f32 v) {
     f32 a = fabsf(v);
     if (!(a > s->stick_deadzone)) return 0;
@@ -42,6 +46,9 @@ static f32 look_curve(const OskGameSettings *s, f32 v) {
 static int has_any_input(const OskGameSettings *s, const OskInput *in) {
     if (!in) return 0;
     if (in->buttons || in->pressed) return 1;
+#ifdef OSK_AMIGA
+    if (g_osk_mouse_look[0] != 0.f || g_osk_mouse_look[1] != 0.f) return 1;
+#endif
     f32 dz = s ? s->stick_deadzone : 0.2f;
     return fabsf(in->lx) > dz || fabsf(in->ly) > dz || fabsf(in->rx) > dz || fabsf(in->ry) > dz;
 }
@@ -129,6 +136,10 @@ void osk_camera_look(OskCamera *c, const OskInput *in, f32 dt) {
     if (c->mode != OSK_CAMERA_FREE && view_button(c, in, y, dt)) y = 0;
     if (s->invert_y) y = -y;
     c->yaw += x * s->look_speed_x * dt;
+#ifdef OSK_AMIGA
+    c->yaw += g_osk_mouse_look[0];
+    c->pitch += s->invert_y ? -g_osk_mouse_look[1] : g_osk_mouse_look[1]; /* limited below */
+#endif
     c->yaw -= floorf((c->yaw + GM_PI) / (2 * GM_PI)) * (2 * GM_PI);
     c->pitch = gm_clampf(c->pitch + y * s->look_speed_y * dt, -s->pitch_limit, s->pitch_limit);
 

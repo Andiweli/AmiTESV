@@ -425,10 +425,40 @@ static OskGpuMesh mesh_new(GlMesh **out) {
     return 0;
 }
 
+#define FIG_LEVELS 2u /* figure_levels */
 static void mesh_buffers(GlMesh *g, const void *vb, u32 vbytes, const void *ib, u32 ibytes) {
+#ifdef OSK_AMIGA
+    const u32 st = g->terrain ? 16u : osk_vertex_stride(g->layout);
+    for (u32 i = 0; i < g->sub_count; i++) {
+        GlSub *d = &g->subs[i];
+        u32 top = 0, seen = 0;
+        for (u32 l = 0; l <= OSK_MESH_MAX_LODS; l++) { /* the part itself, then its simpler versions */
+            const u32 a = l ? d->lod_first[l - 1] : d->index_first, n = l ? d->lod_count[l - 1] : d->index_count;
+            if (!n || (a + n) * 2u > ibytes) continue;
+            for (const u16 *q = (const u16 *)ib + a, *e = q + n; q < e; q++) if (*q > top) top = *q;
+            seen = 1;
+        }
+        u32 bytes = (top + 1u) * st;
+        if (!seen || d->vertex_off >= vbytes) continue;
+        if (bytes > vbytes - d->vertex_off) bytes = vbytes - d->vertex_off;
+        glGenBuffers(1, &d->vbo);
+        gl_vbo(d->vbo);
+        if (g->terrain) { /* the layer weights are a stream of their own: behind the vertices */
+            const u32 wb = OSK_TERRAIN_QUAD_VERTS * OSK_TERRAIN_QUAD_VERTS * 4u;
+            u8 *t = (u8 *)malloc(bytes + wb);
+            if (!t) continue;
+            memcpy(t, (const u8 *)vb + d->vertex_off, bytes);
+            memcpy(t + bytes, (const u8 *)vb + d->weight_off, wb);
+            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(bytes + wb), t, GL_STATIC_DRAW);
+            free(t);
+            d->weight_off = bytes;
+        } else glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, (const u8 *)vb + d->vertex_off, GL_STATIC_DRAW);
+    }
+#else
     glGenBuffers(1, &g->vbo);
     gl_vbo(g->vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vbytes, vb, GL_STATIC_DRAW);
+#endif
     glGenBuffers(1, &g->ibo);
     gl_ibo(g->ibo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ibytes, ib, GL_STATIC_DRAW);
@@ -445,6 +475,13 @@ static void mesh_tex(GlMesh *g, const OskMaterialTextures *t) {
 }
 
 static void mesh_kill(GlMesh *g) {
+#ifdef OSK_AMIGA
+    for (u32 i = 0; g->subs && i < g->sub_count; i++)
+        if (g->subs[i].vbo) {
+            if (g_gl.vbo == g->subs[i].vbo) gl_vbo(0);
+            glDeleteBuffers(1, &g->subs[i].vbo);
+        }
+#endif
     if (g->vbo) {
         if (g_gl.vbo == g->vbo) g_gl.vbo = 0;
         glDeleteBuffers(1, &g->vbo);
@@ -464,7 +501,6 @@ static void mesh_kill(GlMesh *g) {
 /* Simpler index lists for figures: they come without detail levels, and a crowd of 20 is 150000 triangles. Vertices closer
  * together than `cell` units become one (the first of them), triangles that collapse go. The vertices stay as they are, so
  * bones and texture need nothing new. Fills lod_first / lod_count of the parts; the result is the old and the new indices. */
-#define FIG_LEVELS 2u
 static const f32 k_fig_cell[FIG_LEVELS] = {3.f, 7.f};
 static u16 *figure_levels(GlMesh *g, const u8 *vb, u32 vcount, const u16 *ib, u32 *icount) {
     const u32 n0 = *icount, stride = osk_vertex_stride(OSK_VF_SKINNED);

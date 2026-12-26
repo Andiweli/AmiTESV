@@ -1,0 +1,799 @@
+/* AmigaOS under the engine: threads (processes), locks, clock, heap, files and what happens when the program falls over.
+ * Takes the place of engine/platform/host, engine/core/host and engine/save/host. */
+#undef fopen /* the C library's own */
+#include "amiga.h"
+#include "audio/device.h"
+#include "core/log.h"
+#include "core/mem.h"
+#include "core/os.h"
+#include "platform/file.h"
+#include "platform/platform.h"
+#include "platform/thread.h"
+#include "platform/vmem_os.h"
+#include "save/save.h"
+
+#include <devices/timer.h>
+#include <dos/dostags.h>
+#include <exec/execbase.h>
+#include <exec/memory.h>
+#include <proto/dos.h>
+#include <proto/exec.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+
+static void NewList(struct List *l) {
+    l->lh_Head = (struct Node *)&l->lh_Tail;
+    l->lh_Tail = NULL;
+    l->lh_TailPred = (struct Node *)&l->lh_Head;
+}
+static struct Task *s_main;
+static APTR s_window;
+static volatile int s_quit; /* every other thread ends at its next wait */
+static struct SignalSemaphore s_create, s_libc;
+static char s_home[256];
+
+/* ------------------------------------------------------------------ clock */
+static struct timerequest s_treq;
+static struct Library *s_timer;
+static u32 s_mul; /* microseconds per tick, 12.20 fixed point */
+static u64 s_t0;
+static ULONG read_eclock(struct EClockVal *v) { /* through its vector: the inline header wants a global TimerBase */
+    register struct Library *a6 __asm("a6") = s_timer;
+    register struct EClockVal *a0 __asm("a0") = v;
+    register ULONG d0 __asm("d0");
+    __asm volatile("jsr a6@(-60:W)" : "=r"(d0), "+r"(a0) : "r"(a6) : "d1", "a1", "cc", "memory");
+    return d0;
+}
+u64 osk_os_time_us(void) {
+    struct EClockVal e;
+    if (!s_timer) return 0;
+    read_eclock(&e);
+    return ((((u64)e.ev_hi << 32 | e.ev_lo) - s_t0) * s_mul) >> 20;
+}
+int osk_am_clock(int which, struct timespec *t) {
+    (void)which;
+    const u64 us = osk_os_time_us();
+    t->tv_sec = (time_t)(us / 1000000u);
+    t->tv_nsec = (long)(us % 1000000u) * 1000;
+    return 0;
+}
+
+/* ------------------------------------------------------------------ heap
+ * Several processes allocate, exec's own lists get slow with many small pieces and clib2's heap belongs to one task.
+ * Up to 32 KB: free lists of four sizes per power of two, filled from 1 MB chunks. Above: exec. */
+typedef struct MemHead { u32 size, magic; } MemHead; /* right before every pointer handed out */
+#define MAGIC_SMALL 0x4F534B00u /* | class */
+#define MAGIC_BIG 0x4F534C42u
+#define MAGIC_ALIGNED 0x4F534C41u /* size = bytes back to the real pointer */
+#define CHUNK (1u << 20)
+#define CLASSES 44
+typedef struct BigBlock { struct BigBlock *next, *prev; u32 bytes, pad; MemHead h; } BigBlock;
+static void *s_free[CLASSES];
+static u8 *s_chunk;
+static u32 s_chunk_left;
+static BigBlock *s_big;
+static struct { void *p[1024]; u32 n; } s_chunks;
+static u32 s_mem_used;
+
+static u32 class_of(u32 n, u32 *size) { /* 16 .. 32768 */
+    if (n <= 16) { *size = 16; return 0; }
+    const u32 b = 31u - (u32)__builtin_clz(n - 1), q = 1u << (b - 2), k = (n - 1 - (1u << b)) / q; /* 2^b < n <= 2^(b+1) */
+    *size = (1u << b) + (k + 1) * q;
+    return (b - 4) * 4 + k + 1;
+}
+void *osk_am_malloc(size_t n) {
+    MemHead *h = NULL;
+    if (n > 0x7FFFFF00u) return NULL;
+    if (n <= 32768u - sizeof *h) {
+        u32 size;
+        const u32 c = class_of((u32)n + sizeof *h, &size);
+        Forbid();
+        if (s_free[c]) {
+            h = (MemHead *)s_free[c] - 1;
+            s_free[c] = *(void **)s_free[c];
+        } else {
+            size = (size + 7u) & ~7u;
+            if (s_chunk_left < size) { /* what is left of the old chunk is less than one piece: let it go */
+                u8 *p = s_chunks.n < 1024 ? (u8 *)AllocMem(CHUNK, MEMF_ANY) : NULL;
+                if (p) s_chunks.p[s_chunks.n++] = p, s_chunk = p, s_chunk_left = CHUNK, s_mem_used += CHUNK;
+            }
+            if (s_chunk_left >= size) h = (MemHead *)s_chunk, s_chunk += size, s_chunk_left -= size;
+        }
+        Permit();
+        if (!h) return NULL;
+        h->size = size - sizeof *h;
+        h->magic = MAGIC_SMALL | c;
+        return h + 1;
+    }
+    const u32 bytes = ((u32)n + sizeof(BigBlock) + 7u) & ~7u;
+    BigBlock *b = (BigBlock *)AllocMem(bytes, MEMF_ANY);
+    if (!b) return NULL;
+    b->bytes = bytes, b->prev = NULL;
+    b->h.size = bytes - sizeof *b, b->h.magic = MAGIC_BIG;
+    Forbid();
+    if ((b->next = s_big)) s_big->prev = b;
+    s_big = b;
+    s_mem_used += bytes;
+    Permit();
+    return b + 1;
+}
+static MemHead *head_of(void *p) {
+    MemHead *h = (MemHead *)p - 1;
+    return h->magic == MAGIC_ALIGNED ? (MemHead *)((u8 *)p - h->size) - 1 : h;
+}
+void osk_am_free(void *p) {
+    if (!p) return;
+    MemHead *h = head_of(p);
+    if ((h->magic & ~63u) == MAGIC_SMALL) {
+        const u32 c = h->magic & 63u;
+        h->magic = 0; /* a second free is ignored */
+        Forbid();
+        *(void **)(h + 1) = s_free[c];
+        s_free[c] = h + 1;
+        Permit();
+    } else if (h->magic == MAGIC_BIG) {
+        BigBlock *b = (BigBlock *)(h + 1) - 1;
+        h->magic = 0;
+        Forbid();
+        if (b->next) b->next->prev = b->prev;
+        if (b->prev) b->prev->next = b->next;
+        else s_big = b->next;
+        s_mem_used -= b->bytes;
+        Permit();
+        FreeMem(b, b->bytes);
+    } else OSK_LOGW("free: %p is not ours", p);
+}
+void *osk_am_calloc(size_t n, size_t m) {
+    const u64 t = (u64)n * m;
+    void *p = t > 0x7FFFFF00u ? NULL : osk_am_malloc((size_t)t);
+    if (p) memset(p, 0, (size_t)t);
+    return p;
+}
+void *osk_am_realloc(void *p, size_t n) {
+    if (!p) return osk_am_malloc(n);
+    const MemHead *h = head_of(p);
+    const u32 have = h->size - (u32)((u8 *)p - (u8 *)(h + 1));
+    if (n <= have && (have <= 32768u || n > have / 4 * 3)) return p;
+    void *q = osk_am_malloc(n);
+    if (!q) return n <= have ? p : NULL;
+    memcpy(q, p, n < have ? n : have);
+    osk_am_free(p);
+    return q;
+}
+void *osk_am_memalign(size_t align, size_t n) {
+    if (align <= 8) return osk_am_malloc(n);
+    u8 *p = (u8 *)osk_am_malloc(n + align + sizeof(MemHead));
+    if (!p) return NULL;
+    u8 *a = (u8 *)(((uintptr_t)p + align - 1) & ~(uintptr_t)(align - 1));
+    if (a == p) return p;
+    if (a < p + sizeof(MemHead)) a += align;
+    MemHead *h = (MemHead *)a - 1;
+    h->size = (u32)(a - p), h->magic = MAGIC_ALIGNED;
+    return a;
+}
+int osk_am_posix_memalign(void **out, size_t align, size_t size) { return (*out = osk_am_memalign(align, size)) ? 0 : 12; }
+void *osk_am_aligned_alloc(size_t align, size_t size) { return osk_am_memalign(align, size); }
+char *osk_am_strdup(const char *s) {
+    const size_t n = strlen(s) + 1;
+    char *p = (char *)osk_am_malloc(n);
+    return p ? memcpy(p, s, n) : NULL;
+}
+u32 am_mem_used(void) { return s_mem_used; }
+static void heap_close(void) {
+    while (s_big) { BigBlock *b = s_big; s_big = b->next; FreeMem(b, b->bytes); }
+    while (s_chunks.n) FreeMem(s_chunks.p[--s_chunks.n], CHUNK);
+    s_chunk = NULL, s_chunk_left = 0;
+    memset(s_free, 0, sizeof s_free);
+}
+OskResult osk_vmem_os_alloc(OskVmemType type, size_t rounded, void **base, s32 *uid) {
+    *uid = 0;
+    return (*base = osk_am_memalign(osk_vmem_alignment(type), rounded)) ? OSK_OK : OSK_ERR_NOMEM;
+}
+void osk_vmem_os_free(void *base, s32 uid) { (void)uid; osk_am_free(base); }
+OskResult osk_vmem_query_free(OskVmemFree *out) {
+    out->user = AvailMem(MEMF_FAST);
+    out->cdram = out->phycont = 0;
+    return OSK_ERR_UNSUPPORTED;
+}
+
+/* gcc calls these where the 68k has no single instruction it trusts; with one processor a short Forbid() is enough */
+#define ATOMIC(T, N) \
+    T am_fa##N(volatile void *p, T v, int o) __asm("___atomic_fetch_add_" #N); \
+    T am_fa##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); const T r = *q; *q = (T)(r + v); Permit(); return r; } \
+    T am_fs##N(volatile void *p, T v, int o) __asm("___atomic_fetch_sub_" #N); \
+    T am_fs##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); const T r = *q; *q = (T)(r - v); Permit(); return r; } \
+    T am_fo##N(volatile void *p, T v, int o) __asm("___atomic_fetch_or_" #N); \
+    T am_fo##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); const T r = *q; *q = (T)(r | v); Permit(); return r; } \
+    T am_fn##N(volatile void *p, T v, int o) __asm("___atomic_fetch_and_" #N); \
+    T am_fn##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); const T r = *q; *q = (T)(r & v); Permit(); return r; } \
+    T am_xc##N(volatile void *p, T v, int o) __asm("___atomic_exchange_" #N); \
+    T am_xc##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); const T r = *q; *q = v; Permit(); return r; } \
+    T am_ld##N(const volatile void *p, int o) __asm("___atomic_load_" #N); \
+    T am_ld##N(const volatile void *p, int o) { (void)o; const volatile T *q = p; Forbid(); const T r = *q; Permit(); return r; } \
+    void am_st##N(volatile void *p, T v, int o) __asm("___atomic_store_" #N); \
+    void am_st##N(volatile void *p, T v, int o) { (void)o; volatile T *q = p; Forbid(); *q = v; Permit(); } \
+    _Bool am_cx##N(volatile void *p, void *e, T v, _Bool w, int o, int f) __asm("___atomic_compare_exchange_" #N); \
+    _Bool am_cx##N(volatile void *p, void *e, T v, _Bool w, int o, int f) { \
+        (void)w; (void)o; (void)f; \
+        volatile T *q = p; T *x = e; \
+        Forbid(); \
+        const T r = *q; \
+        const _Bool same = r == *x; \
+        if (same) *q = v; \
+        Permit(); \
+        if (!same) *x = r; \
+        return same; \
+    }
+ATOMIC(u32, 4)
+ATOMIC(u64, 8)
+
+/* ------------------------------------------------------------------ threads */
+struct OskThread {
+    volatile int in_use, started, done, detached;
+    struct Task *task, *joiner, *creator;
+    OskThreadFn fn;
+    void *arg;
+    int result;
+    char name[24];
+    jmp_buf out;
+};
+static OskThread s_threads[OSK_THREAD_MAX + 2];
+static OskThread *volatile s_boot; /* the record of the process being started (s_create held) */
+
+static OskThread *self(void) {
+    const struct Task *t = FindTask(NULL);
+    if (t == s_main) return NULL;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_threads); i++)
+        if (s_threads[i].in_use && s_threads[i].task == t) return &s_threads[i];
+    return NULL;
+}
+/* called around every wait of a thread; the main task never leaves this way */
+static void leave_if_quit(void) {
+    if (!s_quit || FindTask(NULL) == s_main) return;
+    OskThread *t = self();
+    if (t) longjmp(t->out, 1);
+}
+extern void am_trap(void);
+static void entry(void) {
+    OskThread *t = s_boot;
+    struct Process *me = (struct Process *)FindTask(NULL);
+    t->task = &me->pr_Task;
+    me->pr_WindowPtr = (APTR)-1; /* no requesters */
+    me->pr_Task.tc_TrapCode = (APTR)am_trap;
+    Forbid();
+    t->started = 1;
+    Signal(t->creator, SIGF_SINGLE);
+    Permit();
+    if (!setjmp(t->out)) t->result = t->fn(t->arg);
+    Forbid(); /* until the process is gone: its code may be unloaded once `done` is seen */
+    if (t->joiner) Signal(t->joiner, SIGF_SINGLE);
+    if (t->detached) t->in_use = 0;
+    t->done = 1;
+}
+static OskThread *start(const char *name, OskThreadFn fn, void *arg, int pri, u32 stack, int detached) {
+    OskThread *t = NULL;
+    if (s_quit) return NULL;
+    ObtainSemaphore(&s_create);
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_threads) && !t; i++)
+        if (!s_threads[i].in_use) t = &s_threads[i];
+    if (t) {
+        memset(t, 0, sizeof *t);
+        t->in_use = 1, t->fn = fn, t->arg = arg, t->detached = detached, t->creator = FindTask(NULL);
+        snprintf(t->name, sizeof t->name, "%s", name);
+        s_boot = t;
+        SetSignal(0, SIGF_SINGLE);
+        if (CreateNewProcTags(NP_Entry, (ULONG)entry, NP_Name, (ULONG)t->name, NP_StackSize, stack < 131072u ? 131072u : stack + 65536u,
+                              NP_Priority, pri, TAG_DONE)) {
+            Forbid();
+            while (!t->started) Wait(SIGF_SINGLE);
+            Permit();
+        } else {
+            t->in_use = 0;
+            t = NULL;
+        }
+    }
+    ReleaseSemaphore(&s_create);
+    if (!t) OSK_LOGE("thread %s: not started", name);
+    return t;
+}
+OskThread *osk_thread_create(const char *name, OskThreadFn fn, void *arg, int priority, u32 core_mask, u32 stack_size) {
+    (void)core_mask;
+    /* above the game: these threads mostly wait for a file or the sound, and the game never waits long enough to let them in */
+    return fn ? start(name, fn, arg, priority < 0 ? 2 : priority > 16 ? 0 : 1, stack_size, 0) : NULL;
+}
+int osk_thread_join(OskThread *t) {
+    if (!t) return 0;
+    Forbid();
+    t->joiner = FindTask(NULL);
+    SetSignal(0, SIGF_SINGLE);
+    while (!t->done) Wait(SIGF_SINGLE);
+    const int r = t->result;
+    t->in_use = 0;
+    Permit();
+    return r;
+}
+int osk_os_thread_start(const char *name, int (*fn)(void *), void *arg) { return start(name, fn, arg, 1, 0, 1) ? 0 : -1; }
+void osk_thread_describe(const OskThread *t, char *out, u32 cap) { (void)t; if (cap) out[0] = 0; }
+int osk_thread_set_cores(OskThread *t, u32 m) { (void)t; (void)m; return -1; }
+int osk_thread_current_core(void) { return -1; }
+int osk_thread_set_current_cores(u32 m) { (void)m; return -1; }
+int osk_core3_probe(char *why, u32 cap) { if (why && cap) snprintf(why, cap, "not a Vita"); return 0; }
+u32 osk_os_thread_id(void) { return (u32)(uintptr_t)FindTask(NULL); }
+
+/* a timer request of the caller's own, on its stack */
+typedef struct Nap { struct MsgPort port; struct timerequest r; } Nap;
+static ULONG nap_start(Nap *n, u32 us) {
+    memset(n, 0, sizeof *n);
+    n->port.mp_Node.ln_Type = NT_MSGPORT;
+    n->port.mp_SigBit = (UBYTE)AllocSignal(-1);
+    n->port.mp_SigTask = FindTask(NULL);
+    NewList(&n->port.mp_MsgList);
+    n->r.tr_node.io_Message.mn_ReplyPort = &n->port;
+    n->r.tr_node.io_Message.mn_Length = sizeof n->r;
+    n->r.tr_node.io_Device = s_treq.tr_node.io_Device;
+    n->r.tr_node.io_Unit = (struct Unit *)UNIT_MICROHZ;
+    n->r.tr_node.io_Command = TR_ADDREQUEST;
+    n->r.tr_time.tv_secs = us / 1000000u;
+    n->r.tr_time.tv_micro = us % 1000000u;
+    SendIO(&n->r.tr_node);
+    return 1ul << n->port.mp_SigBit;
+}
+static void nap_end(Nap *n) {
+    if (!CheckIO(&n->r.tr_node)) AbortIO(&n->r.tr_node);
+    WaitIO(&n->r.tr_node);
+    FreeSignal(n->port.mp_SigBit);
+}
+void osk_thread_sleep_us(u32 us) {
+    Nap n;
+    leave_if_quit();
+    nap_start(&n, us ? us : 1);
+    WaitIO(&n.r.tr_node);
+    FreeSignal(n.port.mp_SigBit);
+    leave_if_quit();
+}
+void osk_os_sleep_us(u32 us) { osk_thread_sleep_us(us); }
+int osk_am_sleep(const struct timespec *t, struct timespec *left) {
+    (void)left;
+    osk_thread_sleep_us((u32)t->tv_sec * 1000000u + (u32)t->tv_nsec / 1000u);
+    return 0;
+}
+void osk_thread_yield(void) { osk_thread_sleep_us(1); }
+
+/* ---- locks ---- */
+OSK_STATIC_ASSERT(sizeof(struct SignalSemaphore) <= sizeof(OskMutex), "mutex storage");
+OSK_STATIC_ASSERT(sizeof(struct SignalSemaphore) <= sizeof(((OskOsLock *)0)->storage), "lock storage");
+#define SEM(m) ((struct SignalSemaphore *)(void *)(m))
+void osk_mutex_init(OskMutex *m) { memset(m, 0, sizeof *m); InitSemaphore(SEM(m)); }
+void osk_mutex_destroy(OskMutex *m) { (void)m; }
+void osk_mutex_lock(OskMutex *m) { ObtainSemaphore(SEM(m)); }
+int osk_mutex_trylock(OskMutex *m) { return AttemptSemaphore(SEM(m)) != 0; }
+void osk_mutex_unlock(OskMutex *m) { ReleaseSemaphore(SEM(m)); }
+void osk_os_lock(OskOsLock *l) {
+    if (atomic_load_explicit(&l->state, memory_order_relaxed) != 2) {
+        Forbid();
+        if (atomic_load_explicit(&l->state, memory_order_relaxed) != 2) {
+            memset(l->storage, 0, sizeof l->storage);
+            InitSemaphore(SEM(l->storage));
+            atomic_store_explicit(&l->state, 2, memory_order_relaxed);
+        }
+        Permit();
+    }
+    ObtainSemaphore(SEM(l->storage));
+}
+void osk_os_unlock(OskOsLock *l) { ReleaseSemaphore(SEM(l->storage)); }
+
+typedef struct Waiter { struct MinNode node; struct Task *task; } Waiter;
+typedef struct Waitable { struct MinList waiting; u32 count; int manual; } Waitable;
+OSK_STATIC_ASSERT(sizeof(Waitable) <= sizeof(OskSemaphore) && sizeof(Waitable) <= sizeof(OskEvent), "semaphore storage");
+
+static void waitable_init(void *p, u32 count, int manual) {
+    Waitable *w = p;
+    NewList((struct List *)&w->waiting);
+    w->count = count, w->manual = manual;
+}
+static int waitable_wait(void *p, s64 us, int consume) {
+    Waitable *w = p;
+    Nap nap;
+    ULONG timer = 0;
+    int ok = 1;
+    leave_if_quit();
+    Forbid();
+    if (!w->count && us > 0) { Permit(); timer = nap_start(&nap, us > 0x7FFFFFFF ? 0x7FFFFFFFu : (u32)us); Forbid(); }
+    if (!w->count && us) {
+        Waiter me;
+        me.task = FindTask(NULL);
+        AddTail((struct List *)&w->waiting, (struct Node *)&me.node);
+        while (!w->count && !(s_quit && me.task != s_main)) {
+            const ULONG got = Wait(SIGF_SINGLE | timer);
+            if (got & timer) break;
+        }
+        Remove((struct Node *)&me.node);
+    }
+    if (!w->count) ok = 0;
+    else if (consume) w->count--;
+    Permit();
+    if (timer) nap_end(&nap);
+    leave_if_quit();
+    return ok;
+}
+static void waitable_wake(Waitable *w) { /* Forbid() held; all of them look again, there are never many */
+    for (struct MinNode *n = w->waiting.mlh_Head; n->mln_Succ; n = n->mln_Succ) Signal(((Waiter *)n)->task, SIGF_SINGLE);
+}
+void osk_sem_init(OskSemaphore *s, u32 initial) { waitable_init(s, initial, 0); }
+void osk_sem_destroy(OskSemaphore *s) { (void)s; }
+void osk_sem_signal(OskSemaphore *s, u32 count) {
+    Waitable *w = (Waitable *)(void *)s;
+    Forbid();
+    w->count += count;
+    waitable_wake(w);
+    Permit();
+}
+void osk_sem_wait(OskSemaphore *s) { waitable_wait(s, -1, 1); }
+int osk_sem_wait_timeout(OskSemaphore *s, u32 us) { return waitable_wait(s, us, 1); }
+void osk_event_init(OskEvent *e, int manual_reset) { waitable_init(e, 0, manual_reset); }
+void osk_event_destroy(OskEvent *e) { (void)e; }
+void osk_event_set(OskEvent *e) {
+    Waitable *w = (Waitable *)(void *)e;
+    Forbid();
+    w->count = 1;
+    waitable_wake(w);
+    Permit();
+}
+void osk_event_reset(OskEvent *e) { ((Waitable *)(void *)e)->count = 0; }
+void osk_event_wait(OskEvent *e) { waitable_wait(e, -1, !((Waitable *)(void *)e)->manual); }
+int osk_event_wait_timeout(OskEvent *e, u32 us) { return waitable_wait(e, us, !((Waitable *)(void *)e)->manual); }
+
+/* ------------------------------------------------------------------ files
+ * "ux0:data/opensk/x": reads look in Spielstand/ first (settings, saves, switches), then in Daten/; writes go to Spielstand/. */
+const char *am_home(void) { return s_home; }
+static int exists(const char *p) {
+    BPTR l = Lock((STRPTR)p, ACCESS_READ);
+    if (l) UnLock(l);
+    return l != 0;
+}
+const char *osk_path_map(const char *path, int write, char *buf, size_t cap) {
+    static const char k_root[] = "ux0:data/opensk";
+    if (!path || strncmp(path, k_root, sizeof k_root - 1)) return path;
+    const char *rel = path + sizeof k_root - 1;
+    while (*rel == '/') rel++;
+    snprintf(buf, cap, "%sSpielstand/%s", s_home, rel);
+    if (write || exists(buf)) return buf;
+    snprintf(buf, cap, "%sDaten/%s", s_home, rel);
+    return buf;
+}
+FILE *osk_android_fopen(const char *path, const char *mode) {
+    char b[600];
+    const char *p = osk_path_map(path, mode[0] != 'r' || strchr(mode, '+') != NULL, b, sizeof b);
+    ObtainSemaphore(&s_libc);
+    FILE *f = fopen(p, mode);
+    ReleaseSemaphore(&s_libc);
+    return f;
+}
+int osk_android_remove(const char *path) {
+    char b[600];
+    return DeleteFile((STRPTR)osk_path_map(path, 1, b, sizeof b)) ? 0 : -1;
+}
+
+/* open files are numbered: AmigaDOS has one position per file, so a read is seek + read under the file's own lock */
+#define FILES 48
+static struct AmFile { BPTR f; struct SignalSemaphore lock; } s_file[FILES];
+static OskFileSyncStats s_sync;
+static struct Task *s_game;
+static u32 s_read_errors;
+
+static OskResult open_file(OskFile *f, const char *path) {
+    char b[600];
+    int i;
+    f->fd = -1, f->size = 0;
+    BPTR h = Open((STRPTR)osk_path_map(path, 0, b, sizeof b), MODE_OLDFILE);
+    if (!h) return IoErr() == ERROR_OBJECT_NOT_FOUND || IoErr() == ERROR_DIR_NOT_FOUND ? OSK_ERR_NOT_FOUND : OSK_ERR_IO;
+    Seek(h, 0, OFFSET_END);
+    const LONG size = Seek(h, 0, OFFSET_BEGINNING);
+    Forbid();
+    for (i = 0; i < FILES && s_file[i].f; i++) {}
+    if (i < FILES) s_file[i].f = h;
+    Permit();
+    if (i == FILES || size < 0) {
+        if (i < FILES) s_file[i].f = 0;
+        Close(h);
+        OSK_LOGE("file: cannot use %s (%s)", path, i == FILES ? "too many open files" : "size");
+        return OSK_ERR_IO;
+    }
+    f->fd = i, f->size = (u64)size;
+    return OSK_OK;
+}
+static s64 read_at(OskFile *f, u64 offset, void *dst, size_t size) {
+    if (f->fd < 0 || f->fd >= FILES) return OSK_ERR_IO;
+    struct AmFile *a = &s_file[f->fd];
+    if (offset >= f->size) return 0;
+    if (size > f->size - offset) size = (size_t)(f->size - offset);
+    s64 done = 0;
+    ObtainSemaphore(&a->lock);
+    if (Seek(a->f, (LONG)offset, OFFSET_BEGINNING) < 0) done = OSK_ERR_IO;
+    while (done >= 0 && (size_t)done < size) { /* in pieces: other files' reads get their turn */
+        const size_t left = size - (size_t)done;
+        const LONG r = Read(a->f, (u8 *)dst + done, (LONG)(left > 1u << 20 ? 1u << 20 : left));
+        if (r < 0) done = OSK_ERR_IO;
+        else if (!r) break;
+        else done += r;
+    }
+    ReleaseSemaphore(&a->lock);
+    if (done < 0) s_read_errors++;
+    return done;
+}
+static void sync_done(u64 t0) {
+    const u32 us = (u32)(osk_os_time_us() - t0);
+    s_sync.us += us;
+    if (us > s_sync.max_us) s_sync.max_us = us;
+}
+OskResult osk_file_open(OskFile *f, const char *path) {
+    if (FindTask(NULL) != s_game) return open_file(f, path);
+    const u64 t0 = osk_os_time_us();
+    const OskResult r = open_file(f, path);
+    s_sync.opens++;
+    sync_done(t0);
+    return r;
+}
+s64 osk_file_read_at(OskFile *f, u64 offset, void *dst, size_t size) {
+    if (FindTask(NULL) != s_game) return read_at(f, offset, dst, size);
+    const u64 t0 = osk_os_time_us();
+    const s64 r = read_at(f, offset, dst, size);
+    s_sync.reads++;
+    s_sync.bytes += r > 0 ? (u64)r : 0;
+    sync_done(t0);
+    return r;
+}
+void osk_file_close(OskFile *f) {
+    if (f->fd >= 0 && f->fd < FILES) {
+        struct AmFile *a = &s_file[f->fd];
+        ObtainSemaphore(&a->lock);
+        const BPTR h = a->f;
+        ReleaseSemaphore(&a->lock);
+        if (h) Close(h);
+        a->f = 0;
+    }
+    f->fd = -1;
+}
+void osk_file_mark_game_thread(void) { s_game = FindTask(NULL); }
+const OskFileSyncStats *osk_file_game_thread_stats(void) { return &s_sync; }
+u32 osk_file_read_errors(void) { return s_read_errors; }
+
+static void make_dirs(const char *path) { /* every folder in front of the last / */
+    char t[600];
+    snprintf(t, sizeof t, "%s", path);
+    for (char *p = t; *p; p++)
+        if (*p == '/' && p[1]) {
+            *p = 0;
+            if (!exists(t)) { BPTR l = CreateDir((STRPTR)t); if (l) UnLock(l); }
+            *p = '/';
+        }
+}
+static OskResult write_file(const char *path, const void *data, u32 size) { /* mapped path */
+    make_dirs(path);
+    BPTR h = Open((STRPTR)path, MODE_NEWFILE);
+    if (!h) return OSK_ERR_IO;
+    int ok = !size || Write(h, (APTR)data, (LONG)size) == (LONG)size;
+    const LONG e = ok ? 0 : IoErr();
+    if (!Close(h)) ok = 0;
+    if (ok) return OSK_OK;
+    DeleteFile((STRPTR)path);
+    return e == ERROR_DISK_FULL ? OSK_ERR_NOMEM : OSK_ERR_IO;
+}
+OskResult osk_file_write_all(const char *path, const void *data, size_t size) {
+    char b[600];
+    return write_file(osk_path_map(path, 1, b, sizeof b), data, (u32)size);
+}
+OskResult osk_savefs_mkdir(const char *path) {
+    char b[600], t[602];
+    const char *p = osk_path_map(path, 1, b, sizeof b);
+    snprintf(t, sizeof t, "%s%s", p, p[0] && p[strlen(p) - 1] == '/' ? "x" : "/x");
+    make_dirs(t);
+    t[strlen(t) - 2] = 0;
+    return exists(t) ? OSK_OK : OSK_ERR_IO;
+}
+OskResult osk_savefs_replace(const char *tmp, const char *dst) { /* AmigaDOS does not rename over a file */
+    char a[600], b[600], old[610];
+    const char *s = osk_path_map(tmp, 1, a, sizeof a), *d = osk_path_map(dst, 1, b, sizeof b);
+    snprintf(old, sizeof old, "%s.old", d);
+    const int had = exists(d);
+    if (had) { DeleteFile((STRPTR)old); if (!Rename((STRPTR)d, (STRPTR)old)) return OSK_ERR_IO; }
+    if (!Rename((STRPTR)s, (STRPTR)d)) {
+        if (had) Rename((STRPTR)old, (STRPTR)d);
+        return OSK_ERR_IO;
+    }
+    if (had) DeleteFile((STRPTR)old);
+    return OSK_OK;
+}
+OskResult osk_savefs_remove(const char *path) {
+    char b[600];
+    const char *p = osk_path_map(path, 1, b, sizeof b);
+    return !exists(p) || DeleteFile((STRPTR)p) ? OSK_OK : OSK_ERR_IO;
+}
+OskResult osk_savefs_write(const char *path, const void *data, u32 size) { return osk_file_write_all(path, data, size); }
+u64 osk_savefs_now(void) {
+    struct DateStamp d;
+    DateStamp(&d);
+    return ((u64)d.ds_Days + 2922u) * 86400u + (u64)d.ds_Minute * 60u + (u64)d.ds_Tick / 50u; /* 1978 -> 1970 */
+}
+
+/* ---- log: the file is closed after every piece, or a crash would leave it empty ---- */
+static char s_log_path[4][300];
+static int append(const char *path, const void *data, u32 size) {
+    BPTR h = Open((STRPTR)path, MODE_READWRITE);
+    if (!h) return -1;
+    Seek(h, 0, OFFSET_END);
+    const LONG w = Write(h, (APTR)data, (LONG)size);
+    Close(h);
+    return w == (LONG)size ? (int)size : -1;
+}
+int osk_os_file_create(const char *path) {
+    char b[600];
+    const char *p = osk_path_map(path, 1, b, sizeof b);
+    for (int i = 0; i < 4; i++)
+        if (!s_log_path[i][0]) {
+            if (write_file(p, "", 0) != OSK_OK) return -1;
+            snprintf(s_log_path[i], sizeof s_log_path[i], "%s", p);
+            return i;
+        }
+    return -1;
+}
+int osk_os_file_write(int fd, const void *data, u32 size) { return fd >= 0 && fd < 4 && s_log_path[fd][0] ? append(s_log_path[fd], data, size) : -1; }
+void osk_os_file_close(int fd) { if (fd >= 0 && fd < 4) s_log_path[fd][0] = 0; }
+static volatile int s_console = -1; /* "log = 1" in Einstellungen.txt: every line into the shell window at once */
+void osk_os_console(int level, const char *line) {
+    (void)level;
+    if (s_console > 0 && Output()) Write(Output(), (APTR)line, (LONG)strlen(line));
+}
+const char *osk_os_default_log_path(void) { return NULL; }
+
+void am_say(const char *fmt, ...) {
+    char b[600], p[300];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(b, sizeof b, fmt, a);
+    va_end(a);
+    fputs(b, stdout);
+    fflush(stdout);
+    snprintf(p, sizeof p, "%sStart.txt", s_home);
+    append(p, b, (u32)strlen(b));
+}
+int am_setting(const char *name, int otherwise) {
+    char p[300], l[120], k[40];
+    int v, r = otherwise;
+    snprintf(p, sizeof p, "%sEinstellungen.txt", s_home);
+    FILE *f = fopen(p, "r");
+    while (f && fgets(l, sizeof l, f))
+        if (sscanf(l, "%39[^= ] = %d", k, &v) == 2 && !strcmp(k, name)) r = v;
+    if (f) fclose(f);
+    return r;
+}
+
+/* the engine's own switches only; AmigaOS would look for each in ENV:, on every call */
+static struct { char *name, *value; } s_env[64];
+char *osk_am_getenv(const char *name) {
+    for (u32 i = 0; i < 64 && s_env[i].name; i++) if (!strcmp(s_env[i].name, name)) return s_env[i].value;
+    return NULL;
+}
+int osk_am_setenv(const char *name, const char *value, int over) {
+    u32 i = 0;
+    while (i < 64 && s_env[i].name && strcmp(s_env[i].name, name)) i++;
+    if (i == 64) return -1;
+    if (s_env[i].name && !over) return 0;
+    char *v = osk_am_strdup(value), *n = s_env[i].name ? s_env[i].name : osk_am_strdup(name);
+    if (!v || !n) return -1;
+    s_env[i].name = n, s_env[i].value = v; /* an old value may still be in someone's hands */
+    return 0;
+}
+
+/* ------------------------------------------------------------------ platform.h */
+const char *osk_data_root(void) { return "ux0:data/opensk/"; }
+OskResult osk_platform_init(void) { return OSK_OK; }
+void osk_platform_shutdown(void) { osk_log_flush(); }
+OskResult osk_platform_set_clocks(int a, int b, int c) { (void)a; (void)b; (void)c; return OSK_OK; }
+void osk_platform_get_clocks(OskClocks *out) { memset(out, 0, sizeof *out); }
+void osk_platform_keep_awake(void) {}
+
+/* ------------------------------------------------------------------ when it falls over
+ * The trap handler notes the registers, then lets the task go on in crashed(), which writes Absturz.txt. A division by zero
+ * is skipped, as on the processors this code comes from (the result there is 0, here the old value stays). */
+ULONG am_trap_no __asm("_am_trap_no"), am_trap_reg[16] __asm("_am_trap_reg"), am_trap_pc __asm("_am_trap_pc");
+volatile ULONG am_div0 __asm("_am_div0");
+UWORD am_trap_fmt __asm("_am_trap_fmt");
+void am_crashed(void) __asm("_am_crashed");
+__asm("\t.text\n\t.even\n\t.globl _am_trap\n_am_trap:\n"
+      "\tcmp.l #5,(sp)\n\tjne 1f\n\taddq.l #4,sp\n\taddq.l #1,_am_div0\n\trte\n"
+      "1:\tmove.l (sp)+,_am_trap_no\n\tmovem.l d0-d7/a0-a7,_am_trap_reg\n"
+      "\tmove.l usp,a0\n\tmove.l a0,_am_trap_reg+60\n"
+      "\tmove.l 2(sp),_am_trap_pc\n\tmove.w 6(sp),d0\n\tmove.w d0,_am_trap_fmt\n"
+      "\tlsr.w #8,d0\n\tlsr.w #4,d0\n\tmoveq #0,d1\n"      /* extra words of the frame's format */
+      "\tcmp.w #2,d0\n\tjeq 2f\n\tcmp.w #3,d0\n\tjeq 2f\n\tcmp.w #4,d0\n\tjeq 3f\n\tcmp.w #7,d0\n\tjeq 4f\n\tcmp.w #10,d0\n\tjeq 5f\n\tcmp.w #11,d0\n\tjeq 6f\n\tjra 9f\n"
+      "2:\tmoveq #4,d1\n\tjra 9f\n3:\tmoveq #8,d1\n\tjra 9f\n4:\tmoveq #52,d1\n\tjra 9f\n5:\tmoveq #24,d1\n\tjra 9f\n6:\tmoveq #84,d1\n"
+      "9:\tmove.w (sp),d0\n\tadda.l d1,sp\n\tmove.w d0,(sp)\n\tmove.l #_am_crashed,2(sp)\n\tclr.w 6(sp)\n\trte\n");
+
+extern int main(int argc, char **argv);
+void am_crashed(void) {
+    static char b[3000];
+    static volatile int once;
+    char p[300];
+    int n = 0;
+    Forbid();
+    const int first = !once++;
+    Permit();
+    if (!first) Wait(0);
+    const struct Task *t = FindTask(NULL);
+    n += snprintf(b + n, sizeof b - (size_t)n, "Absturz: Ausnahme %lu, PC %08lx (main liegt bei %08lx), Rahmen %04x, Task %s\n", (unsigned long)am_trap_no,
+                  (unsigned long)am_trap_pc, (unsigned long)(uintptr_t)main, am_trap_fmt, t->tc_Node.ln_Name ? t->tc_Node.ln_Name : "?");
+    for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%c%d=%08lx%s", i < 8 ? 'D' : 'A', i & 7, (unsigned long)am_trap_reg[i], (i & 7) == 7 ? "\n" : " ");
+    const ULONG *s = (const ULONG *)am_trap_reg[15];
+    if (!((ULONG)s & 1) && (APTR)s >= t->tc_SPLower && (APTR)(s + 160) < t->tc_SPUpper)
+        for (int i = 0; i < 160; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%08lx%s", (unsigned long)s[i], (i & 7) == 7 ? "\n" : " ");
+    snprintf(p, sizeof p, "%sAbsturz.txt", s_home);
+    append(p, b, (u32)n);
+    if (t == s_main) osk_android_exit(20);
+    s_quit = 2; /* the main task leaves at its next look at the keyboard */
+    Wait(0);
+}
+int am_crash_elsewhere(void) { return s_quit == 2; }
+
+/* ------------------------------------------------------------------ start and end */
+int am_os_open(void) {
+    struct Process *me = (struct Process *)FindTask(NULL);
+    s_main = &me->pr_Task;
+    s_window = me->pr_WindowPtr;
+    me->pr_WindowPtr = (APTR)-1; /* no "please insert volume" behind the game */
+    InitSemaphore(&s_create);
+    InitSemaphore(&s_libc);
+    for (int i = 0; i < FILES; i++) InitSemaphore(&s_file[i].lock);
+    BPTR home = GetProgramDir();
+    if (!home || !NameFromLock(home, (STRPTR)s_home, sizeof s_home - 2)) strcpy(s_home, "PROGDIR:");
+    const size_t n = strlen(s_home);
+    if (n && s_home[n - 1] != ':' && s_home[n - 1] != '/') s_home[n] = '/', s_home[n + 1] = 0;
+    char p[300];
+    snprintf(p, sizeof p, "%sStart.txt", s_home);
+    write_file(p, "", 0);
+    if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_say("timer.device geht nicht auf.\n"); return 0; }
+    s_timer = (struct Library *)s_treq.tr_node.io_Device;
+    struct EClockVal e;
+    const ULONG f = read_eclock(&e);
+    s_mul = (u32)((1000000ull << 20) / f);
+    s_t0 = (u64)e.ev_hi << 32 | e.ev_lo;
+    me->pr_Task.tc_TrapCode = (APTR)am_trap;
+    s_console = am_setting("log", 0);
+    return 1;
+}
+static int running(void) {
+    int n = 0;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_threads); i++) n += s_threads[i].in_use && !s_threads[i].done;
+    return n;
+}
+void am_os_close(void) {
+    s_quit = 1;
+    for (int i = 0; running(); i++) {
+        Forbid();
+        for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads); k++)
+            if (s_threads[k].in_use && !s_threads[k].done && s_threads[k].task) Signal(s_threads[k].task, SIGF_SINGLE);
+        Permit();
+        Delay(2);
+        if (i == 500) {
+            am_say("Ein Teil des Programms laesst sich nicht beenden. Bitte den Amiga neu starten.\n");
+            Wait(0); /* its code must stay loaded */
+        }
+    }
+    osk_audio_device_close();
+    ((struct Process *)s_main)->pr_WindowPtr = s_window;
+    s_main->tc_TrapCode = SysBase->TaskTrapCode;
+    for (int i = 0; i < FILES; i++) if (s_file[i].f) Close(s_file[i].f), s_file[i].f = 0;
+    heap_close();
+    if (s_timer) CloseDevice((struct IORequest *)&s_treq);
+    s_timer = NULL;
+}
+void osk_am_abort(void) {
+    osk_android_exit(20);
+    for (;;) Wait(0);
+}
+
+/* clib2 looks for the 68881 bit before it lets a program with FPU code start; some systems set only the 68040's own. Its numbers
+ * for "infinite" and "not a number" live in the same object, so having them here keeps that check out. */
+double am_huge __asm("___huge_val") = __builtin_inf();
+float am_hugef __asm("___huge_val_float") = __builtin_inff(), am_inf __asm("___infinity") = __builtin_inff(), am_nan __asm("___nan") = __builtin_nanf("");
