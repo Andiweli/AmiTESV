@@ -2,6 +2,7 @@
  * gles_core.c end here. A copy of the Workbench's screen is tried first: the monitor shows that mode for certain. */
 #define OSK_AMIGA_SCREEN
 #include "amiga.h"
+#include "png_amiga.h"
 #include "core/log.h"
 #include <EGL/egl.h>
 #ifdef OSK_AMIGA_NULLGL
@@ -11,6 +12,8 @@
 #endif
 #include <android/native_window.h>
 #include <cybergraphx/cybergraphics.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <exec/memory.h>
 #include <graphics/gfxbase.h>
 #include <intuition/intuition.h>
@@ -111,27 +114,28 @@ static int open_screen(void) {
     return 0;
 }
 
-/* Startbild.rgb (amiga/pc/startbild.py) in the middle of the black screen. ogles3 draws straight into a screen that the window
+/* Startbild.png in the middle of the black screen. ogles3 draws straight into a screen that the window
  * covers whole, so it stays until the game shows its first picture. No file, no picture. */
 static void start_picture(void) {
     char name[300];
-    snprintf(name, sizeof name, "%sStartbild.rgb", am_home());
-    const BPTR f = Open((CONST_STRPTR)name, MODE_OLDFILE);
+    snprintf(name, sizeof name, "%sStartbild.png", am_home());
+    FILE *f = fopen(name, "rb");
     if (!f) return;
-    UBYTE h[8]; /* "ABLD", width, height; then red, green, blue */
-    if (Read(f, h, 8) == 8 && !memcmp(h, "ABLD", 4)) {
-        const int w = h[4] << 8 | h[5], hh = h[6] << 8 | h[7], bytes = w * hh * 3;
-        UBYTE *p = w > 0 && hh > 0 && w <= 1920 && hh <= 1200 ? (UBYTE *)AllocVec((ULONG)bytes, MEMF_ANY) : NULL;
-        if (p && Read(f, p, bytes) == bytes) { /* larger than the screen: its middle */
-            const int cw = w < s_w ? w : s_w, ch = hh < s_h ? hh : s_h;
-            glFinish();
-            WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((hh - ch) / 2), (UWORD)(w * 3), s_win->RPort, (UWORD)((s_w - cw) / 2),
-                            (UWORD)((s_h - ch) / 2), (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
-            am_say("  Startbild %dx%d\n", w, hh);
-        }
-        if (p) FreeVec(p);
-    }
-    Close(f);
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    rewind(f);
+    unsigned char *file = n > 0 && n < 8 << 20 ? malloc((size_t)n) : NULL, *p = NULL;
+    int w = 0, h = 0;
+    if (file && fread(file, 1, (size_t)n, f) == (size_t)n) p = am_png(file, n, &w, &h);
+    fclose(f), free(file);
+    if (p) { /* larger than the screen: its middle */
+        const int cw = w < s_w ? w : s_w, ch = h < s_h ? h : s_h;
+        glFinish();
+        WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((h - ch) / 2), (UWORD)(w * 3), s_win->RPort, (UWORD)((s_w - cw) / 2),
+                        (UWORD)((s_h - ch) / 2), (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
+        am_say("  Startbild %dx%d\n", w, h);
+        free(p);
+    } else am_say("  Startbild.png ist nicht lesbar\n");
 }
 
 int am_screen_open(void) {

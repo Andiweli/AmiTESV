@@ -9441,6 +9441,7 @@ void osk_app_new_game(int intro) {
     }
     if (intro && qs) {
         s_ng_load = 1; /* MQ101's stage-0 MoveTo is the new game's load */
+        qg_hold_black(); /* the script gets there some frames later: until then he still stands where the game booted (Riverwood) */
         osk_quest_start(qs, 0x0003372Bu); /* MQ101 "Unbound": stage 0 fragments move the player onto the cart */
         OSK_LOGI("app: new game: MQ101 started (stage %d)", osk_quest_get_stage(qs, 0x0003372Bu));
     } else {

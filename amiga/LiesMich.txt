@@ -1,5 +1,5 @@
-AmiTESV für AmigaOS 3.x
-=======================
+AmiTESV 0.9.0 für AmigaOS 3.x
+=============================
 
 Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
   - Daten für das ganze Spiel (rund 6 GB): Titelmenü, Neues Spiel mit der
@@ -7,13 +7,19 @@ Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
   - Daten nur für Flusswald (0,7 GB): Das Dorf mit seinen sechs Häusern
     und einer unsichtbaren Grenze rundherum.
 
-Fassung 11: Ordner und Programm heißen jetzt AmiTESV, beim Laden steht ein
+Neu in 0.9.0: Ordner und Programm heißen AmiTESV, beim Laden steht ein
 Startbild. Die alte Programmdatei "ouyaRim" kann gelöscht werden.
 
-Fassung 10: Der Ton hat viel mehr Reserve gegen das Krachen. Berge und
+Das Startbild ist die Datei "Startbild.png" neben dem Programm. Du kannst
+sie gegen ein eigenes PNG tauschen (bis 854x480, ohne "interlaced").
+Beim neuen Spiel ist nicht mehr kurz Flusswald zu sehen.
+
+Seit Fassung 10: Der Ton hat viel mehr Reserve gegen das Krachen. Berge und
 große Felsen sind schon von weitem zu sehen. Die Menüs zeigen Tasten der
-Tastatur und die Maus statt der Knöpfe eines Gamepads. Die Daten aus Fassung 9 passen unverändert, Daten aus Fassung 6
-oder älter bitte nicht mischen.
+Tastatur und die Maus statt der Knöpfe eines Gamepads.
+
+Die Daten aus Fassung 7 bis 10 passen unverändert, ältere bitte nicht
+mischen.
 
 Das brauchst du
   - PiStorm mit CM4 oder Pi 4, Emu68, Picasso96 in 32 Bit Farbtiefe
@@ -28,7 +34,7 @@ So geht es
        cd Work:AmiTESV
        Stack 200000
        AmiTESV
-  4. Der Start dauert etwas. Zuerst ist der Bildschirm schwarz,
+  4. Der Start dauert etwas. Zuerst steht das Startbild da,
      dann kommt ein Ladebild und das Titelmenü (Pfeiltasten, Return).
      Mit der Datei Spielstand/autostart.txt (Inhalt: 1) geht es ohne Menü
      gleich nach Flusswald.
@@ -55,8 +61,8 @@ Wenn etwas nicht klappt, bitte diese Dateien aufheben:
   Start.txt, Ablauf.txt, Absturz.txt, Haenger.txt (nicht immer vorhanden),
   Spielstand/log.txt und T:ogles3.log
 Bleibt das Bild stehen, bitte eine halbe Minute warten (bleibt es schon
-beim Start schwarz: zwei Minuten), dann schreibt
-das Programm Haenger.txt. Danach den Amiga neu starten.
+beim Start schwarz: zwei Minuten), dann schreibt das Programm
+Haenger.txt. Danach den Amiga neu starten.
 
 Auch wenn alles klappt, hilft mir Spielstand/log.txt: dort steht alle
 fünf Sekunden, wie viele Bilder pro Sekunde der Amiga geschafft hat.
