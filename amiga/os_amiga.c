@@ -337,14 +337,14 @@ u32 osk_os_thread_id(void) { return (u32)(uintptr_t)FindTask(NULL); }
 typedef struct Nap { struct MsgPort port; struct timerequest r; } Nap;
 static ULONG nap_start(Nap *n, u32 us) {
     memset(n, 0, sizeof *n);
+    n->r = s_treq; /* device and unit as OpenDevice() left them: the unit is timer.device's own pointer, not its number */
     n->port.mp_Node.ln_Type = NT_MSGPORT;
     n->port.mp_SigBit = (UBYTE)AllocSignal(-1);
     n->port.mp_SigTask = FindTask(NULL);
     NewList(&n->port.mp_MsgList);
     n->r.tr_node.io_Message.mn_ReplyPort = &n->port;
     n->r.tr_node.io_Message.mn_Length = sizeof n->r;
-    n->r.tr_node.io_Device = s_treq.tr_node.io_Device;
-    n->r.tr_node.io_Unit = (struct Unit *)UNIT_MICROHZ;
+    n->r.tr_node.io_Message.mn_Node.ln_Type = NT_MESSAGE;
     n->r.tr_node.io_Command = TR_ADDREQUEST;
     n->r.tr_time.tv_secs = us / 1000000u;
     n->r.tr_time.tv_micro = us % 1000000u;
@@ -740,8 +740,8 @@ void am_crashed(void) {
                   (unsigned long)am_trap_pc, (unsigned long)(uintptr_t)main, am_trap_fmt, t->tc_Node.ln_Name ? t->tc_Node.ln_Name : "?");
     for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%c%d=%08lx%s", i < 8 ? 'D' : 'A', i & 7, (unsigned long)am_trap_reg[i], (i & 7) == 7 ? "\n" : " ");
     const ULONG *s = (const ULONG *)am_trap_reg[15];
-    if (!((ULONG)s & 1) && (APTR)s >= t->tc_SPLower && (APTR)(s + 160) < t->tc_SPUpper)
-        for (int i = 0; i < 160; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%08lx%s", (unsigned long)s[i], (i & 7) == 7 ? "\n" : " ");
+    if (!((ULONG)s & 1) && (APTR)s >= t->tc_SPLower && (APTR)s < t->tc_SPUpper)
+        for (int i = 0; i < 160 && (APTR)(s + i + 1) <= t->tc_SPUpper; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%08lx%s", (unsigned long)s[i], (i & 7) == 7 ? "\n" : " ");
     snprintf(p, sizeof p, "%sAbsturz.txt", s_home);
     append(p, b, (u32)n);
     if (t == s_main) osk_android_exit(20);
