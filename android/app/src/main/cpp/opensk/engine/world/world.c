@@ -1624,6 +1624,17 @@ static void lod_cover_update(void) {
 }
 
 #define MAX_CANDIDATES 64
+/* The fade range of a thing is that of the grid less its radius: with 3x3 cells a mountain of 3000 units came into sight 2500
+ * units before its middle. Things this big are drawn for as long as their cell is. 0 = off. */
+#ifndef FAR_ROCK_R
+#ifdef OSK_AMIGA
+#define FAR_ROCK_R 800.f
+#else
+#define FAR_ROCK_R 0.f
+#endif
+#endif
+/* not trees (they have pictures for the distance) and not the banks of cloud (12000 units and more) */
+static inline int far_rock(f32 r, u32 flags) { return FAR_ROCK_R > 0.f && r >= FAR_ROCK_R && r < 10000.f && !(flags & OSK_REFF_FLORA); }
 
 /* Streaming and the choice of distant land blocks follow the camera, which hardly moves in a frame: cfg.update_every. */
 static int exterior_due(const f32 cam[3]) {
@@ -3741,7 +3752,11 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                 s->halo_done = missing == 0;
             }
         }
-        if (s->cstate == C_READY && s->nren && !ring_hidden) {
+        /* Amiga: 3x3 cells in full detail. A big rock of the cells around them that has no distant version (it is not "visible
+         * when distant") stood there all at once when its cell joined them; these cells are in memory anyway (preload_halo), so
+         * such rocks are drawn from there, over the distant land that stays. */
+        const int rocks = FAR_ROCK_R > 0.f && ring_hidden && W.mode == MODE_EXTERIOR && W.cfg.preload_halo && !v->local_map;
+        if (s->cstate == C_READY && s->nren && (!ring_hidden || rocks)) {
             /* T-W3: drawn again after a gap (left the wanted squares and came back): reset the per-mesh first-drawable
              * frames so its refs scale in like a cell that just became ready, instead of popping over the LOD block */
             s->reentered = s->drawn_frame && s->drawn_frame + 1u + W.unseen < W.frame;
@@ -3767,7 +3782,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                 /* O1 static batches: draw resident batches; a batch that is not drawable yet (loading) hides its
                  * refs like any loading mesh, a failed one falls back to its refs. */
                 u32 any_fallback = 0;
-                for (u32 b = 0; b < s->nbatch; b++) {
+                for (u32 b = 0; b < s->nbatch && !rocks; b++) {
                     const OskCellBatch *cb = &s->batches[b];
                     if (!s->batch_fallback[b] &&
                         ((s->batch_res[b] && osk_res_state(s->batch_res[b]) == OSK_RES_FAILED) ||
@@ -3828,6 +3843,8 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                             continue;
                         }
                         const OskCellRef *ref = &s->refs[src_i];
+                        const int big = far_rock(s->sr[i], ref->flags);
+                        if (rocks && (!big || (ref->flags & OSK_REFF_VISIBLE_DISTANT))) continue;
                         if (dw_hidden(ref)) continue;
                         if (wm_hidden(ref)) continue; /* T-INTROVIS: drawn where a script moved it */
                         if (ph_hidden(s, src_i)) continue; /* drawn where the physics put it (ph_emit) */
@@ -3844,7 +3861,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                         u8 fo_a = 0; /* range fade-out dither (0 = not fading out) */
                         f32 lt_enter = 0.f;
                         int lt_out = 0;
-                        if (fr_on) { /* T-FADERANGE: Skyrim's per-object fade range (dither cross-fade) */
+                        if (fr_on && !big) { /* T-FADERANGE: Skyrim's per-object fade range (dither cross-fade) */
                             /* Visible-When-Distant / Is-Full-LOD refs bypass the 10 r cap (00472d50 param_3) */
                             const OskFadeRange frg = osk_fade_range(
                                 s->sr[i], fr_grid, (ref->flags & OSK_REFF_VISIBLE_DISTANT) != 0,
@@ -3894,6 +3911,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                                                  : 0;
                         u8 dither_a = 0;
                         (void)lt_enter, (void)lt_out;
+                        if (rocks && gpu && em_n && em_subs && em_subs[0].pass != OSK_PASS_OPAQUE && em_subs[0].pass != OSK_PASS_ALPHA_TEST) continue; /* mist */
                         if (gpu) {
                             if (!pv_hid) late_trace(s, ref, i, mi, dist, lt_enter, lt_out);
                             dither_a = fade_alpha(s, i, mi);

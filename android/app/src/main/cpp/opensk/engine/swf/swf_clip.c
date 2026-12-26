@@ -1,6 +1,10 @@
 /* Display list and timelines, the player's public interface, drawing. */
 #include "swf_int.h"
+#ifdef OSK_AMIGA
+#include "amiga_keys.h"
+#else
 #include "ouya_buttons.h"
+#endif
 
 static float wf(u32 w) {
     float f;
@@ -818,7 +822,7 @@ static void draw_clip(P *p, Clip *c, const float *pm, const float *pmul, const f
             float b[4] = {0, 0, 0, 0};
             if (c->ch != p->btn[i] || !swfi_bounds(p, c, one, b, 0)) continue;
             const float wide = k_btn[i].w24 == 48 ? 96.f : 48.f, u = k_btn[i].u48, v = k_btn[i].v48;
-            const float uv[4] = {u / 256.f, v / 128.f, (u + wide) / 256.f, (v + 48.f) / 128.f};
+            const float uv[4] = {u / BTN48_W, v / BTN48_H, (u + wide) / BTN48_W, (v + 48.f) / BTN48_H};
             draw_quad(p, ds, m, (u32)SWF_BUTTONS, 0xFFFFFFFFu, b, uv, mul, add, clip);
             return;
         }

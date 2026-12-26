@@ -15,7 +15,7 @@ SPEC = [('O', (124, 205, 90)), ('A', (235, 80, 70)), ('U', (90, 160, 245)), ('Y'
 NAMES = ['PS3_A', 'PS3_B', 'PS3_X', 'PS3_Y', 'PS3_Back', 'PS3_Start']
 SMALL = [0, 24, 48, 72, 96, 144]; BIG = [(2, 2), (54, 2), (106, 2), (158, 2), (2, 66), (106, 66)]
 out = ['/* Made by tools/make_buttons.py: the OUYA controller\'s buttons. k_btn24: 192x24 for hud.osk / racemenu.osk; k_btn48: 256x128 for the menu movies. */',
-       '#pragma once', '#include <osk/types.h>', '#define OUYA_BTN_COUNT 6']
+       '#pragma once', '#include <osk/types.h>', '#define OUYA_BTN_COUNT 6', '#define BTN24_W 192u', '#define BTN48_W 256', '#define BTN48_H 128']
 def arr(name, im):
     px = im.tobytes(); v = [int.from_bytes(px[i:i + 4], 'little') for i in range(0, len(px), 4)]
     out.append('static const u32 %s[%d] = {' % (name, len(v)))

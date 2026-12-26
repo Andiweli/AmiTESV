@@ -146,8 +146,15 @@ static int rm_look_ready(const OskCgLook *look) {
 }
 
 /* OUYA: this console's buttons over the PlayStation ones in a HUD atlas (same places, same sizes) */
+#ifdef OSK_AMIGA
+#include "swf/amiga_keys.h"
+#else
 #include "swf/ouya_buttons.h"
+#endif
 extern const u32 *osk_ouya_btn24(void);
+#ifdef OSK_AMIGA
+extern int g_osk_race_menu; /* amiga/input_amiga.c: Esc goes back in the choice of a face too */
+#endif
 static void ouya_buttons(u8 *buf) {
     const OskHudFile *h = (const OskHudFile *)buf;
     const OskHudImage *im = (const OskHudImage *)(buf + h->images_off);
@@ -160,7 +167,7 @@ static void ouya_buttons(u8 *buf) {
             for (u32 y = 0; y < s[i].h; y++)
                 for (u32 x = 0; x < s[i].w; x++)
                     ((u32 *)(void *)(buf + a->data_off))[(s[i].v + y) * a->width + s[i].u + x] =
-                        osk_rgba_bytes(osk_ouya_btn24()[y * 24u / s[i].h * 192u + k_btn[k].u24 + x * k_btn[k].w24 / s[i].w]);
+                        osk_rgba_bytes(osk_ouya_btn24()[y * 24u / s[i].h * BTN24_W + k_btn[k].u24 + x * k_btn[k].w24 / s[i].w]);
         }
 }
 static void rm_art_load(const char *root) { /* the pak folder (data_root.txt) first, as hud.osk / menus.osk */
@@ -538,6 +545,9 @@ static int rm_frame(const OskInput *in, f32 dt) {
         osk_ui_open(OSK_UI_NONE);
         osk_app_pause(0);
         RM.open = 1;
+#ifdef OSK_AMIGA
+        g_osk_race_menu = 1;
+#endif
         RM.t = RM.dt_sum = RM.dt_max = 0.f;
         RM.frames = 0;
         RM.next = RM.tour ? s_rm_tour[0].wait : 0.f;
@@ -592,6 +602,9 @@ static int rm_frame(const OskInput *in, f32 dt) {
         osk_app_race_menu_camera(0);
         osk_app_race_menu_closed();
         RM.open = 0;
+#ifdef OSK_AMIGA
+        g_osk_race_menu = 0;
+#endif
         RM.drain_buttons = in ? in->buttons : 0u; /* swallow closing press/hold until physically released */
         if (RM.tour) RM.tour = 0, RM.tour_done = 1; /* counts as a finished benchmark (run_done.txt, autoexit) */
         return 1; /* keep input zeroed on the close frame so START/CROSS/SQUARE never leak into gameplay */

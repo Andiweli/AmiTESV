@@ -133,8 +133,13 @@ const char *osk_ui_controls_button_name(u32 vita_btn) {
     case OSK_BTN_START:    return "PS3_Start";
     case OSK_BTN_SELECT:   return "PS3_Back";
     case OSK_BTN_UP:       return "PS3_UP";
+#ifdef OSK_AMIGA /* the keys C and F sneak and change the view (the pictures of L3 and R3) */
+    case OSK_BTN_DOWN:     return "PS3_L3";
+    case OSK_BTN_LEFT:     return "PS3_R3";
+#else
     case OSK_BTN_DOWN:     return "PS3_UD";
     case OSK_BTN_LEFT:     return "PS3_LR";
+#endif
     case OSK_BTN_RIGHT:    return "PS3_RIGHT";
     default:               return "PS3_A";
     }

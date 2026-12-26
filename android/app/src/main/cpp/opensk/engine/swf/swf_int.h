@@ -196,7 +196,7 @@ struct SwfPlayer {
     float scale, stage_x, stage_y;
     u32 rnd;
     char tmp[64];
-    u32 btn[8]; /* OUYA: the characters of the PlayStation buttons (ouya_buttons.h) */
+    u32 btn[16]; /* OUYA: the characters of the PlayStation buttons (ouya_buttons.h) */
 };
 #ifdef __cplusplus
 #undef this

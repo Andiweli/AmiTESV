@@ -332,12 +332,16 @@ int osk_ui_swf_overlay(OskUiScreen s, int wanted, OskInput *in, const OskUiConte
 
 /* OUYA: the sheet with this console's buttons, uploaded once */
 #define OUYA_BTN_PIXELS
+#ifdef OSK_AMIGA
+#include "swf/amiga_keys.h"
+#else
 #include "swf/ouya_buttons.h"
+#endif
 const u32 *osk_ouya_btn24(void) { return k_btn24; }
 int ui_swf_buttons(void) {
     static int img;
     if (!img) {
-        const SwfImage im = {256, 128, 0, (const u8 *)k_btn48};
+        const SwfImage im = {BTN48_W, BTN48_H, 0, (const u8 *)k_btn48};
         img = L.host.image(&im);
         if (img <= 0) img = -1;
     }
