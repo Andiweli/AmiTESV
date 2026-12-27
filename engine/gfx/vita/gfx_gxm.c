@@ -118,6 +118,11 @@ void gfx_mem_free_now(const GfxMem *m) {
     gfx_range_free(&g_gfx.pool[m->pool].range, m->node);
 }
 
+void gfx_mem_trim(const GfxMem *m, u32 size) {
+    if (!m->ptr || m->node == GFX_NONE) return;
+    gfx_range_trim(&g_gfx.pool[m->pool].range, m->node, size);
+}
+
 static void retire_frees(void);
 static void wait_frame(u32 frame);
 
