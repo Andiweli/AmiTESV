@@ -8,14 +8,14 @@ Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
     und einer unsichtbaren Grenze rundherum.
 
 Neu in 1.1.3a
-- Staub in Lichtstrahlen ist fein statt grob in Klötzchen.
-- Der Schaum auf Bächen liegt immer auf dem Wasser.
-- Beim Aktualisieren die Programmdatei UND den Ordner "shaders" ersetzen.
   - Beim neuen Spiel sind vor der Karrenfahrt weder Kompass noch
     Fadenkreuz kurz zu sehen.
   - Der Ladebildschirm bleibt beim neuen Spiel nicht mehr leer, auch wenn
     das Hauptmenü vorher länger offen war.
-  Wer 1.1.3 schon hat, braucht nur die Programmdatei AmiTESV.
+  - Staub in Lichtstrahlen ist fein statt grob in Klötzchen.
+  - Der Schaum auf Bächen liegt immer auf dem Wasser.
+  Wer 1.1.3 schon hat, ersetzt die Programmdatei AmiTESV und den Ordner
+  "shaders". Die Daten bleiben gleich.
 
 Neu in 1.1.3
   - Grundlage ist jetzt ouyaRim 1.1.3: viele Korrekturen bei Aufgaben,
