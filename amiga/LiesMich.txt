@@ -1,4 +1,4 @@
-AmiTESV 1.1.3b für AmigaOS 3.x
+AmiTESV 1.1.3a für AmigaOS 3.x
 ==============================
 
 Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
@@ -7,12 +7,10 @@ Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
   - Daten nur für Flusswald (0,7 GB): Das Dorf mit seinen sechs Häusern
     und einer unsichtbaren Grenze rundherum.
 
-Neu in 1.1.3b
+Neu in 1.1.3a
 - Staub in Lichtstrahlen ist fein statt grob in Klötzchen.
 - Der Schaum auf Bächen liegt immer auf dem Wasser.
 - Beim Aktualisieren die Programmdatei UND den Ordner "shaders" ersetzen.
-
-Neu in 1.1.3a
   - Beim neuen Spiel sind vor der Karrenfahrt weder Kompass noch
     Fadenkreuz kurz zu sehen.
   - Der Ladebildschirm bleibt beim neuen Spiel nicht mehr leer, auch wenn
