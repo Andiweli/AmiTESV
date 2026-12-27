@@ -169,3 +169,15 @@ void osk_input_poll(OskInput *out) {
     g_osk_mouse_look[1] = (f32)-s_dy * s_speed;
     s_dx = s_dy = 0;
 }
+
+/* Where a menu shows a thing to look at, the mouse is the right stick: it turns the item (ui/ui_model.c), and the face that is
+ * being made (ui/racemenu.c). The stick says how fast, the mouse how far. */
+#define ITEM_TURN_SPEED 3.f /* ui_model.c TURN_SPEED */
+#define ITEM_TURN 3.f       /* as much more than the same way of the mouse turns the view */
+void osk_am_mouse_turns(OskInput *in, f32 dt) {
+    const OskUiScreen s = osk_ui_screen();
+    if (!(dt > 0.f) || osk_ui_box_active()) return;
+    if (!g_osk_race_menu && s != OSK_UI_INVENTORY && s != OSK_UI_CONTAINER && s != OSK_UI_BARTER && s != OSK_UI_CRAFT && s != OSK_UI_MAGIC) return;
+    in->rx += g_osk_mouse_look[0] * (ITEM_TURN / (ITEM_TURN_SPEED * dt));
+    in->ry += g_osk_mouse_look[1] * (ITEM_TURN / (ITEM_TURN_SPEED * dt));
+}

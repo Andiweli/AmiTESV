@@ -15,6 +15,13 @@ New in 1.2.0a
   - System > Controls shows the real keys, and you can change them. It
     also has the keys for the view (first / third person) and for
     waiting. The help texts name the real keys, too.
+  - Mist and smoke in caves, cobwebs and the splashes in puddles are
+    see-through again, no more solid curtains and bright bars.
+  - No more thin gaps between the pieces of walls, floors and ceilings.
+  - Picking a lock: the pick stays in the keyhole when you turn it.
+  - Jarl Balgruuf stays in Dragonsreach until you come back to him.
+  - The mouse turns the item you look at in the inventory, in chests and
+    at merchants, and the face when you make your character.
   - The game data stays the same: nothing to convert or to copy again.
     Coming from 1.2.0, replace only the program AmiTESV.
 
@@ -95,6 +102,7 @@ Keys
   Tab            inventory, magic ...  Q              favourites
   T              wait, rest            Cursor keys    in menus
   J              game menu
+  Mouse          in the inventory, chests, shops: turns the item
   Esc            game menu, back, end a conversation
                  pages of the game menu (quests, stats, system): Tab or X
                  forward, Shift back

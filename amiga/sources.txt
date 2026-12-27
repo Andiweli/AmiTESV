@@ -15,6 +15,7 @@ opensk/engine/platform/path.c
 opensk/engine/platform/vmem.c
 opensk/engine/asset/asset_shim.c
 opensk/engine/asset/fx_trim.c
+opensk/engine/asset/mesh_brim.c
 opensk/engine/asset/mesh_runs.c
 opensk/engine/asset/pak.c
 opensk/engine/asset/pak_native.c

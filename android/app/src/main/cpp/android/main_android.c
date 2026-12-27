@@ -159,6 +159,7 @@ static int rm_look_ready(const OskCgLook *look) {
 extern const u32 *osk_ouya_btn24(void);
 #ifdef OSK_AMIGA
 extern int g_osk_race_menu; /* amiga/input_amiga.c: Esc goes back in the choice of a face too */
+extern void osk_am_mouse_turns(OskInput *in, f32 dt); /* the same: the item in a menu, by mouse */
 #endif
 static void ouya_buttons(u8 *buf) {
     const OskHudFile *h = (const OskHudFile *)buf;
@@ -2151,6 +2152,9 @@ int osk_android_main(void) {
             const u32 ext = OSK_BTN_EXT_L2 | OSK_BTN_EXT_R2;
             in.buttons = (in.buttons & ~ext) | (in.buttons & OSK_BTN_EXT_L2 ? OSK_BTN_L : 0u) | (in.buttons & OSK_BTN_EXT_R2 ? OSK_BTN_R : 0u);
             in.pressed = (in.pressed & ~ext) | (in.pressed & OSK_BTN_EXT_L2 ? OSK_BTN_L : 0u) | (in.pressed & OSK_BTN_EXT_R2 ? OSK_BTN_R : 0u);
+#ifdef OSK_AMIGA
+            osk_am_mouse_turns(&in, dt);
+#endif
         }
         const int quiet = (CAP.on && !CAP.play) || osk_gpu_matrix_running();                  /* no HUD / prompts / subtitles */
         if (CAP.on) { /* pinned camera, no input, held time of day */

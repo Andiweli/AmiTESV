@@ -10,6 +10,11 @@ The game data stays the same. Coming from 1.2.0, only the program has to be repl
 - System > Controls shows the real keys of the Amiga, and you can change them. New there: the key for waiting and resting. The key for first and third person can now be changed, too
 - J opens and closes the game menu, beside Esc
 - The help texts name the keys and mouse buttons instead of a gamepad's
+- Mist and smoke in caves, cobwebs, dust and splashes in puddles are see-through again. They could turn into solid curtains and bright bars
+- No more thin gaps between the pieces of walls, floors and ceilings (from ouyaRim)
+- Picking a lock: the pick stays in the keyhole when you turn it (from ouyaRim)
+- Jarl Balgruuf stays in Dragonsreach until you come back to him. He could turn up beside you in Bleak Falls Barrow. The same goes for others who wait for you in a seat
+- The mouse turns the item in the inventory, in chests, at merchants and in the other menus that show one, and the face when you make your character
 
 ## 1.2.0
 
