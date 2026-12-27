@@ -82,6 +82,8 @@ typedef struct OskDrawItem {
     u32 sun_verts;        /* OSK_VF_STATIC / _NM meshes: how much of the sun each vertex of the model gets here (osk/sunshade.h
                            * OSK_SUNVERTS; block << 26 | its first vertex there, osk_gfx_sunverts_alloc), in place of sun_shade.
                            * 0 = none */
+    u32 lod_rim;          /* distant land (lod 4), of the cells not in lod_cell_mask: those whose real land is drawn too. It is only
+                           * to be seen through slits at the real land's edge. 0 = none */
     };
     union {
         u16 lod_cell_mask;/* v1.9: covered cells of an L4 LOD block (it->lod != 0) with a validated cell table. Zero = whole draw. */

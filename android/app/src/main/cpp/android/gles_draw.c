@@ -143,6 +143,35 @@ static u32 lights_pick(const f32 c[3], f32 r, const Light *out[4]) {
     return n;
 }
 
+#ifdef LIT_BATCHES
+/* for a part of a batch: a bit for each light that reaches it, the strongest BATCH_LIGHTS of them */
+static u32 lights_reach(const f32 c[3], f32 r) {
+    f32 w[BATCH_LIGHTS];
+    u8 at[BATCH_LIGHTS];
+    u32 n = 0, m = 0;
+    for (u32 i = 0; i < s_nl; i++) {
+        const Light *l = &s_l[i];
+        const f32 dx = l->p[0] - c[0], dy = l->p[1] - c[1], dz = l->p[2] - c[2];
+        const f32 d2 = dx * dx + dy * dy + dz * dz, reach = l->r + r;
+        if (d2 >= reach * reach) continue;
+        f32 d = sqrtf(d2) - r;
+        d = d < 0.f ? 0.f : d / l->r;
+        const f32 k = (1.f - d * d) * (l->c[0] + l->c[1] + l->c[2]);
+        if (k < .02f) continue;
+        u32 q = n;
+        if (n < BATCH_LIGHTS) n++;
+        else { /* the weakest goes, if this one is stronger */
+            q = 0;
+            for (u32 j = 1; j < n; j++) if (w[j] < w[q]) q = j;
+            if (w[q] >= k) continue;
+            m &= ~(1u << at[q]);
+        }
+        w[q] = k, at[q] = (u8)i, m |= 1u << i;
+    }
+    return m;
+}
+#endif
+
 void gl_light_at(const f32 at[3], const f32 n[3], f32 out[3]) {
     out[0] = out[1] = out[2] = 0.f;
     for (u32 i = 0; i < s_nl; i++) {
@@ -310,7 +339,7 @@ static void sub_center(const GlMesh *g, const GlSub *d, const f32 M[12], f32 c[3
     *r = s[3] * sqrtf(M[0] * M[0] + M[4] * M[4] + M[8] * M[8]);
 }
 
-static void elements(u32 first, u32 count) {
+static void elements(u32 first, u32 count, u32 verts) {
 #ifdef OSK_PROF
     extern int g_prof_mode;
     if (g_prof_mode == 3) return;
@@ -327,9 +356,14 @@ static void elements(u32 first, u32 count) {
     }
     if (g_prof_mode == 7) count = count > 6 ? 6 : count; /* all draws, hardly any corners */
 #endif
-    glDrawElements(GL_TRIANGLES, (GLsizei)count, GL_UNSIGNED_SHORT, (const void *)(uintptr_t)(first * 2));
-    gl_count_draw(count / 3);
+    gl_elements(count, (const void *)(uintptr_t)(first * 2), 0, verts - 1u);
 }
+#ifdef OSK_AMIGA
+static u32 sub_verts(const GlMesh *g, const GlSub *d) { (void)g; return d->verts ? d->verts : 1u; }
+#else
+static u32 sub_verts(const GlMesh *g, const GlSub *d) { (void)g, (void)d; return 1u; }
+#endif
+static void sub_elements(const GlMesh *g, const GlSub *d, u32 first, u32 count) { elements(first & 1u ? first + g->odd : first, count, sub_verts(g, d)); }
 
 /* particles: camera-facing quads built here */
 static GLuint s_pvb, s_pib;
@@ -361,7 +395,7 @@ static void draw_particles(const GlSub *d, const OskParticleDraw *pd, GlProg *p,
     glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, sizeof *v, (void *)0);
     glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, (void *)12);
     glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, (void *)20);
-    elements(0, n * 6);
+    elements(0, n * 6, n * 4);
     g_gl.ex.particle_draws++, g_gl.ex.particles_drawn += n;
 }
 
@@ -389,7 +423,7 @@ static void draw_ribbon(const OskParticleDraw *pd, const GlProg *p) { /* a trail
     if (p->attribs >> A_NRM & 1) glVertexAttribPointer(A_NRM, 4, GL_BYTE, GL_TRUE, 20, (void *)8);
     if (p->attribs >> A_UV & 1) glVertexAttribPointer(A_UV, 2, GL_HALF_FLOAT_OES, GL_FALSE, 20, (void *)12);
     if (p->attribs >> A_COL & 1) glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 20, (void *)16);
-    elements(0, pd->nidx);
+    elements(0, pd->nidx, pd->nverts);
     g_gl.ex.particle_draws++;
 }
 void gl_fx_quads(const void *v, u32 quads, const f32 mul[4], OskGpuTexture t, int decal, int blend) {
@@ -414,7 +448,7 @@ void gl_fx_quads(const void *v, u32 quads, const f32 mul[4], OskGpuTexture t, in
     glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, sizeof(PVert), (void *)0);
     glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof(PVert), (void *)12);
     glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(PVert), (void *)20);
-    elements(0, quads * 6);
+    elements(0, quads * 6, quads * 4);
 }
 
 #ifdef OSK_PROF
@@ -516,6 +550,7 @@ static void snow_colour(GlProg *p, const f32 (*mb)[4]) { /* the vertices only br
     gl_frag4(p, 3, p->uX, l);
 }
 #define LODBLK_PX 28.f /* OSK_LODBLK_PX, 48, is meant for the Vita: near mountains lose their cliffs; 16 costs 2 to 3 frames a second here, 28 about 1 */
+static int s_rim; /* the distant land under the edge of the real one, see submit */
 static void draw_item(const OskDrawItem *it, int far_plane) {
     PROF(0);
     GlMesh *g = gl_mesh_get(it->mesh);
@@ -545,6 +580,7 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     u32 key = d->kind | d->pflags;
     const Light *pick[4];
     u32 nl = 0, slots = 0;
+#ifndef LIT_BATCHES
     if ((d->kind == K_LIT || d->kind == K_TERRAIN) && s_nl && !it->lod) {
         if (g->layout == OSK_VF_SKINNED) r = r * 1.5f + 40.f;
         nl = lights_pick(c, r, pick);
@@ -552,6 +588,7 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
         key |= slots == 4 ? PF_PL4 : slots ? PF_PL2 : 0;
         if (nl) g_gl.ex.pl_draws++;
     }
+#endif
     if (d->kind == K_TERRAIN) key |= PF_LAYERS(d->layers);
     if (key & PF_SKIN) {
         /* A part that hangs on one bone needs no bones: the bone goes into its matrix. (Measured in a crowd: neither this
@@ -600,9 +637,10 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
         }
     }
     const OskLodCut *cut = it->lod && !skin && d->kind != K_PARTICLE ? it->lod_cut : NULL;
-    if (it->lod && it->lod_cell_mask && g->cells) {
+    const u32 rim = d->kind == K_LODLAND && it->lod == 4 ? it->lod_rim : 0u;
+    if (it->lod && (it->lod_cell_mask || rim) && g->cells) {
         u32 sk = 0;
-        nr = osk_mesh_cell_runs(&g->cells[level * g->sub_count + it->submesh], it->lod_cell_mask, runs, &sk);
+        nr = osk_mesh_cell_runs(&g->cells[level * g->sub_count + it->submesh], s_rim ? ~rim : it->lod_cell_mask | rim, runs, &sk);
         g_gl.ex.lod_range_draws += nr, g_gl.ex.lod_range_tris_skipped += sk;
         if (!nr) return;
         cut = NULL;
@@ -645,7 +683,17 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
         (d->kind == K_LIT ? !d->blend && !d->no_z && (!(key & PF_SNOW) || key == PF_SNOW) && it->world &&
                                 !(key & (PF_SKIN | PF_PL2 | PF_PL4 | PF_HAIR | PF_TINT | PF_FACE | PF_DETAIL | PF_CUT | PF_FAR))
                           : (d->kind == K_TREELOD || d->kind == K_WATER) && g->layout == OSK_VF_STATIC) &&
-        gl_batch_add(it, d, g, key, runs, nr, c0, r0)) return;
+#ifdef LIT_BATCHES /* a batch may be lit: what looks alike under other lights is still one upload, and mostly one draw */
+        gl_batch_add(it, d, g, key, d->kind == K_LIT && s_nl && !it->lod ? lights_reach(c0, r0) : 0u, runs, nr, c0, r0)) return;
+    if ((d->kind == K_LIT || d->kind == K_TERRAIN) && s_nl && !it->lod) {
+        nl = lights_pick(c, skin ? r * 1.5f + 40.f : r, pick);
+        slots = nl > 2 ? 4 : nl ? 2 : 0;
+        key |= slots == 4 ? PF_PL4 : slots ? PF_PL2 : 0;
+        if (nl) g_gl.ex.pl_draws++;
+    }
+#else
+        gl_batch_add(it, d, g, key, 0u, runs, nr, c0, r0)) return;
+#endif
     f32 slope[4];
     const int fold = d->kind == K_LIT && !(key & (PF_FAR | PF_GLOW)) ? fog_flat(c0, r0, fog, slope) : 0;
     if (fold == 2) key |= PF_LINFOG;
@@ -770,7 +818,7 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     else gl_blend(d->blend ? BL(d->bsrc, d->bdst) : -1);
     gl_depth(!d->no_test, !d->no_z && !far_plane);
     gl_cull(!d->two_sided);
-    gl_poly_offset(d->decal);
+    gl_poly_offset(d->decal ? 1 : d->kind == K_LODLAND && it->lod == 4 && g->cells ? 2 : 0); /* where a triangle of the distant land runs on under the real one */
     if (skin) g_gl.ex.skinned_draws++;
     if (d->blend) g_gl.ex.translucent_draws++;
     if (d->kind == K_PARTICLE) { draw_particles(d, it->particles, p, it->world); return; }
@@ -778,7 +826,18 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     PROF(4);
     mesh_pointers(p, g, d);
     PROF(5);
-    for (u32 i = 0; i < nr; i++) elements(runs[i].index_first, runs[i].index_count);
+#ifdef OSK_AMIGA /* a call costs the processor as much as a thousand triangles: parts beside the picture that lie between others go along */
+    if (nr > 1u && !(it->lod && it->lod_cell_mask) && !s_rim && !(it->lod && it->lod_rim)) {
+        u32 m = 0;
+        for (u32 i = 1; i < nr; i++) {
+            const u32 end = runs[m].index_first + runs[m].index_count;
+            if (runs[i].index_first >= end && runs[i].index_first - end < 3000u) runs[m].index_count = runs[i].index_first + runs[i].index_count - runs[m].index_first;
+            else runs[++m] = runs[i];
+        }
+        nr = m + 1u;
+    }
+#endif
+    for (u32 i = 0; i < nr; i++) sub_elements(g, d, runs[i].index_first, runs[i].index_count);
     PROF(6);
 
 }
@@ -856,7 +915,7 @@ static void draw_membrane(const OskMembraneItem *mi) {
     gl_cull(!d->two_sided);
     gl_poly_offset(1);
     mesh_pointers(p, g, d);
-    elements(d->index_first, d->index_count);
+    sub_elements(g, d, d->index_first, d->index_count);
     g_gl.ex.membrane_draws++;
 }
 
@@ -985,18 +1044,38 @@ static void batch_uniforms(GlProg *p, const f32 M[12], const f32 (*mb)[4], f32 d
     memcpy(D[10], F[0], 16), memcpy(D[12], F[1], 16), memcpy(D[13], F[2], 16), memcpy(D[15], F[3], 16);
     glUniform4fv(p->uD, 16, D[0]);
 }
-void gl_batch_draw(const GlSub *d, u32 key, const f32 org[3], GLuint vbo, u32 first, u32 count, f32 d0, f32 d1) {
+/* the lights whose bits are set, for vertices that are turned into the world already */
+static void batch_lights(const GlProg *p, u32 set, u32 slots, const f32 M[12]) {
+    static const f32 up[4] = {0.f, 0.f, 1.f, 0.f};
+    f32 L[BATCH_LIGHTS * 2][4];
+    u32 n = 0;
+    memset(L, 0, sizeof L);
+    for (u32 i = 0; i < s_nl && n < slots; i++) {
+        if (!(set >> i & 1)) continue;
+        const Light *l = &s_l[i];
+        for (int c = 0; c < 3; c++) L[n * 2][c] = l->p[c] - M[c * 4 + 3], L[n * 2 + 1][c] = l->c[c];
+        L[n * 2][3] = 1.f / l->r;
+        L[n * 2 + 1][3] = l->cone ? 0.f : 1.f;
+        n++;
+    }
+    glUniform4fv(p->uL, (GLsizei)slots * 2, L[0]);
+    glUniform4fv(p->uUp, 1, up);
+}
+void gl_batch_draw(const GlSub *d, u32 key, u32 lights, const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi, f32 d0, f32 d1) {
     const f32 M[12] = {1, 0, 0, org[0] - V->cam_pos[0], 0, 1, 0, org[1] - V->cam_pos[1], 0, 0, 1, org[2] - V->cam_pos[2]};
     f32 mb[OSK_M_COUNT][4];
     memcpy(mb, d->mat, sizeof mb);
     for (int i = 0; i < 3; i++) mb[OSK_M_POS_SCALE][i] = 1.f, mb[OSK_M_POS_BIAS][i] = 0.f;
     if (key & PF_SNOWPX) map_snow(mb);
     const int lit = (key & 15u) == K_LIT, fold = lit && !(key & PF_GLOW);
+    const u32 slots = !lit || !lights ? 0u : __builtin_popcount(lights) > 4 ? BATCH_LIGHTS : 4u;
+    key |= slots > 4u ? PF_PL8 : slots ? PF_PL4 : 0u;
     GlProg *p = gl_prog(key | (lit ? PF_BATCH : 0) | (fold ? PF_FOLD : 0));
     gl_use(p);
     if (fold) batch_uniforms(p, M, (const f32(*)[4])mb, d0, d1);
     else draw_uniforms(p, M, 1.f, !lit);
     if (p->uMt >= 0) glUniform4fv(p->uMt, 8, mb[0]);
+    if (slots && p->uL >= 0) batch_lights(p, lights, slots, M);
     if (key & PF_SNOWPX) snow_colour(p, (const f32(*)[4])mb), gl_bind_tex(1, d->normal, g_gl.flat_h, d->clamp);
     if (key & PF_GLOW) gl_bind_tex(1, d->glow, g_gl.white_h, d->clamp);
     if ((key & 15u) == K_WATER) gl_bind_tex(0, water_uniforms(p, d, (const f32(*)[4])mb), g_gl.white_h, 0);
@@ -1011,7 +1090,7 @@ void gl_batch_draw(const GlSub *d, u32 key, const f32 org[3], GLuint vbo, u32 fi
     if (p->attribs >> A_NRM & 1) glVertexAttribPointer(A_NRM, 4, GL_BYTE, GL_TRUE, 24, (void *)12);
     if (p->attribs >> A_UV & 1) glVertexAttribPointer(A_UV, 2, GL_HALF_FLOAT_OES, GL_FALSE, 24, (void *)16);
     if (p->attribs >> A_COL & 1) glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 24, (void *)20);
-    elements(first, count);
+    gl_elements(count, at, lo, hi);
 }
 static const OskDrawList *s_fp_list;
 static u32 s_fp_first, s_fp_count;
@@ -1042,7 +1121,11 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
     if (!g_gl.in_frame) return;
     const u32 t0 = now_us();
     V = view, s_list = list, s_veil = 0;
-    s_proj_scale = UI_H * .5f / tanf(.5f * (view->fov_y > .01f ? view->fov_y : 1.134f));
+    f32 lines = UI_H;
+#ifdef OSK_AMIGA /* a picture with fewer lines needs no more detail than it shows: each index costs the processor something */
+    if ((f32)g_gl.h < lines) lines = (f32)g_gl.h;
+#endif
+    s_proj_scale = lines * .5f / tanf(.5f * (view->fov_y > .01f ? view->fov_y : 1.134f));
     gl_frame_block(view);
     osk_run_sides(&s_sides, view->view_proj);
     lights_gather(view);
@@ -1157,6 +1240,13 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
         if (body) glStencilFunc(GL_ALWAYS, 0x80, 0xff);
         draw_item(k[i].it, 0);
         if (body) glStencilFunc(GL_ALWAYS, 0, 0xff);
+        if (k[i].it->lod == 4 && k[i].it->lod_rim) {
+            /* Its shape is simpler than the real land's: near the player it stood out of the ground, whatever the depth bias.
+             * Behind all the rest it still closes the slits one saw the sky through. */
+            glDepthRangef(.999f, 1.f);
+            s_rim = 1, draw_item(k[i].it, 0), s_rim = 0;
+            glDepthRangef(fp ? .1f : 0.f, 1.f);
+        }
     }
     gl_batch_flush();
     if (s_stencil) draw_shadows(list->shadow);

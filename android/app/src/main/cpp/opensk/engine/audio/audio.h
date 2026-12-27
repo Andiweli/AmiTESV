@@ -18,7 +18,11 @@
 extern "C" {
 #endif
 
+#ifdef OSK_AMIGA
+#define OSK_AUDIO_RATE 24000u /* Paula plays no more than 28 kHz, and each sample costs the processor something */
+#else
 #define OSK_AUDIO_RATE 48000u
+#endif
 #define OSK_AUDIO_DEFAULT_SEND 30u /* % of a world sound the room hears when nothing says otherwise (most of Skyrim's output models) */
 #define OSK_AUDIO_VOICES 32u
 #define OSK_AUDIO_MAX_STREAMS 8u

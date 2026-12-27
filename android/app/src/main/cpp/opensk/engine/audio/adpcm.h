@@ -38,6 +38,34 @@ static inline s32 osk_ima_step(OskImaState *s, u32 code) {
     return p;
 }
 
+#ifdef OSK_AMIGA
+/* The same through a table, with hardly a jump (a third of the whole mixer went into this): for a step and a code what is added,
+ * * 8192, and the next step * 16. One thread only. */
+static s32 osk_ima_table[89 * 16];
+static inline void osk_ima_decode_block(const u8 *block, u32 block_bytes, s16 *out) {
+    if (!osk_ima_table[1])
+        for (u32 i = 0; i < 89u * 16u; i++) {
+            OskImaState t = {0, (s32)(i >> 4)};
+            const s32 step = osk_ima_steps[i >> 4], d = (step >> 3) + (i & 4 ? step : 0) + (i & 2 ? step >> 1 : 0) + (i & 1 ? step >> 2 : 0);
+            osk_ima_step(&t, i & 15u);
+            osk_ima_table[i] = (i & 8 ? -d : d) * 8192 + t.index * 16;
+        }
+    s32 p = (s16)((u32)block[0] | ((u32)block[1] << 8));
+    u32 at = (block[2] > 88 ? 88u : block[2]) * 16u;
+    const u8 *b = block + 4, *end = block + block_bytes;
+    while (b < end) {
+        const u32 two = *b++;
+        s32 e = osk_ima_table[at + (two & 15u)];
+        p += e >> 13, at = (u32)e & 8191u;
+        if (__builtin_expect(p != (s16)p, 0)) p = p < 0 ? -32768 : 32767;
+        *out++ = (s16)p;
+        e = osk_ima_table[at + (two >> 4)];
+        p += e >> 13, at = (u32)e & 8191u;
+        if (__builtin_expect(p != (s16)p, 0)) p = p < 0 ? -32768 : 32767;
+        *out++ = (s16)p;
+    }
+}
+#else
 /* Decodes one channel block ([s16 predictor][u8 index][u8 0][codes]) into (block_bytes-4)*2 samples. */
 static inline void osk_ima_decode_block(const u8 *block, u32 block_bytes, s16 *out) {
     OskImaState s;
@@ -50,5 +78,6 @@ static inline void osk_ima_decode_block(const u8 *block, u32 block_bytes, s16 *o
         *out++ = (s16)osk_ima_step(&s, b >> 4);
     }
 }
+#endif
 
 #endif

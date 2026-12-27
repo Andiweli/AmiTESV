@@ -4,6 +4,8 @@
 #include_next <GLES2/gl2.h>
 #ifndef OSK_AMIGA_NULLGL
 #include <proto/ogles3.h>
+#else
+void glDrawRangeElements(GLenum mode, GLuint lo, GLuint hi, GLsizei count, GLenum type, const void *indices);
 #endif
 void osk_am_viewport(int x, int y, int w, int h);
 void osk_am_read_pixels(int x, int y, int w, int h, unsigned format, unsigned type, void *p);

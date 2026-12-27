@@ -12,6 +12,7 @@ void am_fail(const char *text); /* a requester: what the player must know */
 const char *am_home(void);     /* the program's folder, with a trailing / or : */
 int am_setting(const char *name, int otherwise); /* a number from Settings.txt */
 u32 am_mem_used(void);
+int am_wait(u32 signals, u32 us); /* for one of the signals, at most this long; 0 = the time is over */
 int am_pi_clock(void);           /* 1 = the time comes from the Pi */
 void am_picture(void);         /* a picture is on the screen: the watch task looks for these */
 void am_watch_start(void);

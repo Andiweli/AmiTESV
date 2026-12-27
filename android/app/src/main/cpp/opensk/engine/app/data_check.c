@@ -50,11 +50,20 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
     }
     OSK_LOGI("data: manifest %s, %u files, %u not as converted, %d parts older, %d newer", there ? "read" : "MISSING", (unsigned)files, (unsigned)bad, older, newer);
 #ifdef OSK_AMIGA
-    if (!there || (older && !newer))
-        snprintf(msg, cap, "The game data was made by an older version. The game runs with it, but some corrections are missing.\n\n"
-                           "The AmiTESV converter makes new data on a PC.");
-    else if (newer) snprintf(msg, cap, "The game data is for a newer version of AmiTESV.\n\nPlease update the program as well.");
-    else if (!files || !complete) snprintf(msg, cap, "The game data is not finished.\n\nPlease start the AmiTESV converter on the PC again.");
+    /* older data works, so saying it once is enough: data_note.txt has the formats that were spoken of */
+    u32 now = 1, was = 0;
+    for (u32 i = 0; i < N; i++) now = now * 31u + (u32)have[i];
+    snprintf(path, sizeof path, "%sdata_note.txt", root);
+    if ((!there || older) && (f = fopen(path, "r"))) {
+        if (fscanf(f, "%u", &was) != 1) was = 0;
+        fclose(f);
+    }
+    if ((!there || (older && !newer)) && was != now) {
+        snprintf(msg, cap, "The game data is from an older version. That is fine, the game runs with it.\n\n"
+                           "Newer data has some corrections and additions. The AmiTESV converter makes it on a PC, whenever you like.");
+        if ((f = fopen(path, "w"))) fprintf(f, "%u\n", (unsigned)now), fclose(f);
+    } else if (newer) snprintf(msg, cap, "The game data is for a newer version of AmiTESV.\n\nPlease update the program as well.");
+    else if (there && (!files || !complete)) snprintf(msg, cap, "The game data is not finished.\n\nPlease start the AmiTESV converter on the PC again.");
     else if (bad)
         snprintf(msg, cap, "%u files in the folder Data are missing or are not the newest ones (%s%s).\n\nPlease copy them from the PC again.", (unsigned)bad, first,
                  bad > 1 ? ", ..." : "");

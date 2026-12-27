@@ -87,14 +87,25 @@ static void check(u32 top) {
             bad("... attribute, stride", i, A[i].st), bad("... buffer, bound", A[i].buf, s_ab), bad("... offset, highest", A[i].off, top), bad("... enabled, indices", s_on, B[s_eb].size);
         }
 }
+static u32 s_lo, s_hi = ~0u;
 void glDrawElements(GLenum m, GLsizei n, GLenum t, const void *p) {
     (void)m; (void)t;
     const u32 o = (u32)(uintptr_t)p;
-    if (o + (u32)n * 2 > B[s_eb].size) { bad("indices past the end", o + (u32)n * 2, B[s_eb].size); return; }
-    u32 top = 0;
-    for (const u16 *q = (const u16 *)(const void *)(B[s_eb].d + o), *e = q + n; q < e; q++) if (*q > top) top = *q;
+    if (s_eb && o + (u32)n * 2 > B[s_eb].size) { bad("indices past the end", o + (u32)n * 2, B[s_eb].size); return; }
+    u32 top = 0, low = ~0u;
+    for (const u16 *q = s_eb ? (const u16 *)(const void *)(B[s_eb].d + o) : (const u16 *)p, *e = q + n; q < e; q++) {
+        if (*q > top) top = *q;
+        if (*q < low) low = *q;
+    }
+    if (top > s_hi || low < s_lo) bad("indices outside the range that was said", top, s_hi), bad("... lowest", low, s_lo);
+    if (s_hi != ~0u) check(s_hi); /* else ogles3 looks at all indices again */
     check(top);
     s_draws++, s_tris += (u32)n / 3;
+}
+void glDrawRangeElements(GLenum m, GLuint lo, GLuint hi, GLsizei n, GLenum t, const void *p) {
+    s_lo = lo, s_hi = hi;
+    glDrawElements(m, n, t, p);
+    s_lo = 0, s_hi = ~0u;
 }
 void glDrawArrays(GLenum m, GLint f, GLsizei n) { (void)m; check((u32)(f + n - 1)); s_draws++, s_tris += (u32)n / 3; }
 void glEnable(GLenum c) { (void)c; }

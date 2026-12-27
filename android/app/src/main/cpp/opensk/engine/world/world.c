@@ -4179,6 +4179,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                 OskDrawItem *it = &out->items[j];
                 if (ranges) {
                     it->lod_cell_mask = le->kind == 0 && it->pass != OSK_PASS_WATER ? la->cut_land : (u16)mask;
+                    if (le->kind == 0 && it->pass != OSK_PASS_WATER) it->lod_rim = mask & ~(u32)la->cut_land;
                     continue; /* normal pass + program; renderer expands after selecting the mesh LOD level */
                 }
                 st->lod_cut_draws++;

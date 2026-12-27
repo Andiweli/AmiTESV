@@ -142,8 +142,7 @@ static void ui_send(const TV *v, u32 quads) {
 }
 static void ui_draw(u32 first, u32 quads, OskGpuTexture t) {
     gl_bind_tex(0, t, g_gl.white_h, 3);
-    glDrawElements(GL_TRIANGLES, (GLsizei)quads * 6, GL_UNSIGNED_SHORT, (void *)(uintptr_t)(first * 12));
-    gl_count_draw(quads * 2);
+    gl_elements(quads * 6, (void *)(uintptr_t)(first * 12), first * 4, (first + quads) * 4 - 1);
 }
 
 void gl_ui_flush(void) {

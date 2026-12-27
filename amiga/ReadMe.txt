@@ -16,14 +16,19 @@ New in 1.2.0 (test version)
     shows on the body (needs new data), people are already where they
     belong when you arrive, and much more.
   - Less work per picture: a faster clock and faster maths, more memory
-    for models, loading in small portions.
+    for models, loading in small portions, fewer and cheaper drawing
+    calls (also in houses and caves), sound mixed at 24 kHz (Paula plays
+    no more than 28 kHz).
+  - The ground no longer stays plain brown until you walk over it.
+  - The note about older game data comes only once.
   - The test version measures where the time goes. When you quit, it
     writes the file Profile.bin next to the program (about 4 MB, no game
     data in it). "profile = 0" in Settings.txt turns that off.
 
 Coming from 1.1.3a
-  Copy AmiTESV, Settings.txt and ReadMe.txt from the ZIP file over your
-  old folder, then start the program once. It gives these the new names:
+  Copy AmiTESV, Settings.txt, ReadMe.txt and the folder shaders from the
+  ZIP file over your old folder, then start the program once. It gives
+  these the new names:
     Daten              is now  Data
     Spielstand         is now  Saves     (your saved games stay)
     Startbild.png      is now  Splash.png

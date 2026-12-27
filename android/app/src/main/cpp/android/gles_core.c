@@ -356,7 +356,12 @@ static const u32 k_warm[] = {
     0x101c003e, 0x101c002e, 0x100017, 0xc004040, 0xc000460, 0x90, 0x80007, 0x80, 0x500016, 0x4040, 0x4004040, 0x4001840,
     0x40002000, 0x2c000460, 0x2c000070, 0x2800081, 0x2080, 0x204c0026, 0x201c003e, 0x2010003e, 0x2010002e, 0x1c001820, 0x1c0006, 0x1c000460,
     0x1c000230, 0x1c000220, 0x1c000030, 0x1c000020, 0x180007, 0x16, 0x150, 0x140007, 0x1010003e, 0x1010002e, 0x100c0026, 0x10002e,
-    0x10000e, 0x44018000};
+    0x10000e, 0x44018000,
+#ifdef LIT_BATCHES
+    0x44000080, 0x440000c0, 0x44000190, 0x440001d0, 0x40018080, 0x400180c0, 0x44000090, 0x440000d0, 0x40002080, 0x400020c0, 0x44000180, 0x440001c0, 0x44010080,
+    0x440100c0, 0x44004080, 0x440040c0, 0x44010090, 0x440100d0, 0x40018090, 0x400180d0, 0x44418080, 0x444180c0, 0x44018080, 0x440180c0, 0x44018090, 0x440180d0,
+#endif
+};
 static int s_warm; /* 1: past the start, new ones are noted */
 #define WARM_FILE "ux0:data/opensk/programs1.txt"
 static void warm(void *a) {
@@ -439,7 +444,8 @@ GlProg *gl_prog(u32 key) {
     int n = 0;
     def[0] = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_def); i++)
-        if (key & k_def[i].f) n += snprintf(def + n, sizeof def - (size_t)n, "#define %s\n", k_def[i].n);
+        if (key & k_def[i].f && !((k_def[i].f & PF_PL8) && (key & PF_PL8) == PF_PL8)) n += snprintf(def + n, sizeof def - (size_t)n, "#define %s\n", k_def[i].n);
+    if ((key & PF_PL8) == PF_PL8) n += snprintf(def + n, sizeof def - (size_t)n, "#define PLN 8\n");
     snprintf(def + n, sizeof def - (size_t)n, "#define LAYERS %u\n", (unsigned)(key >> 23 & 7));
     const u32 k = key & 15;
     const int ui = k == K_UI || k == K_BLOOD;
@@ -577,9 +583,9 @@ void gl_cull(int on) {
     else glDisable(GL_CULL_FACE);
     g_gl.cull = on;
 }
-void gl_poly_offset(int on) {
+void gl_poly_offset(int on) { /* 1: laid on a surface, 2: under the rest */
     if (on == g_gl.offset) return;
-    if (on) glEnable(GL_POLYGON_OFFSET_FILL);
+    if (on) glEnable(GL_POLYGON_OFFSET_FILL), glPolygonOffset(on == 2 ? 2.f : -1.f, on == 2 ? 4.f : -2.f);
     else glDisable(GL_POLYGON_OFFSET_FILL);
     g_gl.offset = on;
 }

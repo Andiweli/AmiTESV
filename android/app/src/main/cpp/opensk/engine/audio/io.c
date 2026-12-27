@@ -232,7 +232,11 @@ int osk_audio_io_thread(void *arg)
     OskAudio *a = arg;
     while (!atomic_load(&a->quit)) {
         if (!osk_audio_pump_io())
+#ifdef OSK_AMIGA /* a wait with an end costs 0.2 ms at the Amiga's own timers; the mixer wakes this thread often enough */
+            osk_sem_wait(&a->io_wake);
+#else
             osk_sem_wait_timeout(&a->io_wake, 20000);
+#endif
     }
     return 0;
 }

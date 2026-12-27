@@ -31,6 +31,7 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 #define PF_SKIN (1u << 5)
 #define PF_PL2 (1u << 6)
 #define PF_PL4 (1u << 7)
+#define PF_PL8 (PF_PL2 | PF_PL4) /* batches on the Amiga */
 #define PF_TREE (1u << 8)
 #define PF_HAIR (1u << 9)
 #define PF_TINT (1u << 10)
@@ -79,6 +80,7 @@ typedef struct GlSub {
 #ifdef OSK_AMIGA
     GLuint vbo;                   /* this part's own vertices: ogles3 keeps converted copies of a whole buffer for 8 layouts, and
                                      each vertex_off would be one more */
+    u32 verts;                    /* how many: the highest index of any level, + 1 */
 #endif
     u32 index_first, index_count, vertex_off; /* index_first: in u16 units; vertex_off: bytes in the VBO */
     u32 lod_first[OSK_MESH_MAX_LODS], lod_count[OSK_MESH_MAX_LODS];
@@ -102,6 +104,7 @@ typedef struct GlMesh {
     u16 gen;
     u16 sub_count;
     GLuint vbo, ibo;
+    u32 odd;                      /* 0, or how far behind the indices a second copy of them begins, an odd number (Amiga) */
     GlSub *subs;
     f32 pos_scale[3], pos_bias[3], sphere[4], bmin[3], bmax[3], lod_err[OSK_MESH_MAX_LODS];
     OskMaterial *mats;
@@ -170,9 +173,13 @@ void gl_tex_free(OskGpuTexture h);
 int gl_res_init(void);
 
 void gl_batch_begin(void); /* gles_batch.c */
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r);
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r);
 void gl_batch_flush(void);
-void gl_batch_draw(const GlSub *d, u32 key, const f32 org[3], GLuint vbo, u32 first, u32 count, f32 d0, f32 d1);
+void gl_batch_draw(const GlSub *d, u32 key, u32 lights, const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi, f32 d0, f32 d1);
+#ifdef OSK_AMIGA
+#define LIT_BATCHES /* batches also where lamps are: the processor is late there, never the GPU */
+#endif
+#define BATCH_LIGHTS 8u /* a batch's program has room for that many */
 const f32 *gl_snow(u32 look); /* NULL = none */
 f32 gl_clip_dist(const f32 c[3]); /* gles_draw.c */
 void gl_batch_info(u32 *batches, u32 *parts, u32 *kb);
@@ -197,6 +204,17 @@ int gl_later_destroy(u32 handle, int tex);
 int gl_rt_recorded(void);
 
 void gl_count_draw(u32 tris);
+/* Draws triangles whose corners lie from lo to hi. ogles3.library reads all indices of a draw first if it does not know that:
+ * a tenth of the whole frame. */
+static inline void gl_elements(u32 count, const void *at, u32 lo, u32 hi) {
+#ifdef OSK_AMIGA
+    glDrawRangeElements(GL_TRIANGLES, lo, hi, (GLsizei)count, GL_UNSIGNED_SHORT, at);
+#else
+    (void)lo, (void)hi;
+    glDrawElements(GL_TRIANGLES, (GLsizei)count, GL_UNSIGNED_SHORT, at);
+#endif
+    gl_count_draw(count / 3);
+}
 void gl_submit_time(u32 us);
 
 #define BL(s, d) ((s) << 4 | (d))

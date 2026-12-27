@@ -51,7 +51,7 @@ OskResult osk_audio_init(const OskAudioConfig *cfg)
     else
         c.threaded = 1;
     if (!c.grain)
-        c.grain = 512;
+        c.grain = OSK_AUDIO_RATE < 48000u ? 1024 : 512;
     if (!c.memory_bytes)
         c.memory_bytes = 6u * 1024 * 1024;
     if (!c.streams)

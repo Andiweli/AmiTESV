@@ -5,11 +5,16 @@
 #endif
 
 /* Well-defined arithmetic right shifts matching ARM ASR / NEON vshrn / vsraq (no C11 signed-shift UB). */
+#ifdef OSK_AMIGA /* one compiler, and it shifts the sign in; the others' way costs a jump a sample */
+static inline s32 asr15(s32 x) { return x >> 15; }
+static inline s32 asr16(u32 u) { return (s32)u >> 16; }
+#else
 static inline s32 asr15(s32 x) { return x < 0 ? ~((~x) >> 15) : (x >> 15); }
 static inline s32 asr16(u32 u) {
     s32 s = (s32)u;
     return s < 0 ? ~((~s) >> 16) : (s >> 16);
 }
+#endif
 
 void osk_mix_resample(s16 *dst, const s16 *src, u32 n, u64 phase, u64 step)
 {
@@ -34,6 +39,10 @@ static inline s32 ramp_inc(s32 g0, s32 g1, u32 n) { return n ? (s32)((s64)(g1 - 
 void osk_mix_add_scalar(s32 *acc, const s16 *src, u32 n, s32 g0, s32 g1)
 {
     u32 g = (u32)g0 << 16, inc = (u32)ramp_inc(g0, g1, n);
+    if (!inc) { /* most of the time */
+        for (u32 i = 0; g0 && i < n; i++) acc[i] += asr15((s32)src[i] * g0);
+        return;
+    }
     for (u32 i = 0; i < n; i++) {
         acc[i] += asr15((s32)src[i] * asr16(g));
         g += inc;

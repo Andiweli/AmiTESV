@@ -125,8 +125,7 @@ void gl_fx_precip(const OskFrameView *v) {
         for (int a = 0; a < 3; a++) mb[OSK_M_EXTRA0][a] = wrap(base[a] + s_shift[n][a], 1.f);
         mb[OSK_M_PARAMS][2] = sat(density - (f32)n);
         glUniform4fv(p->uMt, 8, mb[0]);
-        glDrawElements(GL_TRIANGLES, FLAKES * 6u, GL_UNSIGNED_SHORT, (void *)0);
-        gl_count_draw(FLAKES * 2u);
+        gl_elements(FLAKES * 6u, (void *)0, 0, FLAKES * 4u - 1u);
         g_gl.ex.precip_draws++;
     }
 }
@@ -289,6 +288,5 @@ void gl_fx_blood(void) {
     glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, sizeof *v, (void *)0);
     glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, (void *)12);
     glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, (void *)20);
-    glDrawElements(GL_TRIANGLES, (GLsizei)n * 6, GL_UNSIGNED_SHORT, (void *)0);
-    gl_count_draw(n * 2);
+    gl_elements(n * 6, (void *)0, 0, n * 4 - 1);
 }

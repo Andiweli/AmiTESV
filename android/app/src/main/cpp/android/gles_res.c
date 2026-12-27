@@ -441,8 +441,9 @@ static void mesh_buffers(GlMesh *g, const void *vb, u32 vbytes, const void *ib, 
             seen = 1;
         }
         u32 bytes = (top + 1u) * st;
+        d->verts = top + 1u;
         if (!seen || d->vertex_off >= vbytes) continue;
-        if (bytes > vbytes - d->vertex_off) bytes = vbytes - d->vertex_off;
+        if (bytes > vbytes - d->vertex_off) bytes = vbytes - d->vertex_off, d->verts = bytes / st;
         glGenBuffers(1, &d->vbo);
         gl_vbo(d->vbo);
         if (g->terrain) { /* the layer weights are a stream of their own: behind the vertices */
@@ -463,6 +464,18 @@ static void mesh_buffers(GlMesh *g, const void *vb, u32 vbytes, const void *ib, 
 #endif
     glGenBuffers(1, &g->ibo);
     gl_ibo(g->ibo);
+#ifdef OSK_AMIGA /* ogles3 turns the indices round in every frame, two at once only from an address that is a multiple of 4: what
+                  * begins at an odd one is drawn from a second copy, where it does not */
+    const u32 odd = ibytes / 2u | 1u;
+    u8 *two = (u8 *)calloc(1, odd * 2u + ibytes);
+    if (two) {
+        memcpy(two, ib, ibytes);
+        memcpy(two + odd * 2u, ib, ibytes);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(odd * 2u + ibytes), two, GL_STATIC_DRAW);
+        free(two);
+        g->odd = odd;
+    } else
+#endif
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ibytes, ib, GL_STATIC_DRAW);
     g->bytes = vbytes + ibytes;
     g_gl.mesh_bytes += g->bytes;

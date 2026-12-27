@@ -10,6 +10,10 @@
 #define LOG_BUF_SIZE (16 * 1024)
 #define LOG_FLUSH_US 1000000u
 #define LOG_WRITER_POLL_US 20000u
+#ifdef OSK_AMIGA /* a look every 20 ms costs 0.2 ms each at the Amiga's own timers: the writer is woken instead */
+#include "platform/thread.h"
+static OskSemaphore g_log_wake;
+#endif
 
 /* Two buffers: lines go into bufs[cur]. A flush either writes it on the calling thread (sync mode) or, in async
  * mode (T-P3), hands it to the writer thread and continues in the other buffer. HARDWARE run 2: a synchronous
@@ -54,6 +58,9 @@ static void flush_locked_ex(int must)
                 g_log.wused = g_log.used;
                 g_log.cur ^= 1;
                 atomic_store_explicit(&g_log.wpending, 1, memory_order_release);
+#ifdef OSK_AMIGA
+                osk_sem_signal(&g_log_wake, 1);
+#endif
                 g_log.stats.handoffs++;
             } else if (must) {
                 write_blocking(g_log.bufs[g_log.cur], g_log.used);
@@ -97,7 +104,11 @@ static int writer_main(void *arg)
                 osk_os_file_write(g_log.fd, g_log.bufs[b], g_log.wused);
             atomic_store_explicit(&g_log.wpending, 0, memory_order_release);
         } else {
+#ifdef OSK_AMIGA
+            osk_sem_wait(&g_log_wake);
+#else
             osk_os_sleep_us(LOG_WRITER_POLL_US);
+#endif
         }
     }
     return 0;
@@ -184,6 +195,9 @@ void osk_log_set_async(int on)
     osk_os_lock(&g_log.lock);
     if (on && !g_log.async) {
         flush_locked();
+#ifdef OSK_AMIGA
+        osk_sem_init(&g_log_wake, 0);
+#endif
         if (osk_os_thread_start("osk_log_writer", writer_main, NULL) == 0)
             g_log.async = 1;
     }

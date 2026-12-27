@@ -402,6 +402,14 @@ void osk_thread_sleep_us(u32 us) {
     FreeSignal(n.port.mp_SigBit);
     leave_if_quit();
 }
+int am_wait(u32 signals, u32 us) {
+    Nap n;
+    leave_if_quit();
+    const ULONG timer = nap_start(&n, us ? us : 1), got = Wait(signals | timer | SIGF_SINGLE);
+    nap_end(&n);
+    leave_if_quit();
+    return (got & signals) != 0;
+}
 void osk_os_sleep_us(u32 us) { osk_thread_sleep_us(us); }
 int osk_am_sleep(const struct timespec *t, struct timespec *left) {
     (void)left;

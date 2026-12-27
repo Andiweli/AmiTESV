@@ -10,7 +10,7 @@ static const f32 k_up[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, .02f, .02f, .29f, .55f, .8
 #define RINGS 17
 
 typedef struct SV { f32 p[3], uv[2]; u8 c[4]; } SV;
-typedef struct Layer { u32 voff, ifirst, icount; f32 us[2], uo[2]; } Layer;
+typedef struct Layer { u32 voff, verts, ifirst, icount; f32 us[2], uo[2]; } Layer;
 typedef struct Geo { GLuint vb, ib; u32 n; Layer l[32]; } Geo;
 static GLuint s_dvb, s_dib, s_qvb;
 static u32 s_dn;
@@ -70,7 +70,7 @@ static int layers_set(Geo *g, const void *pl, u32 size, u32 max) {
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(h->index_count * 2), p + h->index_offset, GL_STATIC_DRAW);
     const OskSkyLayer *l = (const OskSkyLayer *)(p + h->layer_offset);
     for (u32 i = 0; i < h->layer_count; i++) {
-        g->l[i] = (Layer){l[i].vertex_first * OSK_SKY_VERTEX_STRIDE, l[i].index_first, l[i].index_count,
+        g->l[i] = (Layer){l[i].vertex_first * OSK_SKY_VERTEX_STRIDE, l[i].vertex_count, l[i].index_first, l[i].index_count,
                           {l[i].uv_scale[0], l[i].uv_scale[1]}, {l[i].uv_offset[0], l[i].uv_offset[1]}};
     }
     g->n = h->layer_count;
@@ -135,8 +135,7 @@ static void layer(const Layer *l, const Geo *g, OskGpuTexture t, const f32 *W, c
     glVertexAttribPointer(A_POS, 3, GL_SHORT, GL_TRUE, OSK_SKY_VERTEX_STRIDE, b);
     glVertexAttribPointer(A_UV, 2, 0x8D61, GL_FALSE, OSK_SKY_VERTEX_STRIDE, b + 12);
     glVertexAttribPointer(A_COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, OSK_SKY_VERTEX_STRIDE, b + 16);
-    glDrawElements(GL_TRIANGLES, (GLsizei)l->icount, GL_UNSIGNED_SHORT, (void *)(uintptr_t)(l->ifirst * 2));
-    gl_count_draw(l->icount / 3);
+    gl_elements(l->icount, (void *)(uintptr_t)(l->ifirst * 2), 0, l->verts - 1u);
 }
 
 static void facing(f32 W[12], const f32 d[3], f32 half) {
@@ -181,8 +180,7 @@ void gl_draw_sky(const OskFrameView *v) {
     sky_state(-1);
     own_pointers(s_dvb);
     gl_ibo(s_dib);
-    glDrawElements(GL_TRIANGLES, (GLsizei)s_dn, GL_UNSIGNED_SHORT, (void *)0);
-    gl_count_draw(s_dn / 3);
+    gl_elements(s_dn, (void *)0, 0, RINGS * (SEGS + 1) - 1);
 
     if (s_st.n) { /* night */
         if (seen(s_night.stars_color)) {

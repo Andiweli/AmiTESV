@@ -4,9 +4,10 @@
  * A batch holds the vertices of many parts, already turned into the world (float positions relative to the batch's origin),
  * for one look: program, textures and material. A part that has been drawn with the same matrix for a few frames is a
  * candidate; at most one batch a frame takes its candidates in and is uploaded again. Which parts are seen, and in which
- * detail, is decided every frame as before (gles_draw.c): each adds its indices to its batch's list, and a flush draws the
- * lists. Vertices of parts not seen for a while are dropped. Everything here runs on the thread that owns the context.
- * batch.txt "0" switches it off. */
+ * detail, is decided every frame as before (gles_draw.c): each adds its indices to a list of its batch, and a flush draws the
+ * lists. Indoors a batch has a list for each set of lights: parts share one as long as all their lights fit into the program
+ * (BATCH_LIGHTS), for a light changes nothing where it does not reach. Vertices of parts not seen for a while are dropped.
+ * Everything here runs on the thread that owns the context. batch.txt "0" switches it off. */
 #include "gles.h"
 #include "gfx/gfx_merge.h"
 #include <stdlib.h>
@@ -18,6 +19,8 @@
 #define NBATCH 512u
 #define STEADY 4u         /* frames a part must stand still */
 #define UNSEEN 1200u      /* frames until its vertices may go */
+#define NLIST 1024u       /* lists between two flushes */
+#define NRUN 8192u
 
 typedef struct BVert { f32 p[3]; s8 n[4]; u16 uv[2]; u8 c[4]; } BVert; /* 24 B; n[3]: share of the sun */
 typedef struct Batch {
@@ -27,10 +30,16 @@ typedef struct Batch {
     GLuint vbo;
     BVert *v;
     u32 nv, dead, want;
-    u16 *ix;
-    u32 nix, cix, first;
-    f32 d0, d1;              /* distances of what is in the list */
+    u32 lists;               /* the first of this flush, + 1 */
 } Batch;
+typedef struct List { /* one draw */
+    u32 next, lights;
+    u32 runs, last;          /* the first and last of its runs, + 1 */
+    u32 nix;
+    u32 lo, hi;              /* the vertices it uses lie from lo to hi */
+    f32 d0, d1;              /* distances of what is in the list */
+} List;
+typedef struct Run { const u16 *ix; u32 n; u16 base; u32 next; } Run; /* a piece of a mesh's indices */
 typedef struct Part {
     u32 id;                  /* hash of all that identifies it, 0 = free */
     OskGpuMesh mesh;
@@ -45,9 +54,15 @@ typedef struct Part {
 
 static Part s_part[NPART];
 static Batch s_b[NBATCH];
+static List s_list[NLIST];
+static Run s_run[NRUN];
+static u32 s_nlist, s_nrun;
 static u32 s_nb, s_frame = STEADY + UNSEEN;
+#ifndef OSK_AMIGA
 static GLuint s_ibo[3];
-static int s_ring, s_off = -1;
+static int s_ring;
+#endif
+static int s_off = -1;
 static u16 *s_all;
 static u32 s_call;
 static u32 s_bytes;
@@ -80,7 +95,6 @@ static void batch_free(Batch *b) {
     }
     s_bytes -= b->nv * (u32)sizeof(BVert);
     free(b->v);
-    free(b->ix);
     memset(b, 0, sizeof *b);
 }
 static void compact(Batch *b) { /* the CPU side only; the upload follows */
@@ -218,7 +232,28 @@ void gl_batch_begin(void) { /* a new frame */
     }
 }
 
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r) {
+/* The list of a batch that a part with these lights goes to: one that has them all, else the one that needs the fewest more */
+static List *list_for(Batch *b, u32 lights) {
+    List *best = NULL;
+    u32 least = ~0u;
+    for (u32 i = b->lists; i; i = s_list[i - 1].next) {
+        List *l = &s_list[i - 1];
+        const u32 more = lights & ~l->lights;
+        if (!more) return l;
+        const u32 n = (u32)__builtin_popcount(more);
+        if (n < least && n + (u32)__builtin_popcount(l->lights) <= BATCH_LIGHTS) best = l, least = n;
+    }
+    if (!best) {
+        if (s_nlist == NLIST) return NULL;
+        best = &s_list[s_nlist++];
+        memset(best, 0, sizeof *best);
+        best->next = b->lists;
+        b->lists = s_nlist;
+    }
+    best->lights |= lights;
+    return best;
+}
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r) {
     if (s_off || !g->cpu || !it->world || d->index_count > PART_IDX_MAX) return 0;
     const u32 v[3] = {it->mesh, (u32)it->submesh | (u32)it->sun_shade << 16, key & PF_SNOW ? it->snow : 0u};
     u32 id = mix(mix(2166136261u, v, 3), it->world, 12);
@@ -255,60 +290,89 @@ int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key
     }
     Batch *b = &s_b[p->batch];
     if (b->key != key || !same_tex(b, d, key)) {
-        if (b->key == key) part_drop(p); /* it got other textures (else: lights reach it, only for now) */
+        if (b->key == key) part_drop(p); /* it got other textures */
         return 0;
     }
+    if (s_nrun + nr > NRUN) return 0;
+    List *l = list_for(b, lights);
+    if (!l) return 0;
     const f32 dist = gl_clip_dist(c), e = r * 1.3f, near = dist > e ? dist - e : 0.f;
-    if (!b->nix || near < b->d0) b->d0 = near;
-    if (!b->nix || dist + e > b->d1) b->d1 = dist + e;
-    u32 n = 0;
-    for (u32 i = 0; i < nr; i++) n += runs[i].index_count;
-    if (b->nix + n > b->cix) {
-        const u32 c = (b->nix + n) * 3 / 2 + 1024;
-        u16 *x = (u16 *)realloc(b->ix, c * 2);
-        if (!x) return 0;
-        b->ix = x, b->cix = c;
-    }
+    if (!l->nix || near < l->d0) l->d0 = near;
+    if (!l->nix || dist + e > l->d1) l->d1 = dist + e;
+    if (!l->nix || p->base < l->lo) l->lo = p->base;
+    if (!l->nix || p->base + p->nv - 1u > l->hi) l->hi = p->base + p->nv - 1u;
     const u16 *ix = (const u16 *)(g->cpu + g->cpu_ib);
     for (u32 i = 0; i < nr; i++) {
-        osk_merge_rebase_u16(b->ix + b->nix, ix + runs[i].index_first, runs[i].index_count, (u16)p->base);
-        b->nix += runs[i].index_count;
+        Run *q = &s_run[s_nrun++];
+        q->ix = ix + runs[i].index_first, q->n = runs[i].index_count, q->base = (u16)p->base, q->next = 0;
+        if (l->last) s_run[l->last - 1].next = s_nrun;
+        else l->runs = s_nrun;
+        l->last = s_nrun;
+        l->nix += q->n;
     }
     b->seen = s_frame;
     return 1;
 }
 
+static void rebase(u16 *to, const u16 *from, u32 n, u16 base) {
+#ifdef OSK_AMIGA /* two at once: no index of a batch comes near 65536 */
+    typedef u32 __attribute__((aligned(2), may_alias)) Two;
+    const u32 b2 = (u32)base << 16 | base;
+    for (; n >= 2; n -= 2, to += 2, from += 2) *(Two *)to = *(const Two *)from + b2;
+#endif
+    osk_merge_rebase_u16(to, from, n, base);
+}
 void gl_batch_flush(void) {
-    u32 n = 0;
-    for (u32 i = 0; i < s_nb; i++) s_b[i].first = n, n += s_b[i].nix;
-    if (!n) return;
+    if (!s_nlist) return;
+    u32 n = 0, at = 0, first = 0;
+    for (u32 i = 0; i < s_nlist; i++) n += (s_list[i].nix + 1u) & ~1u; /* each begins at an even index, see mesh_buffers */
 #ifdef OSK_PROF
     extern void gl_prof(int);
     gl_prof(0);
 #endif
     if (n > s_call) {
         u16 *x = (u16 *)realloc(s_all, (n + n / 2) * 2);
-        if (!x) return;
-        s_all = x, s_call = n + n / 2;
+        if (x) s_all = x, s_call = n + n / 2;
+        else n = 0;
     }
-    for (u32 i = 0; i < s_nb; i++) if (s_b[i].nix) memcpy(s_all + s_b[i].first, s_b[i].ix, s_b[i].nix * 2);
-    if (!s_ibo[0]) glGenBuffers(3, s_ibo);
-    s_ring = (s_ring + 1) % 3;
-    gl_ibo(s_ibo[s_ring]);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(n * 2), s_all, GL_STREAM_DRAW);
+    if (n) {
+        for (u32 i = 0; i < s_nb; i++)
+            for (u32 k = s_b[i].lists; k; k = s_list[k - 1].next, at = (at + 1u) & ~1u)
+                for (u32 q = s_list[k - 1].runs; q; q = s_run[q - 1].next) {
+                    rebase(s_all + at, s_run[q - 1].ix, s_run[q - 1].n, s_run[q - 1].base);
+                    at += s_run[q - 1].n;
+                }
+#ifdef OSK_AMIGA /* ogles3 would copy them into a buffer, then read them there and copy them for the GPU in any case */
+        gl_ibo(0);
+#else
+        if (!s_ibo[0]) glGenBuffers(3, s_ibo);
+        s_ring = (s_ring + 1) % 3;
+        gl_ibo(s_ibo[s_ring]);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(n * 2), s_all, GL_STREAM_DRAW);
+#endif
+    }
 #ifdef OSK_PROF
     gl_prof(7);
 #endif
     for (u32 i = 0; i < s_nb; i++) {
         Batch *b = &s_b[i];
-        if (!b->nix) continue;
-        gl_batch_draw(&b->d, b->key, b->org, b->vbo, b->first, b->nix, b->d0, b->d1);
-        b->nix = 0;
-#ifdef OSK_PROF
-        gl_prof(8);
+        for (u32 k = b->lists; k && n; k = s_list[k - 1].next) {
+            const List *l = &s_list[k - 1];
+#ifdef OSK_AMIGA
+            const void *ix = s_all + first;
+#else
+            const void *ix = (const void *)(uintptr_t)(first * 2u);
 #endif
-        g_gl.ex.merged_draws_saved++;
+            gl_batch_draw(&b->d, b->key, l->lights, b->org, b->vbo, ix, l->nix, l->lo, l->hi, l->d0, l->d1);
+            first += (l->nix + 1u) & ~1u;
+#ifdef OSK_PROF
+            gl_prof(8);
+#endif
+            g_gl.ex.merged_draws_saved++;
+        }
+        b->lists = 0;
     }
+    s_nlist = s_nrun = 0;
 }
 void gl_batch_info(u32 *batches, u32 *parts, u32 *kb) {
     *batches = *parts = 0;
