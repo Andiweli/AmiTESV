@@ -9568,6 +9568,7 @@ static int search_behave(Actor *a, const AnimSet *S, const OskCollisionWorld *co
         cev(a, OSK_ACTOR_CEV_SEARCH_END, 0, NULL);
         return 0;
     }
+    if (riding_clip(a)) return 0; /* who lies in wait goes nowhere before it is up (draugr came gliding out of their coffins, lying) */
     a->tactic = OSK_TACTIC_SEARCH;
     const f32 dx = a->search_pos[0] - a->pos[0], dy = a->search_pos[1] - a->pos[1], d = sqrtf(dx * dx + dy * dy);
     if (!a->search_there && !(d <= SEARCH_NEAR && fabsf(a->search_pos[2] - a->pos[2]) <= CHASE_LEVEL)) { /* the way a chase goes */
