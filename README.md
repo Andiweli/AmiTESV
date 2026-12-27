@@ -12,7 +12,7 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 
 > [!NOTE]
 > AmiTESV is meant more as a **proof of concept** than as a game to play from start to finish. Then again, you never know:
-> maybe somebody will play it through? If that's you, please let us know!
+> maybe somebody will play it through? If that's you, please let us know! [Take a look at the preview video](https://youtu.be/u01OINrM5Bk).
 
 > [!IMPORTANT]
 > **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
