@@ -176,9 +176,11 @@ def main():
     print('\nSkyrim:  %s (%s)' % (data, LANGUAGES[lang]))
     free = shutil.disk_usage(ROOT).free >> 30
     ready = not inst.manifest_state(WORK)[1]
-    if free < (8 if ready else 25):
+    done = sum(os.path.getsize(os.path.join(d, f)) for d, _, names in os.walk(WORK) for f in names) >> 30  # of a run that stopped
+    need = 8 if ready else max(8, 25 - done)
+    if free < need:
         raise Stop('Auf diesem Laufwerk sind nur %d GB frei, gebraucht werden %d. Bitte den ganzen Ordner des Konverters\n'
-                   'auf ein Laufwerk mit mehr Platz legen.' % (free, 8 if ready else 25))
+                   'auf ein Laufwerk mit mehr Platz legen.' % (free, need))
     print('\nTeil 1 von 2: Skyrim umwandeln, etwa eine halbe Stunde. Du kannst das Fenster jederzeit schließen,\n'
           'beim nächsten Start geht es dort weiter.\n', flush=True)
     convert(data, lang, voices)
