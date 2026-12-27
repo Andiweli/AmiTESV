@@ -2212,6 +2212,9 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Memory for Visuals**: some 130 MB of main memory were never used. The renderer's main pool takes 64 MB of it (96 instead of 32; 32 when that
   fails) and only a profile with `extra_mem_mb` counts it in the budgets (`osk_gfx_spare_mb`, `osk_res_set_budget`). Performance keeps its budgets.
 - **Grass** up to 4096 units (96 squares, the nearest missing one planted first).
+- **Measured** (HARDWARE, six outdoor routes): Visuals 29.95 to 30.0 fps with GPU 14 to 33 ms; the governor's model reads 3.5 to 7 ms more than the GPU takes.
+- **Edge of the real land**: covered cells next to one that is not covered keep their distant land under it, deeper by the depth bias (`land_inner`); the
+  sky showed through slits there in every mode.
 - **Distant water** is drawn as far as the land (it was left out beyond 22 cells, and the land has no ground under it: pale holes on the world map).
 - **LiveArea** art (bg0.png, startup.png, icon0.png): the version stands in the corner of bg0.png and is written by hand for each release
   (~/.opensk/livearea/label.py on the Mac that makes the releases).

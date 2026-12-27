@@ -162,7 +162,7 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->point_lights_max = 4;
         q->mesh_lod_px = 1.3f;
         q->nm_lod_px = 120.f;
-        q->lodblk_px = 6.f;
+        q->lodblk_px = 9.f;
         q->shadows_far = 1;
         q->ptc_radius = 7000.f;
         q->ptc_px = 60000.f;
@@ -170,8 +170,8 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->ptc_birth = 1.f;
         q->gov_budget_ms = 34.f;        /* the model reads some 7 ms more than the GPU takes */
         q->gov_auto_ms = 36.f;
-        q->gov_max_px = 26.f;           /* villages in one look (Riverwood) */
-        q->gov_lod_max = 4.f;
+        q->gov_max_px = 40.f;           /* villages in one look (Riverwood) */
+        q->gov_lod_max = 6.f;
     }
 }
 
