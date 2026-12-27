@@ -3,7 +3,7 @@
 *The Elder Scrolls V: Skyrim* on the **Amiga**, with a PiStorm and AmigaOS 3.x. It is a port of
 [ouyaRim](https://github.com/Andiweli/ouyaRim), the OUYA version of
 [OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita), a Skyrim engine written from scratch for the PlayStation Vita, and it
-plays your own copy of the game.
+plays your own copy of the game. It draws with OpenGL ES through ogles3.library on the PiStorm.
 
 ![OS](https://img.shields.io/badge/AmigaOS%203.x-green)
 ![Architecture](https://img.shields.io/badge/architecture-68k-orange.svg)
