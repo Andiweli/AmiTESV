@@ -105,8 +105,9 @@ void gl_frame_block(const OskFrameView *v) {
     g_gl.block_gen++;
 }
 
-/* ---- point lights: up to 4 a draw, by what they add at its middle ---- */
-typedef struct Light { f32 p[3], r, c[3]; int cone; } Light;
+/* ---- point lights: up to 4 a draw, by what they add at its middle, ranked without their flicker (calm): by the brightness
+ * of the moment, candles and a hearth took turns for the fourth place and whole walls went bright and dark ---- */
+typedef struct Light { f32 p[3], r, c[3], calm; int cone; } Light;
 static Light s_l[OSK_VIEW_LIGHTS];
 static u32 s_nl;
 static void lights_gather(const OskFrameView *v) {
@@ -118,6 +119,8 @@ static void lights_gather(const OskFrameView *v) {
         Light *l = &s_l[s_nl++];
         for (int k = 0; k < 3; k++) l->p[k] = s[i][k] - v->cam_pos[k], l->c[k] = s[i][4 + k];
         l->r = s[i][3];
+        const f32 lv = v->light_sets ? v->light_set_level[i] : 1.f;
+        l->calm = (l->c[0] + l->c[1] + l->c[2]) / (lv > .05f && lv < 1.f ? lv : 1.f);
         l->cone = s[i][8] != 0.f;
     }
 }
@@ -131,8 +134,8 @@ static u32 lights_pick(const f32 c[3], f32 r, const Light *out[4]) {
         if (d2 >= reach * reach) continue;
         f32 d = sqrtf(d2) - r;
         d = d < 0.f ? 0.f : d / l->r;
-        const f32 k = (1.f - d * d) * (l->c[0] + l->c[1] + l->c[2]);
-        if (k < .02f) continue;
+        if ((1.f - d * d) * l->calm < .02f) continue;
+        const f32 k = (1.f - d2 / (reach * reach)) * l->calm; /* by the middle: at the edge equal lamps tie, and rounding picks */
         u32 at = n < 4 ? n++ : 4;
         while (at > 0 && w[at - 1] < k) {
             if (at < 4) w[at] = w[at - 1], out[at] = out[at - 1];
@@ -156,8 +159,8 @@ static u32 lights_reach(const f32 c[3], f32 r) {
         if (d2 >= reach * reach) continue;
         f32 d = sqrtf(d2) - r;
         d = d < 0.f ? 0.f : d / l->r;
-        const f32 k = (1.f - d * d) * (l->c[0] + l->c[1] + l->c[2]);
-        if (k < .02f) continue;
+        if ((1.f - d * d) * l->calm < .02f) continue;
+        const f32 k = (1.f - d2 / (reach * reach)) * l->calm; /* by the middle: at the edge equal lamps tie, and rounding picks */
         u32 q = n;
         if (n < BATCH_LIGHTS) n++;
         else { /* the weakest goes, if this one is stronger */

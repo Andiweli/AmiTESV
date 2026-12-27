@@ -541,8 +541,12 @@ void gl_bind_tex(int unit, OskGpuTexture h, OskGpuTexture fallback, u8 clamp) {
     if (!t) t = gl_tex_get(fallback);
     if (!t) return;
     /* A texture's wrap mode is set once and can only go from clamp to repeat: changing it makes the driver wait until the GPU
-     * has finished every draw that uses the texture (40 ms a frame for a leaf texture shared by trees and bushes). */
+     * has finished every draw that uses the texture (40 ms a frame for a leaf texture shared by trees and bushes). In
+     * ogles3.library it is only a number that goes along with each draw, so there each draw gets what it asks for: the palette of
+     * a fire that something else repeats would show its last colour beside the flames. */
+#ifndef OSK_AMIGA
     if (t->wrap_set) clamp &= t->wrap;
+#endif
     const int set = !t->npot && t->wrap != clamp;
     t->wrap_set = 1;
     if (g_gl.tex[unit] == t->id && !set) return;
