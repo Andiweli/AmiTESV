@@ -687,6 +687,14 @@ class Converter:
             self.echo(f"(osk-skin exit {rc}: static NIFs skipped)")
         self.publish("actors_npc.osk")
         shutil.copyfile(S + "/actors_textures_referenced.txt", self.o("actors_npc_textures_referenced.txt"))
+        # and those no model names: the races' own skins ('ASKN': the Afflicted's sores, Astrid's burns)
+        if os.path.isfile(self.o("actors_skin_textures.txt")):
+            with open(self.o("actors_npc_textures_referenced.txt")) as f:
+                have = f.read().splitlines()
+            with open(self.o("actors_skin_textures.txt")) as f:
+                more = [x for x in f.read().splitlines() if x and x not in set(have)]
+            with open(self.o("actors_npc_textures_referenced.txt"), "a") as f:
+                f.write("".join(x + "\n" for x in more))
         # their textures, people's capped at 512 (they rarely cover more than ~300 px of the 960x544 screen)
         self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list", self.o("actors_npc_textures_referenced.txt"),
                  "--cap", "hero=512", "--out", self.o("actors_npc_tex.osk.tmp"), "--report",

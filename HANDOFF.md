@@ -2200,6 +2200,19 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
+## 1.2.1 (branch lead/1.2.1; not released: waits for the owner's word)
+
+- **People who came back for ever** (Falkreath's priest after the funeral): a script's MoveTo held for good, so whoever walked home stood at the
+  old place again. `went_on` (engine/actor/actor.c) tells the quests that he has gone on with his day (`osk_quest_ref_went_on`); never while a save loads.
+- **Through walls and locked doors**: ways lead round locked doors the walker may not open (`osk_nav_set_bars`, the original's PathingLockData);
+  within 2500 units of the player a body has its width (`body_slide`). Quest walks still get there when there is no other way.
+  Check: `scripts/npc_moves.py SCRIPT...`.
+- **Scales and fur** (issue #178): a mesh can be had in a race's own skin (`osk_res_mesh_acquire_as`, `osk_res_set_skin_look`); the skins come from
+  the ARMA's NAM0/NAM1 ('ASKN'), or from chargen.osk with data from before 1.2.1. **STAGE_FORMAT is the same on purpose**: only the Afflicted's and
+  Astrid's own skins need a new conversion.
+- **The player's height** (issue #178): `OskBodyFrame.scale`, his race's height, on foot and in the saddle.
+- Console: `player.setrace KhajiitRace`.
+
 ## 1.2 (lead/1.1.4, 2026-12-27)
 
 - **Data**: records 23, ui 7, wardrobe 1 (new stage), lodblk 3; the converter runs these parts again and what depends on them (world map), nothing else.

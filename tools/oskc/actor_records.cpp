@@ -124,6 +124,7 @@ struct Arma {
     u32 biped = 0, race = 0;
     std::vector<u32> races;
     std::string model[2], first[2];
+    u32 skin_set[2] = {0, 0}; // NAM0, NAM1: the skin's TXST
     u8 priority[2] = {0, 0}, slider[2] = {0, 0};
 };
 struct Hdpt { std::string model; u8 type = 0, flags = 0; std::vector<u32> extra; };
@@ -354,6 +355,8 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             if (const Subrecord *s = d.find(tag("BODT")); s && s->size >= 4) a.biped = rd32(s->data);
             else if (const Subrecord *s2 = d.find(tag("BOD2")); s2 && s2->size >= 4) a.biped = rd32(s2->data);
             if (const Subrecord *s = d.find(tag("RNAM")); s && s->size >= 4) a.race = db.ref(r, rd32(s->data));
+            for (int sx = 0; sx < 2; sx++)
+                if (const Subrecord *s = d.find(sx ? tag("NAM1") : tag("NAM0")); s && s->size >= 4) a.skin_set[sx] = db.ref(r, rd32(s->data));
             if (const Subrecord *s = d.find(tag("DNAM")); s && s->size >= 4) {
                 a.priority[0] = s->data[0];
                 a.priority[1] = s->data[1];
@@ -923,6 +926,41 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
     out.payloads.push_back(standin_t.payload(rtab_key(OSK_FOURCC('X', 'L', 'I', 'B')), "records:XLIB"));
     out.payloads.push_back(look_t.payload(rtab_key(OSK_FOURCC('N', 'P', 'C', 'A')), "records:NPCA"));
     out.payloads.push_back(body_t.payload(rtab_key(OSK_FOURCC('B', 'O', 'D', 'Y')), "records:BODY"));
+    { // ---- ASKN: races whose skin has textures of its own ----
+        TableBuilder askn_t(OSK_FOURCC('A', 'S', 'K', 'N'), sizeof(OskRecRaceSkin));
+        std::set<std::string> textures;
+        for (const auto &[form, rc] : db.race) {
+            OskRecRaceSkin row{};
+            std::set<std::string> own;
+            bool any = false;
+            for (u32 ad : db.addons_for(rc.skin, form)) {
+                const Arma &am = db.arma.at(ad);
+                for (int sx = 0; sx < 2; sx++) {
+                    const Record *tr = am.skin_set[sx] ? lo.winner(am.skin_set[sx]) : nullptr;
+                    if (!(am.biped & 0xCu) || !tr || !lo.read(*tr, d)) continue;
+                    std::string t[8];
+                    for (int k : {0, 1, 2, 7}) {
+                        const char tg[5] = {'T', 'X', '0', (char)('0' + k), 0};
+                        if (const std::string p = d.zstring(tag(tg)); !p.empty()) t[k] = esm::normalize_asset_path(p, "textures/");
+                    }
+                    if (t[0].empty() || t[1].empty()) continue;
+                    const std::string file = t[0].substr(t[0].rfind('/') + 1); // (people's: malebody_1.dds and its like)
+                    if (file == "malebody_1.dds" || file == "femalebody_1.dds" || file == "malehands_1.dds" || file == "femalehands_1.dds" ||
+                        am.model[sx].find("character assets/") == std::string::npos) continue;
+                    const std::string sub = t[2].empty() && t[7].empty() ? std::string() : t[2] + "|" + t[7];
+                    u64 *q = row.tex[sx][am.biped & 0x4u ? 0 : 1];
+                    q[0] = osk_path_key(t[0].c_str()), q[1] = osk_path_key(t[1].c_str()), q[2] = sub.empty() ? 0 : osk_path_key(sub.c_str());
+                    for (const std::string &x : {t[0], t[1], sub}) if (!x.empty()) own.insert(x);
+                    any = true;
+                }
+            }
+            if (!any) continue;
+            askn_t.add(form, row);
+            textures.insert(own.begin(), own.end());
+        }
+        out.skin_textures.assign(textures.begin(), textures.end());
+        out.payloads.push_back(askn_t.payload(rtab_key(OSK_FOURCC('A', 'S', 'K', 'N')), "records:ASKN"));
+    }
     out.payloads.push_back(arma_t.payload(rtab_key(OSK_FOURCC('A', 'R', 'M', 'A')), "records:ARMA"));
     out.payloads.push_back(hdpt_t.payload(rtab_key(OSK_FOURCC('H', 'D', 'P', 'T')), "records:HDPT"));
     for (auto &w : cells) {

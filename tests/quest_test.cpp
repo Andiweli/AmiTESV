@@ -564,6 +564,15 @@ static void test_q3(Env &e) {
     CHECK(!osk_quest_ref_moved(qs, REF_CHEST, p, rot, &w, &c));
     u32 placed = osk_q_place(qs, STAT, REF_MARKER);
     CHECK(placed && osk_quest_ref_moved(qs, placed, p, rot, &w, &c) && p[0] == 300.f && p[1] == 200.f && w == 0x3C && c == 0);
+    {   // somebody a script had put down goes on with his day: he is no longer kept to that place; what a script made is
+        RefState *r = osk_q_ref(qs, ACHR_BOSS, 1);
+        r->flags |= RS_MOVED;
+        CHECK(osk_quest_ref_moved(qs, ACHR_BOSS, p, rot, &w, &c));
+        osk_quest_ref_went_on(qs, ACHR_BOSS);
+        CHECK(!osk_quest_ref_moved(qs, ACHR_BOSS, p, rot, &w, &c));
+        osk_quest_ref_went_on(qs, placed);
+        CHECK(osk_quest_ref_moved(qs, placed, p, rot, &w, &c));
+    }
 
     // kills: dead flag, GetDeadCount, KILL story event, counted once
     osk_quest_q3_stats(qs, &q3);

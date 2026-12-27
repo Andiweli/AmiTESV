@@ -542,6 +542,10 @@ int osk_actors_weapon_lies(u32 ref_id, const f32 pos[3]);
  * with that hand free: returns the LIGH it lights now, 0 = none, and its mesh. */
 #define OSK_TORCH_EVERY 5.f
 typedef u32 (*OskActorTorchFn)(u32 ref_id, u32 base, const f32 pos[3], u64 *mesh);
+/* The skin look (asset/resource.h osk_res_mesh_acquire_as) of a race's men or women: scales, fur, sores. 0 = the meshes' own. */
+int osk_actors_race_skin(u32 race, OskRecRaceSkin *out); /* its 'ASKN' row; 0 = none, or a records pak from before it */
+typedef u32 (*OskActorSkinFn)(void *user, u32 race, int female);
+void osk_actors_set_skin_fn(OskActorSkinFn fn, void *user);
 void osk_actors_set_torch_fn(OskActorTorchFn fn);
 /* The burning ones, up to cap: whose, which LIGH, and the torch mesh's placement (3x4). */
 typedef struct OskActorTorch { u32 ref_id, form; f32 m[12]; } OskActorTorch;
@@ -813,6 +817,8 @@ typedef struct OskActorRefState {
 } OskActorRefState;
 typedef void (*OskActorRefStateFn)(void *user, u32 ref_id, OskActorRefState *out);
 void osk_actors_set_ref_state_fn(OskActorRefStateFn fn, void *user);
+/* Somebody the ref state had moved has gone on with his own day and left that place: it does not hold him any more. */
+void osk_actors_set_went_on_fn(void (*fn)(void *user, u32 ref), void *user);
 /* 1 = a quest has something for this one to do here: his daily schedule does not take him elsewhere meanwhile. Asked only as
  * he would leave. */
 /* What an AMMO looks like on an archer's back and on the string (mesh keys, 0 none). Set before the first actor is there. */

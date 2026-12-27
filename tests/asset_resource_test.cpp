@@ -55,6 +55,15 @@ static std::string build_pak() {
         }
         w.add(terkey(99), OSK_ASSET_TERRAIN, t.data(), t.size());
     }
+    {   // a body made for people (test_skin_look)
+        std::vector<TestMaterial> mats(2);
+        mats[0].diffuse = tkey(0), mats[1].diffuse = tkey(0);
+        auto m = make_mesh(mats, 400);
+        OskMeshHeader mh;
+        std::memcpy(&mh, m.data(), sizeof mh);
+        reinterpret_cast<OskMaterial *>(m.data() + mh.material_offset)[0].shader_class = OSK_SHADER_SKIN;
+        w.add(osk_path_key("meshes/body.nif"), OSK_ASSET_MESH, m.data(), m.size());
+    }
     auto bad = make_texture(4, 4);
     w.add(osk_path_key("meshes/wrongtype.nif"), OSK_ASSET_TEXTURE, bad.data(), bad.size());
     w.finish();
@@ -138,6 +147,30 @@ static void test_deps_late_binding() {
     osk_res_release(m);
     osk_res_release(m2);
     osk_res_release(t);
+    osk_res_shutdown();
+    CHECK_EQ(g.live_count(), 0);
+    CHECK_EQ(g.errors, 0);
+}
+
+// One body mesh, two looks (scales, fur): the skin's texture is the look's own, what is not skin stays, and both can be there
+static void test_skin_look() {
+    MockGpu g;
+    OskResConfig c = base_cfg(g, true);
+    CHECK_EQ(osk_res_init(&c), OSK_OK);
+    const OskResSkinSwap sw = {tkey(0), tkey(5), 0, 0};
+    osk_res_set_skin_look(1, &sw, 1);
+    const u64 body = osk_path_key("meshes/body.nif");
+    OskResMesh man = osk_res_mesh_acquire_as(body, 0, 10), beast = osk_res_mesh_acquire_as(body, 1, 10), plain = osk_res_mesh_acquire(body, 10);
+    CHECK(man == plain && man != beast);
+    OskResTexture fur = osk_res_texture_acquire(tkey(5), 10), skin = osk_res_texture_acquire(tkey(0), 10);
+    settle();
+    const OskGpuMesh a = osk_res_mesh_gpu(man), b = osk_res_mesh_gpu(beast);
+    CHECK(a && b && a != b);
+    CHECK(g.mesh_tex[a][0].diffuse == osk_res_texture_gpu(skin) && g.mesh_tex[a][1].diffuse == osk_res_texture_gpu(skin));
+    CHECK(g.mesh_tex[b][0].diffuse == osk_res_texture_gpu(fur) && g.mesh_tex[b][1].diffuse == osk_res_texture_gpu(skin));
+    CHECK(osk_res_mesh_acquire_as(body, 1, 10) == beast);
+    for (int i = 0; i < 2; i++) osk_res_release(man), osk_res_release(beast);
+    osk_res_release(fur), osk_res_release(skin);
     osk_res_shutdown();
     CHECK_EQ(g.live_count(), 0);
     CHECK_EQ(g.errors, 0);
@@ -628,6 +661,7 @@ int main() {
     osk_stream_default_config(&sc);
     CHECK_EQ(osk_stream_init(&sc), OSK_OK);
     test_deps_late_binding();
+    test_skin_look();
     test_gate_off_placeholder();
     test_deps_v1_wait();
     test_mip_tail();

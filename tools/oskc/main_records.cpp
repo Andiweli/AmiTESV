@@ -553,6 +553,9 @@ int main(int argc, char **argv) {
         std::string vlist;
         for (const auto &v : res.actors.variants) vlist += v.second;
         write_text(out_dir + "/actors_variants.txt", vlist);
+        std::string sklist;
+        for (const auto &t : res.actors.skin_textures) sklist += t + "\n";
+        write_text(out_dir + "/actors_skin_textures.txt", sklist);
         write_text(out_dir + "/actors_placements.csv", res.actors.placements_csv);
         std::string slist;  // F4: static attachment meshes (weapons) -> osk-mesh --list
         for (const auto &m : res.actors.static_meshes_needed) slist += m + "\n";

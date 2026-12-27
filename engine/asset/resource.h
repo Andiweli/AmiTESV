@@ -195,6 +195,13 @@ void osk_res_set_budget(u32 type, u32 bytes); /* from now on; what is over it go
 void osk_res_set_upgrades(u32 in_flight); /* max_upgrades_in_flight from now on */
 
 OskResMesh osk_res_mesh_acquire(u64 key, f32 priority);
+/* The mesh with another skin on: on its SKIN materials the textures of a look, set once at the start (looks 1 ..). Look 0, or one
+ * that is not set: the mesh itself. A mesh of its own beside that one, released like any other. */
+#define OSK_RES_SKIN_LOOKS 64
+#define OSK_RES_SKIN_SWAPS 12
+typedef struct OskResSkinSwap { u64 from, diffuse, normal, subsurface; } OskResSkinSwap; /* from: the diffuse it takes the place of */
+void osk_res_set_skin_look(u32 look, const OskResSkinSwap *s, u32 n);
+OskResMesh osk_res_mesh_acquire_as(u64 key, u32 look, f32 priority);
 OskResTexture osk_res_texture_acquire(u64 key, f32 priority);
 OskResTerrain osk_res_terrain_acquire(u64 key, f32 priority);
 void osk_res_release(OskResHandle h);

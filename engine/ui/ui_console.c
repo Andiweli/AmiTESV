@@ -75,6 +75,7 @@ static const ConCmd k_cmds[] = {
     {"setscale", {"SetObjectScale"}, "<scale> - Scale the reference", c_setscale, 1},
     {"getscale", {"GetObjectScale"}, "- The reference's scale", c_getscale, 0},
     {"sexchange", {"SexChange"}, "- Change the actor's sex", c_app, 0},
+    {"setrace", {NULL}, "<race> - Change the player's race, to its default looks", c_app, 1},
     /* the player and other actors */
     {"additem", {"AddItemToContainer"}, "<form> [count] - Add an item", c_item, 1},
     {"removeitem", {"RemoveItemFromContainer"}, "<form> [count] - Remove an item", c_item, 1},

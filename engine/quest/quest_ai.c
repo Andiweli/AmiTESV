@@ -3294,6 +3294,12 @@ static void back_to_schedule(OskQuestSys *qs, u32 ref) {
     r->flags &= ~(u32)RS_MOVED;
     osk_q_bump_enable_gen(qs);
 }
+void osk_quest_ref_went_on(OskQuestSys *qs, u32 ref) {
+    RefState *r = qs && ref != OSK_PLAYER_REF ? osk_q_ref(qs, ref, 0) : NULL;
+    if (!r || (r->flags & (RS_MOVED | RS_DYNAMIC | RS_DELETED)) != RS_MOVED || !osk_q_refl(qs, ref)) return;
+    r->flags &= ~(u32)RS_MOVED;
+    osk_q_bump_enable_gen(qs);
+}
 static void scan_step(OskQuestSys *qs) {
     if (!s_scan.active || s_scan.qs != qs || s_scan.nquest != qs->nquest || s_scan.nqapk != qs->nqapk ||
         s_scan.nqnpk != qs->nqnpk) {

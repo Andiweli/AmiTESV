@@ -1367,8 +1367,58 @@ static int passes_lock(OskQuestSys *qs, u32 actor, u32 door) {
         return 1;
     return lock_row(door, &l) && l.key && osk_quest_item_count(qs, actor, l.key) > 0;
 }
+static u32 hit_ref(const OskRayHit *h, u32 *base);
+static int bar_passes(void *user, u32 who, u32 door) {
+    (void)user;
+    OskQuestSys *qs = osk_quest_app_sys();
+    return !qs || passes_lock(qs, who, door);
+}
+/* The locked doors, for the ways people look for (osk_nav_set_bars). Which way a leaf lies is asked of its collision once: across
+ * it is the axis along which it is thinnest. */
+static void swing_bars(void) {
+    static OskNavBar b[OSK_NAV_MAX_BARS];
+    static struct { u32 door; f32 a[2], b[2], z; } known[OSK_NAV_MAX_BARS];
+    static u32 k_n;
+    u32 n = 0;
+    for (u32 i = 0; i < SW.n && n < OSK_NAV_MAX_BARS; i++) {
+        const Swing *s = &SW.d[i];
+        const OskCellRef *r = s->open ? NULL : swing_ref(s);
+        if (!r || !ref_lock(s->form) || !osk_world_ref_enabled(s->cell, s->idx)) continue;
+        u32 k = 0;
+        while (k < k_n && known[k].door != s->form) k++;
+        if (k == k_n) {
+            f32 at[2] = {1e9f, 1e9f}; /* how far from its middle it begins, along x and along y of its own */
+            for (int ax = 0; ax < 2; ax++) {
+                const f32 h = r->rot[2] + (ax ? 0.f : 1.5707963f), d[3] = {sinf(h), cosf(h), 0.f};
+                for (int fine = 0; fine < 5 && at[ax] > 1e8f; fine++) { /* (bars have gaps) */
+                    const f32 off = (f32)fine * 7.f, o[3] = {r->sphere[0] - 160.f * d[0] + off * d[1], r->sphere[1] - 160.f * d[1] - off * d[0], r->sphere[2]};
+                    f32 left = 160.f, from[3] = {o[0], o[1], o[2]};
+                    OskRayHit hit;
+                    for (int thru = 0; thru < 4 && left > 1.f && osk_collision_raycast(A.col, from, d, left, &hit); thru++) {
+                        if (hit_ref(&hit, NULL) == s->form) { at[ax] = left - hit.distance; break; }
+                        left -= hit.distance + 1.f;
+                        for (int j = 0; j < 3; j++) from[j] = hit.point[j] + d[j];
+                    }
+                }
+            }
+            if (at[0] > 1e8f && at[1] > 1e8f) continue; /* its collision is not in yet */
+            const int along = at[0] > at[1] || at[1] > 1e8f ? 0 : 1;
+            const f32 h = r->rot[2] + (along ? 0.f : 1.5707963f), w = 0.85f * r->sphere[3];
+            if (k_n >= OSK_NAV_MAX_BARS) k_n = 0; /* (most are of rooms left behind; the others are asked again) */
+            k = k_n++;
+            known[k].door = s->form, known[k].z = r->sphere[2] - 40.f;
+            known[k].a[0] = r->sphere[0] - w * sinf(h), known[k].a[1] = r->sphere[1] - w * cosf(h);
+            known[k].b[0] = r->sphere[0] + w * sinf(h), known[k].b[1] = r->sphere[1] + w * cosf(h);
+        }
+        memcpy(b[n].a, known[k].a, sizeof b[n].a), memcpy(b[n].b, known[k].b, sizeof b[n].b);
+        b[n].z = known[k].z, b[n].door = known[k].door;
+        n++;
+    }
+    osk_nav_set_bars(b, n, bar_passes, NULL);
+}
 /* People open the doors they walk up to. */
-static void swing_people(OskQuestSys *qs) {
+static void swing_people(OskQuestSys *qs, f32 since) { /* since: seconds from the last look at them */
+    const f32 least = 20.f * since; /* (by speed: 5 units a look was more than some walk in one at 60 frames a second, and they went through the shut door) */
     OskActorState as[64];
     const u32 n = osk_actors_list(as, 64);
     for (u32 i = 0; i < SW.n; i++) {
@@ -1384,7 +1434,7 @@ static void swing_people(OskQuestSys *qs) {
             while (w < SW.nwas && SW.was[w].ref != as[k].ref_id) w++;
             if (w == SW.nwas) continue;
             const f32 mx = as[k].pos[0] - SW.was[w].pos[0], my = as[k].pos[1] - SW.was[w].pos[1];
-            if (mx * mx + my * my < 25.f || mx * dx + my * dy <= 0.f || !opens_doors(as[k].ref_id)) continue; /* not on the way to it, or paws */
+            if (mx * mx + my * my < least * least || mx * dx + my * dy <= 0.f || !opens_doors(as[k].ref_id)) continue; /* not on the way to it, or paws */
             OskRecDoorAnim a;
             if (ui_row("DRAN", s->base, &a, sizeof a) && !(a.flags & OSK_DOORF_HIDDEN) && passes_lock(qs, as[k].ref_id, s->form) && osk_world_ref_enabled(s->cell, s->idx)) {
                 const int held = ref_lock(s->form) != 0; /* (it stays a locked door: shut again, it wants its key again) */
@@ -1425,7 +1475,10 @@ static void swing_frame(f32 dt) {
     static OskWorldDoor draw[OSK_WORLD_DOORS];
     u32 nd = 0;
     OskQuestSys *qs = osk_quest_app_sys();
-    if (qs && SW.n && dt > 0.f && A.frame_index % 4u == 0) swing_people(qs);
+    static f32 s_since;
+    s_since += dt;
+    if (qs && SW.n && dt > 0.f && A.frame_index % 4u == 0) swing_people(qs, s_since), s_since = 0.f;
+    if (qs && A.frame_index % 32u == 2u) swing_bars();
     const u32 gen = qs ? osk_quest_door_gen(qs) : 0;
     const int moved = gen != SW.gen;
     SW.gen = gen;
@@ -7857,6 +7910,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     memset(&bf, 0, sizeof bf);
     osk_player_render_pos(&A.player, bf.pos);
     bf.heading = A.player.heading;
+    bf.scale = A.player.height_scale;
     bf.speed = sqrtf(A.player.vel[0] * A.player.vel[0] + A.player.vel[1] * A.player.vel[1]);
     bf.grounded = A.player.grounded || A.player.wedged;
     bf.jumped = A.player.jumped;
@@ -8799,6 +8853,7 @@ static int q3_player_location(u32 *loc) {
     if (!DR.interior && (*loc = osk_quest_exterior_location(osk_quest_app_sys(), DR.cur_world, gx, gy)) != 0) return 1;
     return 0;
 }
+static void q3_went_on(void *user, u32 ref) { (void)user; osk_quest_ref_went_on(osk_quest_app_sys(), ref); }
 static int q3_let_go(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell) { (void)user; return osk_actors_let_go(ref, pos, world, cell); }
 /* T-QUEST2: LCTN at an NPC's position (the soundscape cell table: XLCN of exterior and interior cells), so location
  * conditions follow actors that walked (GetInCurrentLoc on MQ102A's friend in Riverwood). */
@@ -9259,7 +9314,7 @@ static void quest_step(f32 dt, const OskInput *in);
 #define QG_DIRECTED 96
 static const struct { u32 form; const char *name; } kRaces[] = {
     {0x13746, "Nord"}, {0x13748, "Redguard"}, {0x13741, "Breton"}, {0x13744, "Imperial"}, {0x13740, "Argonian"},
-    {0x13743, "Khajiit"}, {0x13742, "Dark Elf"}, {0x13745, "High Elf"}, {0x13749, "Wood Elf"}, {0x13747, "Orc"},
+    {0x13745, "Khajiit"}, {0x13742, "Dark Elf"}, {0x13743, "High Elf"}, {0x13749, "Wood Elf"}, {0x13747, "Orc"},
 };
 static struct {
     u32 controls;          /* OSK_QCTL_* disabled by scripts */
@@ -12415,6 +12470,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         osk_quest_set_near_actors_fn(qs, q3_near_actors, NULL);
         osk_quest_set_world_acti_fn(qs, q3_world_acti, NULL);
         osk_actors_set_ref_state_fn(q3_actor_ref_state, NULL);
+        osk_actors_set_went_on_fn(q3_went_on, NULL);
         osk_actors_set_held_fn(q3_actor_held, NULL);
         osk_actors_set_dead_fn(q3_actor_dead);
         osk_actors_set_member_fn(q3_member, qs);
@@ -12953,7 +13009,8 @@ static void items_body_equipment(const OskInvEquipStats *es) {
         if (!(covered & 0x80u)) be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_CA "malefeet_1.nif");
         be.meshes_3rd[be.count_3rd++] = osk_path_key(ITEMS_HEAD_MESH);
     }
-    const int beast = race == 0x00013740u || race == 0x00013745u;
+    const u32 living = osk_cg_base_race_form(race);
+    const int beast = living == 0x00013740u || living == 0x00013745u;
     if (beast) { /* issue 4: the tail's bones (the clips stay the human rig's) */
         u32 ns = 0;
         if (female) be.skeletons_3rd[ns++] = osk_path_key("meshes/actors/character/character assets female/skeletonbeast_female.hkx");
@@ -19476,6 +19533,20 @@ static int con_command(void *u, const char *cmd, u32 ref, int argc, const char *
         osk_app_set_player_look(&look);
         if (qs) osk_quest_set_player_race(qs, look.race, look.female);
         return 1;
+    }
+    if (!strcmp(cmd, "setrace")) { /* setrace KhajiitRace | setrace 13745 */
+        const OskCgLook *now = osk_app_player_look();
+        if (!con_is_player(ref) || !argc) return 0;
+        for (u32 i = 0; i < 10u; i++) {
+            const OskCgRace *r = osk_cg_race(i);
+            if (!r || (r->form != form && strcasecmp(osk_cg_str(r->edid), argv[0]))) continue;
+            OskCgLook look;
+            osk_cg_look_default(&look, i, now && now->female);
+            if (now) memcpy(look.name, now->name, sizeof look.name);
+            osk_app_set_player_look(&look);
+            return 1;
+        }
+        return 0;
     }
     if (!strcmp(cmd, "placeatme")) { /* actors (NPC_), side by side 200 units in front of where the player looks */
         const long n = argc > 1 ? strtol(argv[1], NULL, 10) : 1;

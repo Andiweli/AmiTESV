@@ -88,6 +88,7 @@ typedef struct ResMeshOccScratch {
 
 typedef struct ResSlot {
     u64 key;
+    u64 from;          /* mesh (osk_res_mesh_acquire_as): the pak's mesh it is, with the skin `look` on; 0 = key itself */
     void *dst;
     void *cookie;
     ResMeta *meta;
@@ -113,6 +114,7 @@ typedef struct ResSlot {
     u8 pend_first_mip; /* first mip of the outstanding read */
     u8 ready;          /* mesh/terrain: OSK_RES_DRAW_* of the resident payload (draw gate, T-S1) */
     u8 sidecar;        /* texture: created from the sidecar (tail_idx valid; progressive upgrades/downgrade) */
+    u8 look;           /* mesh: with `from` */
     u8 whole;          /* texture: a colour table (effect palette), kept at full size whatever its priority */
     u8 settled;        /* resident with all its textures at the last full osk_res_touch */
     u8 lod_stage;      /* mesh (T-ACTORLOD): the outstanding read is 1 = the mesh, its levels follow; 2 = the levels */
@@ -239,6 +241,8 @@ static ResSlot *slot_of(OskResHandle h, u32 *out_idx) {
     if (out_idx) *out_idx = idx;
     return s;
 }
+
+static inline u64 src_key(const ResSlot *s) { return s->from ? s->from : s->key; }
 
 static u32 hash_key(u64 key) { return (u32)((key * 0x9E3779B97F4A7C15ull) >> 32) & R.hash_mask; }
 
@@ -530,7 +534,9 @@ static int needs_upgrade(const ResSlot *s, f32 p) {
 
 static u32 (*s_scabbards)(u64 mesh_key);
 void osk_res_set_scabbards(u32 (*mask)(u64 mesh_key)) { s_scabbards = mask; }
-static OskResHandle acquire(u64 key, OskResType type, f32 priority) {
+static OskResHandle acquire_from(u64 key, u64 from, u32 look, OskResType type, f32 priority);
+static OskResHandle acquire(u64 key, OskResType type, f32 priority) { return acquire_from(key, 0, 0, type, priority); }
+static OskResHandle acquire_from(u64 key, u64 from, u32 look, OskResType type, f32 priority) {
     if (!R.initialized || !key) return 0;
     u32 idx = hash_find(key);
     if (idx == NONE) {
@@ -545,6 +551,7 @@ static OskResHandle acquire(u64 key, OskResType type, f32 priority) {
         memset(s, 0, sizeof *s);
         s->gen = gen;
         s->key = key;
+        s->from = from, s->look = (u8)look;
         s->type = (u8)type;
         s->state = OSK_RES_UNLOADED;
         s->lru_prev = s->lru_next = NONE;
@@ -579,6 +586,30 @@ static OskResHandle acquire(u64 key, OskResType type, f32 priority) {
 }
 
 OskResMesh osk_res_mesh_acquire(u64 key, f32 priority) { return acquire(key, OSK_RES_MESH, priority); }
+/* ---- a race's own skin on a mesh made for people's (written once, before anything asks for it: the IO thread reads it) */
+static struct { u32 n; OskResSkinSwap s[OSK_RES_SKIN_SWAPS]; } s_skin[OSK_RES_SKIN_LOOKS];
+void osk_res_set_skin_look(u32 look, const OskResSkinSwap *s, u32 n) {
+    if (!look || look >= OSK_RES_SKIN_LOOKS || s_skin[look].n || n > OSK_RES_SKIN_SWAPS) return;
+    memcpy(s_skin[look].s, s, n * sizeof *s);
+    s_skin[look].n = n;
+}
+OskResMesh osk_res_mesh_acquire_as(u64 key, u32 look, f32 priority) {
+    if (!key || !look || look >= OSK_RES_SKIN_LOOKS || !s_skin[look].n) return osk_res_mesh_acquire(key, priority);
+    return acquire_from(osk_synth_key(OSK_ASSET_MESH, (u32)key, (u32)(key >> 32), look), key, look, OSK_RES_MESH, priority);
+}
+static void skin_patch(u32 look, OskMaterial *m, u32 n) {
+    for (u32 i = 0; look && i < n; i++) {
+        if (m[i].shader_class != OSK_SHADER_SKIN) continue;
+        for (u32 k = 0; k < s_skin[look].n; k++) {
+            const OskResSkinSwap *w = &s_skin[look].s[k];
+            if (m[i].diffuse_key != w->from) continue;
+            m[i].diffuse_key = w->diffuse;
+            if ((m[i].flags & OSK_MAT_MODEL_SPACE_NORMALS) && w->normal) m[i].normal_key = w->normal;
+            if ((m[i].flags & OSK_MAT_SUBSURFACE) && w->subsurface) m[i].env_mask_key = w->subsurface;
+            break;
+        }
+    }
+}
 OskResTexture osk_res_texture_acquire(u64 key, f32 priority) { return acquire(key, OSK_RES_TEXTURE, priority); }
 OskResTerrain osk_res_terrain_acquire(u64 key, f32 priority) { return acquire(key, OSK_RES_TERRAIN, priority); }
 
@@ -974,7 +1005,7 @@ static void mark_failed_again(u32 idx, const char *why, u32 most) {
     const int wanted = s->refcount != 0;
     u32 i = 0;
     OskPak *pak = NULL;
-    const char *file = osk_assets_find(s->key, &pak) ? osk_pak_path(pak) : "";
+    const char *file = osk_assets_find(src_key(s), &pak) ? osk_pak_path(pak) : "";
     while (i < R.again_count && R.again[i].h != h) i++;
     if (i < R.again_count || (wanted && R.again_count < RES_AGAIN_MAX)) {
         if (i == R.again_count) R.again[R.again_count++].h = h, R.again[i].tries = 0;
@@ -1600,8 +1631,9 @@ static int on_mesh_payload(u32 idx) {
         at_solid_apply_stats(s->io_at_mats, s->io_at_stale);
         s->io_patched = 0;
     } else {
-        if (R.ls_count) lod_snow_patch(s->key, (u8 *)s->dst, size);
-        if (R.at_count) at_solid_patch(s->key, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
+        if (R.ls_count) lod_snow_patch(src_key(s), (u8 *)s->dst, size);
+        if (R.at_count) at_solid_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
+        skin_patch(s->look, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
     }
     OskMaterial mats_stack[64];
     OskMaterial *mats_heap = NULL;
@@ -1674,7 +1706,7 @@ static int on_mesh_payload(u32 idx) {
             dg_remove(pi);
         }
     }
-    const u32 scb = s_scabbards ? s_scabbards(s->key) : 0;
+    const u32 scb = s_scabbards ? s_scabbards(src_key(s)) : 0;
     u32 nblood = 0;
     for (u32 i = 0; i < nsub; i++) nblood += (subs[i].flags & OSK_SUBMESH_WEAPON_BLOOD) != 0;
     for (u32 i = 0, at = 0, bt = nsub - nblood; i < nsub; i++) {
@@ -1691,7 +1723,7 @@ static int on_mesh_payload(u32 idx) {
         o->arrow = (u8)OSK_SUBMESH_ARROW(subs[i].flags);
         o->scabbard = i < 32u && (scb >> i & 1u);
         o->billboard = 0;
-        o->idle = osk_idle_class(s->key, &subs[i]);
+        o->idle = osk_idle_class(src_key(s), &subs[i]);
         for (u32 b = 0; b < nbb; b++)
             if (m->bb[b].submesh == i) o->billboard = (u8)(b + 1);
         o->material_sort = ((tex & 0xFFFFFu) << 10) | (idx & 0x3FFu);
@@ -1882,7 +1914,7 @@ static void on_read_done(void *user, OskStreamId id, OskResult result, void *dst
  * without them. */
 static int actor_lod_read(u32 idx, u32 mesh_size) {
     ResSlot *s = &R.slots[idx];
-    const OskPakEntry *e = actor_lod_entry(s->key);
+    const OskPakEntry *e = actor_lod_entry(src_key(s));
     u32 off;
     if (!e || osk_actorlod_alloc_size(mesh_size, e->size, &off) != s->pend_bytes) return 0; /* paks changed meanwhile */
     OskStreamId id = osk_stream_request_entry(R.al_pak, e, 0, (u8 *)s->dst + off, e->size, stream_prio(s), on_read_done,
@@ -1897,11 +1929,11 @@ static int actor_lod_read(u32 idx, u32 mesh_size) {
 /* Stage 2 done: checks the levels against the mesh and turns them on. */
 static void actor_lod_attach(u32 idx, u32 lod_size) {
     ResSlot *s = &R.slots[idx];
-    const OskPakEntry *e = osk_assets_find(s->key, NULL);
+    const OskPakEntry *e = osk_assets_find(src_key(s), NULL);
     u32 off;
     const char *why = !e || osk_actorlod_alloc_size(e->size, lod_size, &off) != s->pend_bytes
                           ? "stale (the mesh changed)"
-                          : osk_actorlod_attach(s->dst, e->size, off, lod_size, s->key);
+                          : osk_actorlod_attach(s->dst, e->size, off, lod_size, src_key(s));
     if (why) {
         actor_lod_reject(s, why);
         return;
@@ -1915,7 +1947,7 @@ static void actor_lod_attach(u32 idx, u32 lod_size) {
 static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
     ResSlot *s = (ResSlot *)user;
     u8 *pl = (u8 *)cached_data;
-    osk_cart_wheels_split(s->key, pl, size);
+    osk_cart_wheels_split(src_key(s), pl, size);
     if (size >= sizeof(OskMeshHeader)) {
         const OskMeshHeader *h = (const OskMeshHeader *)pl;
         if (h->magic == OSK_MESH_MAGIC && h->version == OSK_MESH_VERSION && h->submesh_count &&
@@ -1926,9 +1958,10 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
              * per-.bto byte-wise uncached CDRAM writes on Core 0). */
             u32 ls_verts = 0, at_mats = 0;
             int ls_patched = 0, ls_stale = 0, at_stale = 0;
-            if (R.ls_count) lod_snow_patch_buf(s->key, pl, size, &ls_verts, &ls_patched, &ls_stale);
-            if (R.at_count) at_solid_patch_buf(s->key, (OskMaterial *)(void *)(pl + h->material_offset),
+            if (R.ls_count) lod_snow_patch_buf(src_key(s), pl, size, &ls_verts, &ls_patched, &ls_stale);
+            if (R.at_count) at_solid_patch_buf(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset),
                                                h->material_count, &at_mats, &at_stale);
+            skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             s->io_ls_verts = ls_verts;
             s->io_at_mats = (u16)at_mats;
             s->io_ls_patched = (u8)ls_patched;
@@ -2786,7 +2819,7 @@ u32 osk_res_load_tails(void) {
 static int issue(u32 idx, u32 *evictions_left) {
     ResSlot *s = &R.slots[idx];
     OskPak *pak;
-    const OskPakEntry *e = osk_assets_find(s->key, &pak);
+    const OskPakEntry *e = osk_assets_find(src_key(s), &pak);
     static const u16 want_type[OSK_RES_TYPE_COUNT] = {OSK_ASSET_MESH, OSK_ASSET_TEXTURE, OSK_ASSET_TERRAIN};
     if (!e || e->type != want_type[s->type]) {
         pending_remove(idx);
@@ -2831,7 +2864,7 @@ static int issue(u32 idx, u32 *evictions_left) {
         }
     }
     if (s->type == OSK_RES_MESH && R.al_pak) { /* T-ACTORLOD: room for the levels behind the mesh */
-        const OskPakEntry *al = actor_lod_entry(s->key);
+        const OskPakEntry *al = actor_lod_entry(src_key(s));
         u32 off;
         if (al) alloc_size = osk_actorlod_alloc_size(e->size, al->size, &off);
     }
@@ -3146,7 +3179,7 @@ static void res_debug_dump(void) {
         u32 c = s->state == OSK_RES_UNLOADED ? 0 : s->state == OSK_RES_RESIDENT ? 1 : 2;
         pn[s->type][c]++;
         if (i < 12) {
-            const OskPakEntry *e = osk_assets_find(s->key, NULL);
+            const OskPakEntry *e = osk_assets_find(src_key(s), NULL);
             OSK_LOGI("RESDUMP f%u pend t%u st%u ref%u vis%d p %.1f eff %.1f mip %u size %u", R.frame, s->type, s->state,
                      s->refcount, visible_need(s), s->priority, eff_priority(s), s->first_mip, e ? e->size : 0);
         }

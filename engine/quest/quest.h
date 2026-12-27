@@ -505,6 +505,8 @@ int osk_quest_ref_moved(const OskQuestSys *qs, u32 ref, f32 pos[3], f32 rot[3], 
 void osk_quest_put_ref(OskQuestSys *qs, u32 ref, const f32 pos[3], f32 heading, u32 world, u32 cell);
 /* Counts (mod 256) the times a script put the ref somewhere (MoveTo / SetPosition): another number = put it there now. */
 u32 osk_quest_ref_place_count(const OskQuestSys *qs, u32 ref);
+/* Somebody a script or a package had put in a place has left it on his own day: his schedule says where he is again. */
+void osk_quest_ref_went_on(OskQuestSys *qs, u32 ref);
 int osk_quest_ref_glides(const OskQuestSys *qs, u32 ref); /* a script has it on its way (TranslateTo) */
 
 /* Live world state the quest system asks the game for (all optional; set after create, kept across hook changes). */

@@ -136,6 +136,12 @@ typedef struct OskRecNpcLook {
 #define OSK_REC_NPC_LOOK_COLORS_SIZE 64u /* rows from here on have the colours */
 #define OSK_REC_NPC_LOOK_SIZE 72u
 
+/* 'ASKN' (key = RACE form id; optional: only races whose bare skin is not the one of the models it is on; Argonians, Khajiit, the
+ * Afflicted, Astrid): texture keys (0 = the model's) by sex, [0] body and feet [1] hands, diffuse / normal / subsurface + specular. */
+typedef struct OskRecRaceSkin {
+    u64 tex[2][2][3];
+} OskRecRaceSkin; /* 96 B */
+
 typedef struct OskRecArma {
     u64 model_key[2];   /* biped models, male (MOD2) / female (MOD3), path as stored; 0 = none */
     OskRecStr model[2];
