@@ -1,4 +1,4 @@
-AmiTESV 1.1.3a für AmigaOS 3.x
+AmiTESV 1.2.0 für AmigaOS 3.x
 ==============================
 
 Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
@@ -6,6 +6,18 @@ Das ist das echte Spiel. Welche Orte es gibt, hängt vom Ordner "Daten" ab:
     Karrenfahrt, alle Orte, Karte und Schnellreise.
   - Daten nur für Flusswald (0,7 GB): Das Dorf mit seinen sechs Häusern
     und einer unsichtbaren Grenze rundherum.
+
+Neu in 1.2.0 (Testfassung)
+  - Grundlage ist jetzt OpenSK-Vita 1.2.0: Kräfte laden einzeln nach,
+    jede Rüstung ist am Körper zu sehen (braucht neue Daten), Personen
+    sind bei der Ankunft schon an ihrem Platz, und vieles mehr.
+  - Weniger Arbeit pro Bild: schnellere Uhr und Rechenfunktionen, mehr
+    Speicher für Modelle, Nachladen in kleinen Portionen.
+  - Die Testfassung misst, wo die Zeit bleibt. Beim Beenden schreibt sie
+    die Datei Messung.bin neben das Programm (rund 4 MB, keine
+    Spieldaten). "messen = 0" in Einstellungen.txt schaltet das ab.
+  Wer 1.1.3a hat, ersetzt AmiTESV und Einstellungen.txt.
+  Die bisherigen Daten laufen weiter.
 
 Neu in 1.1.3a
   - Beim neuen Spiel sind vor der Karrenfahrt weder Kompass noch

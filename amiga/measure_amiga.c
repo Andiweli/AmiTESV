@@ -13,7 +13,7 @@
 
 #define RECORDS 16384u
 #define LONGS 64u /* pc, task, mark, then the stack */
-u32 osk_am_mark; /* frame << 4 | 0 play, 1 loading, 2 menu (engine/app/app.c) */
+u32 osk_am_mark = 1; /* frame << 4 | 0 play, 1 loading, 2 menu (engine/app/app.c) */
 
 ULONG *am_smp_at __asm("_am_smp_at"), *am_smp_from __asm("_am_smp_from"), *am_smp_end __asm("_am_smp_end");
 ULONG am_smp_n __asm("_am_smp_n"), am_vec_old __asm("_am_vec_old");
