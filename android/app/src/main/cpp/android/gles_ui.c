@@ -191,17 +191,13 @@ static TV *emit(int img, f32 x, f32 y, f32 w, f32 h, f32 u0, f32 v0, f32 u1, f32
     return v;
 }
 
-void osk_gfx_debug_text(int x, int y, u32 rgba, const char *fmt, ...) {
-    char b[256];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(b, sizeof b, fmt, ap);
-    va_end(ap);
-    const f32 gw = CELL_W * 2, gh = CELL_H * 2;
-    f32 px = (f32)x, py = (f32)y;
-    if (b[0]) emit(0, px - 2, py - 2, (f32)strlen(b) * gw + 4, gh + 2, k_su, k_sv, k_su, k_sv, 0x80000000u);
+/* on a dark strip; kx, ky: the size of the font's pixels */
+static void text(f32 x, f32 y, f32 kx, f32 ky, u32 rgba, const char *b) {
+    const f32 gw = CELL_W * kx, gh = CELL_H * ky;
+    f32 px = x, py = y;
+    if (b[0]) emit(0, px - kx, py - ky, (f32)strlen(b) * gw + 2 * kx, gh + ky, k_su, k_sv, k_su, k_sv, 0x80000000u);
     for (const char *s = b; *s; s++) {
-        if (*s == '\n') { px = (f32)x; py += gh + 2; continue; }
+        if (*s == '\n') { px = x; py += gh + ky; continue; }
         const int g = glyph_index(*s);
         if (g) {
             const f32 u = (f32)(g % 16 * CELL_W) / ATLAS_W, v = (f32)(g / 16 * CELL_H) / ATLAS_H;
@@ -210,6 +206,33 @@ void osk_gfx_debug_text(int x, int y, u32 rgba, const char *fmt, ...) {
         px += gw;
     }
 }
+void osk_gfx_debug_text(int x, int y, u32 rgba, const char *fmt, ...) {
+    char b[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    text((f32)x, (f32)y, 2.f, 2.f, rgba, b);
+}
+#ifdef OSK_AMIGA
+/* The pictures a second in the top right corner, with the tooltype FPS: red below 10, else green. Not on loading screens, where
+ * the number would tell nothing. The font's pixels are whole ones of the screen, or a small screen would blur them. */
+void gl_ui_fps(u64 now) {
+    static u64 t0;
+    static u32 n, fps, known;
+    if (!osk_am_fps) return;
+    if ((osk_am_mark & 15u) == 1u || !t0) { t0 = now, n = known = 0; return; }
+    n++;
+    const u32 us = (u32)(now - t0);
+    if (us >= 500000u) fps = (u32)(((u64)n * 1000000u + us / 2u) / us), t0 = now, n = 0, known = 1;
+    if (!known) return;
+    char b[16];
+    snprintf(b, sizeof b, "%u FPS", (unsigned)fps);
+    const u32 k = g_gl.w >= 480 ? (g_gl.w + 160) / 320 : 1;
+    const f32 kx = (f32)(k * UI_W) / (f32)g_gl.w, ky = (f32)(k * UI_H) / (f32)g_gl.h;
+    text((f32)UI_W - (f32)(strlen(b) * CELL_W + 3) * kx, 4 * ky, kx, ky, fps < 10u ? 0xff3030ffu : 0xff30ff30u, b);
+}
+#endif
 void osk_gfx_rect(int x, int y, int w, int h, u32 c) {
     if (w > 0 && h > 0) emit(0, (f32)x, (f32)y, (f32)w, (f32)h, k_su, k_sv, k_su, k_sv, c);
 }

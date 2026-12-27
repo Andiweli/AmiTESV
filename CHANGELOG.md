@@ -1,5 +1,9 @@
 # AmiTESV changelog
 
+## Next version
+
+- FPS counter in the top right corner: green, or red below 10. Switched on with the tooltype `FPS` in the icon
+
 ## 1.2.0
 
 Converting the game data again is recommended. Data from 1.1.3a still works.

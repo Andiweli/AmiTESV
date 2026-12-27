@@ -196,6 +196,11 @@ u32 gl_sky_statics(const OskSkyStaticDraw **out);
 int gl_ui_init(void);
 void gl_ui_begin(void);
 void gl_ui_flush(void);
+#ifdef OSK_AMIGA
+extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c) */
+extern u32 osk_am_mark; /* frame << 4 | 0 play, 1 loading, 2 menu */
+void gl_ui_fps(u64 now_us);
+#endif
 void gl_fill(const f32 rgba[4]);
 
 /* gles_rt.c: runs fn(arg) on the thread that owns the context and waits */

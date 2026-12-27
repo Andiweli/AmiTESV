@@ -20,6 +20,8 @@
 #include <exec/execbase.h>
 #include <exec/memory.h>
 #include <workbench/startup.h>
+#include <workbench/workbench.h>
+#include <proto/icon.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <intuition/intuition.h>
@@ -763,6 +765,25 @@ int am_setting(const char *name, int otherwise) {
     return r;
 }
 
+extern struct WBStartup *__WBenchMsg; /* clib2: how the Workbench started the program */
+int am_tooltype(const char *name) { /* a start from a shell looks into the icon as well */
+    char prog[108], p[400];
+    int on = 0;
+    struct Library *IconBase = OpenLibrary((CONST_STRPTR)"icon.library", 36);
+    if (!IconBase) return 0;
+    if (__WBenchMsg && __WBenchMsg->sm_NumArgs) snprintf(prog, sizeof prog, "%s", (const char *)__WBenchMsg->sm_ArgList[0].wa_Name);
+    else if (!GetProgramName((STRPTR)prog, sizeof prog)) strcpy(prog, "AmiTESV");
+    snprintf(p, sizeof p, "%s%s", s_home, (const char *)FilePart((CONST_STRPTR)prog));
+    struct DiskObject *icon = GetDiskObject((STRPTR)p);
+    if (icon) {
+        const char *v = icon->do_ToolTypes ? (const char *)FindToolType((APTR)icon->do_ToolTypes, (STRPTR)name) : NULL;
+        on = v && strcmp(v, "0") && strcasecmp(v, "off") && strcasecmp(v, "no");
+        FreeDiskObject(icon);
+    }
+    CloseLibrary(IconBase);
+    return on;
+}
+
 /* the engine's own switches only; AmigaOS would look for each in ENV:, on every call */
 static struct { char *name, *value; } s_env[64];
 char *osk_am_getenv(const char *name) {
@@ -878,7 +899,6 @@ static int watch(void *arg) {
     }
     return 0;
 }
-extern struct WBStartup *__WBenchMsg; /* clib2: how the Workbench started the program */
 void am_watch_start(void) {
     const struct CommandLineInterface *cli = Cli();
     for (BPTR g = cli ? cli->cli_Module : __WBenchMsg ? __WBenchMsg->sm_Segment : 0; g; g = *(BPTR *)BADDR(g)) { /* the hunk with main(); started from an icon there is no CLI */

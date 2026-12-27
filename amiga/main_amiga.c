@@ -17,6 +17,7 @@ unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
 int osk_android_main(void);
+int osk_am_fps;
 
 void osk_android_exit(int code) {
     static int ending;
@@ -51,6 +52,8 @@ int main(int argc, char **argv) {
     am_say("AmiTESV 1.2.0, %s\n", __DATE__);
     am_say("Free memory: %lu MB, largest block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stack: %lu KB, sound: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("sound", 1) ? "on" : "off");
+    osk_am_fps = am_tooltype("FPS");
+    am_say("FPS counter: %s\n", osk_am_fps ? "on" : "off");
     if (!data_there()) { am_os_close(); return 10; }
     am_say("Clock: %s\n", am_pi_clock() ? "Pi" : "Amiga");
     am_pi_state("start");

@@ -769,6 +769,9 @@ static void end_frame(void *a) {
         gl_fill(k);
     }
     s_over[3] = s_fade = 0.f;
+#ifdef OSK_AMIGA
+    gl_ui_fps(now_us());
+#endif
     gl_ui_flush();
     g_gl.in_frame = 0;
     const u64 t0 = now_us();

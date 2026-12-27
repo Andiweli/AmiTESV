@@ -85,6 +85,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
 end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
+The tooltype `FPS` in the icon `AmiTESV` shows the pictures per second in the top right corner: green, or red below 10. In the
+icon of the download it reads `(FPS)`, which is off. Select the icon, choose **Icons > Information** and remove the brackets.
+It works for a start from the shell, too.
+
 ### Coming from 1.1.3a
 
 Its files had German names. Copy the new program over the old folder and start it once: it renames `Daten` to `Data` and

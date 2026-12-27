@@ -101,6 +101,12 @@ Settings.txt (change it with a text editor)
                  quit. A virus checker may then report "Level_3
                  Autovector" as changed: that is the measurement.
 
+FPS counter (a tooltype in the icon AmiTESV)
+  FPS            shows the pictures per second in the top right corner:
+                 green, or red below 10
+  (FPS)          is off. The icon comes like this: select it, choose
+                 Icons > Information and remove the brackets.
+
 If something goes wrong, please keep these files:
   Start.txt, Trace.txt, Crash.txt, Hang.txt (not always there),
   Saves/log.txt and T:ogles3.log
