@@ -1,2 +1,110 @@
 # AmiTESV
-The Elder Scrolls V: Skyrim Adaption for AmigaOS and PiStorm3D (OGLES3). Your own game data (Steam version 2011) is needed and will be converted (Windows needed).
+
+*The Elder Scrolls V: Skyrim* on the **Amiga**, with a PiStorm and AmigaOS 3.x. It is a port of
+[ouyaRim](https://github.com/Andiweli/ouyaRim), the OUYA version of
+[OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita), a Skyrim engine written from scratch for the PlayStation Vita, and it
+plays your own copy of the game. It draws with OpenGL ES through ogles3.library on the PiStorm.
+
+![OS](https://img.shields.io/badge/AmigaOS%203.x-green)
+![Architecture](https://img.shields.io/badge/architecture-68k-orange.svg)
+![AI](https://img.shields.io/badge/AI-assisted%20coding-6e7781)
+![Controls](https://img.shields.io/badge/Controls-Keyboard%20%2B%20Mouse-blueviolet)
+
+> [!IMPORTANT]
+> **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
+> for you alone: please don't share it. AmiTESV is an unofficial fan project, not affiliated with or endorsed by Bethesda
+> Softworks or ZeniMax Media.
+
+> [!NOTE]
+> Version 1.1.3 is being tested on real hardware. The source code and the downloads follow here after that.
+
+## What you need
+
+- An Amiga with a PiStorm and a CM4 or Raspberry Pi 4, running Emu68
+- Picasso96 with a 32-bit screen mode
+- About 400 MB of free Fast RAM
+- About 6.5 GB of disk space, or 0.8 GB for Riverwood only
+- A Windows 10 or 11 PC (64-bit) to prepare the game data once
+- Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
+
+It is developed for and tested on an Amiga 1200 with a CM4.
+
+## Preparing the game data
+
+The Amiga can't read Skyrim as it is installed. The **AmiTESV-Konverter** makes the data on a PC. Its questions are in German
+for now; this is what they mean.
+
+1. Unpack `AmiTESV-Konverter-<version>.zip` to a drive with about 25 GB of free space.
+2. Double-click `AmiTESV-Konverter starten.bat`. If Windows says that it protected your PC, choose **More info**, then
+   **Run anyway**: the programs are not signed.
+3. Answer the questions with a number, or press Enter for the suggested answer:
+   - *Was soll auf den Amiga?* What to convert: `1` the whole game, `2` only Riverwood
+   - *Sollen auch die Stimmen aller Nebenfiguren mit?* The voices of all other people, 2.8 GB: `1` yes, `2` no. Without them most
+     people outside Riverwood and Whiterun are silent, but the subtitles are there
+   - *Welche Sprache?* The language, asked only if your Skyrim has more than one
+4. Wait about half an hour. You can close the window at any time: the next start goes on where it stopped.
+
+**It finds Skyrim by itself.** The converter looks through your Steam libraries and only asks for the folder if it finds nothing.
+The line `Skyrim:` in its window shows which installation it uses. That folder is only read, never changed.
+
+**It needs ffmpeg** for music and voices. If ffmpeg is missing, the converter offers to let Windows install it.
+
+**Everything it makes stays in the converter's own folder:**
+
+| Folder | What it is |
+|---|---|
+| `Daten` | The finished data. Copy this folder to the Amiga, into the folder `AmiTESV`, next to the program. It appears only at the very end |
+| `Daten-nur-neue` | Only after converting again: just the files that changed since the last time. Copy its contents into `Daten` on the Amiga instead of copying everything again |
+| `Arbeit` | Work in progress, about 7 GB. You can delete it when you are done; the next run then starts from the beginning |
+
+If the converter says that programs are missing in `bin`, your virus scanner has probably removed them. Restore them in
+**Windows Security > Virus & threat protection > Protection history** and start again.
+
+## Starting the game
+
+1. Unpack `AmiTESV-<version>.zip` and copy the folder `AmiTESV` to the Amiga.
+2. Copy the folder `Daten` into it.
+3. Close other 3D programs, open a shell and type (with your own path):
+
+   ```
+   cd Work:AmiTESV
+   Stack 200000
+   AmiTESV
+   ```
+
+`Einstellungen.txt` has the settings: `ton` (sound, 0 = off), `maus` (mouse speed in percent), `startbild` (start picture on the
+Workbench, 0 = off) and `log` (1 = show the log in the shell).
+
+## Controls
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| W A S D | Walk | Mouse | Look around |
+| Shift | Sprint | Left / right mouse button | Right / left hand |
+| Space | Jump | E or Return | Use, talk, OK |
+| Backspace | Back | R | Draw weapon |
+| C or Ctrl | Sneak | F | First / third person |
+| X | Shout | T | Wait |
+| Tab | Inventory, magic, ... | Q | Favourites |
+| Cursor keys | Move in menus | Esc | Game menu, back, end a conversation |
+| F5 / F9 | Quick save / load | F10 | Quit at once |
+
+In the game menu, Tab or X goes to the next page and Shift to the previous one. Your character's name is typed on the keyboard.
+
+## If something goes wrong
+
+Please keep `Start.txt`, `Ablauf.txt`, `Absturz.txt` and `Haenger.txt` (as far as they exist), `Spielstand/log.txt` and
+`T:ogles3.log`. If the picture freezes, wait half a minute before you restart the Amiga: the program then writes `Haenger.txt`.
+
+## Building
+
+`amiga/build.sh` builds the program with m68k-amigaos-gcc and the SDK of ogles3.library; `amiga/pc/paket.sh` packs the converter.
+
+## Credits and licence
+
+- [OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita) by J_W_I_: the engine and the converter
+- [ouyaRim](https://github.com/Andiweli/ouyaRim): the OpenGL ES renderer this port builds on
+- [ogles3.library](https://github.com/AmigaPorts/ogles3.library): OpenGL ES on the PiStorm
+
+The code is under the [MIT licence](LICENSE). The libraries that come with it have their own licences, in the folder `licences`
+of the download.
