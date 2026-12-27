@@ -197,7 +197,7 @@ int gl_ui_init(void);
 void gl_ui_begin(void);
 void gl_ui_flush(void);
 #ifdef OSK_AMIGA
-extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c) */
+extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c), or the switch under Display */
 extern u32 osk_am_mark; /* frame << 4 | 0 play, 1 loading, 2 menu */
 void gl_ui_fps(u64 now_us);
 #endif

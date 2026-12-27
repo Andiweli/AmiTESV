@@ -83,6 +83,9 @@ typedef struct OskHudInput {
     const struct OskHudFloat *floats; /* quest markers over their targets (FloatingQuestMarkerInstance) */
     u32 float_count;
     u8 prompt_steal;              /* 1 = render activation prompt in steal red */
+#ifdef OSK_AMIGA
+    const char *prompt_key;       /* the player's own key for it, "G) Open"; NULL = the picture of the usual one */
+#endif
 } OskHudInput;
 
 typedef struct OskHudFloat { f32 x, y, alpha; } OskHudFloat; /* screen px of the marker's tip */

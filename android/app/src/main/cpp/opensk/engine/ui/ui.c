@@ -117,6 +117,9 @@ void osk_ui_controls_defaults(u32 out_binds[OSK_ACT_COUNT]) {
 }
 
 const char *osk_ui_controls_action_name(int action) {
+#ifdef OSK_AMIGA
+    if (action == OSK_ACT_WAIT) return "Wait/Rest";
+#endif
     return (action >= 0 && action < OSK_ACT_COUNT) ? k_action_names[action] : "";
 }
 
@@ -171,6 +174,9 @@ int osk_ui_controls_remap(int action, u32 vita_btn) {
 
 void osk_ui_controls_reset(void) {
     osk_ui_controls_defaults(U.settings.keybinds);
+#ifdef OSK_AMIGA
+    memset(U.settings.keys, 0, sizeof U.settings.keys);
+#endif
 }
 
 /* ---- QuantityMenu popup ---- */
@@ -1156,6 +1162,9 @@ int osk_ui_settings_from_image(const void *data, u32 size) {
         int any_bind = 0;
         for (int i = 0; i < OSK_ACT_COUNT; i++)
             if (s.keybinds[i]) any_bind = 1;
+#ifdef OSK_AMIGA /* the keys are what one changes there; before 1.2.0a it was these */
+        any_bind = 0;
+#endif
         if (!any_bind) osk_ui_controls_defaults(s.keybinds);
     }
     U.settings = s;

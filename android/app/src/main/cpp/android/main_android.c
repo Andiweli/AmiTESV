@@ -1819,6 +1819,9 @@ int osk_android_main(void) {
         s64 n = img ? osk_save_read_file(path, img, cap) : -1; /* load time: small sync read */
         if (n > 0 && osk_ui_settings_from_image(img, (u32)n)) OSK_LOGI("save: settings loaded");
         apply_settings();
+#ifdef OSK_AMIGA
+        if (osk_ui_settings()->show_fps) osk_am_fps = 1; /* (the tooltype FPS has it on without the menu) */
+#endif
     }
     {
         OskSaveMeta m;

@@ -85,9 +85,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
 end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
-The tooltype `FPS` in the icon `AmiTESV` shows the pictures per second in the top right corner: green, or red below 10. In the
-icon of the download it reads `(FPS)`, which is off. Select the icon, choose **Icons > Information** and remove the brackets.
-It works for a start from the shell, too.
+The FPS counter shows the pictures per second in the top right corner: green, or red below 10. Switch it on in the game under
+**System > Settings > Display > FPS Counter**, or with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
+In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
+**Icons > Information** and remove the brackets.
 
 ### Coming from 1.1.3a
 
@@ -106,10 +107,15 @@ character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV
 | Space | Jump | E or Return | Use, talk, OK |
 | Backspace | Back | R | Draw weapon |
 | C or Ctrl | Sneak | F | First / third person |
-| X | Shout | T | Wait |
+| X | Shout | T | Wait, rest |
 | Tab | Inventory, magic, ... | Q | Favourites |
 | Cursor keys | Move in menus | Esc | Game menu, back, end a conversation |
-| F5 / F9 | Quick save / load | F10 | Quit at once |
+| J | Game menu | F5 / F9 | Quick save / load |
+| F10 | Quit at once | | |
+
+You can change the keys in the game under **System > Controls**: choose a line with E and press the new key. If another line had
+that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside
+menus stay as they are. To sleep, use a free bed with E.
 
 In the game menu, Tab or X goes to the next page and Shift to the previous one. Your character's name is typed on the keyboard.
 

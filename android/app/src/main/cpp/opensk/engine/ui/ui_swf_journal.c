@@ -37,6 +37,9 @@ static struct {
     /* Real interactive controls remapping state */
     int remapping;
     int remap_action;
+#ifdef OSK_AMIGA
+    SwfVal mapped;         /* the movie's list of the controls, while one is being changed */
+#endif
 } J_ = {.show_misc = 1};
 
 static u32 today(char *date, size_t n) {
@@ -278,7 +281,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE
+    OPT_SHADOWS, OPT_MODE, OPT_FPS
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -324,6 +327,9 @@ static double opt_get(int id) {
     case OPT_FADE_ITEM: return (double)s->fade_item;
     case OPT_FADE_OBJECT: return (double)s->fade_object;
     case OPT_SHADOWS: return !s->no_shadows;
+#ifdef OSK_AMIGA
+    case OPT_FPS: return osk_am_fps != 0;
+#endif
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
     }
@@ -359,6 +365,9 @@ static void opt_set(int id, double v) {
     case OPT_FADE_ITEM: s->fade_item = f; break;
     case OPT_FADE_OBJECT: s->fade_object = f; break;
     case OPT_SHADOWS: s->no_shadows = v == 0; break;
+#ifdef OSK_AMIGA
+    case OPT_FPS: s->show_fps = osk_am_fps = v != 0; break;
+#endif
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
     }
@@ -441,6 +450,9 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "$Object Fade", 0, OPT_FADE_OBJECT, 1);
     ensure_opt(list, "Field of View", 0, OPT_FOV, 0);
     ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 0);
+#ifdef OSK_AMIGA
+    ensure_opt(list, "FPS Counter", 2, OPT_FPS, 0);
+#endif
 #ifndef OSK_ANDROID /* here quality.txt says how far one sees; frames come as fast as they can */
     static const char *const mode[] = {"Visuals", "Performance", "Battery"};
     ensure_steps(list, "Graphics Mode", mode, OSK_ARRAY_COUNT(mode), OPT_MODE, 1);
@@ -450,6 +462,15 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "Dialogue Text Size", 0, OPT_TALK_SIZE,
                (double)((OSK_DIALOGUE_FONT_SCALE_DEFAULT - OSK_DIALOGUE_FONT_SCALE_MIN) / TALK_SIZE_RANGE));
 }
+#ifdef OSK_AMIGA
+enum { CONTROL_ROWS = OSK_ACT_ROWS };
+static const char *key_picture(int action) {
+    const char *p = osk_am_key_picture(osk_am_key(action));
+    return p ? p : "UnknownKey"; /* chosen with another keymap */
+}
+#else
+enum { CONTROL_ROWS = OSK_ACT_COUNT };
+#endif
 static void mappings(SwfVal list) {
     const OskUiSettings *st = osk_ui_settings();
     /* the sticks first: they stay what they are. (The movie looks "$Move" up; the game has no words for it: swfi_translate.) */
@@ -459,6 +480,17 @@ static void mappings(SwfVal list) {
         swf_set(W.p, e, "text", swf_string(W.p, stick[i][0])), swfm_sets(e, "buttonName", stick[i][1]), swfm_setn(e, "sortIndex", i);
         swf_push(W.p, list, e);
     }
+#ifdef OSK_AMIGA
+    (void)st;
+    for (int i = 0; i < OSK_ACT_ROWS; i++) {
+        SwfVal e = swf_object(W.p);
+        swf_set(W.p, e, "text", swf_string(W.p, osk_ui_controls_action_name(i)));
+        swfm_sets(e, "buttonName", key_picture(i));
+        swfm_setn(e, "sortIndex", i + 2);
+        swfm_setn(e, "actionID", i);
+        swf_push(W.p, list, e);
+    }
+#else
     for (int i = 0; i < OSK_ACT_COUNT; i++) {
         SwfVal e = swf_object(W.p);
         swf_set(W.p, e, "text", swf_string(W.p, osk_ui_controls_action_name(i))); /* (the movie looks "$Activate" up itself) */
@@ -468,11 +500,12 @@ static void mappings(SwfVal list) {
         swfm_setn(e, "actionID", i);
         swf_push(W.p, list, e);
     }
+#endif
 }
 
 static int find_action_by_name(const char *name) {
     if (!name) return -1;
-    for (int i = 0; i < OSK_ACT_COUNT; i++)
+    for (int i = 0; i < CONTROL_ROWS; i++)
         if (opt_name_eq(name, osk_ui_controls_action_name(i))) return i;
     return -1;
 }
@@ -577,9 +610,13 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
                 act = idx >= 2 ? idx - 2 : idx;
             }
         }
-        if (act >= 0 && act < OSK_ACT_COUNT) {
+        if (act >= 0 && act < CONTROL_ROWS) {
             J_.remapping = 1;
             J_.remap_action = act;
+#ifdef OSK_AMIGA
+            J_.mapped = argc > 1 ? argv[1] : swf_undef();
+            (void)osk_am_key_hit(); /* not the one that chose the row */
+#endif
         } else {
             SwfVal no = swf_bool(0);
             swf_delegate(W.p, "FinishRemapMode", 1, &no);
@@ -614,7 +651,37 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
         if (W.out && !W.out->done) swfm_go(OSK_UI_NONE);
     }
 }
+#ifdef OSK_AMIGA
+/* The movie draws its list again, but the pictures in it are ours to change. */
+static void show_keys(SwfVal list) {
+    const int n = list.t == SWF_OBJ ? (int)swf_tonum(W.p, swf_get(W.p, list, "length")) : 0;
+    for (int i = 0; i < n; i++) {
+        char at[8];
+        snprintf(at, sizeof at, "%d", i);
+        SwfVal e = swf_get(W.p, list, at), a = e.t == SWF_OBJ ? swf_get(W.p, e, "actionID") : swf_undef();
+        if (a.t == SWF_NUM) swfm_sets(e, "buttonName", key_picture((int)a.n));
+    }
+}
+static void remap_key(void) {
+    const int k = osk_am_key_hit();
+    if (k < 0) return;
+    const int ok = osk_am_key_set(J_.remap_action, k);
+    J_.remapping = 0;
+    if (ok) {
+        show_keys(J_.mapped);
+        if (W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
+    }
+    SwfVal a = swf_bool(ok);
+    swf_delegate(W.p, "FinishRemapMode", 1, &a);
+}
+#endif
 static int journal_buttons(u32 pressed) {
+#ifdef OSK_AMIGA
+    if (J_.remapping) {
+        remap_key();
+        return 1;
+    }
+#endif
     if (J_.remapping) {
         if (!pressed) return 1;
         if (pressed & OSK_BTN_START) {

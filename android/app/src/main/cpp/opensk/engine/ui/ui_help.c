@@ -9,6 +9,25 @@
 #include "ui/ui_internal.h"
 
 /* ---- the controls' names in a text: "Press [Activate] to ..." ---- */
+#ifdef OSK_AMIGA
+static const char *control_word(const char *t, u32 n, int menu) {
+    static const char *const k_fixed[][2] = {
+        {"Look", "the mouse"}, {"Move", "W, A, S and D"}, {"Favorites", "Q"}, {"Pause", "Esc"},
+        {"Accept", "E"}, {"Cancel", "Esc"}, {"RotatePick", "A and D"}, {"RotateLock", "E"}, {"LeftEquip", "the right mouse button"},
+        {"RightEquip", "the left mouse button"}, {"ChargeItem", "Tab"}, {"XButton", "R"}, {"YButton", "Space"},
+        {"NextPage", "the left mouse button"}, {"PrevPage", "the right mouse button"}, {"Left", "Cursor left"}, {"Right", "Cursor right"},
+    };
+    if (menu && n == 8 && !strncmp(t, "Activate", 8)) return "E"; /* the menus' keys are never moved */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_fixed); i++)
+        if (strlen(k_fixed[i][0]) == n && !strncmp(k_fixed[i][0], t, n)) return ui_say(k_fixed[i][1]);
+    if (n == 4 && !strncmp(t, "Wait", 4)) return osk_am_key_word(OSK_ACT_WAIT);
+    for (int i = 0; i < OSK_ACT_COUNT; i++) {
+        const char *a = osk_ui_controls_action_name(i);
+        if (strlen(a) == n && !strncmp(a, t, n)) return osk_am_key_word(i);
+    }
+    return NULL;
+}
+#else
 static const char *button_word(u32 b) {
     switch (b) {
     case OSK_BTN_CROSS: return "O";
@@ -44,6 +63,7 @@ static const char *control_word(const char *t, u32 n, int menu) {
     }
     return NULL;
 }
+#endif
 static void names(char *out, u32 cap, const char *t, int menu) {
     u32 o = 0;
     while (*t && o + 1 < cap) {

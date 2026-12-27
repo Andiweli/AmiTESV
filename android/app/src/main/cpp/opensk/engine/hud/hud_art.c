@@ -874,6 +874,13 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
             verb[n] = 0;
             if (!strcmp(verb, osk_say("Steal")) || !strcmp(verb, osk_say("Pickpocket"))) verb_col = 0xFF3838FFu;
             while (*p == ' ' || *p == '\n') p++;
+#ifdef OSK_AMIGA
+            if (in->prompt_key) {
+                char v[sizeof verb];
+                memcpy(v, verb, sizeof v);
+                snprintf(verb, sizeof verb, "%s) %s", in->prompt_key, v);
+            }
+#endif
             TextStyle ts = anchor_style(ra, MEDIUM, 0.f);
             ts.shadow = 1;
             f32 line_h = ts.f ? ts.f->line_height : ra->aux[2] * 1.2f;
@@ -886,6 +893,9 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
             }
             /* PS-style glyph: the PS3 button art the original ships for the cross (activate) button */
             const OskHudSprite *b = sprite("btn_PS3_A");
+#ifdef OSK_AMIGA
+            if (in->prompt_key) b = NULL;
+#endif
             if (b) {
                 f32 right = x1 - 1.5f - 5.f * stage_scale(); /* pen started 1.5 px inside the gutter */
                 f32 by = aa->y + (aa->aux[1] - b->h) * 0.5f;

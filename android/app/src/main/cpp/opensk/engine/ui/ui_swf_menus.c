@@ -445,7 +445,11 @@ static void inv_open(void) {
     SwfVal art = swf_object(W.p), a[2] = {art, swf_num(3)};
     swfm_sets(art, "PCArt", "None"), swfm_sets(art, "XBoxArt", "None"), swfm_sets(art, "PS3Art", "None");
     swfm_call("Menu_mc.BottomBar_mc.SetButtonArt", 2, a);
+#ifdef OSK_AMIGA
+    swf_alias(W.p, "$Charge", "[Tab] ");
+#else
     swf_alias(W.p, "$Charge", "[Select] ");
+#endif
     if (V.nsaved) {
         SwfVal s[16];
         for (int i = 0; i < V.nsaved; i++) s[i] = swf_num(V.saved[i]);

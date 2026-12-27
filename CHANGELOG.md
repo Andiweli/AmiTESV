@@ -1,8 +1,15 @@
 # AmiTESV changelog
 
-## Next version
+## 1.2.0a
 
-- FPS counter in the top right corner: green, or red below 10. Switched on with the tooltype `FPS` in the icon
+The game data stays the same. Coming from 1.2.0, only the program has to be replaced.
+
+- Nobody starts to talk any more while the loading screen is still up, neither to each other nor to you
+- The crosshair no longer shows while a place is loading
+- FPS counter in the top right corner: green, or red below 10. Switched on under System > Settings > Display, right after the shadows, or with the tooltype `FPS` in the icon
+- System > Controls shows the real keys of the Amiga, and you can change them. New there: the key for waiting and resting. The key for first and third person can now be changed, too
+- J opens and closes the game menu, beside Esc
+- The help texts name the keys and mouse buttons instead of a gamepad's
 
 ## 1.2.0
 

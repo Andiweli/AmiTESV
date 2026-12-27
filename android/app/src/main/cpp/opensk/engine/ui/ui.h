@@ -121,7 +121,24 @@ typedef struct OskUiSettings {
     f32 fov;                     /* degrees at 4:3, OSK_FOV_MIN..MAX; 0 = the game's own (fDefaultWorldFOV) */
     s32 no_shadows;              /* the sun's shadows switched off (0 = on, as before the setting) */
     s32 mode;                    /* 0 = Performance (60 fps), 1 = Visuals (30 fps, seen much farther), 2 = Battery (Performance at 30 fps): osk_quality_mode */
+#ifdef OSK_AMIGA
+    s32 show_fps;                /* what the switch "FPS Counter" was last put to; osk_am_fps is what is shown */
+    u8 keys[16];                 /* the control list's key per action (osk_am_key); 0 = the usual one. keybinds stays as it was */
+#endif
 } OskUiSettings;
+#ifdef OSK_AMIGA
+extern int osk_am_fps; /* from the start with the tooltype FPS (amiga/main_amiga.c) */
+/* amiga/keys_amiga.c: the game's keys. A key is its raw code or a button of the mouse. */
+enum { OSK_ACT_WAIT = OSK_ACT_COUNT, OSK_ACT_ROWS };
+enum { OSK_AM_MOUSE_LEFT = 0x80, OSK_AM_MOUSE_RIGHT, OSK_AM_MOUSE_MIDDLE, OSK_AM_KEYS };
+int osk_am_key(int action);
+int osk_am_key_plain(int key);              /* the action it is there for as long as nobody changes it, -1 = none */
+const char *osk_am_key_picture(int key);    /* its name in the journal's movie; NULL = it has none, so it cannot be chosen */
+const char *osk_am_key_word(int action);    /* its name in a text */
+int osk_am_key_set(int action, int key);    /* an action that had this key gets the other's; 0 = not a key to choose */
+int osk_am_key_hit(void);                   /* the one that went down since the last call, -1 = none (amiga/input_amiga.c) */
+int osk_am_key_char(int key);               /* what the keyboard's map has on it, Latin-1; 0 = nothing (the same) */
+#endif
 
 enum { OSK_UI_SPELL = 0, OSK_UI_POWER, OSK_UI_SHOUT, OSK_UI_ACTIVE };
 typedef struct OskUiSpell {
@@ -267,7 +284,7 @@ void osk_ui_controls_defaults(u32 out_binds[OSK_ACT_COUNT]);
 int osk_ui_controls_remap(int action, u32 vita_btn);
 void osk_ui_controls_reset(void);
 const char *osk_ui_controls_button_name(u32 vita_btn);
-const char *osk_ui_controls_action_name(int action);
+const char *osk_ui_controls_action_name(int action); /* "" = there is no such action */
 
 /* QuantityMenu / stack-split slider popup (Skyrim.esm iInventoryAskQuantityAt, default 5). */
 typedef void (*OskUiQuantityFn)(void *user, s32 amount); /* amount <= 0 means cancelled */

@@ -215,7 +215,7 @@ void osk_gfx_debug_text(int x, int y, u32 rgba, const char *fmt, ...) {
     text((f32)x, (f32)y, 2.f, 2.f, rgba, b);
 }
 #ifdef OSK_AMIGA
-/* The pictures a second in the top right corner, with the tooltype FPS: red below 10, else green. Not on loading screens, where
+/* The pictures a second in the top right corner, with the tooltype FPS or the switch under Display: red below 10, else green. Not on loading screens, where
  * the number would tell nothing. The font's pixels are whole ones of the screen, or a small screen would blur them. */
 void gl_ui_fps(u64 now) {
     static u64 t0;

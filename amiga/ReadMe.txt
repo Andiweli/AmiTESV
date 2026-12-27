@@ -1,11 +1,22 @@
-AmiTESV 1.2.0 for AmigaOS 3.x
-=============================
+AmiTESV 1.2.0a for AmigaOS 3.x
+==============================
 
 This is the real game. What is in it depends on the folder "Data":
   - Data for the whole game (about 6 GB): title menu, New Game with the
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.2.0a
+  - Nobody starts to talk any more while the loading screen is still up.
+  - The crosshair no longer shows while a place is loading.
+  - FPS counter: Esc, System > Settings > Display > FPS Counter, or the
+    tooltype FPS.
+  - System > Controls shows the real keys, and you can change them. It
+    also has the keys for the view (first / third person) and for
+    waiting. The help texts name the real keys, too.
+  - The game data stays the same: nothing to convert or to copy again.
+    Coming from 1.2.0, replace only the program AmiTESV.
 
 New in 1.2.0
   - All files, folders and settings have English names now. The program
@@ -82,12 +93,19 @@ Keys
   Backspace      back                  C or Ctrl      sneak
   F              first / third person  X              shout
   Tab            inventory, magic ...  Q              favourites
-  T              wait                  Cursor keys    in menus
+  T              wait, rest            Cursor keys    in menus
+  J              game menu
   Esc            game menu, back, end a conversation
                  pages of the game menu (quests, stats, system): Tab or X
                  forward, Shift back
   F5 / F9        quick save / quick load
   F10            quit at once
+  To change a key: Esc, System > Controls, choose a line with E and
+  press the new key. If another line had that key, the two swap. Space
+  brings back the usual keys. W A S D, Q, Esc, F5, F9, F10 and the cursor
+  keys always stay, and so do the keys inside menus. The middle mouse
+  button changes the view as well.
+  To sleep, use a free bed with E.
   You type your character's name on the keyboard: Return is OK, Esc goes
   back.
 
@@ -101,11 +119,14 @@ Settings.txt (change it with a text editor)
                  quit. A virus checker may then report "Level_3
                  Autovector" as changed: that is the measurement.
 
-FPS counter (a tooltype in the icon AmiTESV)
-  FPS            shows the pictures per second in the top right corner:
-                 green, or red below 10
-  (FPS)          is off. The icon comes like this: select it, choose
-                 Icons > Information and remove the brackets.
+FPS counter
+  It shows the pictures per second in the top right corner: green, or red
+  below 10. In the game: Esc, System > Settings > Display > FPS Counter.
+  Or with a tooltype in the icon AmiTESV:
+  FPS            is on from the start
+  (FPS)          leaves it to the switch in the game. The icon comes like
+                 this: select it, choose Icons > Information and remove
+                 the brackets.
 
 If something goes wrong, please keep these files:
   Start.txt, Trace.txt, Crash.txt, Hang.txt (not always there),

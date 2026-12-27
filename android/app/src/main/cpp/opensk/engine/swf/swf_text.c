@@ -48,6 +48,9 @@ const char *swfi_translate(P *p, const char *s) {
         else hi = m;
     }
     if (!strcmp(s, "$Move") || !strcmp(s, "$Look")) return swf_say ? swf_say(s + 1) : s + 1; /* the game has no words for the sticks */
+#ifdef OSK_AMIGA
+    if (!strcmp(s, "$Wait/Rest")) return swf_say ? swf_say(s + 1) : s + 1; /* a row of ours in the control list */
+#endif
     return swf_say ? swf_say(s) : s;
 }
 
