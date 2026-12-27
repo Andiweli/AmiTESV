@@ -14,9 +14,6 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 > AmiTESV is meant more as a **proof of concept** than as a game to play from start to finish. Then again, you never know:
 > maybe somebody will play it through? If that's you, please let us know!
 
-> [!NOTE]
-> Version 1.1.3 is being tested on real hardware. The downloads follow after that.
-
 > [!IMPORTANT]
 > **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
 > for you alone: please don't share it. AmiTESV is an unofficial fan project, not affiliated with or endorsed by Bethesda
@@ -31,7 +28,9 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 - A Windows 10 or 11 PC (64-bit) to prepare the game data once
 - Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
 
-It is developed for and tested on an Amiga 1200 with a CM4.
+It is developed for and tested on an Amiga 1200 with a CM4. There version 1.2.0 ran at about 24 pictures per second on average
+at 640x360, on the way from Riverwood to Whiterun, and at about 17 in slow places. The game opens its screen in the mode of
+the Workbench.
 
 ## Preparing the game data
 
@@ -80,7 +79,8 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 > the Amiga. The stick needs a format that both your PC and your Amiga can read.
 
 `Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench,
-0 = off) and `log` (1 = show the log in the shell).
+0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
+end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
 ### Coming from 1.1.3a
 

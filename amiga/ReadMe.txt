@@ -7,7 +7,7 @@ This is the real game. What is in it depends on the folder "Data":
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
 
-New in 1.2.0 (test version)
+New in 1.2.0
   - All files, folders and settings have English names now. The program
     renames your old ones by itself when it starts for the first time.
     You don't have to copy the game data again. See "Coming from 1.1.3a".
@@ -19,11 +19,7 @@ New in 1.2.0 (test version)
     for models, loading in small portions, fewer and cheaper drawing
     calls (also in houses and caves), sound mixed at 24 kHz (Paula plays
     no more than 28 kHz).
-  - The ground no longer stays plain brown until you walk over it.
   - The note about older game data comes only once.
-  - The test version measures where the time goes. When you quit, it
-    writes the file Profile.bin next to the program (about 4 MB, no game
-    data in it). "profile = 0" in Settings.txt turns that off.
 
 Coming from 1.1.3a
   Copy AmiTESV, Settings.txt, ReadMe.txt and the folder shaders from the
@@ -95,6 +91,10 @@ Settings.txt (change it with a text editor)
   mouse = 100    speed of the mouse in percent
   splash = 1     0 leaves out the start picture on the Workbench
   log = 0        1 shows the log in the shell
+  profile = 0    1 measures where the time goes and writes the file
+                 Profile.bin (about 4 MB, no game data in it) when you
+                 quit. A virus checker may then report "Level_3
+                 Autovector" as changed: that is the measurement.
 
 If something goes wrong, please keep these files:
   Start.txt, Trace.txt, Crash.txt, Hang.txt (not always there),
