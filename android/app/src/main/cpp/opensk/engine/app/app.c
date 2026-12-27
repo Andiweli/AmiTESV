@@ -15097,8 +15097,8 @@ const char *osk_app_no_rest(int sleep) {
     return NULL;
 }
 #ifdef OSK_AMIGA
-/* Data for Riverwood and its houses only (amiga/pc/amiga_daten.py): the player goes along the edge of a circle, further out there
- * is nothing. The data of the whole game come with ganz.txt. */
+/* Data for Riverwood and its houses only (amiga/pc/amiga_data.py): the player goes along the edge of a circle, further out there
+ * is nothing. The data of the whole game come with whole.txt (ganz.txt up to 1.1.3a). */
 #define STAGE_X 21600.f
 #define STAGE_Y -45000.f
 #define STAGE_R 8500.f
@@ -15106,7 +15106,8 @@ f32 g_osk_am_player[5]; /* place, view: for test builds */
 static int stage_only(void) {
     static int only = -1;
     if (only < 0) {
-        FILE *f = fopen("ux0:data/opensk/ganz.txt", "rb");
+        FILE *f = fopen("ux0:data/opensk/whole.txt", "rb");
+        if (!f) f = fopen("ux0:data/opensk/ganz.txt", "rb");
         only = !f;
         if (f) fclose(f);
         OSK_LOGI("amiga: data for %s", only ? "Riverwood" : "the whole game");

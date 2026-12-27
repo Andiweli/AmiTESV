@@ -56,7 +56,7 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
     else if (newer) snprintf(msg, cap, "The game data is for a newer version of AmiTESV.\n\nPlease update the program as well.");
     else if (!files || !complete) snprintf(msg, cap, "The game data is not finished.\n\nPlease start the AmiTESV converter on the PC again.");
     else if (bad)
-        snprintf(msg, cap, "%u files in the folder Daten are missing or are not the newest ones (%s%s).\n\nPlease copy them from the PC again.", (unsigned)bad, first,
+        snprintf(msg, cap, "%u files in the folder Data are missing or are not the newest ones (%s%s).\n\nPlease copy them from the PC again.", (unsigned)bad, first,
                  bad > 1 ? ", ..." : "");
 #else
     if (!there || (older && !newer))

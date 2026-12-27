@@ -44,14 +44,14 @@ static int s_gl, s_w, s_h, s_vx, s_vy, s_vw, s_vh;
 
 struct Window *am_window(void) { return s_win; }
 
-/* Startbild.png in a small window in the middle of the Workbench while the game loads: our own screen stays behind it till the
- * first picture is drawn. No file, no picture; "startbild = 0" in Einstellungen.txt: our screen comes first, black. */
+/* Splash.png in a small window in the middle of the Workbench while the game loads: our own screen stays behind it till the
+ * first picture is drawn. No file, no picture; "splash = 0" in Settings.txt: our screen comes first, black. */
 static struct Window *s_splash;
 static int s_front; /* our screen is before the Workbench */
 static void splash_open(void) {
     char name[300];
-    if (!am_setting("startbild", 1)) return;
-    snprintf(name, sizeof name, "%sStartbild.png", am_home());
+    if (!am_setting("splash", 1)) return;
+    snprintf(name, sizeof name, "%sSplash.png", am_home());
     FILE *f = fopen(name, "rb");
     if (!f) return;
     fseek(f, 0, SEEK_END);
@@ -61,7 +61,7 @@ static void splash_open(void) {
     int w = 0, h = 0;
     if (file && fread(file, 1, (size_t)n, f) == (size_t)n) p = am_png(file, n, &w, &h);
     fclose(f), free(file);
-    if (!p) { am_say("  Startbild.png cannot be read\n"); return; }
+    if (!p) { am_say("  Splash.png cannot be read\n"); return; }
     struct Screen *wb = LockPubScreen(NULL);
     if (wb) { /* larger than the screen: its middle */
         const int cw = w < wb->Width ? w : wb->Width, ch = h < wb->Height ? h : wb->Height;
@@ -193,7 +193,7 @@ int am_screen_open(void) {
     if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
     if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
     am_say("%s, %s\nScreen %dx%d, game picture %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
-    am_say("  7 loading the game (continued in Spielstand/log.txt)\n");
+    am_say("  7 loading the game (continued in Saves/log.txt)\n");
     return 1;
 }
 void am_screen_close(void) {

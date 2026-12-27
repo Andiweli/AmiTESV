@@ -1,7 +1,7 @@
-# The Riverwood data for ouyaRim on the Amiga, cut out of what OpenSK-Vita's converter 1.1.x made (1.0.0 works too) from your own Skyrim.
-# Runs with the converter's own Python (nothing else is needed): python amiga_daten.py [--ganz] [converted folder [new folder]]
-# With --ganz it is the whole game: every place, person and sound stays, only the textures get smaller and the unused ones go.
-# Which entries are kept: rules by name and place (steps 1, 3 and 5), the short list schluessel.txt (keys that test walks read
+# The Riverwood data for AmiTESV, cut out of what OpenSK-Vita's converter made from your own Skyrim.
+# Runs with the converter's own Python (nothing else is needed): python amiga_data.py [--whole] [converted folder [new folder]]
+# With --whole it is the whole game: every place, person and sound stays, only the textures get smaller and the unused ones go.
+# Which entries are kept: rules by name and place (steps 1, 3 and 5), the short list keys.txt (keys that test walks read
 # and no rule names), and whatever all these name in turn (step 4).
 import array, bisect, collections, csv, json, os, re, shutil, struct, sys
 
@@ -19,8 +19,8 @@ MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_bo
 MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
 PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need
-TEXTURES = ['textures.osk', 'actors_npc_tex.osk', 'actors_static_tex.osk']  # what --ganz writes anew, besides SHRINK
-WHOLE = 'ganz.txt'  # tells the game that the data are not for Riverwood only (app.c, stage_only)
+TEXTURES = ['textures.osk', 'actors_npc_tex.osk', 'actors_static_tex.osk']  # what --whole writes anew, besides SHRINK
+WHOLE = 'whole.txt'  # tells the game that the data are not for Riverwood only (app.c, stage_only)
 PATCH = ('textures_tail.osk', 'atsolid.osk', 'lodsnow.osk')
 NEED = CUT + PART[:1] + PART[3:] + list(PATCH) + ['records.osk', 'scripts.osk', 'actors.osk', 'hud.osk', 'menus.osk', 'hudmenu.oswf',
                             'actors_placements.csv']
@@ -114,11 +114,11 @@ def materials(b):
 
 def check(src):
     if not os.path.isdir(src):
-        raise Stop('Diesen Ordner gibt es nicht: ' + src)
+        raise Stop('This folder does not exist: ' + src)
     miss = [f for f in NEED if f not in OPTIONAL and not os.path.isfile(os.path.join(src, f))]
     if miss:
-        raise Stop('In ' + src + '\nfehlen Dateien: ' + ', '.join(miss[:8]) + (' ...' if len(miss) > 8 else '') +
-                   '\nBitte zuerst "Install OpenSK-Vita.bat" starten und "Convert" bis zum Ende laufen lassen.')
+        raise Stop('Files are missing in ' + src + '\n' + ', '.join(miss[:8]) + (' ...' if len(miss) > 8 else '') +
+                   '\nPlease start the conversion again and let it run to its end.')
 
 
 def riverwood(src, paks, cut, part, E, N, where, byname, known, skip, keep, todo, add, files):
@@ -157,7 +157,7 @@ def riverwood(src, paks, cut, part, E, N, where, byname, known, skip, keep, todo
                     if g in cut and e[4] in (1, 2):
                         add(g, j)
     # 2 what test walks read besides
-    with open(os.path.join(HERE, 'schluessel.txt')) as t:
+    with open(os.path.join(HERE, 'keys.txt')) as t:
         for l in t:
             for w in where.get(int(l, 16), ()):
                 if w[0] in cut:
@@ -271,8 +271,8 @@ def select(src, whole=False):
     other -= set().union(*named.values())
     drop = {(f, i) for f, i in keep if E[f][i][4] == 2 and E[f][i][0] in other}
     keep -= drop
-    if os.environ.get('AMIGA_DATEN_LOG'):
-        print('weggelassen:', len(drop), 'Texturen,', sum(E[f][i][2] for f, i in drop) // 1000000, 'MB; anderswo genannt:',
+    if os.environ.get('AMIGA_DATA_LOG'):
+        print('left out:', len(drop), 'textures,', sum(E[f][i][2] for f, i in drop) // 1000000, 'MB; named elsewhere:',
               {f: len(v) for f, v in named.items() if v})
     # 7 textures that several files have: only the copy that is used
     copies, same, n = collections.defaultdict(list), {}, 0
@@ -288,8 +288,8 @@ def select(src, whole=False):
             if f in cut:
                 keep.discard((f, i))
                 n += E[f][i][2]
-    if os.environ.get('AMIGA_DATEN_LOG'):
-        print('doppelt:', n // 1000000, 'MB vor dem Verkleinern')
+    if os.environ.get('AMIGA_DATA_LOG'):
+        print('double:', n // 1000000, 'MB before they get smaller')
     return cut, H, E, keep, known, allf, same
 
 
@@ -367,7 +367,7 @@ def write(src, dst, sel, say=print, whole_game=False):
             shutil.copyfile(s, d)
         if f not in PATCH:
             total += os.path.getsize(d)
-            say('  %3d von %d  %s' % (n + 1, len(names), f))
+            say('  %3d of %d  %s' % (n + 1, len(names), f))
     whole = {(e[0], e[1]) for f in E if f not in cut for e in E[f]}
     for f in PATCH:  # these name their source by key and place in the file: the new places
         with open(os.path.join(src, f), 'rb') as t:
@@ -419,33 +419,33 @@ def converted_folder():
 
 
 def main(argv):
-    ganz = '--ganz' in argv
-    argv = [a for a in argv if a != '--ganz']
-    what = 'das ganze Spiel' if ganz else 'Flusswald'
+    whole = '--whole' in argv
+    argv = [a for a in argv if a != '--whole']
+    what = 'the whole game' if whole else 'Riverwood'
     src = os.path.abspath(argv[0] if argv else converted_folder())
-    dst = os.path.abspath(argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'Daten'))
-    print('AmiTESV: Daten für %s\n\nUmgewandeltes Skyrim: %s\nNeuer Ordner:         %s\n' % (what, src, dst))
+    dst = os.path.abspath(argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'Data'))
+    print('AmiTESV: data for %s\n\nConverted Skyrim: %s\nNew folder:       %s\n' % (what, src, dst))
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
-            if 'format records 22\n' not in f.read(2000):
-                print('Achtung: Diese Daten stammen nicht vom Konverter 1.1.3. Das ist nicht getestet.\n')
+            if 'format records 23\n' not in f.read(2000):
+                print('Note: this data does not come from the converter 1.2.0. That is not tested.\n')
     except OSError:
-        print('Achtung: Die Umwandlung scheint nicht vollständig zu sein (opensk_manifest.txt fehlt).\n')
+        print('Note: the conversion does not seem to be complete (opensk_manifest.txt is missing).\n')
     if os.path.normcase(os.path.realpath(src)) == os.path.normcase(os.path.realpath(dst)):
-        raise Stop('Der neue Ordner darf nicht der alte sein.')
+        raise Stop('The new folder must not be the old one.')
     if os.path.isdir(dst) and os.listdir(dst):
-        raise Stop('Der Ordner "Daten" ist schon da und nicht leer:\n' + dst + '\nBitte zuerst löschen oder umbenennen.')
+        raise Stop('The new folder is there already and not empty:\n' + dst + '\nPlease delete or rename it first.')
     os.makedirs(dst, exist_ok=True)
-    room = 7 if ganz else 2
+    room = 7 if whole else 2
     if shutil.disk_usage(dst).free < room << 30:
-        raise Stop('Es sind weniger als %d GB frei.' % room)
-    print('Suche heraus, was %s braucht (ein bis zwei Minuten) ...' % what, flush=True)
-    sel = select(src, ganz)
-    print('Schreibe die Dateien ...', flush=True)
-    total = write(src, dst, sel, lambda s: print(s, flush=True), ganz)
-    print('\nFertig: %d MB. Kopiere den Ordner "Daten" jetzt in den Ordner AmiTESV auf dem Amiga.' % (total // 1000000))
-    print('Diese Daten stammen aus deinem Skyrim. Bitte nicht weitergeben.')
+        raise Stop('Less than %d GB are free.' % room)
+    print('Finding out what %s needs (one or two minutes) ...' % what, flush=True)
+    sel = select(src, whole)
+    print('Writing the files ...', flush=True)
+    total = write(src, dst, sel, lambda s: print(s, flush=True), whole)
+    print('\nDone: %d MB. Now copy the folder "Data" into the folder AmiTESV on the Amiga.' % (total // 1000000))
+    print('This data comes from your Skyrim. Please do not share it.')
 
 
 if __name__ == '__main__':
@@ -457,5 +457,5 @@ if __name__ == '__main__':
         print('\n' + str(e))
         sys.exit(1)
     except OSError as e:
-        print('\nEine Datei liess sich nicht lesen oder schreiben:\n%s' % e)
+        print('\nA file could not be read or written:\n%s' % e)
         sys.exit(1)

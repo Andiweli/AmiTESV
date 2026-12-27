@@ -10,9 +10,9 @@ void am_os_close(void);        /* ends every thread and gives everything back; d
 void am_say(const char *fmt, ...); /* start-up messages: Start.txt, with "log = 1" the shell window too */
 void am_fail(const char *text); /* a requester: what the player must know */
 const char *am_home(void);     /* the program's folder, with a trailing / or : */
-int am_setting(const char *name, int otherwise); /* a number from Einstellungen.txt */
+int am_setting(const char *name, int otherwise); /* a number from Settings.txt */
 u32 am_mem_used(void);
-int am_pi_uhr(void);           /* 1 = the time comes from the Pi */
+int am_pi_clock(void);           /* 1 = the time comes from the Pi */
 void am_picture(void);         /* a picture is on the screen: the watch task looks for these */
 void am_watch_start(void);
 void am_console(int on);       /* 0 while our screen is in front */

@@ -10,7 +10,7 @@ export F="-std=gnu11 -O2 -fno-strict-aliasing -fno-math-errno -fsigned-char -fom
 xargs -P4 -I{} sh -c 'o=$D/$(echo {}|sed "s#$R/##;s#.*/cpp/##"|tr / _); rm -f "$o.o"; $R/amiga/cc.sh {} $o.o $CPU $F 2> $o.log || echo FAIL {}' < $D/list | sort | tee $D/fail
 [ -s $D/fail ] && exit 1
 m68k-amigaos-gcc $CPU $D/*.o -L$OGLES3/lib -logles3 -lm -Wl,-Map=$D/AmiTESV.map -o $D/AmiTESV 2> $D/link.log || { grep -oE "undefined reference to.*|multiple definition.*|error:.*" $D/link.log | sort | uniq -c; exit 1; }
-# address and name of every function, the static ones too, for amiga/pc/messung.py
+# address and name of every function, the static ones too, for amiga/pc/read_profile.py
 { m68k-amigaos-nm $D/AmiTESV | awk '$2 == "T" { print $1, $3 }'
   awk '$1 == ".text" && $4 ~ /\.o$/ { print $2, $4 }' $D/AmiTESV.map | sort -u | while read -r a o; do
     [ -f "$o" ] && m68k-amigaos-nm $o | awk -v a=$((a)) '$2 == "t" { print a, $1, $3 }'

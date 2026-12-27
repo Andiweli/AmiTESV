@@ -35,17 +35,16 @@ It is developed for and tested on an Amiga 1200 with a CM4.
 
 ## Preparing the game data
 
-The Amiga can't read Skyrim as it is installed. The **AmiTESV-Konverter** makes the data on a PC. Its questions are in German
-for now; this is what they mean.
+The Amiga can't read Skyrim as it is installed. The **AmiTESV-Converter** makes the data on a PC.
 
-1. Unpack `AmiTESV-Konverter-<version>.zip` to a drive with about 25 GB of free space.
-2. Double-click `AmiTESV-Konverter starten.bat`. If Windows says that it protected your PC, choose **More info**, then
+1. Unpack `AmiTESV-Converter-<version>.zip` to a drive with about 25 GB of free space.
+2. Double-click `Start AmiTESV-Converter.bat`. If Windows says that it protected your PC, choose **More info**, then
    **Run anyway**: the programs are not signed.
 3. Answer the questions with a number, or press Enter for the suggested answer:
-   - *Was soll auf den Amiga?* What to convert: `1` the whole game, `2` only Riverwood
-   - *Sollen auch die Stimmen aller Nebenfiguren mit?* The voices of all other people, 2.8 GB: `1` yes, `2` no. Without them most
-     people outside Riverwood and Whiterun are silent, but the subtitles are there
-   - *Welche Sprache?* The language, asked only if your Skyrim has more than one
+   - *What do you want on the Amiga?* The whole game, or only Riverwood
+   - *Do you want the voices of all other people, too?* They take 2.8 GB. Without them most people outside Riverwood and
+     Whiterun are silent, but the subtitles are there
+   - *Which language?* Asked only if your Skyrim has more than one
 4. Wait about half an hour. You can close the window at any time: the next start goes on where it stopped.
 
 **It finds Skyrim by itself.** The converter looks through your Steam libraries and only asks for the folder if it finds nothing.
@@ -57,9 +56,9 @@ The line `Skyrim:` in its window shows which installation it uses. That folder i
 
 | Folder | What it is |
 |---|---|
-| `Daten` | The finished data. Copy this folder to the Amiga, into the folder `AmiTESV`, next to the program. It appears only at the very end |
-| `Daten-nur-neue` | Only after converting again: just the files that changed since the last time. Copy its contents into `Daten` on the Amiga instead of copying everything again |
-| `Arbeit` | Work in progress, about 7 GB. You can delete it when you are done; the next run then starts from the beginning |
+| `Data` | The finished data. Copy this folder to the Amiga, into the folder `AmiTESV`, next to the program. It appears only at the very end |
+| `Data-new-only` | Only after converting again: just the files that changed since the last time. Copy its contents into `Data` on the Amiga instead of copying everything again |
+| `Work` | Work in progress, about 7 GB. You can delete it when you are done; the next run then starts from the beginning |
 
 If the converter says that programs are missing in `bin`, your virus scanner has probably removed them. Restore them in
 **Windows Security > Virus & threat protection > Protection history** and start again.
@@ -67,7 +66,7 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 ## Starting the game
 
 1. Unpack `AmiTESV-<version>.zip` and copy the folder `AmiTESV` to the Amiga.
-2. Copy the folder `Daten` into it.
+2. Copy the folder `Data` into it.
 3. Close other 3D programs, open a shell and type (with your own path):
 
    ```
@@ -80,8 +79,14 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 > Use a **USB stick** to bring the 6 to 7 GB of game data to the Amiga. Plug it into the PiStorm breakout board at the back of
 > the Amiga. The stick needs a format that both your PC and your Amiga can read.
 
-`Einstellungen.txt` has the settings: `ton` (sound, 0 = off), `maus` (mouse speed in percent), `startbild` (start picture on the
-Workbench, 0 = off) and `log` (1 = show the log in the shell).
+`Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench,
+0 = off) and `log` (1 = show the log in the shell).
+
+### Coming from 1.1.3a
+
+Its files had German names. Copy the new program over the old folder and start it once: it renames `Daten` to `Data` and
+`Spielstand` to `Saves` by itself. The game data does not have to be copied again, and saved games stay. For the converter,
+rename the folder `AmiTESV-Konverter` to `AmiTESV-Converter` before you unpack the new one over it.
 
 ## Controls
 
@@ -101,8 +106,8 @@ In the game menu, Tab or X goes to the next page and Shift to the previous one. 
 
 ## If something goes wrong
 
-Please keep `Start.txt`, `Ablauf.txt`, `Absturz.txt` and `Haenger.txt` (as far as they exist), `Spielstand/log.txt` and
-`T:ogles3.log`. If the picture freezes, wait half a minute before you restart the Amiga: the program then writes `Haenger.txt`.
+Please keep `Start.txt`, `Trace.txt`, `Crash.txt` and `Hang.txt` (as far as they exist), `Saves/log.txt` and `T:ogles3.log`.
+If the picture freezes, wait half a minute before you restart the Amiga: the program then writes `Hang.txt`.
 
 ## Building
 
@@ -111,7 +116,7 @@ Everything of the Amiga is in [`amiga`](amiga), the renderer in `android/app/src
 
 - `amiga/build.sh` builds the program. It needs m68k-amigaos-gcc with clib2 and the SDK of ogles3.library.
 - `amiga/shaders/make.py` compiles the shaders in advance, for the folder `shaders` of the download.
-- `amiga/pc/paket.sh` packs the converter, from the Windows release of OpenSK-Vita and the programs changed here.
+- `amiga/pc/package.sh` packs the converter, from the Windows release of OpenSK-Vita and the programs changed here.
 
 ## Credits and licence
 

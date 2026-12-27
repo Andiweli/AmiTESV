@@ -1,5 +1,5 @@
-"""Reads Messung.bin (amiga/measure_amiga.c): where the time went.
-usage: messung.py Messung.bin AmiTESV.sym     (from amiga/build.sh, of the very program that wrote the file)"""
+"""Reads Profile.bin (amiga/measure_amiga.c): where the time went.
+usage: read_profile.py Profile.bin AmiTESV.sym     (from amiga/build.sh, of the very program that wrote the file)"""
 import bisect, collections, struct, sys
 
 d = open(sys.argv[1], "rb").read()
@@ -8,7 +8,7 @@ syms.sort()
 at = [s[0] for s in syms]
 by = {s[1]: s[0] for s in syms}
 magic, n, longs, total, vec, game, _, _ = struct.unpack(">8I", d[:32])
-assert magic == 0x414D5331, "not a Messung.bin"
+assert magic == 0x414D5331, "not a Profile.bin"
 move, pos = vec - by["am_vec"], 32
 end = by["etext"]
 others = []  # address of a library's function, its name

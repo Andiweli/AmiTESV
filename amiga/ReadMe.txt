@@ -1,0 +1,111 @@
+AmiTESV 1.2.0 for AmigaOS 3.x
+=============================
+
+This is the real game. What is in it depends on the folder "Data":
+  - Data for the whole game (about 6 GB): title menu, New Game with the
+    cart ride, all places, map and fast travel.
+  - Data for Riverwood only (0.7 GB): the village with its six houses
+    and an invisible border around it.
+
+New in 1.2.0 (test version)
+  - All files, folders and settings have English names now. The program
+    renames your old ones by itself when it starts for the first time.
+    You don't have to copy the game data again. See "Coming from 1.1.3a".
+  - Error messages are always in English, whatever language the data has.
+  - Based on OpenSK-Vita 1.2.0: powers recharge one by one, every armour
+    shows on the body (needs new data), people are already where they
+    belong when you arrive, and much more.
+  - Less work per picture: a faster clock and faster maths, more memory
+    for models, loading in small portions.
+  - The test version measures where the time goes. When you quit, it
+    writes the file Profile.bin next to the program (about 4 MB, no game
+    data in it). "profile = 0" in Settings.txt turns that off.
+
+Coming from 1.1.3a
+  Copy AmiTESV, Settings.txt and ReadMe.txt from the ZIP file over your
+  old folder, then start the program once. It gives these the new names:
+    Daten              is now  Data
+    Spielstand         is now  Saves     (your saved games stay)
+    Startbild.png      is now  Splash.png
+  Delete the old Einstellungen.txt and LiesMich.txt.
+  The settings have new names, too:
+    ton = sound, maus = mouse, startbild = splash
+  To go back to 1.1.3a, rename Data and Saves back first.
+
+New in 1.1.3a
+  - New Game no longer shows the compass or the crosshair for a moment
+    before the cart ride.
+  - The loading screen of a new game is no longer empty when the main
+    menu was open for a while.
+  - Dust in rays of light is fine instead of made of little blocks.
+  - The foam on streams always lies on the water.
+  - The player can move again with the data of 1.1.3.
+  - The screen behind the menus and skills is no longer red.
+  - The controls page says "Move" and "Look" without a "$".
+
+Coming from 0.9.0
+  1. Delete the old folder "shaders", then copy everything from the ZIP
+     file over the folder AmiTESV. Your saved games stay.
+  2. Your old data still works, but the title menu says that it is older.
+     New data also has the corrections that are part of the data. The
+     AmiTESV-Converter makes it on a PC.
+
+What you need
+  - a PiStorm with a CM4 or Pi 4, Emu68, Picasso96 with 32-bit colour
+  - about 400 MB of free Fast RAM
+  - about 6.5 GB of disk space (Riverwood only: 0.8 GB)
+  - the folder "Data", made from your own Skyrim on a PC
+
+How to start
+  1. Copy the whole folder "AmiTESV" to the Amiga.
+  2. Close other 3D programs.
+  3. Open a shell and type (with your own path):
+       cd Work:AmiTESV
+       Stack 200000
+       AmiTESV
+  4. It takes a while. The start picture stands on the Workbench, then
+     come a loading screen and the title menu (cursor keys, Return).
+     With the file Saves/autostart.txt (its content: 1) the game goes
+     to Riverwood at once, without the menu.
+
+Keys
+  W A S D        walk                  Mouse          look around
+  Shift          sprint                left button    right hand
+  Space          jump                  right button   left hand
+  E or Return    use, talk, OK         R              draw weapon
+  Backspace      back                  C or Ctrl      sneak
+  F              first / third person  X              shout
+  Tab            inventory, magic ...  Q              favourites
+  T              wait                  Cursor keys    in menus
+  Esc            game menu, back, end a conversation
+                 pages of the game menu (quests, stats, system): Tab or X
+                 forward, Shift back
+  F5 / F9        quick save / quick load
+  F10            quit at once
+  You type your character's name on the keyboard: Return is OK, Esc goes
+  back.
+
+Settings.txt (change it with a text editor)
+  sound = 1      0 turns the sound off (it needs AHI)
+  mouse = 100    speed of the mouse in percent
+  splash = 1     0 leaves out the start picture on the Workbench
+  log = 0        1 shows the log in the shell
+
+If something goes wrong, please keep these files:
+  Start.txt, Trace.txt, Crash.txt, Hang.txt (not always there),
+  Saves/log.txt and T:ogles3.log
+If the picture freezes, please wait half a minute (two minutes if it stays
+black at the start): the program then writes Hang.txt. After that, restart
+the Amiga.
+
+Saves/log.txt helps even if all goes well: every five seconds it notes how
+many pictures per second your Amiga managed.
+
+To save space: the game also runs without Data/voices_generic.osk and
+Data/voices_quests.osk (2.8 GB together). Many voices are missing then,
+the text stays.
+
+The folder Data contains parts of your Skyrim: please don't share it. The
+program is based on OpenSK-Vita (MIT licence) and uses ogles3.library from
+https://github.com/AmigaPorts/ogles3.library (licences in the folder
+licences).

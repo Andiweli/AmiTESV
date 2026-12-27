@@ -95,7 +95,7 @@ int am_quit_wanted(void) { return s_quit; }
 void osk_input_poll(OskInput *out) {
     struct Window *w = am_window();
     struct IntuiMessage *m;
-    if (s_speed == 0.f) s_speed = (f32)am_setting("maus", 100) * 0.00003f;
+    if (s_speed == 0.f) s_speed = (f32)am_setting("mouse", 100) * 0.00003f;
     if ((SetSignal(0, 0) & SIGBREAKF_CTRL_C) || am_crash_elsewhere()) s_quit = 1;
     while (w && (m = (struct IntuiMessage *)GetMsg(w->UserPort))) {
         const ULONG c = m->Class;

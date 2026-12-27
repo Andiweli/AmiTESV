@@ -1,7 +1,7 @@
 # synthetic converted folder: random textures / meshes, checks against the converter's own osk-textail
 import sys,os,struct,random,subprocess,shutil
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));sys.dont_write_bytecode=True
-import amiga_daten as A
+import amiga_data as A
 random.seed(5);S='/tmp/amitesv-test/src';D='/tmp/amitesv-test/dst';shutil.rmtree('/tmp/amitesv-test',True);os.makedirs(S);os.makedirs(D)
 def tex(w,h,fmt,cls,flags=0):
     eb={1:8,3:16,6:0}[fmt];off=[];d=b'';l=0
@@ -43,7 +43,7 @@ P['actorlod.osk']=[(k^1<<40,18,'l',struct.pack('<4sHHQQ',b'OSAL',1,48,k,0)+b'\0'
 for f,e in P.items():pak(S+'/'+f,e)
 def tail(d):subprocess.run([os.environ.get('OSK_TEXTAIL','osk-textail')]+sys.argv[1:]+['--out',d+'/tt.osk',d+'/textures.osk',d+'/particles_tex.osk',d+'/actors_npc_tex.osk'],check=True,capture_output=True)
 tail(S);os.rename(S+'/tt.osk',S+'/textures_tail.osk');open(S+'/actors_placements.csv','w').write('world,x,y,cell,meshes\n')
-os.environ['AMIGA_DATEN_LOG']='1'
+os.environ['AMIGA_DATA_LOG']='1'
 sel=A.select(S);A.write(S,D,sel,lambda s:None);tail(D)
 def ents(p):
     h,E,_=A.load(p);b=open(p,'rb').read();return {e[0]:(e,b[e[1]:e[1]+e[2]]) for e in E}

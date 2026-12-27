@@ -1664,7 +1664,7 @@ static int on_mesh_payload(u32 idx) {
                                                                                             : mats[i].env_key;
         /* slot 4 (T-CHARS2, mesh v1.8): derived skin subsurface + specular texture / eye env mask (env_mask_key) */
         const u64 slot4 = res_material_extra_key(&mats[i]);
-#ifdef OSK_AMIGA /* only what android/gles_draw.c samples; amiga/pc/amiga_daten.py leaves the others out of the paks */
+#ifdef OSK_AMIGA /* only what android/gles_draw.c samples; amiga/pc/amiga_data.py leaves the others out of the paks */
         const u8 sc = mats[i].shader_class;
         const u32 mf = mats[i].flags;
         const int nrm = sc == OSK_SHADER_WATER || (mf & OSK_MAT_WATER) || sc == OSK_SHADER_MAP_CLOUD ||

@@ -10,24 +10,24 @@ FILES = (('ffmpeg.exe', 'bin/ffmpeg.exe'), ('osk-hud.exe', 'bin/osk-hud.exe'), (
 def main():
     version = os.path.join(ROOT, 'VERSION')
     if not os.path.isfile(version) or not open(version).read().startswith('1.0.0 '):
-        return 'Dieser Ordner gehört nicht zum Konverter OpenSK-Vita 1.0.0.\nBitte den Inhalt von "PC" dorthin kopieren, ' \
-               'wo "Install OpenSK-Vita.bat" liegt.'
+        return 'This folder does not belong to the converter of OpenSK-Vita 1.0.0.\nPlease copy what is in "PC" to where ' \
+               '"Install OpenSK-Vita.bat" is.'
     sys.path.insert(0, os.path.join(ROOT, 'scripts'))
     import convert_all
     own = os.path.normcase(os.path.join(ROOT, 'bin', 'ffmpeg.exe'))
     real = [c for c in convert_all.ffmpeg_candidates() if c and os.path.isfile(c) and os.path.normcase(os.path.abspath(c)) != own]
     if not real:
-        return 'ffmpeg fehlt noch. Bitte ein Fenster "Eingabeaufforderung" öffnen und eingeben:\n\n' \
-               '  winget install Gyan.FFmpeg\n\nDanach diese Datei noch einmal starten.'
+        return 'ffmpeg is missing. Please open a "Command Prompt" window and type:\n\n' \
+               '  winget install Gyan.FFmpeg\n\nThen start this file again.'
     for src, dst in FILES:
         dst = os.path.join(ROOT, *dst.split('/'))
         if os.path.isfile(dst) and not os.path.isfile(dst + '.original'):
             shutil.copyfile(dst, dst + '.original')
-        shutil.copyfile(os.path.join(HERE, 'deutsch', src), dst)
+        shutil.copyfile(os.path.join(HERE, 'german', src), dst)
     with open(os.path.join(ROOT, 'bin', 'ffmpeg-real.txt'), 'w', encoding='utf-8') as f:
         f.write(os.path.abspath(real[0]))
-    print('Der Konverter ist jetzt für ein deutsches Skyrim vorbereitet.\nffmpeg: %s\n\n'
-          'Weiter mit "Install OpenSK-Vita.bat" und dort "Convert".' % real[0])
+    print('The converter is ready for a German Skyrim now.\nffmpeg: %s\n\n'
+          'Go on with "Install OpenSK-Vita.bat" and "Convert".' % real[0])
 
 
 if __name__ == '__main__':

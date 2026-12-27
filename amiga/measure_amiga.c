@@ -1,6 +1,6 @@
 /* Where the time goes on a real Amiga: fifty times a second, at the vertical blank, the program counter, the running task and the
- * top of its stack are kept (the newest five minutes), and written to Messung.bin at the end. A profiler that needs no other
- * program; amiga/pc/messung.py reads the file. "messen = 1" in Einstellungen.txt turns it on.
+ * top of its stack are kept (the newest five minutes), and written to Profile.bin at the end. A profiler that needs no other
+ * program; amiga/pc/read_profile.py reads the file. "profile = 1" in Settings.txt turns it on.
  * Beside it what the Pi's firmware says of its clock and temperature: a hot Pi slows down without a word. */
 #include "amiga.h"
 
@@ -45,7 +45,7 @@ __asm("	.text\n	.even\n"
 static volatile ULONG *s_vec;
 
 void am_measure_start(void) {
-    if (s_vec || !am_setting("messen", 0)) return;
+    if (s_vec || !am_setting("profile", 0)) return;
     am_smp_from = AllocMem(RECORDS * LONGS * 4u, MEMF_FAST | MEMF_CLEAR);
     if (!am_smp_from) return;
     am_smp_at = am_smp_from, am_smp_end = am_smp_from + RECORDS * LONGS;
@@ -89,7 +89,7 @@ void am_measure_stop(void) {
     Enable();
     s_vec = NULL;
     char p[300];
-    snprintf(p, sizeof p, "%sMessung.bin", am_home());
+    snprintf(p, sizeof p, "%sProfile.bin", am_home());
     const BPTR f = Open((CONST_STRPTR)p, MODE_NEWFILE);
     if (f) {
         const ULONG n = am_smp_n < RECORDS ? am_smp_n : RECORDS;
@@ -126,7 +126,7 @@ static int ask(ULONG tag, ULONG id, ULONG *value) {
 }
 void am_pi_state(const char *when) {
     ULONG arm = 0, max = 0, temp = 0, thr = 0;
-    if (!am_setting("messen", 0) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return;
+    if (!am_setting("profile", 0) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return;
     if (!ask(0x00030002, 3, &arm)) { am_say("Pi (%s): no answer\n", when); return; }
     ask(0x00030004, 3, &max), ask(0x00030006, 0, &temp), ask(0x00030046, 0, &thr);
     am_say("Pi (%s): processor %lu of %lu MHz, %lu C, throttled 0x%lx\n", when, (unsigned long)(arm / 1000000), (unsigned long)(max / 1000000),

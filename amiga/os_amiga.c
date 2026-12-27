@@ -77,7 +77,7 @@ u64 osk_os_time_us(void) {
 /* The Pi's counter is only believed when it goes as fast as the E clock of `hz` ticks a second. */
 static void pi_clock(u32 hz) {
     struct EClockVal a, b;
-    if (!am_setting("piuhr", 1) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return; /* no Emu68: nothing may be at that address */
+    if (!am_setting("piclock", 1) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return; /* no Emu68: nothing may be at that address */
     Forbid();
     read_eclock(&a);
     const u32 p = PI_CLOCK;
@@ -86,7 +86,7 @@ static void pi_clock(u32 hz) {
     if (us + 200u > e && us < e + 200u) s_pi = 1, s_wraps = 0, s_t0 = s_last = PI_CLOCK;
     Permit();
 }
-int am_pi_uhr(void) { return s_pi; }
+int am_pi_clock(void) { return s_pi; }
 int osk_am_clock(int which, struct timespec *t) {
     (void)which;
     const u64 us = osk_os_time_us();
@@ -497,7 +497,7 @@ void osk_event_wait(OskEvent *e) { waitable_wait(e, -1, !((Waitable *)(void *)e)
 int osk_event_wait_timeout(OskEvent *e, u32 us) { return waitable_wait(e, us, !((Waitable *)(void *)e)->manual); }
 
 /* ------------------------------------------------------------------ files
- * "ux0:data/opensk/x": reads look in Spielstand/ first (settings, saves, switches), then in Daten/; writes go to Spielstand/. */
+ * "ux0:data/opensk/x": reads look in Saves/ first (settings, saves, switches), then in Data/; writes go to Saves/. */
 const char *am_home(void) { return s_home; }
 static int exists(const char *p) {
     BPTR l = Lock((STRPTR)p, ACCESS_READ);
@@ -509,9 +509,9 @@ const char *osk_path_map(const char *path, int write, char *buf, size_t cap) {
     if (!path || strncmp(path, k_root, sizeof k_root - 1)) return path;
     const char *rel = path + sizeof k_root - 1;
     while (*rel == '/') rel++;
-    snprintf(buf, cap, "%sSpielstand/%s", s_home, rel);
+    snprintf(buf, cap, "%sSaves/%s", s_home, rel);
     if (write || exists(buf)) return buf;
-    snprintf(buf, cap, "%sDaten/%s", s_home, rel);
+    snprintf(buf, cap, "%sData/%s", s_home, rel);
     return buf;
 }
 FILE *osk_android_fopen(const char *path, const char *mode) {
@@ -699,13 +699,13 @@ int osk_os_file_create(const char *path) {
 }
 int osk_os_file_write(int fd, const void *data, u32 size) { return fd >= 0 && fd < 4 && s_log_path[fd][0] ? append(s_log_path[fd], data, size) : -1; }
 void osk_os_file_close(int fd) { if (fd >= 0 && fd < 4) s_log_path[fd][0] = 0; }
-/* Ablauf.txt: every line of the start, on the disk before the program goes on */
+/* Trace.txt: every line of the start, on the disk before the program goes on */
 static void am_trace(const char *line) {
     char p[300];
-    snprintf(p, sizeof p, "%sAblauf.txt", s_home);
+    snprintf(p, sizeof p, "%sTrace.txt", s_home);
     append(p, line, (u32)strlen(line));
 }
-static volatile int s_console = -1; /* "log = 1" in Einstellungen.txt: every line into the shell window at once */
+static volatile int s_console = -1; /* "log = 1" in Settings.txt: every line into the shell window at once */
 void osk_os_console(int level, const char *line) {
     (void)level;
     if (s_pictures <= 3) am_trace(line); /* the log itself may keep the last second to itself */
@@ -740,12 +740,16 @@ void am_fail(const char *text) {
     CloseLibrary((struct Library *)IntuitionBase);
 }
 int am_setting(const char *name, int otherwise) {
+    static const char *const k_old[][2] = {{"ton", "sound"}, {"maus", "mouse"}, {"startbild", "splash"}, {"messen", "profile"}, {"piuhr", "piclock"}}; /* up to 1.1.3a */
     char p[300], l[120], k[40];
     int v, r = otherwise;
-    snprintf(p, sizeof p, "%sEinstellungen.txt", s_home);
+    snprintf(p, sizeof p, "%sSettings.txt", s_home);
     FILE *f = fopen(p, "r");
     while (f && fgets(l, sizeof l, f))
-        if (sscanf(l, "%39[^= ] = %d", k, &v) == 2 && !strcmp(k, name)) r = v;
+        if (sscanf(l, "%39[^= ] = %d", k, &v) == 2) {
+            for (u32 i = 0; i < OSK_ARRAY_COUNT(k_old); i++) if (!strcmp(k, k_old[i][0])) strcpy(k, k_old[i][1]);
+            if (!strcmp(k, name)) r = v;
+        }
     if (f) fclose(f);
     return r;
 }
@@ -776,7 +780,7 @@ void osk_platform_get_clocks(OskClocks *out) { memset(out, 0, sizeof *out); }
 void osk_platform_keep_awake(void) {}
 
 /* ------------------------------------------------------------------ when it falls over
- * The trap handler notes the registers, then lets the task go on in crashed(), which writes Absturz.txt. A division by zero
+ * The trap handler notes the registers, then lets the task go on in crashed(), which writes Crash.txt. A division by zero
  * is skipped, as on the processors this code comes from (the result there is 0, here the old value stays). */
 ULONG am_trap_no __asm("_am_trap_no"), am_trap_reg[16] __asm("_am_trap_reg"), am_trap_pc __asm("_am_trap_pc");
 volatile ULONG am_div0 __asm("_am_div0");
@@ -809,7 +813,7 @@ void am_crashed(void) {
     const ULONG *s = (const ULONG *)am_trap_reg[15];
     if (!((ULONG)s & 1) && (APTR)s >= t->tc_SPLower && (APTR)s < t->tc_SPUpper)
         for (int i = 0; i < 160 && (APTR)(s + i + 1) <= t->tc_SPUpper; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%08lx%s", (unsigned long)s[i], (i & 7) == 7 ? "\n" : " ");
-    snprintf(p, sizeof p, "%sAbsturz.txt", s_home);
+    snprintf(p, sizeof p, "%sCrash.txt", s_home);
     append(p, b, (u32)n);
     if (t == s_main) osk_android_exit(20);
     s_quit = 2; /* the main task leaves at its next look at the keyboard */
@@ -817,7 +821,7 @@ void am_crashed(void) {
 }
 int am_crash_elsewhere(void) { return s_quit == 2; }
 
-/* A picture every now and then, or something waits for ever: then Haenger.txt says where each task stands. The stack words that
+/* A picture every now and then, or something waits for ever: then Hang.txt says where each task stands. The stack words that
  * point into the program are given relative to main(). */
 void am_picture(void) { s_pictures++; }
 static ULONG s_code, s_code_end;
@@ -860,7 +864,7 @@ static int watch(void *arg) {
             if (s_threads[k].in_use && !s_threads[k].done && s_threads[k].task != FindTask(NULL)) n += stalled_task(b + n, 4000, s_threads[k].task, s_threads[k].name);
         Permit();
         char p[300];
-        snprintf(p, sizeof p, "%sHaenger.txt", s_home);
+        snprintf(p, sizeof p, "%sHang.txt", s_home);
         append(p, b, (u32)n);
     }
     return 0;
@@ -875,6 +879,40 @@ void am_watch_start(void) {
 }
 
 /* ------------------------------------------------------------------ start and end */
+/* Up to 1.1.3a the files had German names: they get the new ones, so nobody has to copy the game's data once more. Where both
+ * are there (Saves comes with the program, with two settings in it), the new folder gets what it has not got yet. */
+static void rename_old(void) {
+    static const char *const k_name[][2] = {{"Daten", "Data"}, {"Spielstand", "Saves"}, {"Einstellungen.txt", "Settings.txt"}, {"Startbild.png", "Splash.png"}};
+    static struct FileInfoBlock fib __attribute__((aligned(4)));
+    char a[420], b[420];
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_name); i++) {
+        snprintf(a, sizeof a, "%s%s", s_home, k_name[i][0]);
+        snprintf(b, sizeof b, "%s%s", s_home, k_name[i][1]);
+        if (!exists(a)) continue;
+        if (!exists(b)) {
+            const int ok = Rename((STRPTR)a, (STRPTR)b) != 0;
+            am_say("%s %s now called %s\n", k_name[i][0], ok ? "is" : "could not be renamed: it should be", k_name[i][1]);
+            continue;
+        }
+        if (i != 1) continue;
+        for (int moved = 1; moved;) { /* from the start after each: a folder must not change while it is read */
+            moved = 0;
+            const BPTR l = Lock((STRPTR)a, ACCESS_READ);
+            if (!l) break;
+            if (Examine(l, &fib))
+                while (!moved && ExNext(l, &fib)) {
+                    char from[540], to[540];
+                    snprintf(from, sizeof from, "%s/%s", a, (const char *)fib.fib_FileName);
+                    snprintf(to, sizeof to, "%s/%s", b, (const char *)fib.fib_FileName);
+                    if (!exists(to) && Rename((STRPTR)from, (STRPTR)to)) {
+                        am_say("Spielstand/%s is now in Saves\n", (const char *)fib.fib_FileName);
+                        moved = 1;
+                    }
+                }
+            UnLock(l);
+        }
+    }
+}
 int am_os_open(void) {
     struct Process *me = (struct Process *)FindTask(NULL);
     s_main = &me->pr_Task;
@@ -890,8 +928,9 @@ int am_os_open(void) {
     char p[300];
     snprintf(p, sizeof p, "%sStart.txt", s_home);
     write_file(p, "", 0);
-    snprintf(p, sizeof p, "%sAblauf.txt", s_home);
+    snprintf(p, sizeof p, "%sTrace.txt", s_home);
     write_file(p, "", 0);
+    rename_old();
     if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_fail("timer.device cannot be opened."); return 0; }
     s_timer = (struct Library *)s_treq.tr_node.io_Device;
     struct EClockVal e;

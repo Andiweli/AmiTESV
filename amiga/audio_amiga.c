@@ -31,7 +31,7 @@ static int fresh(void) { /* two requests and their buffers */
 }
 int osk_audio_device_open(u32 grain) {
     s_grain = grain, s_fill = s_cur = 0, s_prev = NULL;
-    if (s_failed || !am_setting("ton", 1)) return 0;
+    if (s_failed || !am_setting("sound", 1)) return 0;
     s_failed = 1;
     if (!(s_port = CreateMsgPort())) return 0;
     if ((s_first = (struct AHIRequest *)CreateIORequest(s_port, sizeof *s_first))) {
