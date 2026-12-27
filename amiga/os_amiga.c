@@ -19,6 +19,7 @@
 #include <dos/dostags.h>
 #include <exec/execbase.h>
 #include <exec/memory.h>
+#include <workbench/startup.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <intuition/intuition.h>
@@ -877,9 +878,10 @@ static int watch(void *arg) {
     }
     return 0;
 }
+extern struct WBStartup *__WBenchMsg; /* clib2: how the Workbench started the program */
 void am_watch_start(void) {
     const struct CommandLineInterface *cli = Cli();
-    for (BPTR g = cli ? cli->cli_Module : 0; g; g = *(BPTR *)BADDR(g)) { /* the hunk with main() */
+    for (BPTR g = cli ? cli->cli_Module : __WBenchMsg ? __WBenchMsg->sm_Segment : 0; g; g = *(BPTR *)BADDR(g)) { /* the hunk with main(); started from an icon there is no CLI */
         const ULONG a = (ULONG)BADDR(g);
         if ((ULONG)main > a && (ULONG)main < a + ((ULONG *)a)[-1]) s_code = a, s_code_end = a + ((ULONG *)a)[-1];
     }

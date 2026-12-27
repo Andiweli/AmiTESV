@@ -20,11 +20,13 @@ New in 1.2.0
     calls (also in houses and caves), sound mixed at 24 kHz (Paula plays
     no more than 28 kHz).
   - The note about older game data comes only once.
+  - AmiTESV has an icon: a double-click starts the game. The stack is
+    already set in it.
 
 Coming from 1.1.3a
-  Copy AmiTESV, Settings.txt, ReadMe.txt and the folder shaders from the
-  ZIP file over your old folder, then start the program once. It gives
-  these the new names:
+  Copy AmiTESV, AmiTESV.info, Settings.txt, ReadMe.txt and the folder
+  shaders from the ZIP file over your old folder, then start the program
+  once. It gives these the new names:
     Daten              is now  Data
     Spielstand         is now  Saves     (your saved games stay)
     Startbild.png      is now  Splash.png
@@ -60,7 +62,10 @@ What you need
 How to start
   1. Copy the whole folder "AmiTESV" to the Amiga.
   2. Close other 3D programs.
-  3. Open a shell and type (with your own path):
+  3. Open the folder on the Workbench and double-click the icon AmiTESV.
+     If the Workbench does not show the folder, choose Window > Show >
+     All Files.
+     Or open a shell and type (with your own path):
        cd Work:AmiTESV
        Stack 200000
        AmiTESV

@@ -25,6 +25,10 @@ Converting the game data again is recommended. Data from 1.1.3a still works.
 - A horse stays where you left it
 - Distant mountains keep their shape better (needs newly converted data)
 
+### Icon
+
+- AmiTESV has its own icon now: a double-click starts the game, and the stack is already set in it
+
 ### Everything in English
 
 - The converter, the error messages and the names of files, folders and settings are now in English. The game itself still speaks the language of your Skyrim

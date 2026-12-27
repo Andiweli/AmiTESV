@@ -66,7 +66,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 
 1. Unpack `AmiTESV-<version>.zip` and copy the folder `AmiTESV` to the Amiga.
 2. Copy the folder `Data` into it.
-3. Close other 3D programs, open a shell and type (with your own path):
+3. Close other 3D programs, open the folder on the Workbench and double-click the icon `AmiTESV`. If the Workbench does not
+   show the folder, choose **Window > Show > All Files**.
+
+   Or start it from a shell (with your own path):
 
    ```
    cd Work:AmiTESV
