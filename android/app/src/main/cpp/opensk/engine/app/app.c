@@ -8215,7 +8215,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             if (hi.av[k] < 0.25f) osk_ui_help_first((OskUiHelp)(OSK_HELP_LOW_HEALTH + k));
     hi.in_combat = CB.pc.in_combat;
     hi.back = orders_on() ? ui_text("sBack", "Back") : NULL;
-    hi.hidden = free_cam || watch_free() || DR.phase == OSK_APP_TRANSITION_LOADING || app_magic_menu_open();
+    hi.hidden = free_cam || watch_free() || DR.phase == OSK_APP_TRANSITION_LOADING || s_ng_load || s_ng_hud || app_magic_menu_open();
     hi.dead = CB.pc.dead;
     hi.prompt = CB.prompt[0] ? CB.prompt : NULL;
     hi.objective = CB.objective[0] ? CB.objective : NULL;
