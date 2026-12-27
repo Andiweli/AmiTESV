@@ -3489,7 +3489,11 @@ static void combat_init(void) {
         if (osk_rec_lookup_open(&CB.gmst_tab, OSK_FOURCC('M', 'O', 'V', 'T'))) { /* how fast one goes: the records' own */
             OskRecMovt mv;
             for (int i = 0; i < OSK_MOVE_TYPE_COUNT; i++)
-                if (osk_rec_lookup_row(&CB.gmst_tab, osk_game_settings_movt_form((OskMoveType)i), &mv, sizeof mv)) osk_game_settings_set_movt(&A.settings, (OskMoveType)i, mv.speed);
+                if (osk_rec_lookup_row(&CB.gmst_tab, osk_game_settings_movt_form((OskMoveType)i), &mv, sizeof mv)) {
+                    f32 speed[8];
+                    osk_le32_copy(speed, mv.speed, sizeof speed);
+                    osk_game_settings_set_movt(&A.settings, (OskMoveType)i, speed);
+                }
             osk_rec_lookup_close(&CB.gmst_tab);
         }
         if (s_difficulty >= 0) osk_combat_set_difficulty(s_difficulty, &CB.gmst);

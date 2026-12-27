@@ -375,7 +375,7 @@ static int backdrop_grab(void) {
         u32 *f = (u32 *)malloc((u32)g_gl.w * (u32)g_gl.h * 4);
         if (s_bd_full) gl_tex_free(s_bd_full), s_bd_full = 0;
         for (int y = 0; f && y < g_gl.h; y++)
-            for (int x = 0; x < g_gl.w; x++) f[y * g_gl.w + x] = p[(g_gl.h - 1 - y) * g_gl.w + x] | 0xFF000000u;
+            for (int x = 0; x < g_gl.w; x++) f[y * g_gl.w + x] = p[(g_gl.h - 1 - y) * g_gl.w + x] | osk_rgba_bytes(0xFF000000u);
         if (f) s_bd_full = gl_tex_make(f, (u32)g_gl.w, (u32)g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, 1);
         free(f);
     }

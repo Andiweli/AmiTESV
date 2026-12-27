@@ -434,11 +434,11 @@ static void display_options(SwfVal list) {
 }
 static void mappings(SwfVal list) {
     const OskUiSettings *st = osk_ui_settings();
-    /* the sticks first: they stay what they are. (The game has no words for them: ui_say_de.inc.h.) */
+    /* the sticks first: they stay what they are. (The movie looks "$Move" up; the game has no words for it: swfi_translate.) */
     static const char *const stick[2][2] = {{"Move", "PS3_LS"}, {"Look", "PS3_RS"}};
     for (int i = 0; i < 2; i++) {
         SwfVal e = swf_object(W.p);
-        swf_set(W.p, e, "text", swf_string(W.p, ui_say(stick[i][0]))), swfm_sets(e, "buttonName", stick[i][1]), swfm_setn(e, "sortIndex", i);
+        swf_set(W.p, e, "text", swf_string(W.p, stick[i][0])), swfm_sets(e, "buttonName", stick[i][1]), swfm_setn(e, "sortIndex", i);
         swf_push(W.p, list, e);
     }
     for (int i = 0; i < OSK_ACT_COUNT; i++) {

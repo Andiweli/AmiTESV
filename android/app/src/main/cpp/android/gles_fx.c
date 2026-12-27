@@ -211,7 +211,7 @@ void gl_fx_decals(const OskFrameView *v) {
         for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++) {
                 const f32 a = (x + .5f) / 16.f - 1.f, b = (y + .5f) / 16.f - 1.f;
-                t[y * 32 + x] = 0xFFFFFFu | (u32)u8n((1.f - a * a - b * b) * 2.5f) << 24;
+                t[y * 32 + x] = osk_rgba_bytes(0xFFFFFFu | (u32)u8n((1.f - a * a - b * b) * 2.5f) << 24);
             }
         s_splat = gl_tex_make(t, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, 1);
     }

@@ -769,8 +769,8 @@ int gl_res_init(void) {
     static const u8 w[4] = {255, 255, 255, 255}, n[4] = {128, 128, 255, 255};
     g_gl.white_h = gl_tex_make(w, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 1);
     g_gl.flat_h = gl_tex_make(n, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 1);
-    static const u32 k_black = 0xFF000000u;
-    g_gl.black_h = gl_tex_make(&k_black, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 1);
+    static const u8 k_black[4] = {0, 0, 0, 255};
+    g_gl.black_h = gl_tex_make(k_black, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, 1);
     return g_gl.white_h && g_gl.flat_h ? 0 : -1;
 }
 

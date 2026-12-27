@@ -14,6 +14,9 @@ Neu in 1.1.3a
     das Hauptmenü vorher länger offen war.
   - Staub in Lichtstrahlen ist fein statt grob in Klötzchen.
   - Der Schaum auf Bächen liegt immer auf dem Wasser.
+  - Der Spieler lässt sich mit den Daten von 1.1.3 wieder bewegen.
+  - Der Bildschirm hinter Menü und Fertigkeiten ist nicht mehr rot.
+  - In der Steuerung steht "Bewegen" und "Umsehen" ohne "$".
   Wer 1.1.3 schon hat, ersetzt die Programmdatei AmiTESV und den Ordner
   "shaders". Die Daten bleiben gleich.
 
