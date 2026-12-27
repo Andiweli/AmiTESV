@@ -19,6 +19,7 @@ typedef struct OskAppConfig {
     u32 detail_radius;         /* cells with refs around the camera (default 2) */
     u32 terrain_radius;        /* terrain-only ring (default 4) */
     u32 budget_mesh_mb, budget_texture_mb, budget_terrain_mb;
+    u32 budget_spare_mb; /* more for meshes and textures, as far as the quality asks for it (extra_mem_mb) */
     u32 max_draws;             /* draw list capacity */
     int free_camera;           /* start in free-fly mode */
     f32 start_hour;            /* game time of day at start (default 12) */
@@ -106,6 +107,9 @@ void osk_app_default_config(OskAppConfig *cfg);
 void osk_app_apply_quality(OskAppConfig *cfg, const struct OskQuality *q);
 /* T-M3: the profile in use (valid after osk_app_init; m1 before). */
 const struct OskQuality *osk_app_quality(void);
+/* Another profile while the game runs (the settings' mode): how far everything is loaded, seen and simulated. The renderer's part
+ * is the caller's (app/quality_gfx.h). */
+void osk_app_set_quality(const struct OskQuality *q);
 OskGpuTexture osk_app_snow_noise(void); /* for osk_gfx_set_snow_noise, each frame */
 f32 osk_app_actor_lod_px(void); /* T-ACTORLOD: actor_lod.txt / OSK_ACTOR_LOD, 0 = off; the mains give it to the renderer */
 OskResult osk_app_init(const OskAppConfig *cfg);

@@ -79,6 +79,7 @@ void osk_actors_set_detail_px(f32 px);
 /* T-NEON2 (default OFF, actor_far_cull.txt / OSK_ACTOR_FAR_CULL): cull distant non-combat, non-dialogue, non-dragon
  * actors whose projected height is below px (with a smooth 1.0..1.25x shrink band above px). 0 = off. */
 void osk_actors_set_far_cull_px(f32 px);
+void osk_actors_set_spawn_radius(f32 units); /* OskActorConfig.spawn_radius from now on */
 
 /* T-NEON2 (occ_neon): optional world-space AABB occlusion callback (returns 1 = hidden behind occluders). */
 typedef int (*OskActorOccTestFn)(const f32 mn[3], const f32 mx[3]);

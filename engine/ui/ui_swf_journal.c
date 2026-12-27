@@ -277,7 +277,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_FRAMES
+    OPT_SHADOWS, OPT_MODE
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -323,7 +323,7 @@ static double opt_get(int id) {
     case OPT_FADE_ITEM: return (double)s->fade_item;
     case OPT_FADE_OBJECT: return (double)s->fade_object;
     case OPT_SHADOWS: return !s->no_shadows;
-    case OPT_FRAMES: return s->frame_rate;
+    case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
     }
 }
@@ -358,7 +358,7 @@ static void opt_set(int id, double v) {
     case OPT_FADE_ITEM: s->fade_item = f; break;
     case OPT_FADE_OBJECT: s->fade_object = f; break;
     case OPT_SHADOWS: s->no_shadows = v == 0; break;
-    case OPT_FRAMES: s->frame_rate = v < 0.5 ? 0 : v < 1.5 ? 1 : 2; break;
+    case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
     }
     if (W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
@@ -438,8 +438,8 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "$Object Fade", 0, OPT_FADE_OBJECT, 1);
     ensure_opt(list, "Field of View", 0, OPT_FOV, 0);
     ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 1);
-    static const char *const fps[] = {"60 FPS", "40 FPS", "30 FPS"};
-    ensure_steps(list, "Frame Rate", fps, OSK_ARRAY_COUNT(fps), OPT_FRAMES, 0);
+    static const char *const mode[] = {"Visuals", "Performance", "Battery"};
+    ensure_steps(list, "Graphics Mode", mode, OSK_ARRAY_COUNT(mode), OPT_MODE, 1);
     ensure_opt(list, "HUD Size", 0, OPT_HUD_SIZE, 0);
     ensure_opt(list, "Subtitle Size", 0, OPT_SUB_SIZE, 0);
     ensure_opt(list, "Dialogue Text Size", 0, OPT_TALK_SIZE,

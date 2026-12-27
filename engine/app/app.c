@@ -204,11 +204,16 @@ void osk_app_default_config(OskAppConfig *cfg) {
     cfg->budget_collision_mb = 6;
 }
 
+static void world_reach(OskWorldConfig *wc);
+static void mem_reach(u32 budget[OSK_RES_TYPE_COUNT]);
+static u32 tex_upgrades(void) { return A.quality.vblank_interval > 1u ? 8u : 4u; } /* as many in a second at 30 frames as at 60 */
+static int s_lod_own; /* the switch distances came from a file: no profile changes them */
 void osk_app_apply_quality(OskAppConfig *cfg, const OskQuality *q) {
     if (!q) return;
     cfg->detail_radius = q->detail_radius;
     cfg->terrain_radius = q->terrain_radius;
-    if (!(cfg->lod_switch_cells[0] > 0.f || cfg->lod_switch_cells[1] > 0.f || cfg->lod_switch_cells[2] > 0.f)) {
+    s_lod_own = cfg->lod_switch_cells[0] > 0.f || cfg->lod_switch_cells[1] > 0.f || cfg->lod_switch_cells[2] > 0.f;
+    if (!s_lod_own) {
         for (int k = 0; k < 3; k++) cfg->lod_switch_cells[k] = q->lod_switch_cells[k];
         if (!(cfg->lod_radius_cells > 0.f)) cfg->lod_radius_cells = q->lod_radius_cells;
     }
@@ -2472,6 +2477,23 @@ static void menu_particles_init(void) {
     s_menu_ptc = NULL;
 }
 
+static OskParticlesConfig particles_config(s32 sw) {
+    OskParticlesConfig pc;
+    osk_particles_default_config(&pc);
+    pc.max_particles = A.quality.ptc_max;
+    pc.max_emitters = A.quality.ptc_emitters;
+    pc.radius = A.quality.ptc_radius;
+    pc.fill_budget_px = sw > 1 ? (f32)sw : A.quality.ptc_px;
+    pc.birth_scale = A.quality.ptc_birth;
+    return pc;
+}
+static void particles_reach(void) {
+    if (!s_ptc_payload) return;
+    const s32 sw = particles_switch();
+    const OskParticlesConfig pc = particles_config(sw);
+    osk_ptc_budget_init(&s_ptc_budget, pc.fill_budget_px, sw > 1 || pc.fill_budget_px <= 0.f ? 0.f : A.quality.ptc_px_max);
+    osk_particles_set_config(&pc);
+}
 static void particles_init_from_pak(void) {
     osk_art_cast_init();
     osk_body_clips_init();
@@ -2487,14 +2509,7 @@ static void particles_init_from_pak(void) {
         OSK_LOGW("app: particles payload read failed");
         return;
     }
-    OskParticlesConfig pc;
-    osk_particles_default_config(&pc);
-    pc.max_particles = A.quality.ptc_max;
-    pc.max_emitters = A.quality.ptc_emitters;
-    pc.radius = A.quality.ptc_radius;
-    pc.fill_budget_px = A.quality.ptc_px;
-    pc.birth_scale = A.quality.ptc_birth;
-    if (sw > 1) pc.fill_budget_px = (f32)sw;
+    const OskParticlesConfig pc = particles_config(sw);
     osk_ptc_budget_init(&s_fx_room, OSK_FX_BUDGET_LEAST, OSK_FX_BUDGET);
     s_fx_room.px = OSK_FX_BUDGET;
     osk_ptc_budget_init(&s_ptc_budget, pc.fill_budget_px, sw > 1 || pc.fill_budget_px <= 0.f ? 0.f : A.quality.ptc_px_max);
@@ -14542,8 +14557,7 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     OskResConfig rc;
     osk_res_default_config(&rc);
     rc.gpu = cfg->gpu;
-    rc.budget[OSK_RES_MESH] = cfg->budget_mesh_mb << 20;
-    rc.budget[OSK_RES_TEXTURE] = cfg->budget_texture_mb << 20;
+    mem_reach(rc.budget);
     rc.budget[OSK_RES_TERRAIN] = cfg->budget_terrain_mb << 20;
     /* Early, smooth progressive texture mip streaming: reserve flash I/O for cells & structural meshes
      * (max_upgrades_in_flight=4 prevents cosmetic full-mip upgrades from adding 48ms io_queue latency),
@@ -14553,7 +14567,7 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     rc.tail_upgrade_priority = 0.50f;
     rc.tex_dim_per_priority = 24.0f;
     rc.tex_upgrade_priority = 3.5f;
-    rc.max_upgrades_in_flight = 4;
+    rc.max_upgrades_in_flight = tex_upgrades();
     rc.max_upgrades_idle = 16;
     if ((r = osk_res_init(&rc)) != OSK_OK) { OSK_LOGE("app: residency init failed (%d)", (int)r); return r; }
     osk_res_set_actor_lod_pak(actor_lod_pak);
@@ -14566,10 +14580,9 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
 
     OskWorldConfig wc;
     osk_world_default_config(&wc);
-    wc.detail_radius = cfg->detail_radius;
+    world_reach(&wc);
     wc.lod_align_terrain = 0; /* L4 terrain LOD cuts covered cells cleanly (lodmsn_cut) -> lean 3x3 terrain! */
     wc.lod_object_delay = 1.2f; /* match Skyrim LE fFadeInTime = 1.2s BTO overlap window (zero LOD pop!) */
-    wc.terrain_radius = cfg->terrain_radius;
     wc.gpu = cfg->gpu; /* W2: tree LOD billboards + water planes (synthetic meshes) */
     wc.update_every = 2;
     wc.max_cell_requests = 6;
@@ -14578,19 +14591,15 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     wc.prefetch_seconds = 1.6f;
     wc.prefetch_max_cells = 1.5f;
     wc.look_prefetch_cells = 1.15f;
-    wc.preload_halo = cfg->detail_radius <= 1 ? 1 : 0;
     wc.preload_seconds = 3.2f;
     wc.preload_max_cells = 2.5f;
-    wc.tree_lod_cells = A.quality.tree_lod_cells; /* T-M3 profile (m1 = the world defaults 16 cells, 1 px) */
-    wc.tree_far_cells = A.quality.tree_far_cells;
     if (A.quality.tree_far_density > 0.0f) wc.tree_far_density = A.quality.tree_far_density;
-    if (A.quality.fade_range_mult > 0.0f) wc.fade_range_mult = A.quality.fade_range_mult;
-    if (A.quality.fade_items_rel > 0.0f) wc.fade_range_mult_items = 5.0f * A.quality.fade_items_rel; /* world: relative to 5 */
-    wc.min_screen_px = A.quality.min_screen_px;
-    for (int k = 0; k < 3; k++)
-        if (cfg->lod_switch_cells[k] > 0.0f) wc.lod_switch_cells[k] = cfg->lod_switch_cells[k];
-    if (cfg->lod_radius_cells > 0.0f) wc.lod_radius_cells = cfg->lod_radius_cells;
-    if (A.quality.lod_obj_radius_cells > 0.0f) wc.lod_obj_radius_cells = A.quality.lod_obj_radius_cells;
+    if (A.quality.id >= OSK_QUALITY_M3) { /* the settings may go to the widest of the modes: its cells, the ring kept, the way ahead */
+        OskQuality far;
+        osk_quality_preset(&far, OSK_QUALITY_VISUALS);
+        const u32 r = far.terrain_radius + wc.hysteresis + (u32)ceilf(wc.preload_max_cells) + 2u;
+        wc.max_cells = (2u * r + 1u) * (2u * r + 1u);
+    }
     { /* T-NEON2 (Plan #4, default OFF): lodblk_opt.txt / OSK_LODBLK_OPT = "1" (12 px + tighter m3 switch cells
        * {1.0, 2.5, 6.0}) or "px [s0 s1 s2 [rad]]". Explicit lod_switch_cells.txt / OSK_LOD_SWITCH still wins over
        * the implicit m3 tightening. */
@@ -14639,11 +14648,15 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     OskGrassConfig grc; /* W2: procedural grass (OSKG) */
     osk_grass_default_config(&grc);
     grc.gpu = cfg->gpu;
+    if (A.quality.grass_full > 0.f) grc.density_lod_distance = A.quality.grass_full;
     grc.radius = A.quality.grass_radius; /* T-M3 profile (m1 = the grass defaults 1280, x1, 12000) */
     if (A.quality.grass_far_density > 0.f) grc.far_density = A.quality.grass_far_density;
     grc.density_scale *= A.quality.grass_density;
     grc.max_tris_drawn = A.quality.grass_max_tris;
+    const f32 grass_far = grc.radius;
+    if (grass_far > 2100.f) grc.radius = 2048.f;
     if (osk_grass_init(&grc) != OSK_OK) OSK_LOGW("app: grass disabled (no memory)");
+    osk_grass_set_reach(grass_far, grc.density_lod_distance, grc.max_tris_drawn);
 
     env_init_from_pak();
     sky_init_from_pak(); /* T-SKY */
@@ -14844,6 +14857,54 @@ static void map_place(OskAppFrame *F) {
         }
 }
 
+/* ------------------------------------------------------------------ how far one sees */
+static void mem_reach(u32 budget[OSK_RES_TYPE_COUNT]) {
+    const u32 more = A.quality.extra_mem_mb < A.cfg.budget_spare_mb ? A.quality.extra_mem_mb : A.cfg.budget_spare_mb;
+    budget[OSK_RES_MESH] = (A.cfg.budget_mesh_mb + more * 2u / 5u) << 20;
+    budget[OSK_RES_TEXTURE] = (A.cfg.budget_texture_mb + more - more * 2u / 5u) << 20;
+}
+
+static void world_reach(OskWorldConfig *wc) {
+    const OskQuality *q = &A.quality;
+    wc->detail_radius = A.cfg.detail_radius;
+    wc->terrain_radius = A.cfg.terrain_radius;
+    wc->preload_halo = wc->detail_radius <= 1 ? 1 : 0;
+    wc->tree_lod_cells = q->tree_lod_cells; /* T-M3 profile (m1 = the world defaults 16 cells, 1 px) */
+    wc->tree_far_cells = q->tree_far_cells;
+    if (q->fade_range_mult > 0.0f) wc->fade_range_mult = q->fade_range_mult;
+    if (q->fade_items_rel > 0.0f) wc->fade_range_mult_items = 5.0f * q->fade_items_rel; /* world: relative to 5 */
+    wc->min_screen_px = q->min_screen_px;
+    for (int k = 0; k < 3; k++)
+        if (A.cfg.lod_switch_cells[k] > 0.0f) wc->lod_switch_cells[k] = A.cfg.lod_switch_cells[k];
+    if (A.cfg.lod_radius_cells > 0.0f) wc->lod_radius_cells = A.cfg.lod_radius_cells;
+    if (q->lod_obj_radius_cells > 0.0f) wc->lod_obj_radius_cells = q->lod_obj_radius_cells;
+}
+
+void osk_app_set_quality(const OskQuality *q) {
+    if (!memcmp(&A.quality, q, sizeof *q)) return;
+    A.quality = *q;
+    if (!s_lod_own) memset(A.cfg.lod_switch_cells, 0, sizeof A.cfg.lod_switch_cells), A.cfg.lod_radius_cells = 0.f;
+    const int own = s_lod_own;
+    osk_app_apply_quality(&A.cfg, &A.quality);
+    s_lod_own = own;
+    OskWorldConfig wc;
+    osk_world_default_config(&wc);
+    world_reach(&wc);
+    osk_world_set_reach(&wc);
+    osk_grass_set_reach(q->grass_radius, q->grass_full, q->grass_max_tris);
+    osk_actors_set_spawn_radius(q->actor_spawn_radius);
+    osk_actors_set_far_cull_px(q->actor_far_cull_px);
+    if (q->z_far > 0.f) A.settings.z_far = q->z_far;
+    u32 budget[OSK_RES_TYPE_COUNT];
+    mem_reach(budget);
+    osk_res_set_budget(OSK_RES_MESH, budget[OSK_RES_MESH]);
+    osk_res_set_budget(OSK_RES_TEXTURE, budget[OSK_RES_TEXTURE]);
+    osk_res_set_upgrades(tex_upgrades());
+    particles_reach();
+    OSK_LOGI("app: %s: cells %ux%u, land to %.0f cells, trees to %.0f, grass to %.0f", q->name, 2u * q->detail_radius + 1u, 2u * q->detail_radius + 1u,
+             (double)q->lod_radius_cells, (double)q->tree_far_cells, (double)q->grass_radius);
+}
+
 /* ------------------------------------------------------------------ the map screen */
 #define MAP_WEATHER 0xA6858u /* WorldMapWeather */
 const OskAppFrame *osk_app_map_frame(u32 world, const f32 eye[3], f32 yaw, f32 pitch) {
@@ -14871,7 +14932,7 @@ const OskAppFrame *osk_app_map_frame(u32 world, const f32 eye[3], f32 yaw, f32 p
         /* fitted to pictures of the real map */
         M.view.grade[1][3] += 0.025f;
         M.view.grade[2][3] += 0.035f;
-        for (int i = 0; i < 3; i++) M.view.water_mult[i] = 1.2f;
+        for (int i = 0; i < 3; i++) M.view.water_mult[i] = 1.2f, M.view.sun_disc[i] = 0.f; /* no glitter on its lakes */
     } else {
         fill_lighting(&M.view);
     }
@@ -17504,7 +17565,7 @@ static void shadow_view(OskFrameView *v) {
         const f32 *u = H.up;
         if (u[0] >= 0.0f && u[1] >= 0.0f && u[2] >= 0.0f) {
             const f32 mid = fmaxf(fminf(u[0], u[1]), fminf(fmaxf(u[0], u[1]), u[2]));
-            const int high = H.high ? mid > 300.0f : mid > 500.0f;
+            const int high = A.quality.shadows_far || (H.high ? mid > 300.0f : mid > 500.0f);
             H.held = high != H.high ? H.held + 1u : 0u;
             if (cut || H.held > (high ? 30u : 180u)) H.high = high, H.held = 0;
         }
@@ -18169,7 +18230,7 @@ const char *osk_app_hud_text(void) {
              "cells %u/%u ready  refs vis %u/%u  draws %u (terr %u lod %u)\n"
              "res mesh %u KB  tex %u KB  terr %u KB (cells %u/%u)  pending %u inflight %u\n"
              "world upd %u us  build %u us  colcells %u\n"
-             "trees %u blk %u inst (-%u cells)  water %u  ep-hidden %u  grass %u inst %u tris %u chunks (%u far, -%u) build max %u us\n"
+             "trees %u blk %u inst (-%u cells)  water %u  ep-hidden %u  grass %u inst %u tris %u chunks (%u far, -%u) %u KB build max %u us\n"
              "time %05.2f  weather %08x%s\n"
              "%s %08x  static col %u inst (%u pend)  plights %u  rooms %u/%u (-%u refs)  %s\n%s",
              A.frame.view.cam_pos[0], A.frame.view.cam_pos[1], A.frame.view.cam_pos[2],
@@ -18184,7 +18245,7 @@ const char *osk_app_hud_text(void) {
              r ? r->in_flight : 0u, w->update_us, w->build_us, A.frame.collision_cells,
              w->tree_blocks - w->tree_blocks_culled, w->tree_instances, w->tree_cells_hidden, w->water_draws,
              w->refs_hidden_enable, osk_grass_stats()->instances_drawn, osk_grass_stats()->tris_drawn,
-             osk_grass_stats()->chunks_drawn, osk_grass_stats()->chunks_far, osk_grass_stats()->chunks_over_budget, osk_grass_stats()->max_build_us,
+             osk_grass_stats()->chunks_drawn, osk_grass_stats()->chunks_far, osk_grass_stats()->chunks_over_budget, osk_grass_stats()->gpu_bytes >> 10, osk_grass_stats()->max_build_us,
              (double)A.frame.hour, (unsigned)A.frame.weather_form_id, A.env_ok ? "" : " (no env)",
              DR.interior ? "interior" : "world", (unsigned)A.frame.location_form, (unsigned)A.frame.static_instances,
              (unsigned)A.frame.static_cells_pending, (unsigned)A.frame.view.point_light_count, w->rooms_visible,

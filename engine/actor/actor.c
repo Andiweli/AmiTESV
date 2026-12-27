@@ -8207,6 +8207,7 @@ static int emit(OskDrawList *out, OskGpuMesh g, const OskResSubmeshInfo *sub, u3
 static f32 s_detail_px = 120.f;
 void osk_actors_set_detail_px(f32 px) { s_detail_px = px > 0.f ? px : 0.f; }
 
+void osk_actors_set_spawn_radius(f32 units) { G.cfg.spawn_radius = units, G.cfg.despawn_radius = units + 1000.f; }
 void osk_actors_set_far_cull_px(f32 px) { s_far_cull_px = px > 0.f ? px : 0.f; }
 
 void osk_actors_set_occ_test(OskActorOccTestFn fn) { s_occ_test = fn; }
