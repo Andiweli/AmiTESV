@@ -60,8 +60,12 @@
     {"You become ethereal.", "=Du nimmst ätherische Gestalt an."},
     {"Ethereal form has worn off.", "=Die ätherische Gestalt lässt nach."},
     {"Quickloading...", "=Schnelles Laden ..."},
+#ifndef OSK_AMIGA /* errors stay English there */
     {"This save is from a newer version of OpenSK-Vita and cannot be loaded.", "=Dieser Spielstand stammt aus einer neueren Version von OpenSK-Vita und kann nicht geladen werden."},
     {"No valid save game found.", "=Kein gültiger Spielstand gefunden."},
+    {"$SAVE CORRUPT", "=SPIELSTAND BESCHÄDIGT"},
+    {"$SAVE OBSOLETE", "=SPIELSTAND VERALTET"},
+#endif
     {"No Active Quests", "=Keine aktiven Quests"},
     {"Autosave %d", "=Automatisches Speichern %d"},
     {"Field of View", "=Sichtfeld"},
@@ -137,5 +141,3 @@
     {"SAVING & AUTOSAVES", "=SPEICHERN"},
     {"UP TO 64 MANUAL SAVES, 1 QUICKSAVE, AND 3 ROTATING AUTOSAVES.\nCONFIGURE AUTOSAVE ON REST, WAIT, TRAVEL, AND MENU\nIN SYSTEM > SETTINGS > GAMEPLAY.", "=BIS ZU 64 SPIELSTÄNDE, 1 SCHNELLSPEICHERSTAND UND 3 AUTOMATISCHE.\nAUTOMATISCHES SPEICHERN BEIM RASTEN, WARTEN, REISEN UND IM MENÜ:\nSYSTEM > EINSTELLUNGEN > GAMEPLAY."},
     {"$[NEW SAVE]", "=[NEUER SPIELSTAND]"}, /* (the last line of Translate_GERMAN.txt has no line end: the converter lost it) */
-    {"$SAVE CORRUPT", "=SPIELSTAND BESCHÄDIGT"},
-    {"$SAVE OBSOLETE", "=SPIELSTAND VERALTET"},

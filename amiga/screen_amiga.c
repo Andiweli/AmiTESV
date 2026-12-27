@@ -61,7 +61,7 @@ static void splash_open(void) {
     int w = 0, h = 0;
     if (file && fread(file, 1, (size_t)n, f) == (size_t)n) p = am_png(file, n, &w, &h);
     fclose(f), free(file);
-    if (!p) { am_say("  Startbild.png ist nicht lesbar\n"); return; }
+    if (!p) { am_say("  Startbild.png cannot be read\n"); return; }
     struct Screen *wb = LockPubScreen(NULL);
     if (wb) { /* larger than the screen: its middle */
         const int cw = w < wb->Width ? w : wb->Width, ch = h < wb->Height ? h : wb->Height;
@@ -73,7 +73,7 @@ static void splash_open(void) {
                                   WA_NoCareRefresh, TRUE, TAG_DONE);
         if (s_splash) {
             WritePixelArray(p, (UWORD)((w - cw) / 2), (UWORD)((h - ch) / 2), (UWORD)(w * 3), s_splash->RPort, 0, 0, (UWORD)cw, (UWORD)ch, RECTFMT_RGB);
-            am_say("  Startbild %dx%d\n", w, h);
+            am_say("  start picture %dx%d\n", w, h);
         }
         UnlockPubScreen(NULL, wb);
     }
@@ -95,30 +95,30 @@ static int usable(struct Screen *s) {
 #endif
     struct BitMap *bm = s->RastPort.BitMap;
     ULONG pf = 99, bpr = 0;
-    if (!GetCyberMapAttr(bm, CYBRMATTR_ISCYBERGFX)) { am_say("    kein RTG-Bild\n"); return 0; }
+    if (!GetCyberMapAttr(bm, CYBRMATTR_ISCYBERGFX)) { am_say("    not an RTG bitmap\n"); return 0; }
     APTR l = LockBitMapTags(bm, LBMI_PIXFMT, (ULONG)&pf, LBMI_BYTESPERROW, (ULONG)&bpr, TAG_DONE);
     if (l) UnLockBitMap(l);
-    am_say("    Schirm %dx%d, Format %ld, Zeile %lu\n", s->Width, s->Height, (long)pf, (unsigned long)bpr);
+    am_say("    screen %dx%d, format %ld, row %lu\n", s->Width, s->Height, (long)pf, (unsigned long)bpr);
     return l && fits(pf) && bpr >= (ULONG)s->Width * 4;
 }
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     ULONG err = 0, w = 0, h = 0;
     s_front = s_splash == NULL;
     am_console(0);
-    am_say("  1 Bildschirm oeffnen\n");
+    am_say("  1 opening the screen\n");
     s_scr = OpenScreenTags(NULL, id ? SA_DisplayID : SA_LikeWorkbench, id ? id : TRUE, id ? SA_Depth : TAG_IGNORE, depth, SA_Type, CUSTOMSCREEN,
                            SA_ShowTitle, FALSE, SA_Quiet, TRUE, SA_Behind, s_splash != NULL, SA_Draggable, FALSE, SA_ErrorCode, (ULONG)&err, TAG_DONE);
-    if (!s_scr) { am_console(1); am_say("    geht nicht auf (Fehler %lu)\n", (unsigned long)err); return 0; }
-    am_say("  2 offen, Modus 0x%08lx\n", (unsigned long)GetVPModeID(&s_scr->ViewPort));
+    if (!s_scr) { am_console(1); am_say("    cannot be opened (error %lu)\n", (unsigned long)err); return 0; }
+    am_say("  2 open, mode 0x%08lx\n", (unsigned long)GetVPModeID(&s_scr->ViewPort));
     SetRGB32(&s_scr->ViewPort, 0, 0, 0, 0);
     int ok = usable(s_scr);
     if (!ok) { ScreenToFront(s_scr); s_front = 1; Delay(50); ok = usable(s_scr); }
-    if (ok) am_say("  3 Fenster oeffnen\n");
+    if (ok) am_say("  3 opening the window\n");
     if (ok) s_win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)s_scr, WA_Left, 0, WA_Top, 0, WA_Width, s_scr->Width, WA_Height, s_scr->Height,
                                    WA_Borderless, TRUE, WA_Backdrop, TRUE, WA_Activate, s_front, WA_RMBTrap, TRUE, WA_ReportMouse, TRUE,
                                    WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE | IDCMP_DELTAMOVE | IDCMP_INACTIVEWINDOW, TAG_DONE);
     if (s_win) {
-        am_say("  4 OpenGL starten\n");
+        am_say("  4 starting OpenGL\n");
         for (int again = 0; again < 2 && !s_ctx; again++) {
             if (again && s_front) break;
             if (again) ScreenToFront(s_scr), ActivateWindow(s_win), s_front = 1, Delay(50); /* not while it is behind the Workbench, then */
@@ -130,7 +130,7 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
         w = 960, h = 544;
 #endif
         if (s_ctx) { s_w = (int)w, s_h = (int)h; return 1; }
-        am_say("    OpenGL: Fehler %lu\n", (unsigned long)err);
+        am_say("    OpenGL: error %lu\n", (unsigned long)err);
         CloseWindow(s_win);
         s_win = NULL;
     }
@@ -157,7 +157,7 @@ static int open_screen(void) {
         best[i] = id, score[i] = s;
     }
     for (i = 0; i < n && i < 3; i++) {
-        am_say("Modus 0x%08lx\n", (unsigned long)best[i]);
+        am_say("Mode 0x%08lx\n", (unsigned long)best[i]);
         if (try_mode(best[i], 24) || try_mode(best[i], 32)) return 1;
     }
     return 0;
@@ -170,16 +170,16 @@ int am_screen_open(void) {
 #ifdef OSK_AMIGA_NULLGL
     if (!IntuitionBase || !GfxBase) return 0;
 #else
-    if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_fail("Es fehlt cybergraphics.library (Picasso96 / RTG)."); return 0; }
+    if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_fail("cybergraphics.library is missing (Picasso96 / RTG)."); return 0; }
 #endif
-    if (!(s_gl = OGLES3Open() != 0)) { am_fail("ogles3.library fehlt: sie muss in LIBS:\noder hier im Ordner libs liegen."); return 0; }
+    if (!(s_gl = OGLES3Open() != 0)) { am_fail("ogles3.library is missing: it must be in LIBS:\nor in the folder libs next to the program."); return 0; }
     splash_open();
     if (!open_screen()) {
         am_splash_close();
-        am_fail("Es gibt keinen passenden RTG-Bildschirm\nmit 32 Bit Farbtiefe.");
+        am_fail("There is no suitable RTG screen mode\nwith 32 bit colours.");
         return 0;
     }
-    am_say("  5 OpenGL laeuft, %dx%d\n", s_w, s_h);
+    am_say("  5 OpenGL is running, %dx%d\n", s_w, s_h);
     aglMakeCurrent(s_ctx);
     s_vw = s_w, s_vh = s_h; /* all of a 16:9 screen; other shapes get black bars */
     if (s_w * 9 > s_h * 16 * 102 / 100) s_vw = s_h * 16 / 9;
@@ -188,12 +188,12 @@ int am_screen_open(void) {
     if (s_front) {
         am_splash_close();
         clear_pictures();
-        am_say("  6 erste Bilder gezeigt\n");
+        am_say("  6 first pictures shown\n");
     }
     if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
     if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
-    am_say("%s, %s\nBildschirm %dx%d, Spielbild %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
-    am_say("  7 Spiel laden (weiter in Spielstand/log.txt)\n");
+    am_say("%s, %s\nScreen %dx%d, game picture %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
+    am_say("  7 loading the game (continued in Spielstand/log.txt)\n");
     return 1;
 }
 void am_screen_close(void) {
@@ -247,7 +247,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) {
         ScreenToFront(s_scr);
         ActivateWindow(s_win);
         am_splash_close();
-        am_say("  8 erstes Bild\n");
+        am_say("  8 first picture\n");
     }
     aglSwapBuffers();
     am_picture();

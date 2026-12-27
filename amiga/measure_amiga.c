@@ -127,8 +127,8 @@ static int ask(ULONG tag, ULONG id, ULONG *value) {
 void am_pi_state(const char *when) {
     ULONG arm = 0, max = 0, temp = 0, thr = 0;
     if (!am_setting("messen", 0) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return;
-    if (!ask(0x00030002, 3, &arm)) { am_say("Pi (%s): keine Antwort\n", when); return; }
+    if (!ask(0x00030002, 3, &arm)) { am_say("Pi (%s): no answer\n", when); return; }
     ask(0x00030004, 3, &max), ask(0x00030006, 0, &temp), ask(0x00030046, 0, &thr);
-    am_say("Pi (%s): Prozessor %lu von %lu MHz, %lu Grad, gebremst 0x%lx\n", when, (unsigned long)(arm / 1000000), (unsigned long)(max / 1000000),
+    am_say("Pi (%s): processor %lu of %lu MHz, %lu C, throttled 0x%lx\n", when, (unsigned long)(arm / 1000000), (unsigned long)(max / 1000000),
            (unsigned long)(temp / 1000), (unsigned long)thr);
 }

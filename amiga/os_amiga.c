@@ -803,7 +803,7 @@ void am_crashed(void) {
     Permit();
     if (!first) Wait(0);
     const struct Task *t = FindTask(NULL);
-    n += snprintf(b + n, sizeof b - (size_t)n, "Absturz: Ausnahme %lu, PC %08lx (main liegt bei %08lx), Rahmen %04x, Task %s\n", (unsigned long)am_trap_no,
+    n += snprintf(b + n, sizeof b - (size_t)n, "Crash: exception %lu, PC %08lx (main is at %08lx), frame %04x, task %s\n", (unsigned long)am_trap_no,
                   (unsigned long)am_trap_pc, (unsigned long)(uintptr_t)main, am_trap_fmt, t->tc_Node.ln_Name ? t->tc_Node.ln_Name : "?");
     for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%c%d=%08lx%s", i < 8 ? 'D' : 'A', i & 7, (unsigned long)am_trap_reg[i], (i & 7) == 7 ? "\n" : " ");
     const ULONG *s = (const ULONG *)am_trap_reg[15];
@@ -853,7 +853,7 @@ static int watch(void *arg) {
             am_trace(t);
         }
         if (still != (now > 3 ? 4u : 12u) || s_quit) continue; /* 20 seconds; 1 minute while it starts */
-        int n = snprintf(b, sizeof b, "Kein neues Bild seit 20 Sekunden, beim Start seit einer Minute (Bild %lu)\n", (unsigned long)now);
+        int n = snprintf(b, sizeof b, "No new picture for 20 seconds, at the start for one minute (picture %lu)\n", (unsigned long)now);
         Forbid();
         n += stalled_task(b + n, 4000, s_main, "main");
         for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads) && n < 12000; k++)
@@ -892,7 +892,7 @@ int am_os_open(void) {
     write_file(p, "", 0);
     snprintf(p, sizeof p, "%sAblauf.txt", s_home);
     write_file(p, "", 0);
-    if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_fail("timer.device geht nicht auf."); return 0; }
+    if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_fail("timer.device cannot be opened."); return 0; }
     s_timer = (struct Library *)s_treq.tr_node.io_Device;
     struct EClockVal e;
     const ULONG f = read_eclock(&e);
@@ -917,7 +917,8 @@ void am_os_close(void) {
         Permit();
         Delay(2);
         if (i == 500) {
-            am_fail("Ein Teil des Programms l\xe4sst sich nicht beenden.\nBitte den Amiga neu starten.");
+            for (u32 k = 0; k < OSK_ARRAY_COUNT(s_threads); k++) if (s_threads[k].in_use && !s_threads[k].done) am_say("still running: %s\n", s_threads[k].name);
+            am_fail("A part of the program does not end.\nPlease restart the Amiga.");
             Wait(0); /* its code must stay loaded */
         }
     }

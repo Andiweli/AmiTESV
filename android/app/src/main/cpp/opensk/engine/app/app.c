@@ -15122,7 +15122,7 @@ static int stage_inside(const f32 p[3]) {
 OskResult osk_app_fast_travel(u32 world, const f32 pos[3], f32 heading) {
 #ifdef OSK_AMIGA
     if ((world && world != A.cfg.world_form_id && stage_only()) || !stage_inside(pos)) {
-        osk_app_message("Diese Daten enthalten nur Flusswald.");
+        osk_app_message("This data has Riverwood only.");
         return OSK_ERR_NOT_FOUND;
     }
 #endif
@@ -17680,7 +17680,7 @@ static void stage_keep(const f32 from[3]) {
     if (DR.interior || DR.cur_world != A.cfg.world_form_id || stage_inside(A.player.pos)) return;
     const f32 dx = A.player.pos[0] - STAGE_X, dy = A.player.pos[1] - STAGE_Y, k = STAGE_R / sqrtf(dx * dx + dy * dy);
     if (stage_inside(from) || k > 0.8f) A.player.pos[0] = STAGE_X + dx * k, A.player.pos[1] = STAGE_Y + dy * k;
-    if (!told || A.frame_index - told > 300u) osk_app_message("Hier enden die Daten (nur Flusswald).");
+    if (!told || A.frame_index - told > 300u) osk_app_message("The data ends here (Riverwood only).");
     told = A.frame_index;
 }
 #endif

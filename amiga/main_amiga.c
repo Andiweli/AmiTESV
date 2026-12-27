@@ -28,8 +28,8 @@ void osk_android_exit(int code) {
     }
     am_screen_close();
     am_measure_stop();
-    am_pi_state("Ende");
-    if (am_trap_no) am_fail("Das Spiel ist abgest\xfcrzt.\nN\xe4heres steht in Absturz.txt.");
+    am_pi_state("end");
+    if (am_trap_no) am_fail("The game has crashed.\nSee Absturz.txt for details.");
     am_os_close();
     exit(code);
 }
@@ -40,8 +40,8 @@ static int data_there(void) {
     snprintf(p, sizeof p, "%sDaten/world_tamriel.osk", am_home());
     const BPTR l = Lock((CONST_STRPTR)p, ACCESS_READ);
     if (l) { UnLock(l); return 1; }
-    am_say("%s gibt es nicht.\n", p);
-    am_fail("Die Spieldaten fehlen.\n\nBitte den Ordner \"Daten\" neben das Programm\nkopieren. Er liegt nicht in der ZIP-Datei.\nMehr dazu steht in LiesMich.txt.");
+    am_say("%s does not exist.\n", p);
+    am_fail("The game data is missing.\n\nPlease copy the folder \"Daten\" next to the\nprogram. It is not part of the ZIP file.\nThe AmiTESV converter makes it on a PC.");
     return 0;
 }
 
@@ -49,11 +49,11 @@ int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
     am_say("AmiTESV 1.2.0, %s\n", __DATE__);
-    am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
-    am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
+    am_say("Free memory: %lu MB, largest block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
+    am_say("Stack: %lu KB, sound: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "on" : "off");
     if (!data_there()) { am_os_close(); return 10; }
-    am_say("Uhr: %s\n", am_pi_uhr() ? "Pi" : "Amiga");
-    am_pi_state("Start");
+    am_say("Clock: %s\n", am_pi_uhr() ? "Pi" : "Amiga");
+    am_pi_state("start");
     am_measure_start();
     am_watch_start(); /* before the screen: opening it can stand still, too */
     if (!am_screen_open()) { am_screen_close(); am_measure_stop(); am_os_close(); return 20; }

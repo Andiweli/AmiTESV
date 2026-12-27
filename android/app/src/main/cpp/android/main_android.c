@@ -727,9 +727,14 @@ static void start_load(int slot) {
 }
 
 /* The running game is as it was: the box says why the save was refused. */
+#ifdef OSK_AMIGA
+#define NEWER_SAVE "This save is from a newer version of AmiTESV and cannot be loaded."
+#else
+#define NEWER_SAVE "This save is from a newer version of OpenSK-Vita and cannot be loaded."
+#endif
 static void load_failed(OskResult r) {
     static const char *const ok[] = {"Ok"};
-    osk_ui_box(r == OSK_ERR_UNSUPPORTED ? "This save is from a newer version of OpenSK-Vita and cannot be loaded."
+    osk_ui_box(r == OSK_ERR_UNSUPPORTED ? NEWER_SAVE
                : r == OSK_ERR_FORMAT    ? ui_text("sSaveGameCorruptMenuMessage", "The save game is corrupt and cannot be loaded.")
                                         : ui_text("sSaveGameDeviceError", "The save/load operation failed."), ok, 1, NULL, NULL);
 }

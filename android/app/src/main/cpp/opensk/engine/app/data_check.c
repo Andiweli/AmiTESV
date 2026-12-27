@@ -51,12 +51,12 @@ int osk_data_check(const char *root, char *msg, u32 cap) {
     OSK_LOGI("data: manifest %s, %u files, %u not as converted, %d parts older, %d newer", there ? "read" : "MISSING", (unsigned)files, (unsigned)bad, older, newer);
 #ifdef OSK_AMIGA
     if (!there || (older && !newer))
-        snprintf(msg, cap, "Die Spieldaten stammen von einer älteren Version. Das Spiel läuft damit, aber einige Korrekturen fehlen.\n\n"
-                           "Neue Daten erzeugt der AmiTESV-Konverter am PC.");
-    else if (newer) snprintf(msg, cap, "Die Spieldaten sind für eine neuere Version von AmiTESV.\n\nBitte auch das Programm erneuern.");
-    else if (!files || !complete) snprintf(msg, cap, "Die Spieldaten sind nicht fertig umgewandelt.\n\nBitte den AmiTESV-Konverter am PC noch einmal starten.");
+        snprintf(msg, cap, "The game data was made by an older version. The game runs with it, but some corrections are missing.\n\n"
+                           "The AmiTESV converter makes new data on a PC.");
+    else if (newer) snprintf(msg, cap, "The game data is for a newer version of AmiTESV.\n\nPlease update the program as well.");
+    else if (!files || !complete) snprintf(msg, cap, "The game data is not finished.\n\nPlease start the AmiTESV converter on the PC again.");
     else if (bad)
-        snprintf(msg, cap, "%u Dateien im Ordner Daten fehlen oder sind nicht die neuesten (%s%s).\n\nBitte noch einmal vom PC kopieren.", (unsigned)bad, first,
+        snprintf(msg, cap, "%u files in the folder Daten are missing or are not the newest ones (%s%s).\n\nPlease copy them from the PC again.", (unsigned)bad, first,
                  bad > 1 ? ", ..." : "");
 #else
     if (!there || (older && !newer))

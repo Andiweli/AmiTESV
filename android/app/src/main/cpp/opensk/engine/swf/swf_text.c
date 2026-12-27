@@ -34,6 +34,9 @@ static u32 utf8(const char **s, const char *end) {
 const char *(*swf_say)(const char *en);
 const char *swfi_translate(P *p, const char *s) {
     if (s[0] != '$') return swf_say && !strcmp(s, "No Active Quests") ? swf_say(s) : s; /* (the journal's one text without a key) */
+#ifdef OSK_AMIGA /* errors are in English there */
+    if (!strcmp(s, "$SAVE CORRUPT") || !strcmp(s, "$SAVE OBSOLETE")) return s + 1;
+#endif
     if (p->alias[0][0] && !strcmp(p->alias[0], s)) return p->alias[1];
     const OskLeU32 *t = PAK(p, p->h[16].v);
     u32 lo = 0, hi = p->h[15].v;

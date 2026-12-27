@@ -107,6 +107,9 @@ f32 ui_gmst_f(const char *name, f32 fallback) {
 }
 const char *ui_text(const char *name, const char *fallback) {
     u32 i = 0;
+#ifdef OSK_AMIGA /* what goes wrong is said in English, whatever language the data has: "sSaveFailed", "sSaveGameDeviceError" ... */
+    if (!strncmp(name, "sSave", 5)) return fallback;
+#endif
     for (; i < OSK_ARRAY_COUNT(s_text) && s_text[i].name; i++)
         if (s_text[i].name == name || !strcmp(s_text[i].name, name)) return s_text[i].text[0] ? s_text[i].text : fallback;
     if (i == OSK_ARRAY_COUNT(s_text) || !ui_tab("GMST")) return fallback;

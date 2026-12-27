@@ -16,6 +16,7 @@ Neu in 1.2.0 (Testfassung)
   - Die Testfassung misst, wo die Zeit bleibt. Beim Beenden schreibt sie
     die Datei Messung.bin neben das Programm (rund 4 MB, keine
     Spieldaten). "messen = 0" in Einstellungen.txt schaltet das ab.
+  - Fehlermeldungen sind immer auf Englisch, auch mit deutschen Daten.
   Wer 1.1.3a hat, ersetzt AmiTESV und Einstellungen.txt.
   Die bisherigen Daten laufen weiter.
 
