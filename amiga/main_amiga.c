@@ -12,7 +12,7 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.1.3a (27.12.2026)";
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.1.3b (27.12.2026)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
@@ -46,7 +46,7 @@ static int data_there(void) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("AmiTESV 1.1.3a, %s\n", __DATE__);
+    am_say("AmiTESV 1.1.3b, %s\n", __DATE__);
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
     if (!data_there()) { am_os_close(); return 10; }
