@@ -6392,7 +6392,7 @@ static void cb_npc_hit_player(void *user, u32 ref) {
         if (CB.cap_ref[i] != ref) continue;
         const f32 *p = CB.caps[i].feet;
         f32 dx = A.player.pos[0] - p[0], dy = A.player.pos[1] - p[1];
-        f32 rr = c->reach + CB.caps[i].radius + 60.f; /* T-CHARS4: from the body surface (a dragon's root is mid-body) */
+        f32 rr = c->reach + CB.caps[i].radius + (CB.cap_dragon[i] ? 60.f : 24.f); /* T-CHARS4: from the body surface (a dragon's root is mid-body); 24: the player's own */
         if (c->ranged && osk_actors_has_bow(ref)) { cb_npc_looses(c, i, A.player.pos, 80.f); return; }
         if (dx * dx + dy * dy > rr * rr || fabsf(A.player.pos[2] - p[2]) > 160.f || !cb_in_strike(c, A.player.pos)) return;
         cb_npc_strikes_player(c, p);
