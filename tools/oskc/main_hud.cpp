@@ -75,7 +75,7 @@ struct Interface : SwfResolver {
         if (read_file("interface/translate_" + lower(lang) + ".txt", tr) || read_file("interface/translate_english.txt", tr)) osk::esm::read_words(tr, translate);
         {  // the letters its texts are written with (English: the fonts' Latin ones; or a translation sits in the English files)
             osk::esm::StringTables st;
-            for (const char *p : {"Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"}) st.load_for_plugin(dir + "/Strings", p, lang);
+            for (const char *p : {"Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"}) st.load_for_plugin(dir, p, lang);
             auto add = [&](const std::string &t) {
                 for (const char *s = t.c_str(); *s;) {
                     const u32 c = osk_utf8_next(&s);

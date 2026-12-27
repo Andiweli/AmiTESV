@@ -797,8 +797,23 @@ static int people_census(const char *levels, const char *file) {
 
 #include "app/side_brain.h"
 void side_player_init(const char *data); /* host/side_player.c */
+/* The converted data, as every host test names it: $OSK_DATA, else the folder the build was configured with
+ * (OSK_DEFAULT_DATA, which a release build keeps relative so no folder of the build machine goes out with it).
+ * --data overrides it. */
+static const char *default_data_dir(void) {
+    static char buf[1024];
+    const char *d = getenv("OSK_DATA");
+    if (d && *d) { /* paths are joined by concatenation, so the folder needs its trailing slash */
+        size_t n = strlen(d);
+        snprintf(buf, sizeof buf, "%s%s", d, n && d[n - 1] == '/' ? "" : "/");
+        return buf;
+    }
+    snprintf(buf, sizeof buf, "%s/", OSK_DEFAULT_DATA);
+    return buf;
+}
+
 int main(int argc, char **argv) {
-    const char *data = OSK_DEFAULT_DATA "/", *csv = NULL, *json = NULL;
+    const char *data = default_data_dir(), *csv = NULL, *json = NULL;
     int frames = 1800, free_cam = 0, fly = 0, realtime = 1;
     f32 x = 0, y = 0, z = -1e10f, heading = 0.35f;
     int have_xy = 0, still = 0, have_heading = 0, have_pose = 0;

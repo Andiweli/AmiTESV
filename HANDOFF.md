@@ -2226,3 +2226,58 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   nobody is moved within reach of the player's eye, horses stay where they were left.
 - **PR #169-#172 (Andiweli)**: cart wheels, loading screens, Ulfric's gag, distant mountains. Changed on top: the loading screen's turn is marker x screen
   (0x87BE80), not one replacing the other, with zoom on up/down; `OSK_LODBLK_PX` is 24 (the PR: 16).
+
+## Linux host (converters)
+- **`cmake --build --preset host` failed on Linux before this**: three C++ test TUs include `engine/core/jobs.h`, whose
+  `#include <stdatomic.h>` g++ cannot compile at all (GCC's header is C-only before C++23, where libstdc++ took it over).
+  The header already had the right predicate for its `pending` member; the include is now inside the same
+  `#if` (`OSK_JOBS_NO_C_ATOMICS`). Clang never showed it, so the Mac build was green all along; `.github/workflows/linux.yml`
+  is what keeps GCC working now.
+- **Compound literals are not lvalues in C++**: `(const f32[3]){hp[0] + 20000.f, ...}` compiles under clang and is
+  "taking address of temporary array" under g++. Only the two with a non-constant initializer (quest_test.cpp) are
+  rejected; named arrays now.
+- **`default:` then a declaration** (`side_bot.inc.h`): the VitaSDK's GCC 10 refuses it (C23 allows it, host GCC 11 and
+  clang accept it), so the Vita build needs a `;` after the label. Every Vita TU compiles on a Linux host now; the VPK
+  still needs psp2cgc and Wine to link (`osk_shader_blob`).
+- **Directory order is not a conversion input**: the four places that enumerated the Data folder for `.bsa` files used
+  `readdir` order, which differs between APFS and ext4, and fed `opt.archive_files` / the LOD scan in that order.
+  `oska::list_dir` (sorted) replaces them, so a converted folder does not depend on the file system that made it.
+- **The `Strings` folder's case**: `StringTables::load_for_plugin` resolved the file name case-insensitively but joined
+  a literal `Strings`; it now takes the Data folder and goes through `read_file_nocase`, which resolves both (the seven
+  call sites lost their `+ "/Strings"`). `convert_all.py`'s `has_strings` does the same. The names of the data files
+  themselves are still opened as written: a Steam copy has Skyrim's own casing.
+- **Measured** (2026-12-25, GCC 11.4, Ubuntu, a Steam copy on ext4): host build clean, `ctest --preset host` 178/178,
+  `convert_all.py --only records,scripts,questai,env` 0 failures, records.osk 147 tables / 33.7 MB / string failures 0.
+- **First full run and verification on Linux** (2026-12-25, GCC 11.4, a Steam copy on ext4, converted onto a USB ext4
+  drive): all 33 stages `@@ END ok` in 1441 s, 6.4 GB, no stage failed. `check_textures.py`: 25158 models name 12725
+  textures, 10 missing, and all 10 are absent from Skyrim's own 62706 archived files (the game's own dangling
+  references). `test_suite.py --skyrim-data` PASS. `ctest` 174/178, nothing skipped: `stream_readiness_real`,
+  `test_bleak_falls_live`, `quest_50` and `test_scol_long_session` ran here for the first time and passed.
+- **Three findings the Linux run surfaced**, none of them the converter's (conversion reports no unresolved bindings:
+  51308 property values, unknown receiver type 0, unresolved dynamic name 0):
+  - `save_roundtrip_real`: the saved and reloaded quest blobs differ in 3 bytes of 362619, at the same three offsets on
+    every run: `RefState.flags` of refs 88, 148 and 163 gain `RS_LOADED` (`1u << 17`), which is the transient "its
+    scripts were told that it loaded" bit, not saved state. Everything else round trips byte for byte. Either the
+    digest should mask `RS_LOADED` or the arrival after a load sets it for refs that were not loaded when saved.
+  - `sync_io_real`: one 64-byte synchronous read on the game thread per route, `combat_frame` (app.c) -> `ui_say` ->
+    `ui_tab` (ui_data.c:26) -> `osk_rec_lookup_open` (rec_lookup.c:71): a lazy first-use table open. Whether it falls
+    before or after route start moves with timing, so it is a real T-P4 hole that a Mac can hide.
+  - `quest_50_full`: 137 quests completed with no forced stage, 4 of 74 chains with a problem. Two kinds: quests that
+    stall and have to be forced (MQ104 at 60 "setters: combat", MQ204, MQ206, CR02; MQ303/MQ304 not played), and
+    `script error: method call on None 'isenabled' in magictrap.firetrap @61` (MG chain 5x, DA09 6x), which is not in
+    the test's `ORIGINAL_TOO` list and may belong there.
+- **`test_ingame_*` has never run on Linux** before the `jobs.h` fix (they all link `ingame_harness.cpp`), and the
+  harness starts 2 job workers: `test_ingame_16_horses` fails about half the time, pinned to one core as well as free,
+  on an idle machine. Rerun a failure alone, as CLAUDE.md says, before reading anything into it.
+- **Paths that only ever worked on one machine**: `osk-sim`, `osk-navmesh` and `env_report` defaulted to
+  `/Users/jwalr/OpenSK-Vita-data/`, so every test that takes its data from a default skipped or failed elsewhere. They
+  now take `$OSK_DATA`, else `OSK_DEFAULT_DATA`, and `osk-sim` appends the trailing slash `$OSK_DATA` may lack,
+  because it joins paths by concatenation. (1.1.2 solved the same thing its own way, with `OSK_DEFAULT_DATA` from
+  `$ENV{HOME}` at configure time; rebased onto it, these two keep only the `$OSK_DATA` override and fall back to that
+  macro rather than re-deriving `$HOME`, which would have put an absolute build-machine path into a release, where the
+  macro is deliberately relative.) `scripts/test_suite.py` and `scripts/ingame_parity_test.py` hardcoded the
+  macOS Steam folder; both now call `convert_all.default_data()`. `tests/stream_readiness_test.py` and
+  `tests/sync_io_test.py` took the folder only as `argv[4]` and ignored `$OSK_DATA`.
+- `tests/sync_io_test.py` drops `OSK_SYNC_IO_TRACE` from the child environment, so the call stacks its own failure
+  message tells you to ask for never appear: run `osk-sim` yourself with `OSK_ROUTE`, `OSK_STREAM_SIM=card` and the
+  variable set. Not changed.
