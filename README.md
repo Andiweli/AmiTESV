@@ -85,8 +85,10 @@ end). While it measures, a virus checker may report the changed vector `Level_3 
 ### Coming from 1.1.3a
 
 Its files had German names. Copy the new program over the old folder and start it once: it renames `Daten` to `Data` and
-`Spielstand` to `Saves` by itself. The game data does not have to be copied again, and saved games stay. For the converter,
-rename the folder `AmiTESV-Konverter` to `AmiTESV-Converter` before you unpack the new one over it.
+`Spielstand` to `Saves` by itself. Saved games stay.
+
+Converting the game data again is recommended. The old data still works, but some armour and robes stay invisible on your
+character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV-Converter` before you unpack the new one over it.
 
 ## Controls
 

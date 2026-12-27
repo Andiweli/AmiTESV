@@ -1,3 +1,42 @@
+# AmiTESV changelog
+
+## 1.2.0
+
+Converting the game data again is recommended. Data from 1.1.3a still works.
+
+### Faster
+
+- About 24 fps on average on the way from Riverwood to Whiterun, and about 17 fps in slow places (Amiga 1200 with a CM4, 640x360)
+- Houses, castles and caves need far fewer drawing calls
+- Sound takes much less processor time
+
+### Better picture
+
+- Fires no longer show orange squares
+- Walls no longer jump between bright and dark when many lights are near
+
+### From OpenSK-Vita 1.2.0
+
+- Every armour and robe shows on your character, in first person too (needs newly converted data)
+- People are already where they belong when you arrive, and nobody jumps behind your back
+- Each power recharges by itself, also while you wait, sleep or travel. Lesser powers are ready again after three seconds
+- Active effects are listed one by one, with what they come from. Clothing no longer has an armour rating
+- Animals move at their own speed, and deer, elk, goats, hares and foxes run away from whoever comes near
+- A horse stays where you left it
+- Distant mountains keep their shape better (needs newly converted data)
+
+### Everything in English
+
+- The converter, the error messages and the names of files, folders and settings are now in English. The game itself still speaks the language of your Skyrim
+- The program and the converter rename the old German files and folders by themselves
+- The note about older game data appears only once
+
+## 1.1.3a
+
+- First public version for the Amiga, based on ouyaRim and OpenSK-Vita 1.1.3
+
+What changed in ouyaRim before that is below.
+
 # ouyaRim changelog
 
 ## 1.1.3
