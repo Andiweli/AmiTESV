@@ -14,6 +14,9 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 > AmiTESV is meant more as a **proof of concept** than as a game to play from start to finish. Then again, you never know:
 > maybe somebody will play it through? If that's you, please let us know!
 
+> [!NOTE]
+> Version 1.1.3 is being tested on real hardware. The downloads follow after that.
+
 > [!IMPORTANT]
 > **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
 > for you alone: please don't share it. AmiTESV is an unofficial fan project, not affiliated with or endorsed by Bethesda
@@ -99,7 +102,12 @@ Please keep `Start.txt`, `Ablauf.txt`, `Absturz.txt` and `Haenger.txt` (as far a
 
 ## Building
 
-`amiga/build.sh` builds the program with m68k-amigaos-gcc and the SDK of ogles3.library; `amiga/pc/paket.sh` packs the converter.
+Everything of the Amiga is in [`amiga`](amiga), the renderer in `android/app/src/main/cpp/android` and the engine it uses in
+`android/app/src/main/cpp/opensk`. The other folders come from OpenSK-Vita and ouyaRim.
+
+- `amiga/build.sh` builds the program. It needs m68k-amigaos-gcc with clib2 and the SDK of ogles3.library.
+- `amiga/shaders/make.py` compiles the shaders in advance, for the folder `shaders` of the download.
+- `amiga/pc/paket.sh` packs the converter, from the Windows release of OpenSK-Vita and the programs changed here.
 
 ## Credits and licence
 

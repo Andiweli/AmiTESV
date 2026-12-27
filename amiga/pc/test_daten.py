@@ -1,8 +1,8 @@
 # synthetic converted folder: random textures / meshes, checks against the converter's own osk-textail
 import sys,os,struct,random,subprocess,shutil
-sys.path.insert(0,'/tmp/w/am/amiga/pc');sys.dont_write_bytecode=True
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));sys.dont_write_bytecode=True
 import amiga_daten as A
-random.seed(5);S='/tmp/w/syn/src';D='/tmp/w/syn/dst';shutil.rmtree('/tmp/w/syn',True);os.makedirs(S);os.makedirs(D)
+random.seed(5);S='/tmp/amitesv-test/src';D='/tmp/amitesv-test/dst';shutil.rmtree('/tmp/amitesv-test',True);os.makedirs(S);os.makedirs(D)
 def tex(w,h,fmt,cls,flags=0):
     eb={1:8,3:16,6:0}[fmt];off=[];d=b'';l=0
     while True:
@@ -41,7 +41,7 @@ for f in ('atsolid.osk','lodsnow.osk','actorlod.osk'):P[f]=[(K(),0,'x',b'abcdefg
 mk=[e[0] for e in P['meshes.osk']]
 P['actorlod.osk']=[(k^1<<40,18,'l',struct.pack('<4sHHQQ',b'OSAL',1,48,k,0)+b'\0'*24) for k in mk]  # of a kept mesh and of one left out
 for f,e in P.items():pak(S+'/'+f,e)
-def tail(d):subprocess.run(['/tmp/w/textail']+sys.argv[1:]+['--out',d+'/tt.osk',d+'/textures.osk',d+'/particles_tex.osk',d+'/actors_npc_tex.osk'],check=True,capture_output=True)
+def tail(d):subprocess.run([os.environ.get('OSK_TEXTAIL','osk-textail')]+sys.argv[1:]+['--out',d+'/tt.osk',d+'/textures.osk',d+'/particles_tex.osk',d+'/actors_npc_tex.osk'],check=True,capture_output=True)
 tail(S);os.rename(S+'/tt.osk',S+'/textures_tail.osk');open(S+'/actors_placements.csv','w').write('world,x,y,cell,meshes\n')
 os.environ['AMIGA_DATEN_LOG']='1'
 sel=A.select(S);A.write(S,D,sel,lambda s:None);tail(D)
