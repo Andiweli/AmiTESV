@@ -19,6 +19,8 @@ New in 1.2.0a
     see-through again, no more solid curtains and bright bars.
   - No more thin gaps between the pieces of walls, floors and ceilings.
   - Picking a lock: the pick stays in the keyhole when you turn it.
+  - Claw doors: the claw no longer sticks in the keyhole and sinks into
+    the ground with the door.
   - Jarl Balgruuf stays in Dragonsreach until you come back to him.
   - The mouse turns the item you look at in the inventory, in chests and
     at merchants, and the face when you make your character.
