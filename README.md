@@ -1,185 +1,107 @@
-# ouyaRim
+# AmiTESV
 
-*The Elder Scrolls V: Skyrim* on the **[OUYA](https://en.wikipedia.org/wiki/Ouya)** (Android 4.1, Tegra 3). It is a port of
-[OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita), a Skyrim engine written from scratch for the PlayStation Vita, and plays
-your own copy of the game at 960 x 544.
+*The Elder Scrolls V: Skyrim* on the **Amiga**, with a PiStorm and AmigaOS 3.x. It is a port of
+[ouyaRim](https://github.com/Andiweli/ouyaRim), the OUYA version of
+[OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita), a Skyrim engine written from scratch for the PlayStation Vita, and it
+plays your own copy of the game.
 
-![OS](https://img.shields.io/badge/Android%204.1.2-green)
-![Architecture](https://img.shields.io/badge/architecture-32bit-orange.svg)
+![OS](https://img.shields.io/badge/AmigaOS%203.x-green)
+![Architecture](https://img.shields.io/badge/architecture-68k-orange.svg)
 ![AI](https://img.shields.io/badge/AI-assisted%20coding-6e7781)
-![Controller](https://img.shields.io/badge/Controls-Gamepad-blueviolet)
-
-[![Support via PayPal](https://img.shields.io/badge/Support%20via-PayPal-0070BA?logo=paypal&logoColor=white)](https://paypal.me/andiweli)
-[![Join The Lair on Discord](https://img.shields.io/badge/Discord-The%20Lair-5865F2?logo=discord&logoColor=white)](https://discord.gg/AB3WVBqD5G)
+![Controls](https://img.shields.io/badge/Controls-Keyboard%20%2B%20Mouse-blueviolet)
 
 > [!IMPORTANT]
 > **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
-> for you alone: please don't share it. ouyaRim is an unofficial fan project, not affiliated with or endorsed by Bethesda
+> for you alone: please don't share it. AmiTESV is an unofficial fan project, not affiliated with or endorsed by Bethesda
 > Softworks or ZeniMax Media.
 
-![Riverwood on the OUYA](docs/ouya/riverwood.jpg)
+## What you need
 
-## Where it stands
+- An Amiga with a PiStorm and a CM4 or Raspberry Pi 4, running Emu68
+- Picasso96 with a 32-bit screen mode
+- About 400 MB of free Fast RAM
+- About 6.5 GB of disk space, or 0.8 GB for Riverwood only
+- A Windows 10 or 11 PC (64-bit) to prepare the game data once
+- Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
 
-The engine runs natively on the OUYA, with a new OpenGL ES 2.0 renderer in place of the Vita's own graphics library.
-
-| Part | State |
-|---|---|
-| Main menu, new game with the whole intro, character creation | Works |
-| Walking around, houses and inns, menus | Works |
-| Saving, autosaves, loading | Works |
-| Music, voices, sounds | Works |
-| Windmills, water wheels, flags, clouds | Move as in the original game or close to it |
-| German game data | Works, with its umlauts |
-| The OUYA's O, U, Y and A in the menus | Works |
-| Rain, snow, blood | Built in, little tested |
-| Horses, finishing moves, werewolves, effects of spells on bodies (new in 1.1.0) | Built in, little tested |
-| Shadows of people and animals | Works, off by default: Settings > Display. About 4 frames a second slower in Riverwood |
-| Shadows of buildings and trees, shiny surfaces, the picture of the local map | Missing |
-| Fighting, quests, playing for hours | Little tested on the OUYA |
-
-## Speed
-
-Measured on the OUYA with shadows off: Riverwood and the Whiterun stables with 1.1.0, the others with a test version of 1.0.
-
-| Place | Frames a second |
-|---|---|
-| Windmill near Solitude | 56 to 60 |
-| Houses and inns | 30 to 55 |
-| Windmill near Whiterun | about 41 |
-| Riverwood | about 31 |
-| Whiterun stables | about 34 |
-| Helgen, the crowd at the execution | about 20 |
+It is developed for and tested on an Amiga 1200 with a CM4.
 
 ## Preparing the game data
 
-The OUYA can't read Skyrim as it is installed: a computer converts it once. ouyaRim 1.1.3 needs the
-**[converter of OpenSK-Vita 1.1.0](https://github.com/j-w-i/OpenSK-Vita/releases/tag/v1.1.0)**: this is the one it was tested with. Data of the 1.0.0 converter does not work, and
-those after 1.1.0 have not been tried on the OUYA.
+The Amiga can't read Skyrim as it is installed. The **AmiTESV-Konverter** makes the data on a PC. Its questions are in German
+for now; this is what they mean.
 
-> [!IMPORTANT]
-> **Coming from ouyaRim 1.0.x?** Its game data does not work with 1.1.3: convert again. Your saves do. They are in the folder
-> `saves` inside `ouyaRim` on the USB drive: copy it to a safe place first, then put it into the new `ouyaRim` folder.
+1. Unpack `AmiTESV-Konverter-<version>.zip` to a drive with about 25 GB of free space.
+2. Double-click `AmiTESV-Konverter starten.bat`. If Windows says that it protected your PC, choose **More info**, then
+   **Run anyway**: the programs are not signed.
+3. Answer the questions with a number, or press Enter for the suggested answer:
+   - *Was soll auf den Amiga?* What to convert: `1` the whole game, `2` only Riverwood
+   - *Sollen auch die Stimmen aller Nebenfiguren mit?* The voices of all other people, 2.8 GB: `1` yes, `2` no. Without them most
+     people outside Riverwood and Whiterun are silent, but the subtitles are there
+   - *Welche Sprache?* The language, asked only if your Skyrim has more than one
+4. Wait about half an hour. You can close the window at any time: the next start goes on where it stopped.
 
-You need a Windows PC or a Mac, the **2011** Skyrim installed with Steam (the Special Edition does not work), about 17 GB of
-free space while it works, and a USB drive with 7 GB free.
+**It finds Skyrim by itself.** The converter looks through your Steam libraries and only asks for the folder if it finds nothing.
+The line `Skyrim:` in its window shows which installation it uses. That folder is only read, never changed.
 
-1. **Download the converter:** `OpenSK-Vita-1.1.0-windows.zip` or `OpenSK-Vita-1.1.0-macos.zip` from
-   [OpenSK-Vita 1.1.0](https://github.com/j-w-i/OpenSK-Vita/releases/tag/v1.1.0). The `.vpk` there is for the Vita: you
-   don't need it.
-2. **Unzip it completely** and start `Install OpenSK-Vita.bat` (Mac: `Install OpenSK-Vita.command`).
-3. **Choose Convert.** It finds Skyrim in Steam's folders, and only reads it. The last stage, the visibility of the walled
-   cities, takes one to two hours more and is optional. Leave out the step that copies to the Vita.
-4. **Rename the folder it makes from `OpenSK-Vita-install` to `ouyaRim`.**
-5. **Copy `ouyaRim` to the top level of the USB drive**, not into another folder. The `.osk`, `.oswf` and `.oswz` files lie
-   directly in it:
+**It needs ffmpeg** for music and voices. If ffmpeg is missing, the converter offers to let Windows install it.
+
+**Everything it makes stays in the converter's own folder:**
+
+| Folder | What it is |
+|---|---|
+| `Daten` | The finished data. Copy this folder to the Amiga, into the folder `AmiTESV`, next to the program. It appears only at the very end |
+| `Daten-nur-neue` | Only after converting again: just the files that changed since the last time. Copy its contents into `Daten` on the Amiga instead of copying everything again |
+| `Arbeit` | Work in progress, about 7 GB. You can delete it when you are done; the next run then starts from the beginning |
+
+If the converter says that programs are missing in `bin`, your virus scanner has probably removed them. Restore them in
+**Windows Security > Virus & threat protection > Protection history** and start again.
+
+## Starting the game
+
+1. Unpack `AmiTESV-<version>.zip` and copy the folder `AmiTESV` to the Amiga.
+2. Copy the folder `Daten` into it.
+3. Close other 3D programs, open a shell and type (with your own path):
 
    ```
-   USB drive
-   └── ouyaRim
-       ├── meshes.osk
-       ├── textures.osk
-       └── ...
+   cd Work:AmiTESV
+   Stack 200000
+   AmiTESV
    ```
 
-6. **Plug the drive into the OUYA** and leave it there: the game reads from it all the time. Saves are kept on it too.
-
-**German Skyrim** can be converted too, since OpenSK-Vita 1.1.0.
-
-[docs/INSTALL.md](docs/INSTALL.md) is OpenSK-Vita's own guide for the converter, with help for when something goes wrong. Its
-steps for the Vita don't apply here.
-
-## Installing the game
-
-1. Download the `ouyaRim` APK from the [latest release](https://github.com/Andiweli/ouyaRim/releases/latest).
-2. Install it on the OUYA: open it there in a file manager, or run `adb install` from a computer.
-3. Plug in the USB drive with the game data and start the game. The first start can take a while.
+`Einstellungen.txt` has the settings: `ton` (sound, 0 = off), `maus` (mouse speed in percent), `startbild` (start picture on the
+Workbench, 0 = off) and `log` (1 = show the log in the shell).
 
 ## Controls
 
-![A menu with the OUYA's buttons](docs/ouya/menu.jpg)
+| Key | Action | Key | Action |
+|---|---|---|---|
+| W A S D | Walk | Mouse | Look around |
+| Shift | Sprint | Left / right mouse button | Right / left hand |
+| Space | Jump | E or Return | Use, talk, OK |
+| Backspace | Back | R | Draw weapon |
+| C or Ctrl | Sneak | F | First / third person |
+| X | Shout | T | Wait |
+| Tab | Inventory, magic, ... | Q | Favourites |
+| Cursor keys | Move in menus | Esc | Game menu, back, end a conversation |
+| F5 / F9 | Quick save / load | F10 | Quit at once |
 
-| Button | |
-|---|---|
-| Left stick, right stick | Walk, look |
-| O | Use, talk, open, choose |
-| A | Hold: sprint. In menus: back |
-| U | Draw or put away the weapon. Hold: shout |
-| Y | Jump |
-| L1 | Hold: sprint |
-| R1 | Shout. Hold it for more words |
-| L2, R2 | Left hand or block, right hand or attack |
-| D-pad up, down | Favorites, sneak |
-| D-pad left | First or third person. Hold, with the right stick: camera nearer or farther |
-| L3 | Skills, magic, items and map. Hold: inventory |
-| D-pad right, or L3 + Y | Wait. To sleep, press O on a bed that belongs to nobody else |
-| R3 or OUYA button | Journal: quests, save, load, settings |
-| L2 + R3, R2 + R3 | Quick save, quick load |
+In the game menu, Tab or X goes to the next page and Shift to the previous one. Your character's name is typed on the keyboard.
 
-In menus L1 and L2 do the same, and so do R1 and R2.
+## If something goes wrong
 
-![Whiterun on the OUYA](docs/ouya/whiterun.jpg)
+Please keep `Start.txt`, `Ablauf.txt`, `Absturz.txt` and `Haenger.txt` (as far as they exist), `Spielstand/log.txt` and
+`T:ogles3.log`. If the picture freezes, wait half a minute before you restart the Amiga: the program then writes `Haenger.txt`.
 
 ## Building
 
-You need a JDK 17 or newer (Android Studio brings one), the Android SDK with NDK 21.4.7075529 and CMake 3.18.1, and
-`ANDROID_HOME` set to the SDK. In Android Studio, open the `android` folder and choose Build > Generate Signed App Bundle or APK.
-From the command line, signed with the debug key:
+`amiga/build.sh` builds the program with m68k-amigaos-gcc and the SDK of ogles3.library; `amiga/pc/paket.sh` packs the converter.
 
-```
-cd android
-gradlew assembleRelease
-```
+## Credits and licence
 
-That APK lands in `android/app/build/outputs/apk/release`.
+- [OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita) by J_W_I_: the engine and the converter
+- [ouyaRim](https://github.com/Andiweli/ouyaRim): the OpenGL ES renderer this port builds on
+- [ogles3.library](https://github.com/AmigaPorts/ogles3.library): OpenGL ES on the PiStorm
 
-## What is in this repository
-
-This is a fork of OpenSK-Vita.
-
-- **`android`** is the whole OUYA port. Its own part (the OpenGL ES 2.0 renderer, sound, controller) is in
-  `android/app/src/main/cpp/android`; `android/app/src/main/cpp/opensk` is a changed copy of OpenSK-Vita's engine, without what
-  only the Vita needs.
-- **Everything else** is OpenSK-Vita 1.1.3 as it was, with the converter. Its own
-  [README](https://github.com/j-w-i/OpenSK-Vita/blob/v1.1.3/README.md) tells how it works and how to build it for the Vita.
-
-What changed: [CHANGELOG.md](CHANGELOG.md).
-
-## Fixes for OpenSK-Vita
-
-Some faults found while making the port were the Vita's as well. These fixes are part of OpenSK-Vita since 1.1.0:
-
-| Fix | Pull request |
-|---|---|
-| German voices can be converted | [OpenSK-Vita #138](https://github.com/j-w-i/OpenSK-Vita/pull/138) |
-| Voices go with the person who speaks | [OpenSK-Vita #139](https://github.com/j-w-i/OpenSK-Vita/pull/139) |
-| Windmills and water wheels turn, flags and banners sway | [OpenSK-Vita #141](https://github.com/j-w-i/OpenSK-Vita/pull/141) |
-| Clouds drift at the original game's speed | [OpenSK-Vita #142](https://github.com/j-w-i/OpenSK-Vita/pull/142) |
-| Shrubs and grass stay until the camera is almost in them | [OpenSK-Vita #146](https://github.com/j-w-i/OpenSK-Vita/pull/146) |
-| A Shadows switch in the display settings | [OpenSK-Vita #147](https://github.com/j-w-i/OpenSK-Vita/pull/147) |
-
-Offered to OpenSK-Vita, and already in the OUYA port:
-
-| Fix | Pull request |
-|---|---|
-| The wheels of the carts in the opening turn | [OpenSK-Vita #169](https://github.com/j-w-i/OpenSK-Vita/pull/169) |
-| Things on loading screens stand upright, both sticks turn them | [OpenSK-Vita #170](https://github.com/j-w-i/OpenSK-Vita/pull/170) |
-| Ulfric wears his gag in the opening (game and converter) | [OpenSK-Vita #171](https://github.com/j-w-i/OpenSK-Vita/pull/171) |
-
-![The open country on the OUYA](docs/ouya/wilds.jpg)
-
-## Credits and license
-
-- [OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita) by j-w-i: the engine and the converter this is built on. Its author can
-  be [sponsored on GitHub](https://github.com/sponsors/j-w-i).
-- [OpenSky](https://github.com/jjgroenendijk/opensky), where the speed of the original game's clouds was worked out.
-- ShadowForge, by the author of OpenSK-Vita, for the shadows (`third_party/shadowforge`).
-- [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine, in the converter only (`third_party/meshoptimizer`,
-  [MIT](third_party/meshoptimizer/LICENSE.md)), and [stb_truetype](https://github.com/nothings/stb) by Sean Barrett
-  (`third_party/stb`, [MIT](third_party/stb/LICENSE.txt)).
-
-[MIT license](LICENSE), as OpenSK-Vita. This is a modified version: the OUYA port was made in December 2026 by Andiweli. Code in
-`third_party` keeps its own license. The license covers the code only. It grants no rights to Skyrim, its files, its names or its
-artwork, which belong to Bethesda, and that includes what the pictures on this page show.
-
-See also [ouyaWind](https://github.com/Andiweli/ouyaWind): Morrowind on the OUYA.
+The code is under the [MIT licence](LICENSE). The libraries that come with it have their own licences, in the folder `licences`
+of the download.
