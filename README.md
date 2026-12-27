@@ -76,6 +76,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
    AmiTESV
    ```
 
+> [!TIP]
+> Use a **USB stick** to bring the 6 to 7 GB of game data to the Amiga. Plug it into the PiStorm breakout board at the back of
+> the Amiga. The stick needs a format that both your PC and your Amiga can read.
+
 `Einstellungen.txt` has the settings: `ton` (sound, 0 = off), `maus` (mouse speed in percent), `startbild` (start picture on the
 Workbench, 0 = off) and `log` (1 = show the log in the shell).
 
