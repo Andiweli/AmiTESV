@@ -7,6 +7,7 @@
 #include "plugin_list.h"
 #include "env_convert.h"
 #include "world_bsa_list.h"
+#include "util.h"
 
 #include "common/pak_writer.h"
 
@@ -14,7 +15,6 @@
 
 #include <cstdio>
 #include <cstring>
-#include <dirent.h>
 #include <string>
 #include <strings.h>
 #include <unordered_set>
@@ -98,14 +98,10 @@ int main(int argc, char **argv) {
 
     // Which referenced textures exist in the archives (for the texture converter and as a path check).
     std::vector<std::string> listed;
-    if (DIR *dir = opendir(data_dir.c_str())) {
-        while (dirent *e = readdir(dir)) {
-            const std::string n = e->d_name;
-            if (n.size() > 4 && strcasecmp(n.c_str() + n.size() - 4, ".bsa") == 0)
-                if (!world::bsa_list_files(data_dir + "/" + n, listed, &err))
-                    std::fprintf(stderr, "warning: %s: %s\n", n.c_str(), err.c_str());
-        }
-        closedir(dir);
+    for (const std::string &n : oska::list_dir(data_dir)) {
+        if (n.size() > 4 && strcasecmp(n.c_str() + n.size() - 4, ".bsa") == 0)
+            if (!world::bsa_list_files(data_dir + "/" + n, listed, &err))
+                std::fprintf(stderr, "warning: %s: %s\n", n.c_str(), err.c_str());
     }
     std::unordered_set<u64> have;
     for (const auto &f : listed) have.insert(osk_path_key(f.c_str()));

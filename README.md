@@ -48,11 +48,13 @@ Every speed measurement, with its raw data, is in [BENCHMARK_RESULTS.md](BENCHMA
 
 ## What you need
 
-- A Mac (what it's developed on) with CMake 3.20 or newer, Ninja, Python 3 and a C/C++ compiler
+- A Mac (what it's developed on) or a Linux machine, with CMake 3.20 or newer, Ninja, Python 3 and a C/C++
+  compiler (Clang or GCC). The converters and their tests build and run on both
 - [VitaSDK](https://vitasdk.org) in `~/vitasdk`, or set `VITASDK`
 - Sony's `psp2cgc` shader compiler and Wine to run it; `scripts/psp2cgc.sh` shows where they are looked for. Neither
   is included
-- Skyrim (2011). The converters look in Steam's usual Mac folder; most take `--data` for another one
+- Skyrim (2011). The converters look in Steam's usual folder for the system (on Linux `~/.steam/steam` and the
+  other library folders in `libraryfolders.vdf`); most take `--data` for another one
 - A Vita that can run homebrew, or the Vita3K emulator
 
 ## Build

@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "osk-map: %s\n", err.c_str());
             return 1;
         }
-        strings.load_for_plugin(data_dir + "/Strings", name, lang);
+        strings.load_for_plugin(data_dir, name, lang);
     }
     lo.set_strings(&strings);
     if (!lo.build(&err)) {

@@ -1137,13 +1137,25 @@ def csv_set(s):
 LANGUAGES = ("English", "German", "French", "Italian", "Spanish", "Polish", "Czech", "Russian", "Japanese", "Chinese")
 
 
+def strings_dir(data):
+    """Skyrim's "Strings" folder, whatever case it is written in (a Windows copy on a case-sensitive file system)."""
+    try:
+        for n in sorted(os.listdir(data)):
+            if n.lower() == "strings" and os.path.isdir(os.path.join(data, n)):
+                return os.path.join(data, n)
+    except OSError:
+        pass
+    return os.path.join(data, "Strings")
+
+
 def has_strings(data, lang):
     target = f"skyrim_{lang}.strings".lower()
+    d = strings_dir(data)
     try:
-        names = os.listdir(os.path.join(data, "Strings"))
+        names = os.listdir(d)
     except OSError:
         return False
-    return any(n.lower() == target and os.path.isfile(os.path.join(data, "Strings", n)) for n in names)
+    return any(n.lower() == target and os.path.isfile(os.path.join(d, n)) for n in names)
 
 
 def thousands_of_letters(data, lang):
