@@ -10,6 +10,10 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 ![AI](https://img.shields.io/badge/AI-assisted%20coding-6e7781)
 ![Controls](https://img.shields.io/badge/Controls-Keyboard%20%2B%20Mouse-blueviolet)
 
+> [!NOTE]
+> AmiTESV is meant more as a **proof of concept** than as a game to play from start to finish. Then again, you never know:
+> maybe somebody will play it through? If that's you, please let us know!
+
 > [!IMPORTANT]
 > **You need your own copy of Skyrim.** Nothing here contains the game's files, and what the converter makes from yours is
 > for you alone: please don't share it. AmiTESV is an unofficial fan project, not affiliated with or endorsed by Bethesda
