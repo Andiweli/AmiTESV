@@ -308,7 +308,7 @@ static int r_furniture_busy(OskScriptCall *c, void *u) {
     return ret_b(c, busy);
 }
 static int r_to_map(OskScriptCall *c, void *u) {
-    if (QS(u)->cfg.hooks.map_marker) QS(u)->cfg.hooks.map_marker(QS(u)->cfg.hooks.user, self_of(QS(u), c));
+    if (QS(u)->cfg.hooks.map_marker) QS(u)->cfg.hooks.map_marker(QS(u)->cfg.hooks.user, self_of(QS(u), c), ab(c, 0, 0));
     return done(c);
 }
 static int c_public(OskScriptCall *c, void *u) {
@@ -1849,6 +1849,7 @@ static int r_get_scale(OskScriptCall *c, void *u) { return ret_f(c, osk_quest_re
 static int r_fast_travel(OskScriptCall *c, void *u) {
     const int on = ab(c, 0, 1);
     osk_quest_set_actor_state(QS(u), self_of(QS(u), c), OSK_QAS_NO_FAST_TRAVEL, !on);
+    if (QS(u)->cfg.hooks.map_marker) QS(u)->cfg.hooks.map_marker(QS(u)->cfg.hooks.user, self_of(QS(u), c), 2 + on);
     return plain(c, u, OSK_QDO_FAST_TRAVEL_ENABLE, (u32)on);
 }
 static int r_spline_node(OskScriptCall *c, void *u) { /* SplineTranslateToRefNode(target, node, bend, speed, turn speed) */

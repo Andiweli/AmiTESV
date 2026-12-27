@@ -1471,6 +1471,25 @@ static void swing_scoops(const Swing *s, const OskRecDoorAnim *a, int ai, const 
     A.player.pos[2] = h.point[2] + 1.f;
     if (A.player.vel[2] < 0.f) A.player.vel[2] = 0.f;
 }
+/* How far off (squared) an open one is still drawn as it stands: not all of a place with dozens of gates have room in
+ * engine/world, and then it is the nearest that do. What has no room is seen shut. */
+static f32 swing_reach(void) {
+    f32 near2[OSK_WORLD_DOORS];
+    u32 n = 0, all = 0;
+    for (u32 i = 0; i < SW.n; i++) {
+        const OskCellRef *r = SW.d[i].world || (!SW.d[i].open && SW.d[i].t <= 0.f) ? NULL : swing_ref(&SW.d[i]);
+        if (!r) continue;
+        const f32 dx = r->pos[0] - A.player.pos[0], dy = r->pos[1] - A.player.pos[1], d2 = dx * dx + dy * dy;
+        if (d2 > 12000.f * 12000.f) continue;
+        all++;
+        u32 k = n < OSK_WORLD_DOORS ? n++ : n;
+        if (k == n && d2 >= near2[k - 1u]) continue;
+        if (k == n) k--;
+        for (; k && near2[k - 1u] > d2; k--) near2[k] = near2[k - 1u];
+        near2[k] = d2;
+    }
+    return all > OSK_WORLD_DOORS ? near2[n - 1u] : 12000.f * 12000.f;
+}
 static void swing_frame(f32 dt) {
     static OskWorldDoor draw[OSK_WORLD_DOORS];
     u32 nd = 0;
@@ -1482,6 +1501,7 @@ static void swing_frame(f32 dt) {
     const u32 gen = qs ? osk_quest_door_gen(qs) : 0;
     const int moved = gen != SW.gen;
     SW.gen = gen;
+    const f32 far2 = swing_reach();
     for (u32 i = 0; i < SW.n; i++) {
         Swing *s = &SW.d[i];
         const OskCellRef *r = swing_ref(s);
@@ -1571,7 +1591,7 @@ static void swing_frame(f32 dt) {
                 if (!wait) s->parts = 2;
             }
         }
-        if ((s->t <= 0.f && !pc) || d2 > 12000.f * 12000.f || nd == OSK_WORLD_DOORS || !osk_world_ref_enabled(s->cell, s->idx)) continue;
+        if ((s->t <= 0.f && !pc) || d2 > far2 || nd == OSK_WORLD_DOORS || !osk_world_ref_enabled(s->cell, s->idx)) continue;
         if (pc) {
             u32 n;
             const u32 *data = (const u32 *)osk_rec_lookup_list_ptr(ui_tab("DPCE"), (OskRecList){pc->first, pc->count * OSK_PIECE_U32S(pc->keys)}, 1, &n);
@@ -9294,7 +9314,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
         const u32 nm = osk_ui_map_markers(&ms), mk = p1 ? p1 : ref;
         int vis = 0;
         for (u32 k = 0; mk && k < nm; k++) {
-            if (ms[k].at.ref == mk) { vis = ms[k].discovered ? 2 : 0; break; }
+            if (ms[k].at.ref == mk) { vis = ms[k].discovered ? 2 : ms[k].heard; break; }
         }
         *v = (f32)vis;
         return 1;
@@ -9681,7 +9701,17 @@ static void qg_sound_wait_tick(f32 dt) {
         if (qs) osk_quest_sound_done(qs, st);
     }
 }
-static void qg_map_marker(void *user, u32 ref) { (void)user; osk_ui_map_discover(ref); }
+/* ObjectReference.AddToMap (TESV.exe 0x9024e0): the place is seen on the map; only told so may one travel there.
+ * EnableFastTravel (0x902680, travel 2 and 3): only that. */
+static void qg_map_marker(void *user, u32 ref, int travel) {
+    (void)user;
+    if (travel < 2 && osk_ui_map_hear_of(ref)) osk_ui_notice(ui_text("sMapMarkerAdded", "Map updated."));
+    if (travel) osk_ui_map_travel(ref, travel & 1);
+}
+static int map_marker_off(u32 ref) {
+    const OskQuestSys *qs = osk_quest_app_sys();
+    return qs && osk_quest_ref_disabled(qs, ref) > 0;
+}
 static int qg_marker_arrival(void *user, u32 ref, f32 pos[3], f32 *rot_z, u32 *world) {
     (void)user;
     const OskUiMarker *m;
@@ -9778,6 +9808,7 @@ static void qg_install_hooks(void) {
     hk.sound = qg_sound;
     hk.show = qg_show;
     hk.map_marker = qg_map_marker;
+    osk_ui_map_set_off_fn(map_marker_off);
     hk.marker_arrival = qg_marker_arrival;
     hk.help = qg_help;
     hk.sound_wait = qg_sound_wait;
@@ -13723,6 +13754,9 @@ void osk_app_item_acquired(u32 form, s32 count, u32 container_ref, int stolen) {
         }
     }
     if (it.kind == OSK_ITEM_GOLD) osk_stat_add("Gold Found", count);
+    if (container_ref && (it.kind == OSK_ITEM_ARMOR || it.kind == OSK_ITEM_WEAPON) && osk_quest_app_sys() &&
+        osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref) && !osk_loot_has(container_ref, osk_item_base(form)))
+        osk_loot_rob(container_ref), osk_actors_redress(container_ref); /* it was on the body */
     u32 started = 0;
     if (osk_quest_app_sys()) {
         const s32 way = item_way(container_ref, stolen);
@@ -15254,6 +15288,12 @@ u32 osk_app_test_swim(f32 *depth) {
     }
     if (depth) *depth = p->water_depth;
     return (p->swimming ? 1u : 0u) | (p->underwater ? 2u : 0u);
+}
+void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking != 0, *drawn = CB.pc.weapon_drawn != 0; }
+int osk_app_test_gate(u32 ref, int *open, f32 *t, int *solid) {
+    for (u32 i = 0; i < SW.n; i++)
+        if (SW.d[i].form == ref) return *open = osk_quest_app_sys() && osk_quest_door_open(osk_quest_app_sys(), ref), *t = SW.d[i].t, *solid = !SW.d[i].col, 1;
+    return 0;
 }
 void osk_app_test_view(int person) { A.camera.mode = person == 1 ? OSK_CAMERA_FIRST : OSK_CAMERA_THIRD; }
 void osk_app_test_die(void) { osk_app_set_bot(0), s_immortal = 0, osk_pcombat_kill(&CB.pc); } /* the test player dies as a player does */

@@ -504,7 +504,7 @@ typedef struct OskWorldPhysRef { u32 cell_id, ref_index; f32 world[12]; } OskWor
 void osk_world_set_phys_refs(const OskWorldPhysRef *refs, u32 count);
 /* Doors that stand open or swing: each is drawn as these meshes instead of its placement, as soon as all of them are
  * loaded. Replaces the list (max OSK_WORLD_DOORS); call every frame. */
-#define OSK_WORLD_DOORS 32
+#define OSK_WORLD_DOORS 64
 #define OSK_WORLD_DOOR_PARTS 13
 typedef struct OskWorldDoorPart { u64 mesh; f32 world[12], sphere[4]; /* radius < 0: not seen now */ } OskWorldDoorPart;
 /* Several entries may share a form_id, each with a `slot` of its own (a set piece's dozens of stones): they show, and the

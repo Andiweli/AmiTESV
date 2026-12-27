@@ -10,6 +10,13 @@
 #define SHIELD_SLOT 0x200u
 #define BODY_SLOT 0x4u
 
+/* Is it still on somebody who was robbed? */
+static int left(const OskDressWho *w, u32 form, OskDress *o) {
+    if (!w->left || osk_loot_has(w->ref, form)) return 1;
+    o->missing++;
+    return 0;
+}
+
 static int gear_in(u32 form, int depth) {
     if (!inv_is_lvli(form)) {
         const u8 k = osk_items_kind(form);
@@ -145,10 +152,13 @@ int osk_loot_dress(const OskDressWho *w, OskDress *o) {
         OskRecArmo p;
         if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), form[i], &p, sizeof p) || p.biped_flags & taken) continue;
         taken |= p.biped_flags;
-        put_on(w, &p, o, prio);
+        if (left(w, form[i], o)) put_on(w, &p, o, prio);
     }
+    for (u32 i = 0; i < n; i++) if (osk_items_kind(form[i]) == OSK_ITEM_WEAPON && !left(w, form[i], o)) form[i] = 0;
+    for (u32 i = 0; i < n; i++) if (form[i] && shield_key(form[i]) && !left(w, form[i], o)) form[i] = 0;
     if (!arm(w, form, n, o) && w->own_level > w->level) {
         n = inv_roll_person(w->inventory, w->ref, w->own_level, form, ROLLED, &outfit);
+        for (u32 i = 0; w->left && i < n; i++) if (osk_items_kind(form[i]) == OSK_ITEM_WEAPON && !osk_loot_has(w->ref, form[i])) form[i] = 0;
         arm(w, form, n, o);
     }
     return 1;

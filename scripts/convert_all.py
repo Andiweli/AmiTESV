@@ -139,10 +139,12 @@ OPTIONAL_STAGES = ["pvs"]
 #   (anims_turn.osk: the clips they threaten with).
 #   records v22 (SCEN: what a scene does when one of its actors dies, fights or is talked to).
 #   records v23 and ui v7 (MGEF: the art of an effect in the menu; ITDS: what artifacts say of themselves; ARMA: first person).
+#   records v24 and actors v10 (whom spells summon and lists give later on: storm atronachs, the flaming familiar, spriggan matrons),
+#   anims v10 (the clips creatures cast with, osk/anim_casts.h) and ui v8 (map.osk: how near one has to come to a place to find it).
 #   wardrobe: a new stage (wardrobe.osk, wardrobe_tex.osk, 63 MB: the clothes and armour none of the game's people has on, and
 #   sleeves and gauntlets as they are seen in first person: worn by the player they were not there, or bare arms).
-STAGE_FORMAT = {"env": 3, "records": 23, "scripts": 3, "doors": 12, "questai": 11, "actors": 9, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 3, "anims": 9, "collision": 5, "effects": 15, "ui": 7, "audio": 5, "voices": 4,
+STAGE_FORMAT = {"env": 3, "records": 24, "scripts": 3, "doors": 12, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 3, "anims": 10, "collision": 5, "effects": 15, "ui": 8, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 
 

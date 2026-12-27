@@ -11,6 +11,7 @@
 
 #include <osk/actors.h>
 #include <osk/anim_attacks.h>
+#include <osk/anim_casts.h>
 #include <osk/anim_sets.h>
 #include <osk/packages.h>
 #include <osk/hash.h>
@@ -131,10 +132,6 @@ enum { FU_SIT_FRONT = 0, FU_SIT_LEFT, FU_SIT_RIGHT, FU_BED_LEFT, FU_BED_RIGHT, F
 enum { FC_ENTER = 0, FC_LOOP, FC_EXIT, FC_LOOP2, FC_LOOP3, FC_LOOP4, FC_LOOP5, FC_COUNT };
 enum { SN_COUNT = 4 };
 enum { SW_IDLE = 0, SW_FORWARD, SW_COUNT };
-/* an NPC casting: per hand (MC_HAND clips apart, left first) the magicbehavior clips of each way to cast (mcast_*) */
-enum { MC_PRE = 0, MC_REL, MC_SELF_PRE, MC_SELF_REL, MC_CON_PRE, MC_CON_LOOP, MC_SELFCON_PRE, MC_SELFCON_LOOP, MC_WARD_PRE,
-       MC_WARD_LOOP, MC_STF_PRE, MC_STF_REL, MC_STFCON_PRE, MC_STFCON_LOOP, MC_STF_IDLE, MC_HAND, MC_COUNT = 2 * MC_HAND };
-enum { MF_HUMAN = 0, MF_DRAUGR, MF_PRIEST, MF_COUNT }; /* whose casting clips (kMagFam) */
 #define CLIP_FORGET 4 /* osk_actors_clip_forget: at once */
 #define QIDLE_MAX 48 /* T-INTROVIS: distinct quest idle clips per set (MQ101 carts: 4 prisoners + driver, idle/sway/exit) */
 static const char *const kFurnClips[FU_COUNT][FC_COUNT] = {
@@ -1433,49 +1430,11 @@ static void swim_pose(const Actor *a, const AnimSet *S, OskAnimPose *pa, OskAnim
  *    either and the whole body, with a staff its own clips; times from their projects' animation data.
  * The timeline runs for every caster, the clips for those with a family (kMagFam). */
 #define MC_BLEND_S 0.2f /* magicbehavior.hkx blendDefault */
-enum { MCS_AIMED = 0, MCS_SELF, MCS_CON, MCS_SELFCON, MCS_WARD, MCS_STAFF, MCS_STAFFCON, MCS_COUNT };
 static const struct { u8 pre, rel, loop; } kMcs[MCS_COUNT] = {
     [MCS_AIMED] = {MC_PRE, MC_REL, 255},             [MCS_SELF] = {MC_SELF_PRE, MC_SELF_REL, 255},
     [MCS_CON] = {MC_CON_PRE, 255, MC_CON_LOOP},      [MCS_SELFCON] = {MC_SELFCON_PRE, 255, MC_SELFCON_LOOP},
     [MCS_WARD] = {MC_WARD_PRE, 255, MC_WARD_LOOP},   [MCS_STAFF] = {MC_STF_PRE, MC_STF_REL, 255},
     [MCS_STAFFCON] = {MC_STFCON_PRE, 255, MC_STFCON_LOOP}};
-/* fire: when the spell leaves (after the release begins; a held one: after the cast begins), end: when the release is over */
-typedef struct { f32 fire[2], end[2]; } McTime; /* left, right hand */
-static const struct {
-    const char *actor;           /* its folder below meshes/actors/ */
-    u8 whole, left_only;         /* the clip takes the whole body, not just the arm */
-    McTime t[MCS_COUNT];
-    const char *clip[MC_HAND][2]; /* left, right hand */
-} kMagFam[MF_COUNT] = {
-    [MF_HUMAN] = {"character", 0, 0,
-        {[MCS_AIMED] = {{0.167f, 0.167f}, {0.833f, 0.833f}}, [MCS_SELF] = {{0.367f, 0.367f}, {1.0f, 1.0f}},
-         [MCS_CON] = {{0.300f, 0.300f}}, [MCS_SELFCON] = {{0.500f, 0.500f}}, [MCS_WARD] = {{0.467f, 0.467f}},
-         [MCS_STAFF] = {{0.334f, 0.341f}, {0.667f, 0.667f}}, [MCS_STAFFCON] = {{0.299f, 0.299f}}},
-        {{"mlh_precharge", "mrh_precharge"}, {"mlh_release", "mrh_release"}, {"mlh_selfprecharge", "mrh_selfprecharge"},
-         {"mlh_selfrelease", "mrh_selfrelease"}, {"mlh_preaimedcon", "mrh_preaimedcon"},
-         {"mlh_aimedconcentration", "mrh_aimedconcentration"}, {"mlh_preselfcon", "mrh_preselfcon"},
-         {"mlh_selfconcentration", "mrh_selfconcentration"}, {"mlh_prewardcharge", "mrh_prewardcharge"},
-         {"mlh_wardloop", "mrh_wardloop"}, {"stfmagic_precharge", "stfmagicright_precharge"},
-         {"stfmagic_release", "stfmagicright_release"}, {"stfmagic_preaimcon", "stfmagicright_preaimcon"},
-         {"stfmagic_aimconloop", "stfmagicright_aimconloop"}, {"staff_idle", "staffright_idle"}}},
-    [MF_DRAUGR] = {"draugr", 0, 1,
-        {[MCS_AIMED] = {{0.400f}, {0.661f}}, [MCS_SELF] = {{0.395f}, {0.663f}}, [MCS_CON] = {{0.331f}}, [MCS_SELFCON] = {{0.331f}},
-         [MCS_WARD] = {{0.497f}}, [MCS_STAFF] = {{0.400f}, {0.661f}}, [MCS_STAFFCON] = {{0.331f}}},
-        {{"magleftchargeenter"}, {"magleftff"}, {"magleftchargeenter"}, {"magleftff"}, {"magleftconenter"}, {"magleftconloop"},
-         {"magleftconenter"}, {"magleftconloop"}, {"magleftchargeenter"}, {"magleftconloop"}, {"magleftchargeenter"}, {"magleftff"},
-         {"magleftconenter"}, {"magleftconloop"}, {"1hmidle"}}}, /* (Weap_ForceEquipLeft_Staff) */
-    [MF_PRIEST] = {"dragonpriest", 1, 0,
-        {[MCS_AIMED] = {{0.167f, 0.100f}, {1.2f, 1.0f}}, [MCS_SELF] = {{0.500f, 0.467f}, {1.333f, 1.333f}},
-         [MCS_CON] = {{1.267f, 1.267f}}, [MCS_SELFCON] = {{0.500f, 0.500f}}, [MCS_WARD] = {{1.267f, 1.267f}},
-         [MCS_STAFF] = {{0.167f, 0.100f}, {1.2f, 1.0f}}, [MCS_STAFFCON] = {{1.267f, 1.267f}}},
-        {{"mag_lh_ff_r_charge_pre", "mag_rh_ff_r_charge_pre"}, {"mag_lh_ff_r_release", "mag_rh_ff_r_release"},
-         {"mag_lh_ff_s_charge_pre", "mag_rh_ff_s_charge_pre"}, {"mag_lh_ff_s_release", "mag_rh_ff_s_release"},
-         {"mag_lh_con_range_pre", "mag_rh_con_range_pre"}, {"mag_lh_con_range", "mag_rh_con_range"},
-         {"mag_lh_con_self_pre", "mag_rh_con_self_pre"}, {"mag_lh_con_self", "mag_rh_con_self"},
-         {"mag_lh_ward_pre", 0}, {"mag_lh_ward", 0}, /* (the graph's only ward is the left hand's) */
-         {"mag_staff_lh_ff_r_charge_pre", "mag_staff_rh_ff_r_charge_pre"}, {"mag_staff_lh_ff_r_release", "mag_staff_rh_ff_r_release"},
-         {"mag_staff_lh_con_range_pre", "mag_staff_rh_con_range_pre"}, {"mag_staff_lh_con_range", "mag_staff_rh_con_range"},
-         {"mag_staff_idle", "mag_staff_idle"}}}};
 static u8 mag_family(const AnimSetDesc *d, int human) {
     for (u8 f = MF_HUMAN + 1; d && d->skeleton && f < MF_COUNT; f++) {
         const char *p = strstr(d->skeleton, "actors/");
@@ -1487,7 +1446,7 @@ static u8 mag_family(const AnimSetDesc *d, int human) {
 /* The hand a spell or a staff is cast with (0 left). */
 static int mag_hand(const AnimSet *S, u8 st, int left) {
     const u8 f = S->mag_fam;
-    return !(left || (f < MF_COUNT && (kMagFam[f].left_only || (f == MF_PRIEST && st == MCS_WARD))));
+    return !(left || (f < MF_COUNT && (kMagFam[f].left_only || !kMagFam[f].clip[kMcs[st].pre][1])));
 }
 static int mcs_held(u8 st) { return kMcs[st].rel == 255; }
 /* The way a spell is cast and how long: `ready` = seconds charging and holding before the release (fire and forget),
@@ -1553,6 +1512,11 @@ static void mcast_step(Actor *a, AnimSet *S, f32 dt) {
     (void)lazy_clip(S, &S->mcast[base + kMcs[a->mc_style].pre]);
     const u8 next = mcs_held(a->mc_style) ? kMcs[a->mc_style].loop : kMcs[a->mc_style].rel;
     (void)lazy_clip(S, &S->mcast[base + next]);
+    static int trace = -1;
+    if (trace < 0) trace = getenv("OSK_CAST_TRACE") != NULL;
+    if (trace && a->mc_t >= a->mc_fire && a->mc_t - G.dt < a->mc_fire)
+        OSK_LOGI("actor: %08x lets go: %s \"%s\" %s, then \"%s\" %s", (unsigned)a->ref_id, kMagFam[S->mag_fam].actor, kMagFam[S->mag_fam].clip[kMcs[a->mc_style].pre][a->mc_hand] ? kMagFam[S->mag_fam].clip[kMcs[a->mc_style].pre][a->mc_hand] : "-",
+                 S->mcast[base + kMcs[a->mc_style].pre].ok ? "in" : "MISSING", kMagFam[S->mag_fam].clip[next][a->mc_hand] ? kMagFam[S->mag_fam].clip[next][a->mc_hand] : "-", S->mcast[base + next].ok ? "in" : "MISSING");
 }
 /* pa's arm (1 left, 2 right) towards pb's by w (rotations: the arm hangs off the collar bone). */
 static void arm_toward(const AnimSet *S, OskAnimPose *pa, const OskAnimPose *pb, f32 w, u8 arm) {
@@ -3155,6 +3119,45 @@ static void held_add(Actor *a, const AnimSet *S, const u32 *al, u32 held_n) {
     }
     att_loose(a, S, al, held_n);
 }
+static Actor *find_actor(u32 ref);
+/* What is not on it any more goes, and the skin under it shows. Weapons in hand of the living stay till they are put away. */
+void osk_actors_redress(u32 ref_id) {
+    static OskActorPerson who; /* (big; main thread) */
+    Actor *a = find_actor(ref_id);
+    const OskRecActorRef *r = a ? achr_row(ref_id) : NULL;
+    if (!r || !G.persons || !G.person_fn || a->sever || !G.person_fn(G.person_user, ref_id, r->npc, &who)) return;
+    const OskRecNpcLook *B = osk_actors_body(who.traits);
+    if (!B) return;
+    u32 put[MAX_LOOK][4], head_at = 0, had = a->mesh_count;
+    const u32 n = person_meshes(B, &who, put, MAX_LOOK, &head_at);
+    OskResMesh res[MAX_MESHES];
+    s16 skin[MAX_MESHES];
+    for (u32 m = 0; m < had; m++) res[m] = a->res[m], skin[m] = (s16)a->skin[m];
+    a->mesh_count = 0, a->mesh_off = 0, a->body_first = 0;
+    a->head_first = MAX_MESHES, a->head_end = 0;
+    a->covered = who.covered, a->shod = (who.covered & 0x80u) != 0;
+    for (u32 i = 0; i < n; i++) {
+        if (i == head_at) a->head_first = a->mesh_count;
+        if (!is_shield(put[i][2]) && a->mesh_count < MAX_MESHES) mesh_add(a, (u64)put[i][0] | (u64)put[i][1] << 32, put[i][2], put[i][3]);
+    }
+    for (u32 m = 0; m < had; m++) { /* (now: what stays is held twice, and does not go) */
+        if (res[m]) osk_res_release(res[m]);
+        if (skin[m] >= 0 && G.skins[skin[m]].refs) G.skins[skin[m]].refs--;
+    }
+    body_state(a);
+    if (a->head_first < a->mesh_count) a->head_end = a->mesh_count;
+    int shield = 0, weapon = !a->weapon;
+    for (u32 i = 0; i < who.worn_n; i++) shield |= is_shield(who.worn[i][2]);
+    for (u32 i = 0; i < who.held_n; i++) weapon |= who.held[i][3] == a->weapon, shield |= !arm_kind_of(who.held[i][2]) && who.held[i][0];
+    if (!shield && a->shield) {
+        for (u32 k = 0; k < a->attach_count; k++)
+            if (a->att_bone[k] == (u16)G.sets[a->set].off_bone && a->att_role[k] != AT_TORCH && a->att_res[k]) osk_res_release(a->att_res[k]), a->att_res[k] = 0;
+        a->shield = a->shield_up = a->shield_att = 0;
+    }
+    if (!weapon && a->combat_dead) a->arm_dropped = 1;
+    G.persons[a - G.actors] = who, a->dressed = 1;
+    OSK_LOGI("actor: %08x is dressed anew: %u meshes (%u before), covered %x", (unsigned)ref_id, a->mesh_count, had, (unsigned)a->covered);
+}
 /* Its old weapon is away: the new one in its place. A shield goes with a one-handed weapon only. */
 static void rearm(Actor *a, const AnimSet *S) {
     OskActorPerson *p = &G.persons[a - G.actors];
@@ -3459,7 +3462,7 @@ static void new_body_update(const OskCollisionWorld *col) {
         if (!r || a->combat_dead) { s_new_body[k] = 0; continue; }
         const int own = G.person_fn && G.persons && G.person_fn(G.person_user, ref, r->npc, &who);
         const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : look_row(r->npc);
-        const int set = L ? set_for(L->skeleton_hkx_key, B != NULL) : -1;
+        const int set = L ? set_for(L->skeleton_hkx_key, 1) : -1;
         if (!L) { s_new_body[k] = 0; continue; }
         if (set < 0 || !G.sets[set].ok) { set_want(L->skeleton_hkx_key); continue; }
         const f32 at[3] = {a->pos[0], a->pos[1], a->pos[2]}, heading = a->heading;
@@ -3539,7 +3542,7 @@ static void spawn_update(const f32 cam[3], const OskCollisionWorld *col) {
         const int own = r && G.person_fn && G.persons && G.person_fn(G.person_user, cand[i].id, r->npc, &who);
         const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : r ? look_row(r->npc) : NULL;
         if (!L) continue;
-        int set = set_for(L->skeleton_hkx_key, B != NULL); /* (one the converter gave to nobody placed) */
+        int set = set_for(L->skeleton_hkx_key, 1); /* (one the converter gave to nobody placed: storm atronachs are only ever summoned) */
         if (set >= 0 && !G.sets[set].ok) set = -1;
         if (set < 0) { set_want(L->skeleton_hkx_key); continue; } /* T-CHARS4: creature sets load on demand */
         Actor *slot = NULL;

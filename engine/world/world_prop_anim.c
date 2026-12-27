@@ -11,7 +11,7 @@
 #include "world/world_landscape.h"
 #include "world/world_prop_int.h"
 
-#define PARTSETS 32u   /* props with parts of their own in play at once */
+#define PARTSETS 128u  /* props with parts of their own in play at once (Saarthal: 25 as one comes in, 23 of them the poles of one trap) */
 #define MATRICES 384u  /* per build */
 #define EVENTS 64u
 #define GRAVE 64u
@@ -200,6 +200,13 @@ static void parts_in(Prop *p) {
     if (set_ready(p->parts)) set_out(&p->prev), p->prev = p->parts; /* after: what both have stays in memory */
     else set_out(&p->parts);
     p->parts = (u8)(s + 1u);
+}
+
+u32 osk_world_prop_part_sets(u32 *of) {
+    u32 n = 0;
+    for (u32 s = 0; s < PARTSETS; s++) n += P.pt[s].used != 0;
+    if (of) *of = PARTSETS;
+    return n;
 }
 
 /* ---------------- entries ---------------- */

@@ -2117,9 +2117,8 @@ static void shine_draw(const OskDrawList *list, u32 i, const OskFrameView *view,
     OskDrawItem it = *src;
     memset(it.tint, 0, sizeof it.tint);
     if (m->layout == GFX_VL_SKINNED || full != 255u) {
-        const u8 t[4] = {(u8)full, (u8)full, (u8)full, full != 255u ? 255u : 0u};
         it.sun_verts = 0;
-        memcpy(it.actor_tint, t, sizeof t);
+        osk_actorshade_fade(it.actor_tint, full);
     }
     const int cut_n = cut_runs(src, m, b, s_pi[i].lod, s_pi[i].inside, s_draw_span); /* only what of it lies in the view */
     if (!cut_n) return;

@@ -895,12 +895,13 @@ static int prop_cell_fresh(u32 cell) { /* what a script's OnLoad sets is there a
 }
 /* The sequence of a gate, bridge or chain of doors.osk that a script's word for it stands for, NULL = leave it to swing_frame. */
 static const char *prop_swing_anim(u32 ref, u32 base, const OskRecDoorAnim *a, const char *anim) {
-    u32 size, parts = 0;
+    u32 size, sets, of;
     const void *mem = app_prop_clip(NULL, 0, base, &size);
     const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
     if (!h) return NULL;
-    for (u32 i = 0; i < SW.n; i++) parts += SW.d[i].world && SW.d[i].form != ref;
-    if (parts >= 28u) return NULL; /* engine/world keeps the parts of 32 props in memory */
+    OskWorldPropState has;
+    sets = osk_world_prop_part_sets(&of);
+    if (sets + 24u >= of && !(osk_world_prop_state(ref, &has) && has.moved)) return NULL; /* the rest is for what has no other way to be drawn: chests, levers, traps */
     const OskPropSeq *q = osk_prop_anim_find(h, anim);
     PropClipSrc src;
     const OskPropWord *w = prop_clip_src(base, &src) ? osk_prop_word(prop_clip_str(&src, src.model->behavior), anim) : NULL;

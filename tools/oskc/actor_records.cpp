@@ -794,8 +794,9 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
         out.placements_csv += "\n";
     }
 
-    // NPCs no ACHR places that scripts and quest aliases can make (PlaceActorAtMe: Helgen's headsman and the soldiers
-    // round him): the ones a script property (any u32 of a VMAD) or an alias (ALCO) names. Their looks follow the placed
+    // NPCs no ACHR places that scripts, quest aliases and spells can make (PlaceActorAtMe: Helgen's headsman and the
+    // soldiers round him; the storm atronach): the ones a script property (any u32 of a VMAD), an alias (ALCO), a summoning
+    // effect or a form list names. Their looks follow the placed
     // ones, in form order, seeded by their own form.
     {
         std::set<u32> made;
@@ -808,13 +809,15 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             if (lo.winner(r.form_id) != &r || !lo.read(r, d)) continue;
             for (const auto &s : d.subs()) {
                 if (s.type == tag("ALCO") && s.size >= 4) take(r, rd32(s.data));
+                else if (r.type == tag("MGEF") && s.type == tag("DATA") && s.size >= 12) take(r, rd32(s.data + 8)); // whom a spell summons
+                else if (r.type == tag("FLST") && s.type == tag("LNAM") && s.size >= 4) take(r, rd32(s.data));     // (the atronach forge)
                 else if (s.type == tag("VMAD"))
                     for (size_t o = 0; o + 4 <= s.size; o++) take(r, rd32(s.data + o));
             }
         }
         db.level = pc_level;
         for (u32 f : made) build_look(db.npc.at(f), f);
-        appendf(rep, "looks of NPCs only scripts make: %zu\n", made.size());
+        appendf(rep, "looks of NPCs only scripts and spells make: %zu\n", made.size());
     }
 
     // ---- everybody the game may pick (osk_quest_person): their bodies, and every piece they may wear ----
@@ -869,7 +872,8 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                 for (u32 x : i->items) levelled = levelled || (db.lvli.count(x) && gear(x, 0));
                 if (auto o = db.otft.find(i->outfit); o != db.otft.end())
                     for (u32 x : o->second) levelled = levelled || db.lvli.count(x);
-                if (levelled) pairs.insert({t->form, i->form});
+                // (a list placed as it is may give a stronger kind later on: the spriggan matron, a storm atronach)
+                if (levelled || b != f) pairs.insert({t->form, i->form});
             }
         }
         std::function<void(u32, std::set<u32> &, std::set<u32> &)> items = [&](u32 f, std::set<u32> &seen, std::set<u32> &to) {

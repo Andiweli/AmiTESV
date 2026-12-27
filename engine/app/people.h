@@ -13,6 +13,7 @@ struct OskCombatStyle;
 void app_people_init(void);
 /* Who a reference of the base is now and what it wears and holds (osk_actors_set_person_fn); met: it is there, and stays
  * that one. 0 = always the same, as the converter has it. */
+/* (one who was robbed of something it wore or held, osk_loot_rob: without that) */
 int app_person_dress(u32 ref, u32 npc, int met, struct OskActorPerson *out);
 /* Of what it carries: its best blade with its shield (bow 0), or its best bow with its arrows, as rows for osk_actors_rearm (3).
  * 0 = it has none. */

@@ -148,7 +148,7 @@ typedef struct OskQuestHooks {
     int (*message_show)(void *user, u32 form, const f32 *args, u32 nargs, u32 stack);
     void (*actor_menu)(void *user, int menu, u32 actor); /* OSK_QMENU_*: Actor.ShowBarterMenu, ... */
     void (*show)(void *user, int what, f32 value, const char *name); /* OSK_QSHOW_* */
-    void (*map_marker)(void *user, u32 ref); /* ObjectReference.AddToMap: a place becomes known */
+    void (*map_marker)(void *user, u32 ref, int travel); /* ObjectReference.AddToMap: a place becomes known; travel 1: one can go there fast at once. EnableFastTravel: 2 off, 3 on */
     /* Message.ShowAsHelpMessage(event, duration, interval, max times): the help slot shows the message for `duration`
      * seconds, again every `interval` seconds up to `max_times` (0 = no limit) until the player does `event` ("Move",
      * "Look", ...). Message.ResetHelpMessage(event): max_times < 0, form 0. Without it: a kind-1 message. */

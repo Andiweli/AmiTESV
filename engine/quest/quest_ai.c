@@ -1721,6 +1721,7 @@ u32 osk_quest_greet_player_goal(OskQuestSys *qs, const u32 *quests, u32 nquests,
 
 #define PKDT_ONCE_PER_DAY 0x400u
 #define PKDT_ALWAYS_SNEAK 0x20000u
+#define TEAMMATE_DRAWS 2000.f /* fAIDistanceTeammateDrawWeapon */
 /* Done today already, and not meant to be done twice (the dragon's flight to the Western Watchtower: after it he fights). */
 static int done_today(const OskQuestSys *qs, u32 ref, u32 pkg) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(qs->once); i++)
@@ -6060,6 +6061,15 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
      * combat style of their own, csDragonCharGenNoLandNoPerch): he keeps to the flight his package gives him. */
     d->fights = !d->ignores && a->ref != 0x00032DB7u;
     d->sneaks = pk && (pk->pkdt_flags & PKDT_ALWAYS_SNEAK) ? 1 : (osk_quest_actor_state(qs, a->ref) & OSK_QAS_SNEAK) != 0;
+    if (a->ref != OSK_PLAYER_REF && osk_quest_is_teammate(qs, a->ref)) {
+        /* TESV.exe 0x6c7690, 0x737520: a teammate on the player's heels (not one told to wait) goes crouched as long as the player does.
+         * 0x71d2c0: with the player's weapon out a teammate has its own out as well, within fAIDistanceTeammateDrawWeapon (2000) */
+        OskQuestSys *const q = (OskQuestSys *)qs;
+        Spot s;
+        if (!d->sneaks && a->pkg && a->proc == OSK_AIPROC_FOLLOW && a->target == OSK_PLAYER_REF) d->sneaks = osk_q_cond_value(q, OSK_CF_IS_SNEAKING, OSK_PLAYER_REF, 0, 0) != 0.f;
+        if (!d->drawn && !d->unarmed && osk_q_cond_value(q, OSK_CF_IS_WEAPON_OUT, OSK_PLAYER_REF, 0, 0) != 0.f && ref_spot(q, a->ref, &s) &&
+            same_space(s.world, s.cell, qs->player_world, qs->player_cell)) d->drawn = dist2d(s.pos, qs->player_pos) <= TEAMMATE_DRAWS;
+    }
     if (a->pkg && a->proc == OSK_AIPROC_USE_WEAPON && a->target != a->ref) d->fires_at = a->target;
     /* A dragon whose package has it attack from a place (MQ206's first one, within 500 of its landing marker) fights there
      * on the ground. It used to take off into a fight of its own, and the heroes after it, up the cliff and off the navmesh. */

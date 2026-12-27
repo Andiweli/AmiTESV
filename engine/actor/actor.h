@@ -909,6 +909,8 @@ typedef struct OskActorBody {
 typedef void (*OskActorBodyFn)(void *user, u32 ref, u32 race, OskActorBody *out);
 void osk_actors_set_body_fn(OskActorBodyFn fn, void *user);
 void osk_actors_body_changed(u32 ref_id);
+/* Something it wore or held was taken from it: he is asked about again (OskActorPersonFn) and is dressed anew where he stands or lies. */
+void osk_actors_redress(u32 ref_id);
 /* A script gave him another race: he is asked about again (OskActorPersonFn) and stands there in that body as soon as its clips are
  * read. 1 = he is loaded. */
 int osk_actors_new_body(u32 ref_id);

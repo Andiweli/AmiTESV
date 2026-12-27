@@ -462,6 +462,7 @@ typedef struct OskDressWho {
     u32 race, armor_race;
     f32 weight;          /* 0..100: which build of a piece */
     u8 female, bow;      /* fights with a bow if it has one */
+    u8 left;             /* only what is still on it (osk_loot_has): it was robbed */
 } OskDressWho;
 #define OSK_DRESS_WORN 24
 #define OSK_DRESS_HELD 3
@@ -470,6 +471,7 @@ typedef struct OskDress {
     u32 held[OSK_DRESS_HELD][4]; /* as 'ATTA': key lo, key hi, bone, WEAP / ARMO / AMMO */
     u32 worn_n, held_n, covered;
     u32 weapon, shield, ammo, staff;
+    u32 missing; /* (left) so many things were taken from it */
 } OskDress;
 /* Is there a weapon or something to wear among its levelled items? */
 int osk_items_levelled_gear(u32 npc);
@@ -519,6 +521,10 @@ void osk_loot_refill(u32 ref);  /* a container that fills up again does */
 void osk_loot_forget(u32 ref);
 /* Marks the container as changed by the player (kept + saved). */
 void osk_loot_touch(u32 ref);
+/* Somebody was robbed of something worn or held: what is gone is not on the body any more, now and after a load. */
+void osk_loot_rob(u32 ref);
+int osk_loot_robbed(u32 ref);         /* 2 = that was said, 1 = it has not all it had perhaps (it was gone through), 0 no */
+int osk_loot_has(u32 ref, u32 form);  /* this thing, tempered or not, is there (or nobody has looked yet) */
 u32 osk_loot_stored(void);   /* modified containers in the store */
 
 /* ------------------------------------------------------------------ merchants (economy.c)
