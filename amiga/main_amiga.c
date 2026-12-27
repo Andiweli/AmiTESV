@@ -27,6 +27,8 @@ void osk_android_exit(int code) {
         osk_log_flush();
     }
     am_screen_close();
+    am_measure_stop();
+    am_pi_state("Ende");
     if (am_trap_no) am_fail("Das Spiel ist abgest\xfcrzt.\nN\xe4heres steht in Absturz.txt.");
     am_os_close();
     exit(code);
@@ -50,8 +52,11 @@ int main(int argc, char **argv) {
     am_say("Freier Speicher: %lu MB, groesster Block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stapel: %lu KB, Ton: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("ton", 1) ? "an" : "aus");
     if (!data_there()) { am_os_close(); return 10; }
+    am_say("Uhr: %s\n", am_pi_uhr() ? "Pi" : "Amiga");
+    am_pi_state("Start");
+    am_measure_start();
     am_watch_start(); /* before the screen: opening it can stand still, too */
-    if (!am_screen_open()) { am_screen_close(); am_os_close(); return 20; }
+    if (!am_screen_open()) { am_screen_close(); am_measure_stop(); am_os_close(); return 20; }
     osk_android_exit(osk_android_main());
     return 0;
 }

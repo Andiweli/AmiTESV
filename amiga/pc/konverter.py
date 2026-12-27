@@ -17,7 +17,7 @@ STEPS = {
     'world': 'Die Welt, erster Durchgang', 'anims': 'Bewegungen', 'horses': 'Pferde', 'werewolf': 'Werwolf', 'killmoves': 'Letzte Schläge',
     'tails': 'Schwänze der Khajiit und Argonier', 'actors': 'Personen und Tiere', 'player': 'Der Spieler', 'doors': 'Türen',
     'meshes': 'Modelle und Texturen', 'world2': 'Die Welt, zweiter Durchgang', 'waters': 'Flüsse und Seen', 'lodblk': 'Fernes Land',
-    'collision': 'Feste Körper', 'navmesh': 'Wege', 'chargen': 'Charaktererstellung', 'audio': 'Geräusche und Musik',
+    'collision': 'Feste Körper', 'navmesh': 'Wege', 'chargen': 'Charaktererstellung', 'wardrobe': 'Kleidung und Rüstungen', 'audio': 'Geräusche und Musik',
     'voices': 'Stimmen (dauert am längsten)', 'effects': 'Schnee, Feuer, Zauber', 'ui': 'Menüs', 'worldmap': 'Weltkarte',
     'lodsnow': 'Schnee in der Ferne', 'occmesh': 'Verdeckte Dinge', 'actorlod': 'Personen in der Ferne', 'textail': 'Kleine Texturen',
     'relayout': 'Dateien ordnen', 'atsolid': 'Blätter und Gras', 'pvs': 'Sicht in den Städten', 'physics': 'Bewegliche Dinge'}

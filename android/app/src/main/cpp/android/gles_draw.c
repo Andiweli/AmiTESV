@@ -690,12 +690,20 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     if (slots) light_uniforms(p, M, pick, nl, slots, fold == 1 ? fog[3] : 1.f);
     if (key & PF_SKIN) {
         const u32 nb = d->palette < 64 ? d->palette : 64;
+#ifdef OSK_AMIGA /* the parts of a figure point at the same bones, which nobody changes while the list is drawn: no need to compare them */
+        static struct { const GlProg *p; u32 n, gen; const f32 *v; } last;
+        if (last.p != p || last.n < nb || last.v != it->bones || last.gen != g_gl.block_gen) {
+            glUniform4fv(p->uB, (GLsizei)nb * 3, it->bones);
+            last.p = p, last.n = nb, last.v = it->bones, last.gen = g_gl.block_gen;
+        }
+#else
         static struct { const GlProg *p; u32 n; f32 v[768]; } last;
         if (last.p != p || last.n < nb || memcmp(last.v, it->bones, nb * 48)) {
             glUniform4fv(p->uB, (GLsizei)nb * 3, it->bones);
             last.p = p, last.n = nb;
             memcpy(last.v, it->bones, nb * 48);
         }
+#endif
     }
     if (p->uTint >= 0) {
         f32 t[4];
@@ -1080,6 +1088,9 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
             union { f32 f; u32 u; } b = {.f = dist > 64.f ? dist : 64.f};
             u32 band = (b.u >> 22) - (133u << 1); /* half octaves from 64 units */
             if (band > 31) band = 31;
+#ifdef OSK_AMIGA /* the processor is late here, never the GPU: what is alike goes together, wherever it stands */
+            band = 0;
+#endif
             const u32 decal = d->decal || d->blend;
             key = (u64)pass << 60 | (u64)decal << 59 | (u64)band << 54 | (u64)((d->kind | d->pflags >> 1) & 0x3FFF) << 40 |
                   (u64)((d->kind == K_TERRAIN ? d->layer[0] : d->tex) & 0xFFFFF) << 20 | (it->mesh & 0xFFFFF);

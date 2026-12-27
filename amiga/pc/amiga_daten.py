@@ -10,11 +10,12 @@ CUT = ['voices_quests', 'voices_generic', 'textures', 'meshes', 'music', 'world_
        'meshes_lodblk', 'voices', 'sounds', 'navmesh', 'worlds', 'collision', 'actors_static_tex', 'interiors']
 CUT = [c + '.osk' for c in CUT]
 SOUND = ('voices_generic.osk', 'voices_quests.osk', 'music.osk', 'sounds.osk', 'voices.osk')
-SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_tex.osk']  # kept whole, textures made smaller
+SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_tex.osk', 'wardrobe_tex.osk']  # kept whole, textures made smaller
 LOAD_ART = 12       # models of the loading screens (the game picks one of those that are there)
 MAX_TEX = 256       # longest side of a texture; menus, atlases of the distance and cube maps stay as they are
 MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_books_tex', 'menu_notes_tex', 'stars_tex', 'skyfx',
-           'worldmap', 'particles_tex', 'magicfx_tex', 'actors_npc_tex', 'actors_npc_fix_tex', 'actors_static_tex', 'player_skin']
+           'worldmap', 'particles_tex', 'magicfx_tex', 'actors_npc_tex', 'actors_npc_fix_tex', 'actors_static_tex', 'wardrobe_tex',
+           'player_skin']
 MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
 PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need

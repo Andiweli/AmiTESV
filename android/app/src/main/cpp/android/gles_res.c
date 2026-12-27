@@ -774,4 +774,15 @@ int gl_res_init(void) {
     return g_gl.white_h && g_gl.flat_h ? 0 : -1;
 }
 
+#ifdef OSK_AMIGA
+u32 osk_am_free_mb(void);
+void osk_gfx_suggest_budgets(u32 *mesh_mb, u32 *texture_mb, u32 *terrain_mb) { /* a reading from the card costs the processor more than memory costs anybody */
+    const u32 mb = osk_am_free_mb();
+    if (mb >= 480u) *mesh_mb = 128, *texture_mb = 128, *terrain_mb = 12;
+    else if (mb >= 300u) *mesh_mb = 72, *texture_mb = 96, *terrain_mb = 8;
+    else *mesh_mb = 40, *texture_mb = 80, *terrain_mb = 4;
+    OSK_LOGI("gles: %u MB free, %u for meshes, %u for textures", (unsigned)mb, (unsigned)*mesh_mb, (unsigned)*texture_mb);
+}
+#else
 void osk_gfx_suggest_budgets(u32 *mesh_mb, u32 *texture_mb, u32 *terrain_mb) { *mesh_mb = 40, *texture_mb = 80, *terrain_mb = 4; }
+#endif

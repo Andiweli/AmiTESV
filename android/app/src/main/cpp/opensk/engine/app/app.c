@@ -17890,6 +17890,12 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         }
     }
 
+#ifdef OSK_AMIGA /* one processor: readings share the frame with the game, except where a loading screen hides it */
+    const int loads = DR.phase != OSK_APP_TRANSITION_NONE || s_ng_load;
+    extern u32 osk_am_mark;
+    osk_stream_set_frame_budget(loads ? 0u : 9000u);
+    osk_am_mark = A.frame_index << 4 | (loads ? 1u : osk_ui_active() || app_magic_menu_open() ? 2u : 0u);
+#endif
     const int rt = g_osk_render_sync != NULL; /* T-RT: streaming and residency run last, after the render thread is done */
     if (!rt) {
         OSK_ZONE_BEGIN("stream");

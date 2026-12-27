@@ -1,6 +1,8 @@
 /* AmigaOS under the engine: threads (processes), locks, clock, heap, files and what happens when the program falls over.
  * Takes the place of engine/platform/host, engine/core/host and engine/save/host. */
 #undef fopen /* the C library's own */
+#undef powf
+#undef fmodf
 #include "amiga.h"
 #include "audio/device.h"
 #include "core/log.h"
@@ -30,6 +32,9 @@ static void NewList(struct List *l) {
     l->lh_Tail = NULL;
     l->lh_TailPred = (struct Node *)&l->lh_Head;
 }
+float osk_am_powf_odd(float a, float b) { return powf(a, b); }
+float osk_am_fmodf_odd(float a, float b) { return fmodf(a, b); }
+
 static struct Task *s_main;
 static APTR s_window;
 static volatile int s_quit; /* every other thread ends at its next wait */
@@ -48,13 +53,18 @@ static ULONG read_eclock(struct EClockVal *v) { /* through its vector: the inlin
     __asm volatile("jsr a6@(-60:W)" : "=r"(d0), "+r"(a0) : "r"(a6) : "d1", "a1", "cc", "memory");
     return d0;
 }
-/* only the low word is used: the high word is counted here (AROS now and then hands out a wrong one). It wraps every 100 minutes. */
+/* only the low word is used: the high word is counted here (AROS now and then hands out a wrong one). It wraps every 100 minutes.
+ * On a PiStorm the Pi's own counter of microseconds takes its place (wraps every 71 minutes): the E clock is in the Amiga's CIAs,
+ * 25 us a reading across the bus, and the game looks at the time some hundred times a frame. */
+#define PI_CLOCK __builtin_bswap32(*(volatile u32 *)0xF2003004u)
 static u32 s_last, s_wraps;
+static int s_pi;
 u64 osk_os_time_us(void) {
     struct EClockVal e;
     if (!s_timer) return 0;
     Forbid();
-    read_eclock(&e);
+    if (s_pi) e.ev_lo = PI_CLOCK;
+    else read_eclock(&e);
     const u32 step = (u32)e.ev_lo - s_last;
     if (step < 0x80000000u) { /* never backwards */
         if ((u32)e.ev_lo < s_last) s_wraps++;
@@ -62,8 +72,21 @@ u64 osk_os_time_us(void) {
     }
     const u64 now = (u64)s_wraps << 32 | s_last;
     Permit();
-    return ((now - s_t0) * s_mul) >> 20;
+    return s_pi ? now - s_t0 : ((now - s_t0) * s_mul) >> 20;
 }
+/* The Pi's counter is only believed when it goes as fast as the E clock of `hz` ticks a second. */
+static void pi_clock(u32 hz) {
+    struct EClockVal a, b;
+    if (!am_setting("piuhr", 1) || !OpenResource((CONST_STRPTR)"devicetree.resource")) return; /* no Emu68: nothing may be at that address */
+    Forbid();
+    read_eclock(&a);
+    const u32 p = PI_CLOCK;
+    do read_eclock(&b); while ((u32)b.ev_lo - (u32)a.ev_lo < hz / 200u);
+    const u32 us = PI_CLOCK - p, e = (u32)(((u64)((u32)b.ev_lo - (u32)a.ev_lo) * s_mul) >> 20);
+    if (us + 200u > e && us < e + 200u) s_pi = 1, s_wraps = 0, s_t0 = s_last = PI_CLOCK;
+    Permit();
+}
+int am_pi_uhr(void) { return s_pi; }
 int osk_am_clock(int which, struct timespec *t) {
     (void)which;
     const u64 us = osk_os_time_us();
@@ -89,6 +112,7 @@ static BigBlock *s_big;
 static struct { void *p[1024]; u32 n; } s_chunks;
 static u32 s_mem_used;
 
+u32 osk_am_free_mb(void) { return AvailMem(MEMF_FAST) >> 20; }
 static u32 class_of(u32 n, u32 *size) { /* 16 .. 32768 */
     if (n <= 16) { *size = 16; return 0; }
     const u32 b = 31u - (u32)__builtin_clz(n - 1), q = 1u << (b - 2), k = (n - 1 - (1u << b)) / q; /* 2^b < n <= 2^(b+1) */
@@ -874,6 +898,7 @@ int am_os_open(void) {
     const ULONG f = read_eclock(&e);
     s_mul = (u32)((1000000ull << 20) / f);
     s_t0 = s_last = e.ev_lo;
+    pi_clock(f);
     me->pr_Task.tc_TrapCode = (APTR)am_trap;
     s_console = am_setting("log", 0);
     return 1;
