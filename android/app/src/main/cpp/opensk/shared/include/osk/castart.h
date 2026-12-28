@@ -10,6 +10,9 @@
  * vertices, which are stored as the file has the model at rest) and material tracks of every state (OskMatAnimTrack.state).
  * What its particle systems do in a state is in particles.osk (OskPsysClip, OskPsysDrive), by the sequence's name.
  *
+ * What a sequence calls out on its way ("SoundPlay.MAGWardDrop", "Imod.DetectLife01Imod", "PlaceActor") is in the events, those
+ * of models that are none of the above too.
+ *
  * A part's mesh is there OSK_CAST_COPIES times, under mesh ^ copy: a mesh has one clock, and the left hand is not where the
  * right one is. */
 #ifndef OSK_CASTART_H
@@ -20,7 +23,7 @@
 
 #define OSK_CASTART_KEY_PATH "fx/castart.bin"
 #define OSK_CASTART_MAGIC OSK_FOURCC('O', 'S', 'C', 'A')
-#define OSK_CASTART_VERSION 1u
+#define OSK_CASTART_VERSION 2u
 /* What the graphs of effect models without states start them with, the first there is */
 #define OSK_CAST_ONCE_NAMES {"SpecialIdle_AreaEffect", "SpecialIdle_HitEffect", "PlayAnim", "AutoPlay", "mIdle"}
 #define OSK_CAST_COPIES 3u /* the player's left hand, the right one, everybody else */
@@ -61,8 +64,9 @@ typedef struct OskCastHeader {
     u32 part_count, part_offset;
     u32 curve_count, curve_offset;
     u32 key_count, key_offset;
-} OskCastHeader; /* 48 B */
-OSK_STATIC_ASSERT(sizeof(OskCastHeader) == 48, "OskCastHeader size");
+    u32 event_count, event_offset;
+} OskCastHeader; /* 56 B */
+OSK_STATIC_ASSERT(sizeof(OskCastHeader) == 56, "OskCastHeader size");
 
 typedef struct OskCastModel { /* ascending key */
     u64 key;              /* osk_path_key of the NIF */
@@ -99,14 +103,28 @@ typedef struct OskCastKey { /* linear between two */
 } OskCastKey; /* 64 B */
 OSK_STATIC_ASSERT(sizeof(OskCastKey) == 64, "OskCastKey size");
 
+typedef struct OskCastEvent { /* ascending key, clip, t */
+    u64 key;              /* the model's */
+    u32 clip;             /* OskCastClip.name */
+    f32 t;                /* seconds after the sequence's start */
+    u32 form;             /* the IMAD of an "Imod.", else 0 */
+    char name[44];        /* the SNDR (perhaps without its "SD"), or "PlaceActor" */
+} OskCastEvent; /* 64 B */
+OSK_STATIC_ASSERT(sizeof(OskCastEvent) == 64, "OskCastEvent size");
+#define OSK_CAST_PLACE_ACTOR "PlaceActor" /* the one that is conjured stands there from now on */
+
+/* Version 1 (data of before 1.3) is the same without events: its header ends before event_count. */
+static inline u32 osk_castart_events(const OskCastHeader *h) { return h->version >= 2u ? h->event_count : 0u; }
+
 /* NULL when all is in its place, else what is not. */
 static inline const char *osk_castart_check(const void *p, u32 size) {
     const OskCastHeader *h = (const OskCastHeader *)p;
-    if (!p || size < sizeof *h || h->magic != OSK_CASTART_MAGIC || h->version != OSK_CASTART_VERSION) return "header";
+    if (!p || size < sizeof *h || h->magic != OSK_CASTART_MAGIC || !h->version || h->version > OSK_CASTART_VERSION) return "header";
+    const u32 events = osk_castart_events(h);
 #define OSK_CAST_IN(n, o, T) (((o) & 3u) == 0 && (u64)(o) + (u64)(n) * sizeof(T) <= size)
     if (!OSK_CAST_IN(h->model_count, h->model_offset, OskCastModel) || !OSK_CAST_IN(h->clip_count, h->clip_offset, OskCastClip) ||
         !OSK_CAST_IN(h->part_count, h->part_offset, OskCastPart) || !OSK_CAST_IN(h->curve_count, h->curve_offset, OskCastCurve) ||
-        !OSK_CAST_IN(h->key_count, h->key_offset, OskCastKey))
+        !OSK_CAST_IN(h->key_count, h->key_offset, OskCastKey) || (events && !OSK_CAST_IN(events, h->event_offset, OskCastEvent)))
         return "tables";
 #undef OSK_CAST_IN
     const u8 *b = (const u8 *)p;
@@ -123,6 +141,9 @@ static inline const char *osk_castart_check(const void *p, u32 size) {
             if (!x->state || x->state >= OSK_CAST_STATES || !(x->frequency > 0.f) || (u64)x->curve_first + m[i].parts > h->curve_count) return "clip";
         }
     }
+    const OskCastEvent *w = (const OskCastEvent *)(const void *)(b + (events ? h->event_offset : 0u));
+    for (u32 i = 0; i < events; i++)
+        if ((i && w[i].key < w[i - 1].key) || w[i].name[sizeof w[i].name - 1]) return "event";
     for (u32 i = 0; i < h->curve_count; i++)
         if ((u64)v[i].key_first + v[i].key_count > h->key_count) return "curve";
     return 0;

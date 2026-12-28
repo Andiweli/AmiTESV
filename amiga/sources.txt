@@ -30,6 +30,7 @@ opensk/engine/world/occlusion.c
 opensk/engine/world/pieces.c
 opensk/engine/world/prop_clip.c
 opensk/engine/world/world.c
+opensk/engine/world/world_clouds.c
 opensk/engine/world/world_emit.c
 opensk/engine/world/world_enable.c
 opensk/engine/world/world_landscape.c
