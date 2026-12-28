@@ -420,12 +420,14 @@ half3 osk_add_fog(half3 c, half4 fog)
 /* Skyrim imagespace "Cinematic" (saturation, tint, brightness, contrast) and IMAD fade are all affine in colour:
  * out = alpha * c + u * luma(c) + b. The scale and offset travel with the fog (osk_fog); what is left per pixel is
  * y + luma(y) * V (gfx_submit.c grade_fold). Input: osk_apply_fog / osk_add_fog output. */
-static half g_osk_luma = 0.0; /* luma(y) of the last osk_grade */
+static half g_osk_light = 0.0; /* OSK_LIGHT of the last osk_grade: the same instruction does it and the colour, on their own they
+                                * took 0.9 ms a frame longer */
 half3 osk_grade(half3 y)
 {
-    g_osk_luma = dot(y, half3(0.2125, 0.7154, 0.0721));
+    half4 o = half4(y, (half)uFrame[OSK_F_SUN_DIR].w) + (half4)uFrame[OSK_F_GRADE + 0] * dot(y, half3(0.2125, 0.7154, 0.0721));
+    g_osk_light = o.a;
 #if OSK_GRADE
-    return y + (half3)uFrame[OSK_F_GRADE + 0].rgb * g_osk_luma;
+    return o.rgb;
 #else
     return y;
 #endif
@@ -434,7 +436,7 @@ half3 osk_grade(half3 y)
 /* What an opaque program writes as alpha, after osk_grade: the light of the pixel before the grade, as a share of the most the
  * frame's 8 bits hold (gfx/gfx_luma.h). The eye adaptation measures it, as Skyrim measures its picture before the grade. A blended
  * draw leaves the alpha of what lies behind it (gfx_program.c blend_info). */
-#define OSK_LIGHT (g_osk_luma * (half)uFrame[OSK_F_GRADE + 0].w + (half)uFrame[OSK_F_SUN_DIR].w)
+#define OSK_LIGHT g_osk_light
 
 /* A light added to the picture (source x its alpha). Where a channel is above 1, an 8-bit target cuts it before the alpha is
  * applied: a strong blue came out grey. The same colour at 1, that much more opaque. (The few that blend ONE, ONE,

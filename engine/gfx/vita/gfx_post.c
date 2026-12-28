@@ -98,6 +98,9 @@ void gfx_post_init(void) {
 
 /* ---- the scene's light (gfx/gfx_luma.h) ---- */
 #define LIGHT_N 6u /* pictures: more than are ever under way at once */
+/* One frame in so many is measured: the eye takes seconds, and the graphics chip stands still for the scene of its own that it
+ * is (0.8 ms a frame: Windhelm 59 to 54 frames a second). While the picture is faded in, each: there he takes to the light at once. */
+#define LIGHT_EVERY 8u
 static struct {
     SceGxmRenderTarget *rt;
     GfxMem mem;
@@ -158,9 +161,10 @@ static int finished(SceGxmTexture *t) { /* the picture just drawn, to be read */
 void gfx_light_pass(void) {
     SceGxmContext *ctx = g_gfx.ctx;
     SceGxmTexture t;
-    const u32 i = g_gfx.frame % LIGHT_N;
-    L.of[i].frame = 0;
-    if (L.prog < 0 || !L.frame || L.frame != g_gfx.frame || !finished(&t)) return;
+    static u32 turn;
+    const u32 i = turn % LIGHT_N;
+    if (L.prog < 0 || !L.frame || L.frame != g_gfx.frame || (g_gfx.frame % LIGHT_EVERY && g_gfx.fade <= 0.0f && L.scene >= 0.0f) || !finished(&t)) return;
+    turn++, L.of[i].frame = 0;
     osk_light_cover(&L.note, g_gfx.overlay, g_gfx.fade);
     if (sceGxmBeginScene(ctx, 0, L.rt, NULL, NULL, NULL, &L.surf[i], NULL) < 0) return;
     sceGxmSetViewport(ctx, OSK_LIGHT_W * 0.5f, OSK_LIGHT_W * 0.5f, OSK_LIGHT_H * 0.5f, -(f32)OSK_LIGHT_H * 0.5f, 0.0f, 1.0f);

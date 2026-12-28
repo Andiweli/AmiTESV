@@ -18472,8 +18472,8 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         /* Skyrim adapts through the fade in after a load too (the fade is in the tonemap pass, after the adapt pass), and the
          * place is new: it stays taken as adapted until the fade is over */
         const int adapting = DR.phase == OSK_APP_TRANSITION_NONE || DR.phase == OSK_APP_TRANSITION_FADE_IN;
-        static u32 s_menu; /* the pictures of a menu are not the scene's: wait until they are gone */
-        s_menu = app_paused() ? 4u : s_menu ? s_menu - 1u : 0u;
+        static u32 s_menu; /* the pictures of a menu are not the scene's: wait until they are gone (LIGHT_EVERY and those under way) */
+        s_menu = app_paused() ? 14u : s_menu ? s_menu - 1u : 0u;
         if (DR.phase == OSK_APP_TRANSITION_FADE_IN) osk_env_adapt_reset(&A.env);
         if (adapting && dt > 0.f && fade_now < 0.9f && !s_menu) {
             f32 shown = -1.f, scene = -1.f;
