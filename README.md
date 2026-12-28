@@ -85,6 +85,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
 end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
+For more frame rate, look under **System > Settings > Display** in the game: **Shadows** and **Clouds** (the banks of clouds
+around the mountains) are off at first, and **Far View** can be switched off. Small things and people in the distance vanish
+sooner then.
+
 The FPS counter shows the pictures per second in the top right corner: green, or red below 10. Switch it on in the game under
 **System > Settings > Display > FPS Counter**, or with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose

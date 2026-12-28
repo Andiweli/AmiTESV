@@ -125,6 +125,10 @@ typedef struct OskUiSettings {
     s32 show_fps;                /* what the switch "FPS Counter" was last put to; osk_am_fps is what is shown */
     u8 keys[16];                 /* the control list's key per action (osk_am_key); 0 = the usual one. keybinds stays as it was */
 #endif
+    s32 no_clouds;               /* ouyaRim: the clouds around the mountains switched off (they fill much of the picture); 0 = drawn */
+#ifdef OSK_AMIGA
+    s32 near_view;               /* the switch "Far View" is off: small things and people in the distance go sooner */
+#endif
 } OskUiSettings;
 #ifdef OSK_AMIGA
 extern int osk_am_fps; /* from the start with the tooltype FPS (amiga/main_amiga.c) */

@@ -281,7 +281,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE, OPT_FPS
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -327,8 +327,10 @@ static double opt_get(int id) {
     case OPT_FADE_ITEM: return (double)s->fade_item;
     case OPT_FADE_OBJECT: return (double)s->fade_object;
     case OPT_SHADOWS: return !s->no_shadows;
+    case OPT_CLOUDS: return !s->no_clouds;
 #ifdef OSK_AMIGA
     case OPT_FPS: return osk_am_fps != 0;
+    case OPT_FAR: return !s->near_view;
 #endif
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
@@ -365,8 +367,10 @@ static void opt_set(int id, double v) {
     case OPT_FADE_ITEM: s->fade_item = f; break;
     case OPT_FADE_OBJECT: s->fade_object = f; break;
     case OPT_SHADOWS: s->no_shadows = v == 0; break;
+    case OPT_CLOUDS: s->no_clouds = v == 0; break;
 #ifdef OSK_AMIGA
     case OPT_FPS: s->show_fps = osk_am_fps = v != 0; break;
+    case OPT_FAR: s->near_view = v == 0; break;
 #endif
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
@@ -450,7 +454,11 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "$Object Fade", 0, OPT_FADE_OBJECT, 1);
     ensure_opt(list, "Field of View", 0, OPT_FOV, 0);
     ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 0);
-#ifdef OSK_AMIGA
+#ifndef OSK_AMIGA
+    ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 1);
+#else /* off unless one wants them */
+    ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 0);
+    ensure_opt(list, "Far View", 2, OPT_FAR, 1);
     ensure_opt(list, "FPS Counter", 2, OPT_FPS, 0);
 #endif
 #ifndef OSK_ANDROID /* here quality.txt says how far one sees; frames come as fast as they can */

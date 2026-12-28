@@ -704,6 +704,17 @@ static void ui_context(OskUiContext *c, const OskAppFrame *F) {
     c->perks = osk_app_player_perks();
 }
 
+#ifdef OSK_AMIGA
+static const OskQuality *s_quality; /* as quality.txt has it */
+/* The switch "Far View": every draw costs the processor there. Off, one in seven is saved outdoors: small things, people and
+ * bushes go sooner, mountains and houses stay (sooner than this, houses lose their walls). */
+static void far_view(int on) {
+    if (!s_quality) return;
+    OskQuality q = *s_quality;
+    if (!on) q.fade_range_mult *= 0.5f, q.min_screen_px *= 2.f, q.lod_radius_cells /= 3.f, q.actor_far_cull_px = 40.f;
+    osk_app_set_quality(&q);
+}
+#endif
 static void apply_settings(void) {
     const OskUiSettings *st = osk_ui_settings();
     OskAppOptions o = {.timescale = st->timescale, .invert_y = st->invert_y, .music_volume = st->music_volume, .effects_volume = st->effects_volume,
@@ -716,6 +727,10 @@ static void apply_settings(void) {
                        .fade_actor = st->fade_actor, .fade_item = st->fade_item, .fade_object = st->fade_object, .fov = st->fov};
     osk_app_apply_options(&o);
     osk_mover_shadows_set(!st->no_shadows || file_present("ux0:data/opensk/body_shadows.txt")); /* (no shadow map here: bodies alone) */
+    g_osk_app_leave_out = st->no_clouds ? g_osk_app_leave_out | OSK_LEAVE_CLOUDS : g_osk_app_leave_out & ~OSK_LEAVE_CLOUDS;
+#ifdef OSK_AMIGA
+    far_view(!st->near_view);
+#endif
 }
 
 static int save_now(int reason) { return osk_app_saves_now((OskAutosaveReason)reason); }
@@ -1655,6 +1670,9 @@ int osk_android_main(void) {
             osk_quality_apply_drawdist(&Q, dd);
         }
         osk_quality_log(&Q, qf ? "quality.txt" : "default");
+#ifdef OSK_AMIGA
+        s_quality = &Q;
+#endif
     }
     { /* T-CPU60 job workers (INTERFACES.md "T-CPU60"): ux0:data/opensk/jobs.txt = "<workers> [nopin]", default "2".
        * Workers run on cores 1 / 2 (submit prep, actor animation); with workers the game thread is pinned to core 0 so

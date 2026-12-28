@@ -10,11 +10,19 @@ Your old game data and saved games still work. The points marked with * need gam
 
 - Weapons, armour, potions and other things that lie around at random were invisible on the Amiga. You could take them, but not see them
 - Some creatures, such as wisps, witchlights and flame atronachs, and large creatures in thick fog could freeze the game, because shaders for them were missing
+- The streams of light from a word wall to you when you learn a word were often missing. The Amiga version has room for only 64 particles, and falling dust or mist could take all of them. Spells and word walls now have room of their own
 - Claw doors: the noise of the door ends when it is open, also when you walk away while it opens (partly from OpenSK-Vita), and the crosshair no longer offers "Outer Ring" afterwards
+
+### New switches
+
+Under System > Settings > Display, right below the shadows:
+
+- **Clouds**: the banks of clouds around the mountains. Off at first, as they cost frame rate *
+- **Far View**: on at first. Off, small things, bushes and people in the distance vanish sooner. That saves about 15 percent of the drawing calls outdoors; mountains and houses stay
 
 ### New in the picture
 
-- Banks of clouds around the mountains *
+- Banks of clouds around the mountains, when they are switched on *
 - Moss, ice, ash and sulfur on rocks and walls have their own colours. Until now only snow was drawn *
 - The lichen in Falmer caves glows *
 - Blood, burns, painted signs and other marks on the ground and on walls *

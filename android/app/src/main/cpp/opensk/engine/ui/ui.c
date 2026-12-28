@@ -377,6 +377,9 @@ void osk_ui_init(void) {
     U.settings.fade_actor = U.settings.fade_item = U.settings.fade_object = 1.f;
     osk_ui_controls_defaults(U.settings.keybinds);
     U.settings.no_shadows = 1; /* the default here: they cost frame rate */
+#ifdef OSK_AMIGA /* there the clouds do as well */
+    U.settings.no_clouds = 1;
+#endif
     U.settings.quantity_threshold = 5; /* Skyrim.esm iInventoryAskQuantityAt */
     U.settings.dialogue_font_scale = OSK_DIALOGUE_FONT_SCALE_DEFAULT;
     U.settings.autosave_minutes = 15; /* fAutosaveEveryXMins */

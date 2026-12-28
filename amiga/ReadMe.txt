@@ -16,11 +16,17 @@ New in 1.3.0
     were invisible on the Amiga. Now you see them.
   - Some creatures (wisps, flame atronachs) and large ones in thick fog
     could freeze the game. Shaders for them were missing.
+  - Learning a word at a word wall: the streams of light between the
+    wall and you were often missing. Spells had the same fault.
+  - Two new switches under Esc, System > Settings > Display:
+    Clouds: the banks of clouds around the mountains *. Off at first,
+    they cost frame rate.
+    Far View: on at first. Off, small things and people in the distance
+    vanish sooner, which gives some frame rate outdoors.
   - Claw doors: the noise ends when the door is open, and the crosshair
     no longer offers "Outer Ring" afterwards.
-  - Clouds around the mountains *, moss and ice on rocks *, glowing
-    lichen in Falmer caves *, blood and burns on the ground *, falling
-    leaves and drifting snow in the air.
+  - Moss and ice on rocks *, glowing lichen in Falmer caves *, blood and
+    burns on the ground *, falling leaves and drifting snow in the air.
   - Khajiit and Argonians have fur and scales on the body, too.
   - Followers sneak and draw their weapons with you. What you take from
     a dead body is gone from it.
