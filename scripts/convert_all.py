@@ -141,9 +141,12 @@ OPTIONAL_STAGES = ["pvs"]
 #   records v23 and ui v7 (MGEF: the art of an effect in the menu; ITDS: what artifacts say of themselves; ARMA: first person).
 #   records v24 and actors v10 (whom spells summon and lists give later on: storm atronachs, the flaming familiar, spriggan matrons),
 #   anims v10 (the clips creatures cast with, osk/anim_casts.h) and ui v8 (map.osk: how near one has to come to a place to find it).
+#   doors v13 (parts that Skyrim hides come and go: the claw in a puzzle door, masks on their busts, the lexicons, fired bolts ..;
+#   the lens of the Tower of Mzark, the armillary of Mzulft and the wall of Saarthal move by their own graphs; what hangs on a
+#   moving part goes with it, as the handles of levers and the strings of bow traps).
 #   wardrobe: a new stage (wardrobe.osk, wardrobe_tex.osk, 63 MB: the clothes and armour none of the game's people has on, and
 #   sleeves and gauntlets as they are seen in first person: worn by the player they were not there, or bare arms).
-STAGE_FORMAT = {"env": 3, "records": 24, "scripts": 3, "doors": 12, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 3, "records": 24, "scripts": 3, "doors": 13, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 3, "anims": 10, "collision": 5, "effects": 15, "ui": 8, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 

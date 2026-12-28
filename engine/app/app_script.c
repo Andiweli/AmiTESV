@@ -473,10 +473,13 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             osk_imod_reset();
         } else if (!strcmp(cmd, "particles")) { /* the emitters that are at work, in the log */
             osk_particles_log_slots(), osk_body_emit_log();
-        } else if (!strcmp(cmd, "prop")) { /* REF: how a placed thing that moves stands */
+        } else if (!strcmp(cmd, "prop")) { /* REF [EVENT]: how a placed thing that moves stands, or that is played on it */
             OskWorldPropState st;
-            u32 sets = 0;
-            sscanf(a, "%x", &q);
+            u32 sets = 0, gone = 0;
+            char play[40] = "";
+            sscanf(a, "%x %39s", &q, play);
+            const u32 parts = osk_app_test_prop(q, play[0] ? play : NULL, &gone, NULL);
+            printf("script: PROP %08x %s%s: %u parts, %u of them not to be seen\n", q, play[0] ? "plays " : "stands", play, parts, gone);
             if (osk_world_prop_state(q, &st)) printf("script: PROP %08x \"%s\" %s, value %.3f, %.2f s, source %d, moved %d, part sets %u of %u\n", q, st.anim, st.animating ? "moving" : "still", (double)st.value, (double)st.duration, st.source, st.moved, osk_world_prop_part_sets(&sets), sets);
             else printf("script: PROP %08x as it was placed\n", q);
             int gate_open, gate_solid;

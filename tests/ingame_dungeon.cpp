@@ -469,9 +469,27 @@ static void claw_door() {
         if (on) ig_press(OSK_BTN_CROSS, 3);
         return on;
     };
+    const auto empty = [&](const char *when) { // the lock, and no claw in it
+        u32 gone = 0;
+        const u32 parts = osk_app_test_prop(HOLE, nullptr, &gone, nullptr);
+        IG_CHECK(parts == 2 && gone == 1, "%s: no claw is in the keyhole (%u parts, %u not to be seen)", when, parts, gone);
+    };
     const auto open = [&] {
+        empty("before it is used");
         IG_CHECK(press(HOLE), "the keyhole is offered");
-        IG_CHECK(ig_until(900, [] { return ig_var(0x4E2B9, "puzzleSolved") == 1; }), "the claw turns");
+        static f32 m[OSK_PROP_TRACKS][12];
+        f32 turn = 0.f, apart = 0.f;
+        u32 seen = 0;
+        IG_CHECK(ig_until(900, [&] {
+            u32 gone = 0;
+            if (osk_app_test_prop(HOLE, nullptr, &gone, m) == 2 && !gone) {
+                seen++, turn = std::max(turn, std::fabs(m[0][6]));
+                for (int i = 0; i < 12; i++) if (i % 4 != 3) apart = std::max(apart, std::fabs(m[0][i] - m[1][i]));
+            }
+            return ig_var(0x4E2B9, "puzzleSolved") == 1;
+        }), "the claw turns");
+        IG_CHECK(seen > 60 && turn > .2f && apart < .02f, "the claw is seen in the lock and both turn together (%u frames, sine %.2f, %.3f apart)", seen, (double)turn, (double)apart);
+        ig_idle(30), empty("once it has turned");
     };
     OskAppPropAnim pa{};
     for (u32 r : RING)
@@ -486,7 +504,7 @@ static void claw_door() {
     for (u32 r : RING) press(r); // its graph hears nothing after "Open"
     ig_idle(1000), down("rings pressed while it sank");
     const std::vector<u8> opened = ig_save();
-    load(sinking), down("saved while it sank");
+    load(sinking), empty("saved while it sank"), down("saved while it sank");
     load(opened), down("saved once open");
     load(solved);
     open(), ig_idle(1000), down("saved with the rings right");
