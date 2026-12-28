@@ -1,9 +1,11 @@
 // Host tests: residency manager (budgets/LRU, dependency resolution, mip tail, cancel, priority).
+#include <algorithm>
 #include <cmath>
 
 #include "asset_mock_gpu.h"
 
 #include <common/pak_writer.h>
+#include <osk/textail.h>
 
 #include "asset/asset_shim.h"
 #include "asset/pak.h"
@@ -654,6 +656,100 @@ static void test_terrain_occ_conservative() {
     CHECK_EQ(g.errors, 0);
 }
 
+/* More asked for than there is room for: every texture gets its share by its size on screen, whoever came first; none waits
+ * at its smallest size for good, and nothing goes to and fro once it is shared out. */
+static void test_texture_shares() {
+    const int N = 24;
+    std::string path = test_tmp_path("share.osk"), tails = test_tmp_path("share_tail.osk");
+    u32 full = 0;
+    {
+        osk::PakWriter w;
+        w.open(path);
+        for (int i = 0; i < N; i++) {
+            auto t = make_texture(512, 512);
+            full = (u32)t.size();
+            w.add(tkey(200 + i), OSK_ASSET_TEXTURE, t.data(), t.size());
+        }
+        w.finish();
+    }
+    CHECK(osk_pak_mount(path.c_str()) != nullptr);
+    {
+        std::vector<std::pair<u64, OskTexTailEntry>> es;
+        std::vector<u8> data;
+        for (int i = 0; i < N; i++) {
+            OskPak *pak;
+            const OskPakEntry *e = osk_assets_find(tkey(200 + i), &pak);
+            CHECK(e != nullptr);
+            std::vector<u8> src(e->size);
+            CHECK_EQ(osk_pak_read_sync(pak, e, 0, src.data(), e->size), (s64)e->size);
+            OskTextureHeader h;
+            std::memcpy(&h, src.data(), sizeof h);
+            OskTexTailEntry t{};
+            t.key = tkey(200 + i), t.src_offset = e->offset, t.src_size = e->size;
+            t.full_data_size = h.data_size, t.width = h.width, t.height = h.height, t.flags = h.flags, t.mip_count = h.mip_count;
+            t.format = h.format, t.layout = h.layout, t.tex_class = h.tex_class, t.first_mip = 5, t.tail_flags = OSK_TEXTAIL_F_CHAIN_OK;
+            t.src_data_offset = h.data_offset;
+            t.tail_offset = (u32)data.size(), t.tail_size = h.data_size - h.mip_offset[5];
+            data.insert(data.end(), src.begin() + h.data_offset + h.mip_offset[5], src.begin() + h.data_offset + h.data_size);
+            while (data.size() % 16) data.push_back(0);
+            es.push_back({t.key, t});
+        }
+        std::sort(es.begin(), es.end(), [](auto &a, auto &b) { return a.first < b.first; });
+        OskTexTailHeader h{};
+        h.magic = OSK_TEXTAIL_MAGIC, h.version = OSK_TEXTAIL_VERSION, h.header_size = sizeof h, h.entry_count = N, h.entry_offset = sizeof h;
+        h.data_offset = (u32)(sizeof h + N * sizeof(OskTexTailEntry)), h.data_size = (u32)data.size(), h.max_dim = 16, h.source_count = 1;
+        std::vector<u8> out(h.data_offset + data.size());
+        std::memcpy(out.data(), &h, sizeof h);
+        for (int i = 0; i < N; i++) std::memcpy(out.data() + sizeof h + i * sizeof(OskTexTailEntry), &es[i].second, sizeof(OskTexTailEntry));
+        std::memcpy(out.data() + h.data_offset, data.data(), data.size());
+        osk::PakWriter w;
+        w.open(tails);
+        w.add(osk_synth_key(OSK_ASSET_TEXTAIL, 0, 0, 0), OSK_ASSET_TEXTAIL, out.data(), out.size());
+        w.finish();
+    }
+    CHECK(osk_pak_mount(tails.c_str()) != nullptr);
+    MockGpu g;
+    OskResConfig c = base_cfg(g, true);
+    c.tail_upgrade_priority = 0.5f;
+    c.tex_dim_per_priority = 24.0f;
+    c.max_upgrades_in_flight = 4;
+    c.budget[OSK_RES_TEXTURE] = full * 9;
+    CHECK_EQ(osk_res_init(&c), OSK_OK);
+    CHECK_EQ(osk_res_stats()->tail_entries, (u32)N);
+    OskResTexture t[N];
+    /* the first eight fill what there is ... */
+    for (int i = 0; i < 8; i++) t[i] = osk_res_texture_acquire(tkey(200 + i), 22);
+    for (int f = 0; f < 200; f++) { for (int i = 0; i < 8; i++) osk_res_touch(t[i], 22); frames(1); }
+    CHECK_EQ(osk_res_texture_first_mip(t[7]), 0u);
+    /* ... then the others come, just as large on screen, and one that is larger, asked for in turns by a near and a far user */
+    for (int i = 8; i < N; i++) t[i] = osk_res_texture_acquire(tkey(200 + i), 22);
+    auto see = [&](int n) {
+        for (int f = 0; f < n; f++) {
+            for (int i = 0; i < N - 1; i++) osk_res_touch(t[i], 22);
+            osk_res_touch(t[N - 1], f % 5 ? 1.0f : 400.0f);
+            frames(1);
+        }
+    };
+    see(600);
+    CHECK_EQ(osk_res_texture_first_mip(t[N - 1]), 0u);
+    for (int i = 0; i < N - 1; i++) CHECK(osk_res_texture_first_mip(t[i]) <= 1u);
+    const u32 up = osk_res_stats()->tex_upgrades, tr = osk_res_stats()->tex_trims, dn = osk_res_stats()->tex_downgrades;
+    CHECK(tr >= 4);
+    see(400);
+    CHECK_EQ(osk_res_stats()->tex_upgrades, up);
+    CHECK_EQ(osk_res_stats()->tex_trims, tr);
+    CHECK_EQ(osk_res_stats()->tex_downgrades, dn);
+    CHECK(osk_res_stats()->type[OSK_RES_TEXTURE].resident_bytes <= c.budget[OSK_RES_TEXTURE]);
+    /* the others are gone: there is room again */
+    for (int i = 6; i < N; i++) osk_res_release(t[i]);
+    for (int f = 0; f < 400; f++) { for (int i = 0; i < 6; i++) osk_res_touch(t[i], 22); frames(1); }
+    for (int i = 0; i < 6; i++) CHECK_EQ(osk_res_texture_first_mip(t[i]), 0u);
+    for (int i = 0; i < 6; i++) osk_res_release(t[i]);
+    osk_res_shutdown();
+    CHECK_EQ(g.live_count(), 0);
+    CHECK_EQ(g.errors, 0);
+}
+
 int main() {
     std::string pak = build_pak();
     CHECK(osk_pak_mount(pak.c_str()) != nullptr);
@@ -674,10 +770,13 @@ int main() {
     test_visible_first_timeline();
     test_churn_no_leaks();
     test_terrain_occ_conservative();
+    test_texture_shares();
     test_read_again(pak);
     osk_stream_shutdown();
     osk_pak_unmount_all();
     std::remove(pak.c_str());
+    std::remove(test_tmp_path("share.osk").c_str());
+    std::remove(test_tmp_path("share_tail.osk").c_str());
     if (g_failures) { std::fprintf(stderr, "%d failures\n", g_failures); return 1; }
     std::printf("asset_resource_test OK\n");
     return 0;

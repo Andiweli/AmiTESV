@@ -54,7 +54,8 @@ enum {
     F_IN_CACHE = 1u << 5,    /* in the per-type LRU cache list (refcount 0, resident) */
     F_DIRTY = 1u << 6,       /* texture gpu handle changed this update (rebind dependents) */
     F_MEMORY = 1u << 7,      /* mesh: created from caller memory (T-CHARGEN); freed on the last release, never cached */
-    F_PEND_UPG = 1u << 8     /* in pending[] as a resident texture upgrade (tracked by R.pending_upg_count) */
+    F_PEND_UPG = 1u << 8,    /* in pending[] as a resident texture upgrade (tracked by R.pending_upg_count) */
+    F_TRIM = 1u << 9         /* texture: the outstanding read brings a smaller size than the resident one (share_trim) */
 };
 
 typedef struct ResMeta {
@@ -100,6 +101,8 @@ typedef struct ResSlot {
     u32 pend_bytes;    /* bytes of the outstanding allocation */
     f32 priority;
     u32 touch_frame;
+    f32 prio_win[2];   /* texture: the most that was asked for in this window of updates and in the one before */
+    u32 win;           /* texture: number of the window (R.frame >> TEX_WIN) */
     u32 seen_frame;    /* T-P5: R.frame + 1 of the last osk_res_touch (0 = never touched: acquired only, e.g. at cell load) */
     u32 refcount;
     u32 lru_prev, lru_next; /* slot indices, NONE terminated */
@@ -209,6 +212,11 @@ typedef struct ResState {
     u32 ls_count, ls_mode, ls_data_size;
     const OskPak *al_pak; /* T-ACTORLOD sidecar (osk/actorlod.h), NULL = none */
     u32 downgrade_frame;
+    /* shares of the texture memory (share_update) */
+    f32 share;             /* 1 = every texture at the size its place on screen asks for, less = all of them smaller alike */
+    u32 share_step, trims; /* eighths of an octave below 1; smaller sizes being read */
+    u32 cached_bytes[OSK_RES_TYPE_COUNT]; /* held by nothing any more (the LRU lists) */
+    u32 trim_rest;         /* no search for something to trim before this update */
     OskResMeshIoHint cur_io_hint;
     int has_io_hint;
     u32 lru_head[OSK_RES_TYPE_COUNT], lru_tail[OSK_RES_TYPE_COUNT];
@@ -443,6 +451,7 @@ static void lru_push(u32 idx) {
     if (s->flags & F_IN_CACHE) return;
     u32 t = s->type;
     s->flags |= F_IN_CACHE;
+    R.cached_bytes[t] += s->bytes;
     s->lru_next = NONE;
     s->lru_prev = R.lru_tail[t];
     if (R.lru_tail[t] != NONE) R.slots[R.lru_tail[t]].lru_next = idx;
@@ -459,6 +468,7 @@ static void lru_remove(u32 idx) {
     if (s->lru_next != NONE) R.slots[s->lru_next].lru_prev = s->lru_prev;
     else R.lru_tail[t] = s->lru_prev;
     s->flags &= (u16)~F_IN_CACHE;
+    R.cached_bytes[t] -= s->bytes;
 }
 
 /* ---------------- slot lifetime ---------------- */
@@ -521,7 +531,7 @@ static u32 want_mip(const ResSlot *s, f32 p) {
     if (s->whole) return 0;
     if (p < R.cfg.tail_upgrade_priority) return t->first_mip;
     if (!(t->tail_flags & OSK_TEXTAIL_F_CHAIN_OK) || R.cfg.tex_dim_per_priority <= 0.0f) return 0;
-    f32 need = p * R.cfg.tex_dim_per_priority;
+    f32 need = p * R.cfg.tex_dim_per_priority * R.share;
     u32 big = t->width > t->height ? t->width : t->height, k = 0;
     while (k + 1 < t->first_mip && (f32)(big >> (k + 1)) >= need) k++;
     return k;
@@ -533,6 +543,21 @@ static int needs_upgrade(const ResSlot *s, f32 p) {
     if (!s->sidecar) return p >= R.cfg.tex_upgrade_priority; /* header + tail path: tail -> full chain */
     u32 w = want_mip(s, p);
     return w < s->first_mip; /* smooth 1-mip progressive upgrades instead of jarring 4x jumps */
+}
+
+/* What a texture is asked for: the most of its users in the last two windows of 16 updates. Its users ask at different
+ * updates (a mesh with everything it needs refreshes its textures every 4..7), so the latest one alone made a texture that
+ * a near and a far object share go up and down with whichever asked last. */
+#define TEX_WIN 4u
+static f32 tex_asked(ResSlot *s, f32 p) {
+    const u32 w = R.frame >> TEX_WIN;
+    if (s->win != w) {
+        s->prio_win[1] = s->win + 1u == w ? s->prio_win[0] : 0.0f;
+        s->prio_win[0] = 0.0f;
+        s->win = w;
+    }
+    if (p > s->prio_win[0]) s->prio_win[0] = p;
+    return s->prio_win[0] > s->prio_win[1] ? s->prio_win[0] : s->prio_win[1];
 }
 
 static u32 (*s_scabbards)(u64 mesh_key);
@@ -571,7 +596,8 @@ static OskResHandle acquire_from(u64 key, u64 from, u32 look, OskResType type, f
     }
     s->refcount++;
     lru_remove(idx);
-    if (s->touch_frame != R.frame || priority > s->priority) s->priority = priority;
+    if (type == OSK_RES_TEXTURE) s->priority = tex_asked(s, priority);
+    else if (s->touch_frame != R.frame || priority > s->priority) s->priority = priority;
     s->touch_frame = R.frame;
     if (s->state == OSK_RES_UNLOADED && R.tl && !R.tl[idx].want) R.tl[idx].want = tl_now();
     if (s->state == OSK_RES_UNLOADED) {
@@ -688,7 +714,8 @@ static int cancel_read(u32 idx) {
     s->pend_bytes = 0;
     s->lod_stage = 0;
     if (s->flags & F_UPGRADING) R.upg_in_flight--;
-    s->flags &= (u16)~(F_HDR_PENDING | F_UPGRADING);
+    if (s->flags & F_TRIM) R.trims--;
+    s->flags &= (u16)~(F_HDR_PENDING | F_UPGRADING | F_TRIM);
     return 1;
 }
 
@@ -749,7 +776,8 @@ static void touch_slot(u32 idx, ResSlot *s, f32 priority) {
      * walks the mesh's textures, all over memory) */
     if (s->settled && R.frame - s->touch_frame < 4u + (idx & 3u) && priority <= s->priority * 1.25f) return;
     if (s->touch_frame == R.frame && priority <= s->priority) return;
-    s->priority = (s->touch_frame == R.frame && s->priority > priority) ? s->priority : priority;
+    if (s->type == OSK_RES_TEXTURE) s->priority = tex_asked(s, priority);
+    else s->priority = (s->touch_frame == R.frame && s->priority > priority) ? s->priority : priority;
     s->touch_frame = R.frame;
     if (s->stream && s->state == OSK_RES_QUEUED) osk_stream_set_priority(s->stream, stream_prio(s));
     if (s->type == OSK_RES_TEXTURE && s->state == OSK_RES_RESIDENT && s->refcount && (s->flags & F_TAIL) &&
@@ -866,7 +894,11 @@ static OskGpuMesh mesh_emit_info_slot(const ResSlot *s, const OskResSubmeshInfo 
 
 OskGpuMesh osk_res_mesh_emit_info(OskResMesh h, const OskResSubmeshInfo **subs, u32 *count,
                                   f32 bmin[3], f32 bmax[3], int *has_bounds, u32 *draw_state_out) {
-    return mesh_emit_info_slot(slot_of(h, NULL), subs, count, bmin, bmax, has_bounds, draw_state_out);
+    u32 idx;
+    ResSlot *s = slot_of(h, &idx);
+    /* what is drawn is in use, also where the caller does not say so (its textures lost their size to others after a second) */
+    if (s && R.frame - s->touch_frame > 8u) touch_slot(idx, s, s->priority);
+    return mesh_emit_info_slot(s, subs, count, bmin, bmax, has_bounds, draw_state_out);
 }
 
 OskGpuMesh osk_res_mesh_touch_emit_info(OskResMesh h, f32 priority, int ahead, const OskResSubmeshInfo **subs,
@@ -2206,7 +2238,9 @@ static void on_read_done(void *user, OskStreamId id, OskResult result, void *dst
     int hdr = (s->flags & F_HDR_PENDING) != 0;
     int upgrade = (s->flags & F_UPGRADING) != 0;
     if (upgrade) R.upg_in_flight--;
-    s->flags &= (u16)~(F_HDR_PENDING | F_UPGRADING);
+    const int trim = (s->flags & F_TRIM) != 0;
+    if (trim) R.trims--;
+    s->flags &= (u16)~(F_HDR_PENDING | F_UPGRADING | F_TRIM);
     const u8 lod_stage = s->lod_stage;
     s->lod_stage = 0;
 
@@ -2285,18 +2319,23 @@ static void on_read_done(void *user, OskStreamId id, OskResult result, void *dst
             if (!gpu) {
                 gpu_alloc_cancel(s->type, s->cookie);
             } else {
+                const int was_whole = !s->first_mip;
                 gpu_destroy(OSK_RES_TEXTURE, s->gpu); /* renderer defers the real free by frame fences */
                 ts->resident_bytes += s->pend_bytes - s->bytes;
                 s->gpu = gpu;
                 s->bytes = s->pend_bytes;
                 s->first_mip = s->pend_first_mip; /* progressive upgrades may stop above level 0 */
-                if (!s->first_mip) {
+                if (!s->first_mip && !was_whole) {
                     s->flags &= (u16)~F_TAIL;
                     R.stats.tex_tail_resident--;
+                } else if (s->first_mip && was_whole) {
+                    s->flags |= F_TAIL;
+                    R.stats.tex_tail_resident++;
                 }
+                if (trim) R.stats.tex_trims++, R.upg_stall_frame = 0; /* room for what waits */
                 mark_dirty(idx);
                 dg_sync(idx);
-                R.stats.tex_upgrades++;
+                R.stats.tex_upgrades += !trim;
                 if (s->refcount && needs_upgrade(s, s->priority)) pending_add(idx); /* came closer meanwhile */
             }
             s->cookie = s->dst = NULL;
@@ -2442,19 +2481,53 @@ static u32 downgrade_lowest(f32 below, u32 need);
 
 /* Issue-order priority (T-S1): decays with the updates since the last touch, so pending requests of refs that left
  * the view (or were only acquired at cell load and never seen) lose to visible ones. */
+#define STALE_AFTER 8u /* (what is on screen is touched at least every 7 updates: touch_slot) */
 static inline f32 decayed_priority_inv(const ResSlot *s, f32 inv_decay) {
     if (inv_decay <= 0.0f) return s->priority;
-    f32 age = (f32)(R.frame - s->touch_frame);
-    f32 k = 1.0f / (1.0f + age * inv_decay);
+    const u32 since = R.frame - s->touch_frame;
+    if (since <= STALE_AFTER) return s->priority;
+    f32 k = 1.0f / (1.0f + (f32)(since - STALE_AFTER) * inv_decay);
     return s->priority * (k < 0.25f ? 0.25f : k);
 }
 
 static f32 decayed_priority(const ResSlot *s) {
     if (R.cfg.stale_decay_frames <= 0.0f) return s->priority;
-    f32 age = (f32)(R.frame - s->touch_frame);
-    f32 k = 1.0f / (1.0f + age / R.cfg.stale_decay_frames);
-    return s->priority * (k < 0.25f ? 0.25f : k);
+    return decayed_priority_inv(s, 1.0f / R.cfg.stale_decay_frames);
 }
+
+void osk_res_texture_says(u64 key, char *out, u32 size) {
+    /* what the pictures hold, what they ask for, and how far apart the two are */
+    u32 seen = 0, full = 0, more = 0, less = 0, hold = 0, ask = 0, over = 0, lack = 0, idle = 0;
+    for (u32 i = 0; i < R.cfg.max_resources; i++) {
+        const ResSlot *t = &R.slots[i];
+        if (t->type != OSK_RES_TEXTURE || t->state != OSK_RES_RESIDENT || t->refcount == 0xFFFFFFFFu || !t->sidecar) continue;
+        if (!t->refcount) { idle += t->bytes; continue; }
+        const OskTexTailEntry *e = &R.tail_ents[t->tail_idx];
+        const u32 k = want_mip(t, decayed_priority(t));
+        const u32 w = tail_chain_bytes(e, k);
+        seen += R.frame - t->touch_frame < 8u, full += t->first_mip < e->first_mip;
+        hold += t->bytes, ask += w;
+        if (k < t->first_mip) more++, lack += w > t->bytes ? w - t->bytes : 0;
+        if (k > t->first_mip) less++, over += t->bytes > w ? t->bytes - w : 0;
+    }
+    char tex[160] = "not there";
+    const u32 idx = key ? hash_find(key) : NONE;
+    if (idx != NONE) {
+        const ResSlot *s = &R.slots[idx];
+        snprintf(tex, sizeof tex, "first mip %u, wants %u, priority %.2f, %u holders, state %u flags %x, touched %u updates ago", (unsigned)s->first_mip,
+                 s->sidecar ? (unsigned)want_mip(s, s->priority) : 0u, (double)s->priority, (unsigned)s->refcount, (unsigned)s->state, (unsigned)s->flags,
+                 (unsigned)(R.frame - s->touch_frame));
+    }
+    snprintf(out, size,
+             "%s; %u waiting (%u upgrades), %u read, stalls %u, no room %u, downgrades %u, share %.2f, trims %u; textures %u + %u of %u KB, meshes %u of %u KB; %u on screen, %u past "
+             "their tail, unused %u KB; hold %u KB, ask for %u KB: %u want more (%u KB), %u hold more than they want (%u KB)",
+             tex, (unsigned)R.pending_count, (unsigned)R.pending_upg_count, (unsigned)R.in_flight, (unsigned)R.stats.budget_stalls,
+             (unsigned)R.stats.gpu_alloc_failures, (unsigned)R.stats.tex_downgrades, (double)R.share, (unsigned)R.stats.tex_trims, (unsigned)(R.stats.type[OSK_RES_TEXTURE].resident_bytes >> 10),
+             (unsigned)(R.stats.type[OSK_RES_TEXTURE].in_flight_bytes >> 10), (unsigned)(R.cfg.budget[OSK_RES_TEXTURE] >> 10),
+             (unsigned)(R.stats.type[OSK_RES_MESH].resident_bytes >> 10), (unsigned)(R.cfg.budget[OSK_RES_MESH] >> 10), (unsigned)seen, (unsigned)full,
+             (unsigned)(idle >> 10), (unsigned)(hold >> 10), (unsigned)(ask >> 10), (unsigned)more, (unsigned)(lack >> 10), (unsigned)less, (unsigned)(over >> 10));
+}
+
 
 /* T-P5: a read that makes something drawable (not an upgrade of a resident texture) for an object on screen: touched in
  * the last or the current update (osk_res_touch comes from visibility; an acquire alone, e.g. at cell load, does not
@@ -2653,6 +2726,27 @@ static int try_tail(u32 idx) {
     return 1;
 }
 
+/* A texture back to its smallest size, which is always in memory: at once, no read. Returns the bytes given back. */
+static u32 drop_to_tail(u32 idx) {
+    ResSlot *s = &R.slots[idx];
+    const OskTexTailEntry *t = &R.tail_ents[s->tail_idx];
+    if (!t->first_mip || s->first_mip >= t->first_mip) return 0;
+    u32 bytes = 0, gpu = tail_create(t, &bytes);
+    if (!gpu) return 0;
+    const u32 freed = s->bytes > bytes ? s->bytes - bytes : 0;
+    gpu_destroy(OSK_RES_TEXTURE, s->gpu); /* fenced by the renderer */
+    R.stats.type[OSK_RES_TEXTURE].resident_bytes -= freed;
+    if (s->flags & F_IN_CACHE) R.cached_bytes[OSK_RES_TEXTURE] -= freed;
+    s->gpu = gpu;
+    s->bytes -= freed;
+    if (!(s->flags & F_TAIL)) R.stats.tex_tail_resident++;
+    s->first_mip = t->first_mip;
+    s->flags |= F_TAIL;
+    dg_remove(idx);
+    mark_dirty(idx);
+    return freed;
+}
+
 /* Screen-importance eviction (T-S1): replaces up to 8 of the lowest-priority full-resolution textures whose
  * priority is below `below` with their sidecar tail. Scans only R.downgradeable[] (~300 entries vs 8192 slots). */
 static u32 downgrade_lowest(f32 below, u32 need) {
@@ -2673,22 +2767,10 @@ static u32 downgrade_lowest(f32 below, u32 need) {
     }
     u32 freed = 0;
     for (u32 c = 0; c < n && freed < need; c++) {
-        ResSlot *s = &R.slots[cand[c]];
-        const OskTexTailEntry *t = &R.tail_ents[s->tail_idx];
-        if (!t->first_mip || s->first_mip >= t->first_mip) continue;
-        u32 bytes = 0, gpu = tail_create(t, &bytes);
-        if (!gpu) break;
-        gpu_destroy(OSK_RES_TEXTURE, s->gpu); /* fenced by the renderer */
-        R.stats.type[OSK_RES_TEXTURE].resident_bytes -= s->bytes - bytes;
-        freed += s->bytes - bytes;
-        s->gpu = gpu;
-        s->bytes = bytes;
-        if (!(s->flags & F_TAIL)) R.stats.tex_tail_resident++;
-        s->first_mip = t->first_mip;
-        s->flags |= F_TAIL;
+        const u32 got = drop_to_tail(cand[c]);
+        if (!got) break;
+        freed += got;
         R.stats.tex_downgrades++;
-        dg_remove(cand[c]);
-        mark_dirty(cand[c]);
     }
     return freed;
 }
@@ -2838,6 +2920,7 @@ static int issue(u32 idx, u32 *evictions_left) {
         return -1;
     }
     int upgrade = s->state == OSK_RES_RESIDENT;
+    const int trim = (s->flags & F_TRIM) != 0; /* (its small copy may go over the budget: it gives back more than it takes) */
     u32 offset = 0, read_size = e->size, alloc_size = e->size, first_mip = 0, prefix = 0;
     if (s->type == OSK_RES_TEXTURE && !upgrade && tex_tail_enabled() && !(s->flags & F_HDR_KNOWN)) {
         if (!s->tex_hdr && R.tex_hdr_free_count) s->tex_hdr = (u16)(R.tex_hdr_free[--R.tex_hdr_free_count] + 1);
@@ -2885,9 +2968,11 @@ static int issue(u32 idx, u32 *evictions_left) {
         tail = &R.tail_ents[s->tail_idx];
         if (e->offset != tail->src_offset || e->size != tail->src_size) { /* pak changed under us: full chain */
             tail = NULL;
+            if (trim) return 0;
         } else {
-            u32 k = want_mip(s, s->priority);
-            if (k >= s->first_mip) k = s->first_mip - 1u;
+            u32 k = trim ? want_mip(s, decayed_priority(s)) : want_mip(s, s->priority);
+            if (trim && k <= s->first_mip) return 0;
+            if (!trim && k >= s->first_mip) k = s->first_mip - 1u;
             if (k > 0) {
                 u32 bytes = tail_chain_bytes(tail, k);
                 first_mip = k;
@@ -2900,15 +2985,16 @@ static int issue(u32 idx, u32 *evictions_left) {
             }
         }
     }
-    if (!ensure_budget(s->type, alloc_size, evictions_left, eff_priority(s))) {
+    if (!trim && !ensure_budget(s->type, alloc_size, evictions_left, upgrade && s->sidecar ? 0.0f : eff_priority(s))) {
         if (!(s->flags & F_PENDING)) return -1; /* freed by a mesh eviction (its last reference) */
         R.stats.budget_stalls++;
         return 0;
     }
-    if (!(s->flags & F_PENDING)) return -1; /* evict_for released this slot's last reference */
+    if (!trim && !(s->flags & F_PENDING)) return -1; /* evict_for released this slot's last reference */
     void *cookie = NULL;
     void *dst = gpu_alloc(s->type, alloc_size, &cookie);
     if (!dst) {
+        if (trim) return 0;
         /* renderer heap exhausted: free something of this type for next time */
         if (*evictions_left && evict_for(s->type)) (*evictions_left)--;
         else if (s->type == OSK_RES_TEXTURE) downgrade_lowest(eff_priority(s) * 0.5f, alloc_size);
@@ -2968,6 +3054,117 @@ static int issue(u32 idx, u32 *evictions_left) {
     }
     if (R.tl && !upgrade && !(s->flags & F_HDR_KNOWN)) R.tl[idx].issue = t_issue; /* hdr path: stage 1 counts */
     return 1;
+}
+
+/* ---------------- shares of the texture memory ----------------
+ * Places that ask for more than there is (Whiterun: 60 MB of 40) used to be first come, first served: what had its full
+ * size kept it as long as it was on screen, and hundreds of others stayed at 16 texels for good, among them the one texture
+ * that every distant mountain has. Now all of them get smaller alike: `share` is the largest step at which everything
+ * fits, and a texture that holds more than its share gives the rest back when another one waits for room. */
+#define SHARE_STEPS 33u /* eighths of an octave: 1 .. 1/16 */
+#define SHARE_SPARE (2u << 20) /* for the copies that are in memory twice while they change size */
+static u32 share_bytes(const OskTexTailEntry *t, u32 k) {
+    if (k >= t->first_mip) return t->tail_size;
+    const u32 b = t->full_data_size >> (2u * k);
+    return b > t->tail_size ? b : t->tail_size;
+}
+
+static f32 share_of(u32 step) { return exp2f(-0.125f * (f32)step); }
+
+/* Adds to more[j] the bytes that the texture takes beyond its smallest size at step j but not at j + 1 (want_mip: level k
+ * or a finer one when the size wanted is above that of level k + 1). */
+static void share_count(const ResSlot *s, s64 more[SHARE_STEPS], s64 *least, s64 *held) {
+    const OskTexTailEntry *t = &R.tail_ents[s->tail_idx];
+    const f32 p = decayed_priority(s);
+    *held += s->bytes;
+    if (!t->first_mip || p < R.cfg.tail_upgrade_priority) {
+        *least += share_bytes(t, t->first_mip);
+        return;
+    }
+    if (!(t->tail_flags & OSK_TEXTAIL_F_CHAIN_OK)) {
+        *least += share_bytes(t, 0);
+        return;
+    }
+    const f32 need = p * R.cfg.tex_dim_per_priority;
+    const u32 big = t->width > t->height ? t->width : t->height;
+    *least += share_bytes(t, t->first_mip - 1u);
+    for (u32 k = t->first_mip - 1u; k-- > 0;) {
+        const f32 at = (f32)(big >> (k + 1u)); /* level k while need * share > at */
+        if (need <= at) break;
+        const u32 j = (u32)(8.0f * log2f(need / at));
+        more[j < SHARE_STEPS ? j : SHARE_STEPS - 1u] += (s64)share_bytes(t, k) - share_bytes(t, k + 1u);
+    }
+}
+
+static void share_update(void) {
+    if (!R.tail_count || R.cfg.tex_dim_per_priority <= 0.0f || (R.frame & 15u) != 7u) return;
+    s64 more[SHARE_STEPS] = {0}, sum = 0, held = 0;
+    for (u32 i = 0; i < R.downgradeable_count; i++) {
+        const ResSlot *s = &R.slots[R.downgradeable[i]];
+        if (s->refcount) share_count(s, more, &sum, &held);
+    }
+    for (u32 i = 0; i < R.pending_count; i++) { /* those that wait and hold no more than their smallest size */
+        const ResSlot *s = &R.slots[R.pending[i]];
+        if ((s->flags & F_PEND_UPG) && s->refcount && s->sidecar && !s->whole && s->dg_pos == NONE) share_count(s, more, &sum, &held);
+    }
+    const u32 tex = OSK_RES_TEXTURE, mesh = OSK_RES_MESH;
+    s64 room = R.cfg.budget[tex];
+    if (R.cfg.shared_mesh_texture) { /* (as ensure_budget: the meshes' part as far as they leave it, a quarter of it at most) */
+        const s64 left = (s64)R.cfg.budget[mesh] + R.cfg.budget[tex] - (s64)(res_used(mesh) - R.cached_bytes[mesh]);
+        room += R.cfg.budget[mesh] / 4u;
+        if (left < room) room = left;
+    }
+    room -= (s64)R.stats.type[tex].resident_bytes - R.cached_bytes[tex] - held; /* what has one size only */
+    room -= room / 8 < (s64)SHARE_SPARE ? room / 8 : (s64)SHARE_SPARE;
+    /* from the smallest up, as far as it fits; sharper than now only with room to spare, so that it does not go to and fro */
+    u32 j = SHARE_STEPS - 1u;
+    for (sum += more[j]; j; j--) {
+        const s64 next = sum + more[j - 1u];
+        if ((j - 1u < R.share_step ? next + next / 16 : next) > room) break;
+        sum = next;
+    }
+    R.share_step = j;
+    R.share = share_of(j);
+}
+
+/* Something waits for room: the textures that hold the most beyond their share are read again at the size they should
+ * have (the old one stays until then, so nothing blurs on the way), or go back to the smallest at once. */
+#define TRIMS 4u
+static void share_trim(u32 *slots_free) {
+    if (!R.upg_stall_frame || R.frame + 1u - R.upg_stall_frame > 60u || R.frame < R.trim_rest) return;
+    while (R.trims < TRIMS && *slots_free) {
+        u32 best = NONE, most = 0;
+        for (u32 i = 0; i < R.downgradeable_count; i++) {
+            const u32 idx = R.downgradeable[i];
+            const ResSlot *s = &R.slots[idx];
+            if (!s->refcount || s->stream || (s->flags & (F_UPGRADING | F_PENDING))) continue;
+            const OskTexTailEntry *t = &R.tail_ents[s->tail_idx];
+            const u32 k = want_mip(s, decayed_priority(s));
+            if (k <= s->first_mip) continue;
+            const u32 w = share_bytes(t, k), over = s->bytes > w ? s->bytes - w : 0;
+            if (over > most) most = over, best = idx;
+        }
+        if (best == NONE) {
+            R.trim_rest = R.frame + 8u;
+            return;
+        }
+        ResSlot *s = &R.slots[best];
+        if (want_mip(s, decayed_priority(s)) >= R.tail_ents[s->tail_idx].first_mip) {
+            if (!drop_to_tail(best)) return;
+            R.stats.tex_trims++;
+            R.upg_stall_frame = 0;
+            return;
+        }
+        u32 none = 0;
+        s->flags |= F_TRIM;
+        if (issue(best, &none) <= 0) {
+            s->flags &= (u16)~F_TRIM;
+            R.trim_rest = R.frame + 8u;
+            return;
+        }
+        R.trims++;
+        (*slots_free)--;
+    }
 }
 
 /* ---------------- update ---------------- */
@@ -3086,6 +3283,8 @@ void osk_res_update(void) {
     /* 3. issue the highest-priority pending requests */
     u32 evictions_left = R.cfg.max_evict_per_update;
     u32 slots_free = R.cfg.max_in_flight > R.in_flight ? R.cfg.max_in_flight - R.in_flight : 0;
+    share_update();
+    share_trim(&slots_free);
     u32 k = slots_free < R.cfg.max_issue_per_update ? slots_free : R.cfg.max_issue_per_update;
     /* A type blocked by the memory budget is left out and the selection runs again (at most once per type): its requests
      * used to fill the whole top-K, so the other types got no read at all while it stayed blocked. */
@@ -3397,6 +3596,7 @@ OskResult osk_res_init(const OskResConfig *cfg) {
     if (R.tl) memset(R.tl, 0, sizeof(OskResTimeline) * n);
     else OSK_LOGW("res: no memory for request timelines (pop-in attribution off)");
     R.mocc_scratch = (ResMeshOccScratch *)oskshim_alloc(sizeof *R.mocc_scratch);
+    R.share = 1.0f;
     R.initialized = 1;
     osk_res_load_tails();
     osk_res_load_atsolid();

@@ -145,6 +145,7 @@ typedef struct OskResStats {
     u32 tail_bytes;         /* sidecar CPU memory */
     u32 tail_hits;          /* total textures created from a sidecar tail (no storage read) */
     u32 tail_stale;         /* total sidecar entries rejected: the mounted pak entry differs (rebuild the sidecar) */
+    u32 tex_trims;          /* total textures read again at a smaller size to make room for others (shares of the memory) */
     u32 tex_downgrades;     /* total full textures dropped back to their tail under budget pressure */
     u32 requests_issued;    /* total stream requests issued by the residency manager */
     /* T-P5: main-thread cost of creating resources in completion callbacks (renderer *_create + dependency acquire),
@@ -252,6 +253,7 @@ int osk_res_mesh_has_lod_cells(OskResMesh h);
 int osk_res_mesh_bounds(OskResMesh h, f32 mn[3], f32 mx[3]);
 OskResState osk_res_state(OskResHandle h);
 u32 osk_res_texture_first_mip(OskResTexture h); /* resident base level (0 = full chain) */
+void osk_res_texture_says(u64 key, char *out, u32 size); /* tests: one texture's size and why, and all of them together */
 u32 osk_res_draw_state(OskResHandle h);         /* OSK_RES_DRAW_* (ignores the draw gate setting) */
 /* What a material's texture is at (test logs): slot 0 diffuse, 1 normal, 2 glow, 3 env or palette, 4 extra. NULL = none there. */
 const char *osk_res_mesh_texture_note(OskResMesh h, u32 material, u32 slot, char *buf, u32 cap);

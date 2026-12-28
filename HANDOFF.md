@@ -2233,6 +2233,11 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Lit beams and mist** take their lamps' light per pixel (`*_px_*`, `gfx_program_plx`) where their triangles are
   longer than 0.6 of a lamp's reach (`EFFECT_PX_EDGE`), else per vertex: beside a waterfall in Blackreach the pixels took 21 ms. A beam has no vertex for a
   thousand units, so a window's lamp at its top lit all of it (Dragonsreach seen from below was three times too bright).
+- **Shares of the texture memory** (`share_update`, `share_trim` in engine/asset/resource.c): places that ask for more than there is (Whiterun: twice as
+  much) were first come, first served, and hundreds of textures stayed at 16 texels for good, among them the one that all distant mountains share.
+  Now every texture asks for `R.share` of its size on screen, the largest at which all fit, and what holds more is read again smaller when something
+  waits. A texture's priority is the most of its users in two windows of 16 updates; what is drawn counts as in use even where nobody touches it
+  (`osk_res_mesh_emit_info`): the distant blocks never were. `tex PATH` in a test script prints it all.
 - **Menus as bare text** after hours of play: what a menu could not load is asked for again (`UiSwf`), so are tables, water, shadows and camera tracks
   (`osk_rec_lookup_need`).
 - **Saarthal** (#184): its spikes stay down. **Map**: travel to a place a quest marked needs that place found, as in the original.

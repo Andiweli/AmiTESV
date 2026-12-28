@@ -609,6 +609,11 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
         else if (!strcmp(cmd, "aim")) SC.aims = (f32)atof(a); /* UP: the camera stays on the nearest living one, so high above its feet; 0: no more */
         else if (!strcmp(cmd, "view")) osk_app_test_view(atoi(a));
         else if (!strcmp(cmd, "face")) osk_app_race_menu_camera(atoi(a)); /* 0, 1: before the player's face */
+        else if (!strcmp(cmd, "tex")) { /* PATH: which of its sizes a texture is there in (0 = the largest), and how the memory is shared out */
+            char says[640];
+            osk_res_texture_says(osk_path_key(a), says, sizeof says);
+            printf("script: TEX %s: %s\n", a, says);
+        }
         else if (!strcmp(cmd, "near")) {
             f32 m[12];
             v[0] = 150.f, v[2] = 40.f;

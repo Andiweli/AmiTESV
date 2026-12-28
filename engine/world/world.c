@@ -4139,6 +4139,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
         }
         st->lod_waiting += !osk_res_mesh_gpu(la->mesh) && osk_res_state(la->mesh) != OSK_RES_FAILED;
         u32 before = out->count;
+        osk_res_touch(la->mesh, osk_res_priority(dist, (f32)le->level * OSK_CELL_SIZE * 0.7f, W.proj_scale, dist > 16.0f * OSK_CELL_SIZE ? 0.25f : 0.5f));
         emit_mesh(out, la->mesh, la->world, dist, v, (u8)le->level, NULL, 0, 0, 0);
         if (la->cut_on) {
             OskLodCut *cut = NULL;
