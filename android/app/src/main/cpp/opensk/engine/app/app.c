@@ -5448,13 +5448,17 @@ static void cb_blow_sound(u32 striker, u32 struck, int blocked, const f32 feet[3
     cb_blow_kind(striker, struck, blocked, &set, &mat);
     osk_strike_hit(set, mat, struck == 0x14u ? NULL : at, 1.f);
 }
-static OskVoice cb_named_sound(const char *name, const f32 *at) {
+static const OskSoundDesc *named_sound(const char *name) {
     const OskSoundDesc *d = osk_audio_find_desc_by_name(name);
     if (!d) { /* (some clips have the names without it) */
         char sd[64];
         snprintf(sd, sizeof sd, "%sSD", name);
         d = osk_audio_find_desc_by_name(sd);
     }
+    return d;
+}
+static OskVoice cb_named_sound(const char *name, const f32 *at) {
+    const OskSoundDesc *d = named_sound(name);
     const OskVoice v = d ? osk_audio_play_desc(d, at, 1.f) : 0;
 #ifdef OSK_HOST
     if (getenv("OSK_SOUND_TRACE")) OSK_LOGI("sounds: %s%s", name, !d ? " (none)" : v ? "" : " (not played)");

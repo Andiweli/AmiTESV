@@ -810,7 +810,7 @@ static WProp *wprop_get(u32 ref, int add) {
     p->ref = ref;
     return p;
 }
-static struct { u32 ref, name; OskVoice voice; } s_prop_sounds[16]; /* those still heard, for the clip's "SoundStop." */
+static struct { u32 ref, name; OskVoice voice; int loop; } s_prop_sounds[16]; /* those still heard, for the clip's "SoundStop." */
 static void wprops_reset(void) {
     for (u32 k = 0; k < OSK_ARRAY_COUNT(s_prop_sounds); k++) {
         if (s_prop_sounds[k].voice) osk_audio_stop(s_prop_sounds[k].voice, 0.f);
@@ -843,13 +843,23 @@ static void prop_sound(u32 ref, const char *name) {
     for (u32 i = 0; v && i < OSK_ARRAY_COUNT(s_prop_sounds); i++) {
         const int st = osk_audio_voice_state(s_prop_sounds[i].voice);
         if (st == OSK_VOICE_PENDING || st == OSK_VOICE_PLAYING) continue;
+        const OskSoundDesc *d = named_sound(name);
         s_prop_sounds[i].ref = ref, s_prop_sounds[i].name = (u32)osk_path_key(name), s_prop_sounds[i].voice = v;
+        s_prop_sounds[i].loop = d && (d->flags & OSK_SDESC_LOOP);
         return;
     }
 }
 static void prop_sound_stop(u32 ref, const char *name) { /* (a claw door's grinding is a loop: it went on for good) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_prop_sounds); i++) {
         if (!s_prop_sounds[i].voice || s_prop_sounds[i].ref != ref || s_prop_sounds[i].name != (u32)osk_path_key(name)) continue;
+        osk_audio_stop(s_prop_sounds[i].voice, 0.3f), s_prop_sounds[i].voice = 0;
+    }
+}
+/* A clip whose cell goes is over at once, without the rest of its keys: its "SoundStop." never comes. */
+static void prop_sounds_frame(void) {
+    f32 m[12];
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_prop_sounds); i++) {
+        if (!s_prop_sounds[i].voice || !s_prop_sounds[i].loop || osk_world_ref_matrix(s_prop_sounds[i].ref, m)) continue;
         osk_audio_stop(s_prop_sounds[i].voice, 0.3f), s_prop_sounds[i].voice = 0;
     }
 }
@@ -1430,6 +1440,7 @@ static void app_props_frame(f32 dt) { /* after osk_world_update */
     prop_breaks_frame();
     prop_pads_frame();
     prop_wake_frame();
+    prop_sounds_frame();
     wprops_follow();
     prop_solids_frame(dt);
 }
