@@ -1353,6 +1353,7 @@ int osk_quest_set_perk(OskQuestSys *qs, u32 actor, u32 perk, int on);
 void osk_quest_add_spell(OskQuestSys *qs, u32 actor, u32 spell_or_shout, int add);
 /* ... the app gave the player an ability or took it (a cure, the race, a perk): the scripts of its effects start or end. */
 void osk_quest_player_ability_changed(OskQuestSys *qs, u32 spell, int added);
+void osk_quest_equip(OskQuestSys *qs, u32 actor, u32 item, int on); /* Actor.EquipItem, UnequipItem */
 u32 osk_quest_equipped_shout(OskQuestSys *qs, u32 actor);
 /* T-CHARS4: same with the NPC_ the actor actually is (a levelled creature's pick; 0 = the ref's base). */
 int osk_quest_actor_hostile_as(OskQuestSys *qs, u32 actor, u32 npc);

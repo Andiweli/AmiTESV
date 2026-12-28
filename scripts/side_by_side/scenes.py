@@ -282,15 +282,23 @@ def powers(s):
 def regen(s):
     """how fast health, magicka and stamina come back"""
     s.watch("player")
-    three = ("Health", "Magicka", "Stamina")
+    three, others = ("Health", "Magicka", "Stamina"), ("bandit", "ysolda", "wolf", "troll")
+    s.step("comes")
+    s.ring([("bandit", "EncBandit01Melee1HTankNordM"), ("ysolda", "Ysolda"), ("wolf", "EncWolf"), ("troll", "EncTroll")], 600, tame=True), s.wait(1)
+    for x in others:
+        s.ask(x, "GetActorValue", "HealRate"), s.ask(x, "GetActorValue", "HealRateMult")
     s.step("hurt")
     for a in three:
         s.do("player", "DamageActorValue", a, 60.0)
         s.ask("player", "GetActorValue", a)
+    for x in others:
+        s.do(x, "DamageActorValue", "Health", 10.0), s.ask(x, "GetActorValue", "Health")
     for i in range(3):
         s.step(f"after{i}", 4)
         for a in three:
             s.ask("player", "GetActorValue", a)
+        for x in others:
+            s.ask(x, "GetActorValue", "Health")
 
 
 def crime(s):

@@ -4,6 +4,10 @@ import math
 from papyrus import Id, Script, plugin
 
 WATCHERS = 24
+# what the player of the original has on it in a game begun from its console (the record "Player" and its outfit); ours is given the same
+WEARS = ("12e4d", "12e4b", "12e49", "12e46", "13790")
+OWNS = [(f, 1) for f in WEARS] + [("a", 10), ("1397e", 1), ("3b562", 1), ("1397d", 23), ("1d4ec", 2), ("f", 140), ("3eadd", 5), ("12eb6", 1), ("3eae0", 5),
+                                  ("39b4a", 2), ("3eae5", 5), ("3eb2a", 1), ("3eb33", 1), ("12eb7", 1), ("f86fe", 1)]
 # animation events a graph gives off when it does the thing (the scripts' RegisterForAnimationEvent); what a fact shows as well (drawn,
 # staggering) is not among them: our table holds 96, six for each of sixteen actors
 EVENTS = "weaponSwing HitFrame staggerStop bowDrawn arrowRelease GetUpEnd".split()
@@ -209,7 +213,8 @@ class Def:
         """for ours (engine/app/app_script.c)"""
         _, world, x, y, z, yaw = self.place
         go = f"go {world:x} {x} {y} {z} {yaw * 0.01745329:.3f}"
-        return "\n".join(["limit 60", "wait 2", "console tgm", go, "wait 5", *("console " + c for c in ("player.setlevel 30", "set gamehour to 12", "fw 81a")),
+        dressed = ["player.removeallitems", *(f"player.additem {f} {n}" for f, n in OWNS), *(f"player.equipitem {f}" for f in WEARS)]
+        return "\n".join(["limit 60", "wait 2", "console tgm", go, "wait 5", *("console " + c for c in (*dressed, "player.setlevel 30", "set gamehour to 12", "fw 81a")),
                           "wait 3", "console startquest OSKScene" + self.name, f"wait {limit - 20}", "quit"]) + "\n"
 
 

@@ -5420,6 +5420,9 @@ static OskCombatant *cb_register(u32 ref, u32 npc_id) {
     osk_av_init(&c->av, h, st.magicka, st.stamina);
     if (have_r) { /* RACE DATA regen rates (percent of the maximum a second): creatures differ from the playable races */
         c->av.rate[0] = fmaxf(0.f, r.regen_health), c->av.rate[1] = fmaxf(0.f, r.regen_magicka), c->av.rate[2] = fmaxf(0.f, r.regen_stamina);
+        /* bHealthRegenFromRacePlayerOnly, on in the game (TESV.exe 0x598fb0): of the races one can play, only the essential and the
+         * protected get better by themselves; a bandit stays as hurt as it is */
+        if (r.flags & 1u && !(osk_quest_actor_protection(osk_quest_app_sys(), ref) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED))) c->av.rate[0] = 0.f;
     }
     c->attack.npc_attacker = 1;
     c->attack.unarmed = 1;
@@ -18944,6 +18947,7 @@ static f32 live_av_extra(u32 actor, int av, int base) {
         asks = 0;
         return is - was;
     }
+    if (!pc && av >= OSK_AV_POISON_RESIST && av <= OSK_AV_DISEASE_RESIST) return app_magic_npc_resists(actor, av) + app_magic_av_bonus(actor, av);
     switch (av) { /* (on top of osk_quest_av_born) */
     case OSK_AV_DAMAGE_RESIST: return def->armor_rating;
     case OSK_AV_FIRE_RESIST: return def->fire_resist;
@@ -19910,6 +19914,7 @@ static int con_command(void *u, const char *cmd, u32 ref, int argc, const char *
         return 1;
     }
     if (!strcmp(cmd, "removespell")) return con_spell(ref, form, 0);
+    if (!strcmp(cmd, "equipitem") || !strcmp(cmd, "unequipitem")) return osk_quest_equip(qs, con_is_player(ref) ? 0x14u : ref, form, *cmd == 'e'), qs != NULL;
     if (!strcmp(cmd, "pms")) {
         if (!osk_rec_efsh(form)) return 0;
         worn_want(con_is_player(ref) ? 0x14u : ref, form, OSK_LAYER_BODY, argc > 1 ? (f32)atof(argv[1]) : 1e9f, 0.f);

@@ -791,24 +791,24 @@ static int r_remove_item(OskScriptCall *c, void *u) {
     return done(c);
 }
 /* T-INTROVIS: MQ101 strips the player (RemoveAllItems) and dresses them in the prisoner rags (EquipItem). */
+void osk_quest_equip(OskQuestSys *qs, u32 actor, u32 item, int on) {
+    if (!qs || !item) return;
+    const int taken = qs->itf.equip && qs->itf.equip(qs->itf.user, actor, item, on);
+    if (on && qs->itf.equip && !taken && osk_q_item_count(qs, actor, item) <= 0)
+        osk_q_item_add(qs, actor, item, 1); /* not handled (NPC): at least the quest-side inventory has it */
+    u32 *k = actor ? osk_q_kv(qs, KV_EQUIP, actor, item, on) : NULL;
+    if (k) *k = on != 0;
+    if (k && actor != OSK_PLAYER_REF && qs->cb.action) qs->cb.action(qs->cb.user, OSK_QDO_BODY, actor, 0, 0, NULL, 0, NULL);
+}
 static int a_equip_item(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 self = sref(qs, c), item = aform(c, 0);
     if (getenv("OSK_QG_TRACE")) OSK_LOGI("native EquipItem %08x on %08x", (unsigned)item, (unsigned)self);
-    if (item && qs->itf.equip && !qs->itf.equip(qs->itf.user, self, item, 1) && osk_q_item_count(qs, self, item) <= 0)
-        osk_q_item_add(qs, self, item, 1); /* not handled (NPC): at least the quest-side inventory has it */
-    u32 *k = item && self ? osk_q_kv(qs, KV_EQUIP, self, item, 1) : NULL;
-    if (k) *k = 1u;
-    if (k && self != OSK_PLAYER_REF && qs->cb.action) qs->cb.action(qs->cb.user, OSK_QDO_BODY, self, 0, 0, NULL, 0, NULL);
+    osk_quest_equip(qs, self, item, 1);
     return done(c);
 }
 static int a_unequip_item(OskScriptCall *c, void *u) {
-    OskQuestSys *qs = QS(u);
-    u32 item = aform(c, 0);
-    if (item && qs->itf.equip) qs->itf.equip(qs->itf.user, sref(qs, c), item, 0);
-    u32 *k = item ? osk_q_kv(qs, KV_EQUIP, sref(qs, c), item, 0) : NULL;
-    if (k) *k = 0;
-    if (k && sref(qs, c) != OSK_PLAYER_REF && qs->cb.action) qs->cb.action(qs->cb.user, OSK_QDO_BODY, sref(qs, c), 0, 0, NULL, 0, NULL);
+    osk_quest_equip(QS(u), sref(QS(u), c), aform(c, 0), 0);
     return done(c);
 }
 /* T-CHARS3: head tracking (the actor module turns the NPC's head / neck). */

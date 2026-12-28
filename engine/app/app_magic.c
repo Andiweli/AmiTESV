@@ -288,6 +288,12 @@ static const f32 *npc_resist(u32 ref) {
     return i >= 0 && !M.rc[i].pending ? M.rc[i].res : NULL;
 }
 
+f32 app_magic_npc_resists(u32 ref, int av) {
+    const f32 *r = npc_resist(ref);
+    const int i = osk_magic_resist_index(av);
+    return r && i >= 0 ? r[i] : 0.f;
+}
+
 /* T-P4: the NPC's own spell list arrived (race spells were copied from the resident RACE table at request time) */
 static void npc_list_done(void *user, OskStreamId id, OskResult r, void *dst, u32 size) {
     (void)dst;
