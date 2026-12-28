@@ -127,6 +127,7 @@ void gifts() {
     // her place is Dragonsreach, two doors away: she goes there on her feet, not in a blink
     ig_until(30 * 8, [&] { OskActorState s; return !state(LYDIA, &s); });
     { OskActorState s; IG_CHECK(state(LYDIA, &s), "Lydia does not vanish on her way home"); }
+    snprintf(t, sizeof t, "%08x.moveto player", LYDIA), ig_console(t), ig_idle(60);
     snprintf(t, sizeof t, "%08x.additem %x 1", LYDIA, DAEDRIC), ig_console(t);
     IG_CHECK(!ig_until(90, [&] { return osk_q_is_equipped(qs, LYDIA, DAEDRIC); }), "she does not wear what she is given while she follows nobody");
     snprintf(t, sizeof t, "%08x.removeitem %x 1", LYDIA, DAEDRIC), ig_console(t);
@@ -136,7 +137,7 @@ void gifts() {
     ig_idle(30); // (dressed)
     snprintf(t, sizeof t, "%08x.setplayerteammate 0", LYDIA), ig_console(t), ig_idle(60);
     if (osk_actors_dressed(LYDIA)) IG_CHECK(osk_q_is_equipped(qs, LYDIA, DAEDRIC), "and keeps it on when she is sent home");
-    else ig_note("records from before format 25: Lydia cannot change clothes");
+    else ig_note("Lydia was not dressed anew (records from before format 25)");
 }
 void dragon() { // MQ301, MQ104's crash: GetFlyingState of one no quest leads
     ig_stand(AT, 0.f);
