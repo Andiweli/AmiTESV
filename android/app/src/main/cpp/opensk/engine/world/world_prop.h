@@ -65,6 +65,7 @@ typedef struct OskWorldPropState {
     u8 animating, translating;
     u8 moved;               /* not where (or as) it was placed */
     u8 owns_collision;
+    u8 last;                /* that was OSK_PROP_SEQ_LAST: a claw door that goes down, or is */
 } OskWorldPropState;
 int osk_world_prop_state(u32 ref_id, OskWorldPropState *out); /* 0 = never moved */
 u32 osk_world_prop_part_sets(u32 *of);                /* how many props have parts of their own in play, of so many */
