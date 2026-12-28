@@ -143,8 +143,9 @@
 #define OSK_D_COUNT_EYE 9     /* uDraw[9] = 144 B */
 /* T-SNOW (osk/snow.h): row 8 of the snow twins (*_snow_v, *_snow_inst_v), which have no eye: xyz = world up in object
  * space (unit) x ramp scale, w = ramp bias; weight = saturate(dot(xyz, n) * vertex alpha + w). The point-light snow twins
- * (uModel) take uSnow = (ramp scale, ramp bias, 0, 0) in the vertex default buffer instead. */
+ * (uModel) take uSnow = (ramp scale, ramp bias, colour, 0) in the vertex default buffer instead. */
 #define OSK_D_SNOW 8
+/* uDraw[OSK_D_SUN].w (uSnow.z) of the snow twins: the cover's colour over OSK_SNOW_RGB, half of it, packed as 3 x 8 bits. */
 /* Snow albedo: the single-pass colours of Skyrim's snow MATOs share one hue and differ by 15% in brightness; this is
  * their mean over the placed refs. A literal, so the snow programs need no uniform for it. */
 #define OSK_SNOW_RGB half3(0.445, 0.483, 0.525)

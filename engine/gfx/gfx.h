@@ -269,7 +269,11 @@ typedef struct OskGfxDecal {
     f32 life;            /* seconds until gone (fades out over the last quarter); <= 0 = until replaced */
     u32 id;              /* not 0: the only one of that id, and none of the others takes its place */
     u8 quarter;          /* 0 the whole texture, 1..4 one of its four pictures */
+    u16 bare;            /* a bit for each of those points without a surface: it ends there */
     f32 lift[9];         /* how far the surface lies above the plane at 3 x 3 points: v = -1, 0, 1, in each u = -1, 0, 1 */
+    const struct OskMarkVert *vert; /* not NULL: its own triangles in place of those (osk/placed_marks.h; they must outlive it) */
+    const u16 *index;
+    u16 verts, indices;
 } OskGfxDecal;
 static inline void osk_gfx_decal_frame(const f32 n[3], f32 angle, f32 u[3], f32 v[3]) { /* its axes on the surface (n: unit) */
     f32 ref[3] = {0.f, 0.f, 1.f};
@@ -493,7 +497,8 @@ void osk_gfx_set_mesh_runs(int on);
 void osk_gfx_set_spec_dist(f32 dist);
 /* T-LIGHTSETS (gfx/gfx_lightset.h): 0 = ignore OskFrameView.light_sets and bind the frame-wide point lights (gpu_matrix). */
 void osk_gfx_set_light_sets(int on);
-/* T-SNOW (osk/snow.h): (ramp_scale, ramp_bias) per snow parameter; OskDrawItem.snow indexes it (+ 1). `ramp` must outlive
+void osk_gfx_set_snow_glow(OskGpuTexture t); /* OSK_SNOW_GLOW_TEX, each frame (0 = none) */
+/* T-SNOW (osk/snow.h): (ramp_scale, ramp_bias, colour, glows) per snow parameter; OskDrawItem.snow indexes it (+ 1). `ramp` must outlive
  * the renderer. count 0 (default) = every item draws as if its snow were 0. Call before the first submit. */
 /* GPU memory for what each vertex of placed models gets of the sun (osk/sunshade.h OSK_SUNVERTS, OskDrawItem.sun_verts):
  * world.h OskWorldSunVertsGpu. prewarm: makes the programs for it (after the others are made). */
@@ -501,7 +506,7 @@ u32 osk_gfx_sunverts_alloc(u32 bytes);
 void osk_gfx_sunverts_write(u32 block, u32 at, const void *data, u32 bytes);
 void osk_gfx_sunverts_free(u32 block);
 void osk_gfx_sunverts_prewarm(void);
-void osk_gfx_set_snow(const f32 (*ramp)[2], u32 count);
+void osk_gfx_set_snow(const f32 (*ramp)[4], u32 count);
 void osk_gfx_set_snow_noise(OskGpuTexture t); /* the texture that breaks its edge up (each frame: it may be streamed) */
 /* T-EFFECT2 (osk/effpal.h): fitted effect palettes, sorted by key, copied. Used with effect_fast.txt 1 by every mesh created
  * afterwards. */

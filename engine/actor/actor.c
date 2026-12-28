@@ -10577,6 +10577,12 @@ int osk_actors_can_pair(u32 ref) {
         return a->dstate == DS_GROUND || a->dstate == DS_GROUND_BREATH || a->dstate == DS_BITE || a->dstate == DS_WING || a->dstate == DS_TAIL;
     return a->bl_on || a->bl_st ? 2 : 1;
 }
+int osk_actors_can_pair_led(u32 ref) { /* the same for a script's two, which a scene may lead just now: on its feet is enough */
+    OskActorState st;
+    const Actor *a = find_actor(ref);
+    if (!a || a->combat_dead || a->km_on || a->rag || a->knocked_down || a->swimming || !a->model_valid || !osk_actors_get_loaded(ref, &st) || st.flies) return 0;
+    return a->q_dir != 2 || !in_vehicle(a);
+}
 static const FurnClip *pair_clip(u32 ref, u64 key, int *state) {
     const Actor *a = find_actor(ref);
     *state = -1;

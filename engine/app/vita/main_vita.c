@@ -1724,7 +1724,7 @@ int main(void) {
     osk_gfx_set_actor_lod(osk_app_actor_lod_px()); /* T-ACTORLOD */
     { /* T-SNOW: the ramps of the projected-snow table (0 = no snow.osk, or snow.txt 0) */
         u32 nr = 0;
-        const f32 (*ramps)[2] = osk_world_snow_ramps(&nr);
+        const f32 (*ramps)[4] = osk_world_snow_ramps(&nr);
         osk_gfx_set_snow(ramps, nr);
     }
     FILE *svf = fopen("ux0:data/opensk/sunverts.txt", "r"); /* legacy opt-in: 1 = on (default OFF) */
@@ -2271,6 +2271,7 @@ int main(void) {
                                   (app_hidden & OSK_APP_HIDE_SKY ? OSK_GFX_DBG_SKIP_SKY : 0u));
             }
             osk_gfx_set_snow_noise(osk_app_snow_noise());
+            osk_gfx_set_snow_glow(osk_app_snow_glow());
         }
         if (!map || !mv.local) {
             s_under_local = 0;

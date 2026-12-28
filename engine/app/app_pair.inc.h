@@ -2,7 +2,7 @@
  * Markarth and on Calixto's last victim, Gormlaith on the dragon's head, the Companions' cut wrist, the wolf spirit let out. The
  * clips are those of killmoves.osk: the one who acts has NAME, the other 2_NAME, which begins where he stands to the first. */
 #define PS_MAX 2
-#define PS_FAR 700.f    /* [ASSUMED] farther apart they are not brought together */
+#define PS_FAR 1000.f   /* [ASSUMED] farther apart they are not brought together */
 #define PS_WAIT 10.f    /* so long the clips may take to be read */
 static const struct { u32 idle; const char *name; } kPairIdle[] = {
     {0x000F465Au, "1hmkillmovebackstab"}, {0x000F4661u, "1hmkillmovedragonrodeostabshort"}, {0x0010194Cu, "wwcutwrist"}, {0x000F93F0u, "extractwerewolfspirit"}};
@@ -37,10 +37,10 @@ static int ps_begin(u32 a, u32 idle, u32 b) {
     OskActorHeard o;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kPairIdle); i++)
         if (kPairIdle[i].idle == idle) name = kPairIdle[i].name;
-    if (!name || !b || a == b || a == 0x14u || b == 0x14u || !osk_actors_position(a, p, NULL) || !osk_actors_position(b, q, NULL) || !osk_actors_can_pair(a) || !osk_actors_can_pair(b) ||
+    if (!name || !b || a == b || a == 0x14u || b == 0x14u || !osk_actors_position(a, p, NULL) || !osk_actors_position(b, q, NULL) || !osk_actors_can_pair_led(a) || !osk_actors_can_pair_led(b) ||
         !osk_actors_heard(b, &o)) return 0;
     const f32 dx = q[0] - p[0], dy = q[1] - p[1];
-    if (dx * dx + dy * dy > PS_FAR * PS_FAR || fabsf(q[2] - p[2]) > 200.f) return 0;
+    if (dx * dx + dy * dy > PS_FAR * PS_FAR || fabsf(q[2] - p[2]) > 400.f) return 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kPairRace); i++)
         if (kPairRace[i].race == o.race) folder = kPairRace[i].folder;
     char s[160];

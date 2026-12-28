@@ -110,6 +110,7 @@ const struct OskQuality *osk_app_quality(void);
 /* Another profile while the game runs (the settings' mode): how far everything is loaded, seen and simulated. The renderer's part
  * is the caller's (app/quality_gfx.h). */
 void osk_app_set_quality(const struct OskQuality *q);
+OskGpuTexture osk_app_snow_glow(void); /* for osk_gfx_set_snow_glow, each frame */
 OskGpuTexture osk_app_snow_noise(void); /* for osk_gfx_set_snow_noise, each frame */
 f32 osk_app_actor_lod_px(void); /* T-ACTORLOD: actor_lod.txt / OSK_ACTOR_LOD, 0 = off; the mains give it to the renderer */
 OskResult osk_app_init(const OskAppConfig *cfg);
@@ -162,6 +163,7 @@ void osk_app_set_route_active(int on); /* suppresses background quest player Mov
 /* C2: out = eye adaptation exposure k, the last measured screen luma (-1 = none: the host estimates), point lights in view,
  * the adapted luminances Avg.x and Avg.y, the measured scene luminance before the grade */
 void osk_app_exposure_probe(f32 out[6]);
+extern void (*g_osk_app_draws)(OskDrawList *list);
 extern u32 g_osk_app_leave_out; /* tests: what is not drawn */
 #define OSK_LEAVE_EMIT 1u      /* what effect shaders give off (body_emit) */
 #define OSK_LEAVE_MEMBRANES 2u /* the layer they draw over bodies */

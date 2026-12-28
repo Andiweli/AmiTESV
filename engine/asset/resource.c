@@ -639,6 +639,14 @@ static void skin_patch(u32 look, OskMaterial *m, u32 n) {
         }
     }
 }
+/* Ice walls, glaciers, windows: both layers of their material in one texture (mesh.h osk_layers_key). */
+static void layers_patch(OskMaterial *m, u32 n) {
+    for (u32 i = 0; i < n; i++) {
+        if (!osk_material_layered(&m[i])) continue;
+        const u64 k = osk_layers_key(m[i].diffuse_key, m[i].normal_key);
+        if (osk_assets_find(k, NULL)) m[i].diffuse_key = k;
+    }
+}
 OskResTexture osk_res_texture_acquire(u64 key, f32 priority) { return acquire(key, OSK_RES_TEXTURE, priority); }
 OskResTerrain osk_res_terrain_acquire(u64 key, f32 priority) { return acquire(key, OSK_RES_TERRAIN, priority); }
 
@@ -1674,6 +1682,7 @@ static int on_mesh_payload(u32 idx) {
         if (R.ls_count) lod_snow_patch(src_key(s), (u8 *)s->dst, size);
         if (R.at_count) at_solid_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         skin_patch(s->look, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
+        layers_patch((OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
     }
     OskMaterial mats_stack[64];
     OskMaterial *mats_heap = NULL;
@@ -2003,6 +2012,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
             if (R.at_count) at_solid_patch_buf(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset),
                                                h->material_count, &at_mats, &at_stale);
             skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
+            layers_patch((OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             s->io_ls_verts = ls_verts;
             s->io_at_mats = (u16)at_mats;
             s->io_ls_patched = (u8)ls_patched;

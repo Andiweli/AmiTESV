@@ -153,8 +153,10 @@ OPTIONAL_STAGES = ["pvs"]
 #   anims v11 (how atronachs step out of their portal) and effects v17 (what the art of spells calls out as it plays: its sounds, and
 #   when the portal lets the conjured one out).
 #   actors v13 (the frost atronach's ice: both layers of its material in one texture, tools/oskc/subspec.h).
+#   effects v21 (snow.osk: ice, moss, sulfur and the lichen of Falmer caves on what lies there; snow_tex.osk: that lichen, and ice walls,
+#   glaciers and windows with both layers of their material).
 STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 20, "ui": 9, "audio": 5, "voices": 4,
+                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 21, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
 
@@ -876,16 +878,21 @@ class Converter:
         S, D = self.scratch("effects"), self.data
         self.run(self.t("osk-emittance"), "--data", D, "--out", self.o("emittance.osk.tmp"))
         self.publish("emittance.osk")
-        self.run(self.t("osk-snow"), "--data", D, "--out", self.o("snow.osk.tmp"))
+        self.run(self.t("osk-snow"), "--data", D, "--out", self.o("snow.osk.tmp"), "--marks-textures", S + "/marks_tex.txt",
+                 *[x for f in ("meshes.osk", "world_tamriel.osk", "worlds.osk", "interiors.osk") if os.path.exists(self.o(f)) for x in ("--geometry", self.o(f))])
         self.publish("snow.osk")
-        # (and the blood on the screen: engine/app/app_flash.inc.h)
+        self.run(self.t("osk-effpal"), "--data", D, "--out", self.o("effpal.osk.tmp"), "--layers", S + "/layers.txt")
+        self.publish("effpal.osk")
+        # (and the blood on the screen: engine/app/app_flash.inc.h; the lichen of Falmer caves: osk/snow.h OSK_SNOW_GLOW_TEX; ice
+        # walls, glaciers and windows with both their layers: tools/oskc/subspec.h)
+        with open(S + "/layers.txt", encoding="utf-8") as f:
+            layered = f.read().split("\n")[:-1]
         self.write_lines(S + "/snow_tex.txt", ["textures/effects/projectednoise.dds", "textures/blood/screenbloodalpha01opt.dds",
-                                               "textures/blood/screenbloodcolor01opt.dds"])
+                                               "textures/blood/screenbloodcolor01opt.dds",
+                                               "textures/clutter/falmerglow01.dds|glows|2.5 200"] + layered + self.read_lines(S + "/marks_tex.txt"))
         self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list", S + "/snow_tex.txt", "--out",
                  self.o("snow_tex.osk.tmp"))
         self.publish("snow_tex.osk")
-        self.run(self.t("osk-effpal"), "--data", D, "--out", self.o("effpal.osk.tmp"))
-        self.publish("effpal.osk")
         # the effect models the game starts itself (engine/app/app.c FXM_*): dragon fire breath, its impact and burning
         # ground, blood sprays; and every magic effect's art (--magic-art: hand, projectile, impact, explosion models,
         # engine/app/app_magic.c) (issue #4)

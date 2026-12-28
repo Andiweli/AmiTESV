@@ -10,6 +10,8 @@ typedef struct Visual {
     u64 model;
     u32 node, part;
     OskArtId art;
+    OskFxId veil;  /* before the camera */
+    u8 camera;
     f32 left;      /* seconds, < 0 until stopped */
     u8 asked;
 } Visual;
@@ -17,6 +19,7 @@ static struct { Visual e[VISUAL_MAX]; u32 live; f32 look_in; OskRecLookup arto; 
 
 static void visual_free(Visual *v) {
     if (v->art) osk_art_stop(v->art);
+    if (v->veil) osk_particles_fx_stop(v->veil);
     memset(v, 0, sizeof *v);
     s_visual.live--;
 }
@@ -84,8 +87,14 @@ static void visual_want(u32 ref, u32 rfct, u32 target, f32 left) {
         there = 1;
     }
     const OskRecRfct *r = there ? NULL : osk_rec_rfct(rfct);
-    if (!r || r->flags & OSK_RFCT_F_ATTACH_TO_CAMERA) return;
+    if (!r) return;
     const u64 model = visual_model(r->art);
+    if (r->flags & OSK_RFCT_F_ATTACH_TO_CAMERA) { /* fog, dust, snow and leaves a place hangs before the camera (FXCameraAttachScript) */
+        Visual *v = ref == 0x14u && osk_particles_fx_has(model) ? visual_new(ref, rfct, target, left, r) : NULL;
+        if (v) v->model = model, v->camera = 1;
+        if (v) OSK_LOGI("app: %08x before the camera", (unsigned)rfct);
+        return;
+    }
     const u32 node = model ? osk_body_clips_node(model) : 0;
     const int draws = node != OSK_BODYFX_NODE_NONE && osk_art_has(model);
     u32 parts = 0;
@@ -133,6 +142,14 @@ static void visual_step(f32 dt) {
         if (v->left >= 0.f && (v->left -= dt) <= 0.f) { visual_free(v); continue; }
         if (v->rec->shader && !v->part) worn_want(v->ref, v->rec->shader, OSK_LAYER_BODY, 0.f, 0.f);
         f32 m[12];
+        if (v->camera) { /* in the frame of the camera: x right, y ahead, z up (TESV.exe 0x665d00) */
+            f32 a[3], x[3], u[3];
+            osk_camera_basis(&A.camera, a, x, u);
+            for (int k = 0; k < 3; k++) m[k * 4] = x[k], m[k * 4 + 1] = a[k], m[k * 4 + 2] = u[k], m[k * 4 + 3] = A.camera.pos[k];
+            if (v->veil && osk_particles_fx_alive(v->veil)) osk_particles_fx_move(v->veil, m);
+            else if ((v->veil = osk_particles_fx_start(v->model, m, 0.f)) != 0) osk_particles_fx_veil(v->veil);
+            continue;
+        }
         if (!v->model || !visual_place(v, m)) continue;
         if (v->art) { osk_art_move(v->art, m); continue; }
         v->art = osk_art_start(v->model, m, 0.f, NULL);

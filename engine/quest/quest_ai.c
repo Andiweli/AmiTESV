@@ -1108,11 +1108,12 @@ static int walker_step(OskQuestSys *qs, AiActor *a, Spot *cur, const f32 to[3], 
 
 /* Dragons fly where a package sends them (the game's speed for it: Dragon_Flying_MT), slower as they come down on it. */
 #define DRAGON_SPEED 2000.f
+static int is_dragon(OskQuestSys *qs, u32 ref) {
+    const OskRecNpc *n = osk_q_traits_npc(qs, ref);
+    return n && osk_q_npc_has_keyword(qs, n, 0x00035D59u); /* ActorTypeDragon */
+}
 static int ai_flies(OskQuestSys *qs, AiActor *a) {
-    if (!a->flies) {
-        const OskRecNpc *n = osk_q_traits_npc(qs, a->ref);
-        a->flies = (n && osk_q_npc_has_keyword(qs, n, 0x00035D59u)) ? 2 : 1; /* ActorTypeDragon */
-    }
+    if (!a->flies) a->flies = is_dragon(qs, a->ref) ? 2 : 1;
     return a->flies == 2;
 }
 /* Whether it goes through the air now: one that may not fly (Actor.SetAllowFlying(false)) walks, once it is down. */
@@ -1346,11 +1347,29 @@ static void fly_on(OskQuestSys *qs, AiActor *a, f32 dt) {
     fly_orbit(qs, a, &cur, a->goal, 2000.f, 1200.f, dt);
 }
 
+/* Whom the package has it shout at, 0 nobody: it is down before it does. */
+static u32 shout_target(OskQuestSys *qs, AiActor *a) {
+    const OskRecPkai *p = pkai_of(qs, a->pkg);
+    for (u32 k = 0; p && k < p->leaves.count; k++) {
+        const OskRecPkaiLeaf *lf = &leaves_of(qs, p)[k];
+        const OskRecPkaiInput *in = inputs_of(qs, p) + lf->input_first;
+        if (lf->proc != OSK_AIPROC_SHOUT && lf->proc != OSK_AIPROC_USE_MAGIC) continue;
+        for (u32 i = 0; i < lf->input_count; i++) {
+            Spot s;
+            u32 r;
+            if ((in[i].kind == OSK_AIIN_SINGLE_REF || in[i].kind == OSK_AIIN_TARGET_SELECTOR) && input_spot(qs, a, &in[i], &s, &r, NULL) && r != a->ref) return r;
+        }
+    }
+    return 0;
+}
+
 /* A dragon in the air that may not fly any more comes down: on its forced landing marker, else where its package sends it
  * (when that is near), else under itself. It lands the way it does on a perch; then it is on its feet (GetFlyingState 0).
  * One that sits on its perch stays there. Returns 1 while this moves it. */
 #define GROUND_NEAR 6000.f
+#define LAND_BEFORE 700.f /* [ASSUMED] that far from its target it comes down */
 static int fly_ground_step(OskQuestSys *qs, AiActor *a, f32 dt) {
+    if (a->fly == OSK_QAI_FLY_FREE && !a->here && !(osk_quest_actor_state(qs, a->ref) & OSK_QAS_NO_FLY)) memcpy(a->fly_way, a->goal, sizeof a->fly_way), a->fly_led = 1;
     if (a->fly == OSK_QAI_FLY_NONE || a->fly == OSK_QAI_FLY_SITS || !(osk_quest_actor_state(qs, a->ref) & OSK_QAS_NO_FLY)) return 0;
     if (!ai_flies(qs, a)) return 0;
     Spot cur, m;
@@ -1367,6 +1386,16 @@ static int fly_ground_step(OskQuestSys *qs, AiActor *a, f32 dt) {
         else if (!a->perch && same_space(cur.world, cur.cell, a->goal_world, a->goal_cell) && dist2d(cur.pos, a->goal) < GROUND_NEAR)
             memcpy(to, a->goal, sizeof to);
         else memcpy(to, cur.pos, sizeof to);
+        /* it shouts from where it is just now, maybe high over a slope: down before the one it goes for (MQ206's first dragon, on the
+         * summit's ledge; it came down beside that, out of Gormlaith's reach), else to where it was led before */
+        if (!mark && (a->here || dist2d(cur.pos, a->goal) < 100.f)) {
+            f32 far;
+            const u32 foe = a->target ? a->target : shout_target(qs, a);
+            if (foe && foe != a->ref && ref_spot(qs, foe, &m) && same_space(cur.world, cur.cell, m.world, m.cell) && (far = dist2d(cur.pos, m.pos)) < GROUND_NEAR && far > LAND_BEFORE) {
+                const f32 p[3] = {m.pos[0] + (cur.pos[0] - m.pos[0]) * LAND_BEFORE / far, m.pos[1] + (cur.pos[1] - m.pos[1]) * LAND_BEFORE / far, m.pos[2] + 200.f};
+                if (qs->wf.ground && qs->wf.ground(qs->wf.user, p[0], p[1], p[2], cur.world, cur.cell, &gz) && fabsf(gz - m.pos[2]) < 300.f) memcpy(to, p, sizeof to);
+            } else if (a->fly_led && dist2d(cur.pos, a->fly_way) < GROUND_NEAR) memcpy(to, a->fly_way, sizeof to);
+        }
         if (qs->wf.ground && qs->wf.ground(qs->wf.user, to[0], to[1], to[2], cur.world, cur.cell, &gz)) to[2] = gz;
         else if (to[2] == cur.pos[2]) to[2] = a->goal[2] < to[2] ? a->goal[2] : to[2]; /* nobody knows the ground: as low as its goal */
         const f32 far = dist2d(cur.pos, to), high = cur.pos[2] - to[2];
@@ -2446,9 +2475,10 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
         break;
     }
     case OSK_AIPROC_USE_WEAPON: case OSK_AIPROC_USE_MAGIC:
-        /* abstract combat: an actor target that is not the player dies after a few seconds of fire */
+        /* abstract combat: an actor target that is not the player dies after a few seconds of fire. Not a dragon: that takes
+         * longer, and MQ206's waits for Gormlaith on its head (PlayIdleWithTarget at 40) */
         if (a->t >= ABSTRACT_KILL_TIME + CAST_EVERY * (f32)(casts_of(qs, a) - 1u)) {
-            if (a->target && a->target != a->ref && a->target != OSK_PLAYER_REF && is_actor(qs, a->target) && !ref_dead(qs, a->target) &&
+            if (a->target && a->target != a->ref && a->target != OSK_PLAYER_REF && is_actor(qs, a->target) && !ref_dead(qs, a->target) && !is_dragon(qs, a->target) &&
                 !(osk_quest_actor_protection(qs, a->target) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED | OSK_QACT_INVULNERABLE))) {
                 osk_quest_actor_killed(qs, a->target, a->ref);
                 qs->ai_st.abstract_kills++;

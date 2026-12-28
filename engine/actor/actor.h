@@ -634,6 +634,7 @@ void osk_actors_eval_combat_decision(const OskCombatEvalIn *in, OskCombatEvalOut
  * (OskActorDirective.pair: nothing else moves him, no package and no fight, until a directive with `pair` and kind 0) and kills
  * him at its moment. */
 /* Could he be in one now: 0 no (dead, thrown down, swimming, seated, riding, in one), 1 yes, 2 he is down, bleeding out. */
+int osk_actors_can_pair_led(u32 ref);
 int osk_actors_can_pair(u32 ref_id);
 /* A clip of his own skeleton, by its pak key: 1 it is there, 0 it is being read, -1 there is none for him. place (may be NULL):
  * where a clip for two has him, seen by the one who strikes: x right, y ahead, z up, yaw about +Z. */

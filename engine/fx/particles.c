@@ -2,6 +2,7 @@
 #include "fx/particles.h"
 #include "fx/particles_quad.h"
 #include "fx/body_emit.h"
+#include "fx/ptc_budget.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -102,6 +103,7 @@ typedef struct Slot {
     f32 trail_ago[TRAIL]; /* how long ago each was */
     struct Ribbons *rib; /* what of them is drawn this frame (frame memory) */
     s8 trail_idx; /* 0..TRAIL_SLOTS-1 when owning a trail slot, -1 none */
+    u8 veil;      /* hangs before the camera (osk_particles_fx_veil) */
     u8 big;       /* 1 + the BIGS place its particles are in, 0 = its own */
 } Slot;
 
@@ -153,6 +155,7 @@ typedef struct State {
     u32 trail_used; /* bitmask of allocated trail slots (recycled in free_slot) */
     f32 menu_alpha; f32 fx_px; /* what gameplay effects want to fill, falling slowly */
     f32 right[3], up[3], ahead[3], eye[3], scale; /* the camera's; scale: pixels a unit takes at the distance 1 */
+    f32 veil_keep; /* the part of the veils' sheets that is drawn (VEIL_ROOM) */
     f32 rib_less; /* how much narrower than theirs the strips' ribbons are (RIBBON_ROOM) */
 } State;
 static State s_state[2], *s_p = s_state; /* the world's, the menu's */
@@ -293,6 +296,7 @@ OskResult osk_particles_init(const OskParticlesConfig *cfg, const void *payload,
     if (!P.cfg.max_candidates) P.cfg.max_candidates = 2048;
     if (!P.cfg.scan_frames) P.cfg.scan_frames = 4;
     P.init_max_particles = P.cfg.max_particles;
+    P.veil_keep = 1.f;
     P.pl = (const u8 *)payload;
     P.h = (const OskPsysHeader *)P.pl;
     P.sets = (const OskPsysSet *)(P.pl + P.h->set_offset);
@@ -1280,7 +1284,7 @@ static void sim_slot(Slot *s, f32 dt, int build, const f32 cam[3], f32 proj_scal
     const MatMesh *mm = &P.mm[e->material];
     const int by_palette = (P.mats[e->material].flags & OSK_MAT_PALETTE_COLOR) != 0;
     const f32 fewer = s->fx && s->additive && !s->trail && mm->fx_frame && mm->fx_frame + 1 == P.frame ? mm->fx_keep : 1.f;
-    const f32 keep = fewer < 1.f ? fewer : s->additive || s->fx || P.cfg.fill_budget_px <= 0.f ? 1.f : (mm->budget_frame + 1 == P.frame ? mm->scale : 0.f);
+    const f32 keep = s->veil ? P.veil_keep : fewer < 1.f ? fewer : s->additive || s->fx || P.cfg.fill_budget_px <= 0.f ? 1.f : (mm->budget_frame + 1 == P.frame ? mm->scale : 0.f);
     int step = 0;
     if (s->trail) {
         s->trail_t += dt;
@@ -1362,8 +1366,8 @@ static void sim_slot(Slot *s, f32 dt, int build, const f32 cam[3], f32 proj_scal
                     const f32 most = fmaxf(c[0], fmaxf(c[1], c[2])), g = by_palette ? 1.f : fminf(1.f / keep, 1.f / fmaxf(most, 1.f / 255.f));
                     if (g > 1.f) c[0] *= g, c[1] *= g, c[2] *= g;
                     c[3] *= show;
-                } else if (show > 0.f) {
-                    f32 exp_k = keep > 0.74f ? 1.f / keep : 1.35f; /* never boost mist/smoke alpha >1.35x (prevents opaque grey quads!) */
+                } else if (show > 0.f) { /* (a hundred faint sheets before the camera: a few of them as thick together) */
+                    f32 exp_k = s->veil ? 1.f / keep : keep > 0.74f ? 1.f / keep : 1.35f; /* never boost mist/smoke alpha >1.35x (prevents opaque grey quads!) */
                     c[3] = show * (1.f - powf(1.f - clampf(c[3], 0.f, 1.f), exp_k));
                 }
             }
@@ -1499,7 +1503,7 @@ typedef struct Batch {
     u32 ninst;
     f32 dist_min, dist_sum, est_px;
     f32 share; /* fx, when they fill too much: how much of est_px it may (fx_shares) */
-    u8 additive, fx;
+    u8 additive, fx, veil;
     u16 glow; /* Slot.glow */
     u8 whole; /* ribbons: pieces that join, so never made smaller */
 } Batch;
@@ -1507,6 +1511,21 @@ typedef struct Batch {
  * game draws them whole. Beyond it additive sprites get smaller; of blended ones (a fireball's flames) those the
  * others hide the most are left out (fx_front). The app moves the budget with the GPU's headroom. */
 static f32 s_fx_budget = OSK_FX_BUDGET;
+/* What all veils together may cover (pixels): five screens where the GPU has the time, one and a half where frames come late. */
+#define VEIL_ROOM 2600000.f
+#define VEIL_ROOM_LEAST 700000.f
+#define VEIL_LEAST 0.06f
+#define VEIL_SETTLE 12u /* frames until a smaller room shows in the time frames take */
+static OskPtcBudget s_veil_room;
+static f32 s_veil_px; /* what they'd cover, all drawn */
+static u32 s_veil_wait;
+void osk_particles_veil_late(s32 us) {
+    if (s_veil_room.cap <= 0.f) osk_ptc_budget_init(&s_veil_room, VEIL_ROOM_LEAST, VEIL_ROOM), s_veil_room.px = VEIL_ROOM * 0.5f;
+    if (s_veil_px < 100000.f) return; /* (late for another reason) */
+    if (s_veil_wait) { s_veil_wait--; if (us > OSK_PTC_LATE_US) return; }
+    else if (us > OSK_PTC_LATE_US) s_veil_wait = VEIL_SETTLE;
+    osk_ptc_budget_update(&s_veil_room, us);
+}
 void osk_particles_set_fx_budget(f32 px) { s_fx_budget = px; }
 void osk_particles_set_fx_share(f32 k) { s_fx_share = k; }
 f32 osk_particles_fx_px(void) { return P.fx_px; }
@@ -1514,6 +1533,7 @@ f32 osk_particles_fx_px(void) { return P.fx_px; }
 static int slot_key_cmp(const void *a, const void *b) {
     const Slot *x = &P.slot[*(const u32 *)a], *y = &P.slot[*(const u32 *)b];
     if (x->fx != y->fx) return x->fx < y->fx ? -1 : 1; /* gameplay effects last, in batches of their own */
+    if (x->veil != y->veil) return x->veil > y->veil ? -1 : 1;
     u32 mx = P.em[x->emitter].material, my = P.em[y->emitter].material;
     if (mx != my) return mx < my ? -1 : 1;
     u32 bx = (u32)(x->dist * (1.f / 1024.f)), by = (u32)(y->dist * (1.f / 1024.f));
@@ -1836,6 +1856,11 @@ void osk_particles_fx_move(OskFxId id, const f32 world[12]) {
     s_p = saved;
 }
 
+void osk_particles_fx_veil(OskFxId id) {
+    const s32 ci = s_p == s_state ? fx_find(id) : -1;
+    for (u32 i = 0; ci >= 0 && i < P.cfg.max_emitters; i++) if (P.slot[i].cand == ci) P.slot[i].veil = 1;
+}
+
 void osk_particles_fx_clip(OskFxId id, u32 clip, f32 seconds) {
     State *saved = s_p;
     s_p = s_state;
@@ -2029,7 +2054,7 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
         b->count = j - i;
         b->dist_min = 1e30f;
         b->additive = s0->additive;
-        b->fx = s0->fx;
+        b->fx = s0->fx, b->veil = s0->veil;
         b->glow = s0->glow;
         for (u32 k = i; k < j; k++) {
             const Slot *s = &P.slot[list[k]];
@@ -2044,11 +2069,21 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
     const f32 budget = P.cfg.fill_budget_px;
     f32 fit[2] = {1.f, 1.f}; /* blended, additive */
     u32 nb0 = nb; /* the ambient batches; gameplay effects' after them (slot_key_cmp) */
-    f32 fx_px = 0.f;
+    f32 fx_px = 0.f, veil_px = 0.f;
     int fx_fit = 0; /* too much: each batch has its share */
-    while (nb0 && bt[nb0 - 1].fx) fx_px += bt[--nb0].est_px;
+    u32 nfx = 0;
+    while (nb0 && bt[nb0 - 1].fx) {
+        const Batch *b = &bt[--nb0];
+        if (b->veil) veil_px += b->est_px;
+        else fx_px += b->est_px, nfx++;
+    }
+    { /* what hangs before the camera has room of its own: fewer, thicker sheets from the next frame on */
+        s_veil_px = veil_px;
+        const f32 room = s_veil_room.cap > 0.f ? s_veil_room.px : VEIL_ROOM, to = veil_px > room ? fmaxf(room / veil_px, VEIL_LEAST) : 1.f;
+        P.veil_keep += (to - P.veil_keep) * (P.veil_keep > to ? 0.25f : fminf(1.f, dt * 0.5f));
+    }
     P.fx_px = fx_px > P.fx_px * 0.75f ? fx_px : P.fx_px * 0.75f;
-    if (fx_px > s_fx_budget * s_fx_share) fx_fit = fx_shares(bt + nb0, nb - nb0, list, s_fx_budget * s_fx_share);
+    if (fx_px > s_fx_budget * s_fx_share) fx_fit = fx_shares(bt + (nb - nfx), nfx, list, s_fx_budget * s_fx_share); /* (the veils stand before them) */
     if (budget > 0.f && nb0) {
         MatCost *mc = (MatCost *)osk_frame_alloc(nb * sizeof(MatCost), 8);
         if (!mc) return 0;
@@ -2093,6 +2128,7 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
         Batch *b = &bt[bi];
         f32 shrink = 1.f;
         if (b->whole) shrink = 1.f;
+        else if (b->veil) b->est_px *= P.veil_keep;
         else if (b->fx) {
             if (fx_fit) {
                 shrink = 1.f; /* (blended: fx_front) */
@@ -2165,7 +2201,7 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
             }
             if (m > 1u) qsort(dk, m, sizeof *dk, depth_cmp);
             for (u32 q = 0; q < m; q++) inst[q] = *src[dk[q].i];
-            if (b->fx && fx_fit && b->share < 1.f) m = fx_front(inst, m, b->est_px);
+            if (b->fx && !b->veil && fx_fit && b->share < 1.f) m = fx_front(inst, m, b->est_px);
         }
         if (shrink < 1.f)
             for (u32 q = 0; q < m; q++) inst[q].half *= shrink;
@@ -2194,7 +2230,7 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
         it->submesh = 0;
         it->pass = OSK_PASS_TRANSLUCENT;
         it->world = NULL;
-        if (b->additive && b->fx && fx_fit && b->share < 0.95f && (P.mats[b->material].flags & OSK_MAT_PALETTE_COLOR)) { /* the light of those left out */
+        if (b->additive && b->fx && !b->veil && fx_fit && b->share < 0.95f && (P.mats[b->material].flags & OSK_MAT_PALETTE_COLOR)) { /* the light of those left out */
             f32 *w = (f32 *)osk_frame_alloc(12 * sizeof(f32), 16);
             if (w) memset(w, 0, 12 * sizeof(f32)), w[0] = fminf(1.f / b->share, 4.f), w[5] = w[10] = 1.f, it->world = w;
         }

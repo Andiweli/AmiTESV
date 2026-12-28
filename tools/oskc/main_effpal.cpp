@@ -1,14 +1,16 @@
 // osk-effpal: effect gradient palettes -> effpal.osk (osk/effpal.h). T-EFFECT2.
 //
-//   osk-effpal --data <Skyrim/Data> [--out effpal.osk] [--rms 0.055] [--max 0.19] [--bsa "Skyrim - Textures.bsa"]
+//   osk-effpal --data <Skyrim/Data> [--out effpal.osk] [--layers list.txt] [--rms 0.055] [--max 0.19] [--bsa "Skyrim - Textures.bsa"]
 //
 // Also the mean colours of the plants' diffuse textures and of the bodies' soft, rim and back light (osk/effpal.h). Opens the install READ-ONLY. Fits every textures/effects/gradients/*.dds with rgb = bilinear(u, v) by least squares and
-// lists the ones under both error limits. Prints every palette with its error.
+// lists the ones under both error limits. --layers: for osk-tex, the textures of what stands still with two layers (shader type 11:
+// ice walls, glaciers, windows; subspec.h Layered). Prints every palette with its error.
 #include "bc_codec.h"
 #include "bsa.h"
 #include "dds.h"
 #include "mesh.h"
 #include "nif.h"
+#include "subspec.h"
 #include "util.h"
 
 #include "common/pak_writer.h"
@@ -141,15 +143,46 @@ size_t edges(BsaArchive &tex, const std::string &meshes, std::vector<OskEffPal> 
     return found.size();
 }
 
+// The materials with multi-layer parallax of what stands still, one per outer texture and normal map (its most frequent layers).
+bool layers(const std::string &meshes, const std::string &out) {
+    BsaArchive bsa;
+    if (!bsa.open(meshes)) return false;
+    std::map<std::pair<std::string, std::string>, std::map<std::string, u32>> found;
+    for (const BsaFile &f : bsa.files()) {
+        if (f.path.size() < 4 || f.path.compare(f.path.size() - 4, 4, ".nif") != 0 || f.path.rfind("meshes/actors/", 0) == 0 ||
+            f.path.rfind("meshes/shadertests/", 0) == 0) continue;
+        std::vector<u8> bytes;
+        std::string err;
+        NifFile nif;
+        if (!bsa.extract(f, bytes, &err) || !nif_parse(bytes.data(), bytes.size(), NifParseOptions(), nif, err)) continue;
+        for (const NifGeom &g : nif.geoms) {
+            const NifMaterial &m = g.mat;
+            const std::string outer = norm_texture_path(m.textures[0]), inner = norm_texture_path(m.textures[6]), n = norm_texture_path(m.textures[1]);
+            if (m.kind != NifMaterial::LIGHTING || m.shader_type != 11 || outer.empty() || inner.empty() || n.empty()) continue;
+            found[{outer, n}][layered_path({outer, inner, norm_texture_path(m.textures[4]), m.parallax[2], m.parallax[3], m.env_scale, n})]++;
+        }
+    }
+    FILE *o = std::fopen(out.c_str(), "wb");
+    if (!o) return false;
+    for (const auto &k : found) {
+        const auto *best = &*k.second.begin();
+        for (const auto &v : k.second) if (v.second > best->second) best = &v;
+        std::fprintf(o, "%s\n", best->first.c_str());
+    }
+    std::printf("%s: %zu layered materials\n", out.c_str(), found.size());
+    return std::fclose(o) == 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
-    std::string data_dir, out = "effpal.osk", bsa_name = "Skyrim - Textures.bsa";
+    std::string data_dir, layer_list, out = "effpal.osk", bsa_name = "Skyrim - Textures.bsa";
     double lim_rms = 0.055, lim_max = 0.19;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--data" && i + 1 < argc) data_dir = argv[++i];
         else if (a == "--out" && i + 1 < argc) out = argv[++i];
+        else if (a == "--layers" && i + 1 < argc) layer_list = argv[++i];
         else if (a == "--bsa" && i + 1 < argc) bsa_name = argv[++i];
         else if (a == "--rms" && i + 1 < argc) lim_rms = std::atof(argv[++i]);
         else if (a == "--max" && i + 1 < argc) lim_max = std::atof(argv[++i]);
@@ -161,6 +194,7 @@ int main(int argc, char **argv) {
     }
     BsaArchive bsa;
     if (!bsa.open(data_dir + "/" + bsa_name)) { std::fprintf(stderr, "error: cannot open %s\n", bsa_name.c_str()); return 1; }
+    if (!layer_list.empty() && !layers(data_dir + "/Skyrim - Meshes.bsa", layer_list)) { std::fprintf(stderr, "error: cannot write %s\n", layer_list.c_str()); return 1; }
     std::vector<OskEffPal> list;
     size_t plants = 0;
     for (const BsaFile &f : bsa.files()) {

@@ -35,7 +35,7 @@
  *   prop REF [EVENT] how a placed thing that moves stands (chest, lever, chain), after EVENT is played on it as a script does
  *   particles        the emitters at work, in the log
  *   equip FORM [0 right|1 left]     spell 0 left|1 right SPELL     hands   prints what they hold
- *   pair A IDLE B               two together, as Actor.PlayIdleWithTarget has them (app_pair.inc.h)
+ *   pair A IDLE B               (references, or @NPC: the nearest) two together, as Actor.PlayIdleWithTarget has them (app_pair.inc.h)
  *   finish NAME|- [CAMERA]      the next finishing move is this one, seen by that camera path (app_killmove.inc.h)
  *   strike                      goes up to the nearest living one and strikes, until a finishing move begins (12 s at most)
  *   shot [NAME]      Vita: a picture of the finished frame, shot_7000.bmp and so on ("script: picture 7000 = NAME" in the log)

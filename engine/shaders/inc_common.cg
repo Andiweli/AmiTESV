@@ -173,6 +173,11 @@ float3 osk_unpack_rgb(float c)
     float g = floor(c * (1.0 / 256.0));
     return float3(r, g, c - g * 256.0) * (1.0 / 255.0);
 }
+#ifdef OSK_SNOW
+/* A cover of another colour than snow (ice, moss, sulfur): that colour to snow's, as much as there is of it (w). The vertex colour
+ * takes it, so the fragment programs know one colour only. */
+half3 osk_cover_tint(float c, float w) { return (half3)lerp(float3(1.0, 1.0, 1.0), osk_unpack_rgb(c) * 2.0, w); }
+#endif
 float3 osk_edge_light(float3 n, float3 v, float3 l)
 {
     float ndl = dot(n, l), w = uMat[OSK_M_PARAMS].z, p = uMat[OSK_M_PARAMS].y - 1.0;

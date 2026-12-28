@@ -1185,6 +1185,7 @@ static int s_route_active;
 void osk_app_set_route_active(int on) { s_route_active = on ? 1 : 0; }
 static int s_hide_fp_geometry; /* Game.ShowFirstPersonGeometry(false): no first-person arms */
 static OskEnvImod s_imod; /* imagespace modifiers in effect this frame (imod.c) */
+void (*g_osk_app_draws)(OskDrawList *list); /* script step "each" */
 u32 g_osk_app_leave_out; /* script step "cost": OSK_LEAVE_* */
 static void qg_hold_black(void);
 static const char *qg_help_text(f32 *alpha);
@@ -2445,6 +2446,18 @@ OskGpuTexture osk_app_snow_noise(void) {
     if (!s_snow_noise) return 0;
     osk_res_touch(s_snow_noise, OSK_RES_PRIORITY_MUST);
     return osk_res_texture_gpu(s_snow_noise);
+}
+OskGpuTexture osk_app_snow_glow(void) { /* the lichen of Falmer caves: only indoors */
+    static OskResTexture t;
+    static u8 no;
+    if (!s_snow_noise || no || !DR.interior) return 0;
+    if (!t) {
+        const u64 k = osk_path_key(OSK_SNOW_GLOW_TEX);
+        if (!osk_assets_find(k, NULL)) { no = 1; return 0; }
+        t = osk_res_texture_acquire(k, 800.0f);
+    }
+    osk_res_touch(t, 800.0f);
+    return osk_res_texture_gpu(t);
 }
 static void quest_on_kill(u32 victim, u32 killer);                  /* Q3 (quest section) */
 static void art_says(const char *name, u32 form, const f32 at[3], int own);
@@ -3787,7 +3800,7 @@ static void app_decal_push(const f32 pos[3], const f32 normal[3], f32 size, cons
     d->life = life;
 }
 /* Their pictures, held while they can still be on the ground, and the marks whose picture is still being read. */
-static struct { u64 key; OskResTexture res; OskGpuTexture gpu; f32 t; u8 rune; } s_mark_tex[24];
+static struct { u64 key; OskResTexture res; OskGpuTexture gpu; f32 t; u8 rune; } s_mark_tex[48];
 static struct { OskMagicMark k; OskAppDecal d; f32 t; } s_marks[8];
 static struct { f32 at[3], size, t; u32 id; } s_marks_at[OSK_GFX_MAX_DECALS]; /* where they are (mark_room) */
 static OskGpuTexture mark_texture(u64 key) {
@@ -9795,9 +9808,9 @@ static void qg_shake(void *user, f32 strength, f32 seconds) {
     (void)user;
     osk_camera_shake_add(&A.camera, strength, seconds > 0.f ? seconds : 1.f);
 }
-/* VisualEffect.Play of the game's camera effects (RFCT, drawn there as a hundred big soft sprites before the camera; the
- * opening's FXChargenFXScript plays the fog for 80 s, the needles for 115 s and the wisps for 60 s): here the fog near
- * the camera, as thick as those sprites add up to. The falling needles and dust are not drawn. */
+/* VisualEffect.Play of the game's camera effects (RFCT, a hundred big soft sprites before the camera; the opening's
+ * FXChargenFXScript plays the fog for 80 s, the needles for 115 s and the wisps for 60 s): visual_step hangs them there.
+ * With effects from before v21, which have no such models: the fog near the camera, as thick as those sprites add up to. */
 static void qg_visual(void *user, u32 form, u32 ref, f32 seconds) {
     (void)user;
     const int wisps = form == 0x000B9700u;
@@ -9805,6 +9818,7 @@ static void qg_visual(void *user, u32 form, u32 ref, f32 seconds) {
     const OskRecRfct *rec = osk_rec_rfct(form);
     s_visual.look_in = 0.f;
     if ((ref && ref != 0x14u) || (rec && !(rec->flags & OSK_RFCT_F_ATTACH_TO_CAMERA))) return; /* (app_visual.inc.h) */
+    if (rec && osk_particles_fx_has(visual_model(rec->art))) return; /* drawn as it is */
     if (full <= 0.f) {
         char nm[48];
         snprintf(nm, sizeof nm, "visual.camera_fx_undrawn %08X", (unsigned)form);
@@ -11739,6 +11753,8 @@ static void touches_frame(f32 dt) {
         if (s_touch[i].on && !--s_touch[i].on) osk_quest_trap_hit(osk_quest_app_sys(), s_touch[i].trap, s_touch[i].base, s_touch[i].actor, OSK_QTRAP_STOP, NULL, NULL, 0);
 }
 
+#include "app_placed_marks.inc.h"
+
 /* ---- hazards that were placed in the world ('PLCD' PHZD: standing fires, most of them): they burn while the player is near */
 #define HAZARDS_PLACED 512
 #define HAZARD_NEAR 2048.f
@@ -12282,7 +12298,16 @@ static int script_do_world(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         if (a != 0x14u || !script_ref_place(ref, at, &world, &cell) || !space_is_here(world, cell)) return 0;
         app_detect_event(at, (f32)b);
         return 1;
-    case OSK_QDO_PLAY_IDLE_TARGET: return ps_begin(ref, a, b);
+    case OSK_QDO_PLAY_IDLE_TARGET: {
+        const int two = ps_begin(ref, a, b);
+        if (!two) {
+            f32 p[3] = {0.f, 0.f, 0.f}, q[3] = {0.f, 0.f, 0.f};
+            const int hp = osk_actors_position(ref, p, NULL), hq = osk_actors_position(b, q, NULL);
+            OSK_LOGI("quest: %08x and %08x: nothing for both (idle %08x; here %d %d, free %d %d, %.0f %.0f %.0f apart)", (unsigned)ref, (unsigned)b, (unsigned)a, hp, hq, osk_actors_can_pair_led(ref),
+                     osk_actors_can_pair_led(b), (double)(q[0] - p[0]), (double)(q[1] - p[1]), (double)(q[2] - p[2]));
+        }
+        return two;
+    }
     case OSK_QDO_IMPACT: { /* ref: whose node s, a: the impact set, f: which way to look for what is struck, and how far */
         f32 m[12], way[3] = {f && nf >= 3 ? f[0] : 0.f, f && nf >= 3 ? f[1] : 0.f, f && nf >= 3 ? f[2] : -1.f};
         const f32 far = f && nf >= 4 && f[3] > 1.f ? f[3] : 512.f;
@@ -15120,6 +15145,7 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     sky_init_from_pak(); /* T-SKY */
     emit_init_from_pak();
     snow_init_from_pak(); /* T-SNOW */
+    pmarks_init();
     shade_init_from_pak();
     effpal_init_from_pak(); /* T-EFFECT2 */
     {
@@ -18272,10 +18298,11 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
     looks_tick();
     OskAppFrame *F = &A.frame;
     F->dt = dt;
-    if (F->decal_clear) memset(s_marks_at, 0, sizeof s_marks_at);
+    if (F->decal_clear) memset(s_marks_at, 0, sizeof s_marks_at), pmarks_forget();
     F->decal_clear = 0;
     F->decal_add_count = 0;
     app_marks_frame(dt);
+    pmarks_frame(dt);
     {   /* simulation clock for the fidelity ledger / event trace (menus and pause stop it) */
         static double sim_t;
         sim_t += dt;
@@ -18631,6 +18658,7 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
     /* (frames that come late with hardly an effect on the screen, as while loading, say nothing about effects) */
     osk_particles_set_fx_budget(osk_ptc_budget_update(&s_fx_room, late > OSK_PTC_LATE_US && osk_particles_fx_px() < 100000.f ? -1 : late));
     osk_body_emit_late(late);
+    osk_particles_veil_late(late);
 #endif
     osk_particles_set_fx_share(osk_body_emit_room());
     if (!s_undrawn) {
@@ -18639,6 +18667,7 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         kept = F->draws.count, osk_body_emit_frame(app_paused() ? 0.f : dt, &F->view, &F->draws);
         if (leave & OSK_LEAVE_EMIT) F->draws.count = kept, F->draws.through_count = 0;
     }
+    if (g_osk_app_draws) g_osk_app_draws(&F->draws);
     OSK_ZONE_END();
 
     OSK_ZONE_BEGIN("audio");

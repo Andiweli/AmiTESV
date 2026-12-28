@@ -223,6 +223,8 @@ typedef struct AiActor {
     u32 fly_perch;
     u32 fly_world;             /* on its way to another worldspace (fly_away_step): the one it still flies in; 0 none */
     f32 fly_to[3];             /* where it comes down on the ground (Actor.SetAllowFlying(false)) */
+    f32 fly_way[3];            /* where its package had it fly before (fly_led) */
+    u8 fly_led;
     u8 fly, fly_stepped;       /* fly_stepped: fly_step moved it this update */
     u8 with;                   /* a Shout leaf + 1 it does while it flies the current one (Simultaneous); 0 none, or done */
     /* Swept trigger-volume tracking: last checked position and space so fast movement never tunnels thin triggers. */

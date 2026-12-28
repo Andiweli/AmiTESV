@@ -63,6 +63,20 @@ static OskActorState nearest_body(const f32 at[3]) {
     return body;
 }
 
+/* a reference in hex, or @BASE: the nearest one of that NPC (a form in the last three bytes) */
+static u32 body_named(const char *s, const f32 at[3]) {
+    if (s[0] != '@') return (u32)strtoul(s, NULL, 16);
+    OskActorState as[64];
+    const u32 n = osk_actors_list(as, 64), base = (u32)strtoul(s + 1, NULL, 16);
+    u32 ref = 0;
+    f32 most = 4e6f;
+    for (u32 i = 0; i < n; i++) {
+        const f32 dx = as[i].pos[0] - at[0], dy = as[i].pos[1] - at[1];
+        if (as[i].npc_id == base && dx * dx + dy * dy < most) most = dx * dx + dy * dy, ref = as[i].ref_id;
+    }
+    return ref;
+}
+
 static OskActorState living_body(const f32 at[3]) {
     OskActorState as[64], body = {0};
     const u32 n = osk_actors_list(as, 64);
@@ -163,9 +177,45 @@ static void watch_dragon(const OskAppFrame *F) {
     }
     if (most < 1e9f) osk_app_test_aim(at);
 }
+#ifdef __vita__
+/* "bare 1": without what lies on the stones (snow, moss, ice, lichen); "bare 0": with it again */
+static void bare_draws(OskDrawList *list) {
+    for (u32 i = 0; i < list->count; i++) if (list->items[i].snow != OSK_DRAW_BODY) list->items[i].snow = 0;
+}
+/* "each": what every model of the picture takes of the graphics chip's time. All its draws are left out by turns (the one before the
+ * first: nothing); the first of its places tells which one it is. */
+#define EACH_MAX 400u
+static struct { OskGpuMesh mesh[EACH_MAX]; f32 at[EACH_MAX][3]; u32 draws[EACH_MAX], n; f32 sum[EACH_MAX + 1u]; u32 cnt[EACH_MAX + 1u], on, had; u8 state; } EA;
+static void each_draws(OskDrawList *list) {
+    if (!EA.state) return;
+    if (EA.state == 1) {
+        for (u32 i = 0; i < list->count; i++) {
+            const OskDrawItem *it = &list->items[i];
+            u32 k = 0;
+            while (k < EA.n && EA.mesh[k] != it->mesh) k++;
+            if (k == EACH_MAX) continue;
+            if (k == EA.n) {
+                EA.mesh[EA.n++] = it->mesh, EA.draws[k] = 0;
+                for (int c = 0; c < 3; c++) EA.at[k][c] = it->world ? it->world[c * 4 + 3] : 0.f;
+            }
+            EA.draws[k]++;
+        }
+        EA.state = 2;
+    }
+    if (!EA.on) return;
+    u32 n = 0;
+    const u32 first = list->through_first;
+    for (u32 i = 0; i < list->count; i++) {
+        if (list->items[i].mesh != EA.mesh[EA.on - 1u]) list->items[n++] = list->items[i];
+        else if (i < first && list->through_first) list->through_first--;
+        else if (i < first + list->through_count && list->through_count) list->through_count--;
+    }
+    list->count = n;
+}
+#endif
 int app_script_frame(const OskAppFrame *F, f32 dt) {
     if (SC.watch) watch_dragon(F);
-    if (SC.aims && F->player_pos) {
+    if (SC.aims) {
         const OskActorState b = living_body(F->player_pos);
         if (b.ref_id) osk_app_test_aim((f32[3]){b.pos[0], b.pos[1], b.pos[2] + SC.aims});
     }
@@ -379,6 +429,23 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             printf("script: PARTS all %.2f ms\n", all);
             for (u32 i = 1; i < PARTS; i++) printf("script: PARTS %-18s %6.2f ms (%u)\n", part[i].what, cnt[i] ? all - sum[i] / cnt[i] : 0., (unsigned)cnt[i]);
             osk_gfx_set_debug(0), osk_gfx_set_gpu_timing(0);
+        } else if (!strcmp(cmd, "bare")) {
+            g_osk_app_draws = atoi(a) ? bare_draws : NULL;
+        } else if (!strcmp(cmd, "each")) { /* two rounds of all models of the picture, those above A ms */
+            if (SC.waited <= 0.f) memset(&EA, 0, sizeof EA), EA.state = 1, g_osk_app_draws = each_draws, osk_gfx_set_gpu_timing(4);
+            const f32 ms = osk_gfx_stats()->gpu_frame_ms;
+            if (ms > 0.f && EA.state == 2) {
+                if (EA.had++ > 1u) EA.sum[EA.on] += ms, EA.cnt[EA.on]++;
+                if (EA.had == 4u) EA.had = 0, EA.on = EA.on == EA.n ? 0u : EA.on + 1u;
+            }
+            if (EA.state == 1 || EA.cnt[EA.n] < 4u) return 0;
+            const f32 all = EA.sum[0] / (f32)EA.cnt[0];
+            printf("script: EACH all %.2f ms, %u models\n", (double)all, (unsigned)EA.n);
+            for (u32 i = 0; i < EA.n; i++) {
+                const f32 v = all - EA.sum[i + 1u] / (f32)EA.cnt[i + 1u];
+                if (v >= (f32)atof(a)) printf("script: EACH %6.2f ms, %3u draws, at %.0f %.0f %.0f\n", (double)v, (unsigned)EA.draws[i], (double)EA.at[i][0], (double)EA.at[i][1], (double)EA.at[i][2]);
+            }
+            EA.state = 0, g_osk_app_draws = NULL, osk_gfx_set_gpu_timing(0);
         } else if (!strcmp(cmd, "gpu")) { /* what the graphics chip takes for a frame here, with and without the metals' mirrors */
             static double sum[3];
             static u32 cnt[3], on, seen;
@@ -465,9 +532,11 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             int hand = 0;
             sscanf(a, "%x %d", &q, &hand);
             printf("script: equip %08x into hand %d: %d\n", q, hand, osk_inv_equip_hand(q, hand, 1));
-        } else if (!strcmp(cmd, "pair")) { /* A IDLE B: what a script has the two do together */
-            u32 x = 0, idle = 0, y = 0;
-            sscanf(a, "%x %x %x", &x, &idle, &y);
+        } else if (!strcmp(cmd, "pair")) { /* A IDLE B: what a script has the two do together; @BASE: the nearest one of that NPC */
+            char w[2][16] = {"", ""};
+            u32 idle = 0;
+            sscanf(a, "%15s %x %15s", w[0], &idle, w[1]);
+            const u32 x = body_named(w[0], F->player_pos), y = body_named(w[1], F->player_pos);
             printf("script: pair %08x %08x: %d\n", x, y, osk_app_pair(x, idle, y));
         } else if (!strcmp(cmd, "finish")) { /* NAME|- [CAMERA] */
             char move[48] = "-";

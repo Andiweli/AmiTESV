@@ -377,7 +377,7 @@ int main(int argc, char **argv) {
             esm::RecordData d;
             if (!lo.read(r, d)) continue;
             const esm::Subrecord *x = d.find(tag("DATA"));
-            if (x && x->size >= 12 && rd_u32(x->data) && !(rd_u32(x->data + 8) & 2u)) add(lo.resolve(r.plugin, rd_u32(x->data))); // (2: over the camera, app/lens_fx)
+            if (x && x->size >= 12 && rd_u32(x->data)) add(lo.resolve(r.plugin, rd_u32(x->data)));
         }
         for (const std::string &m : std::vector<std::string>(art.begin(), art.end())) { // what hangs on several bones: each part by itself
             std::vector<u8> b;

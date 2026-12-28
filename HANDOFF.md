@@ -2282,13 +2282,31 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   gone now): `draw_membranes` draws it right after each see-through body, so every ghost has the bright rim and the faint body
   its record gives it. `osk_actors_opacity(ref, &film)`: the film fades with the body only below an alpha of 0.1.
 - **The frost atronach's ice** (shader type 11, two layers): its skinned shader draws one, so both are blended into one texture at
-  conversion (`subspec.h`, `layered_path`), BC1, half the bytes of the outer layer alone. It is the only creature with it;
-  ice caves keep the outer layer (measured on hardware before).
+  conversion (`subspec.h`, `layered_path`), BC1, half the bytes of the outer layer alone. So are ice walls, glaciers and windows
+  (14 pictures, `osk-effpal --layers`; `osk_layers_key`, `layers_patch` in resource.c): the shader with both layers costs 6 ms more.
 - **Tints of screen effects** (IMAD) are mixed as TESV.exe does it (0xc9fb50, 0xc9fe30, 0xc9fbd0): one mean colour of the weather's tint
   and all effects', each by its amount, as strong as the strongest; the fade colour the same way; values one effect after the
   other. Up to 1.2 the effect's tint came out a third too weak and the picture too bright. Conjuring shows it best: its
   spells have the screen effect `MAGBanishImod` (3 s; the picture gets a fifth brighter, darker, brighter again). That is the
   original's and has nothing to do with eye adaptation. MEASURED against a recording of the original, frame by frame.
+- **Parts that trail behind a creature** (BSLagBoneController): a wisp mother's scarves, an ice wraith's body, a witchlight, dwarven steam.
+- **Forces a model switches or fades by itself** in its particles (NiPSysModifierActiveCtlr, NiPSysGravityStrengthCtlr without a sequence).
+- **Light on edges** (soft, rim and back light of furs, wings, ice; the lighting shader's flags) on creatures; ice walls' back light is not done
+  (it needs new variants of the static programs).
+- **Scripts' PlayImpactEffect and PlayIdleWithTarget**: the impact set of the thing hit; the paired clip of two (`osk_actors_can_pair_led`,
+  script word `pair A IDLE B`). A dragon is not killed by the kill of a script's abstract effect; one that must land goes for its marker (`fly_way`).
+- **What lies over models by direction** (MATO; main_snow.cpp, world_snow.c): all of them now, not only snow: ice, moss, sulfur, each with its colour
+  (`osk_cover_tint`). The lichen of Falmer caves (`OSK_SNOWF_GLOW`) shines, hangs from the ceilings (its projection points up: ramp_scale < 0) and is a
+  pass of its own (`draw_lichen`), indoors only: whole triangles with a vertex within the angle (TESV.exe 0xb262b0), by the rock's own texture coordinates.
+  Only the bright cores of its picture are left (`|glows|2.5 200`, [ESTIMATED] from pictures of the original).
+- **Marks laid on the ground and walls** (osk/placed_marks.h, app_placed_marks.inc.h): 2,533 placed TXSTs (blood, burns, giants' paint, shadowmarks,
+  Falmer glow). Thrown up to 1000 units along the ref's +Y (TESV.exe 0x4dd620, 0xd15470), and as there on the triangles that are seen: `osk-snow
+  --geometry` (mark_shapes.cpp) cuts them out of the STATs and the land (straw and what is covered left out, 0.5 units of simplification). The game
+  reads those of the place he is in (Tamriel 1.7 MB), 48 at a time in the pool of decals; the 23 without triangles are laid by rays.
+- **What a place hangs before the camera** (`FXCameraAttachScript`, 785 triggers in 629 cells; RFCT flag 2): falling leaves and needles, drifting snow,
+  dust, mist, embers, drips. Now the game's own particle models in the camera's frame (y ahead, z up; TESV.exe 0x665d00), app_visual.inc.h. The big
+  fogs are a hundred sheets each: more than `VEIL_ROOM` pixels, and fewer are drawn, each as thick as those it stands for (`osk_particles_fx_veil`). The room
+  shrinks while frames come late (`osk_particles_veil_late`).
 - Checked against the original and right as they were: an ash pile glares white; Lydia walks off when put on the tundra.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)
