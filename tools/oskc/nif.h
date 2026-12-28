@@ -134,6 +134,8 @@ struct NifGeom {
     std::vector<f32> uv;         // uv or empty
     std::vector<f32> col;        // rgba or empty
     std::vector<u32> tris;       // triangle list (degenerates removed)
+    std::vector<u8> part;        // BSSegmentedTriShape: the segment of each vertex (distant objects: x * 4 + y of the
+                                 // cell the object belongs to), or empty
     f32 bound[4] = {0, 0, 0, 0}; // the file's bounding sphere (xyz, radius), object space
     u32 degenerate_dropped = 0;  // from strips/lists
     bool from_strips = false;

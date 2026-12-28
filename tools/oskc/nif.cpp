@@ -90,6 +90,7 @@ bool is_editor_marker_name(const std::string &n) {
 struct GeomData {
     std::vector<f32> pos, nrm, tan, bitan, uv, col;
     std::vector<u32> tris;
+    std::vector<u32> raw; // every triangle of the file, degenerate ones too: what segments count in
     u32 degenerate = 0;
     bool strips = false;
     f32 bound[4] = {0, 0, 0, 0};
@@ -600,6 +601,17 @@ private:
             shader = r.s32_();
             alpha = r.s32_();
         }
+        struct Part { u32 first, tris; };
+        std::vector<Part> parts;
+        if (type(b) == "BSSegmentedTriShape") {
+            u32 np = r.u32_();
+            if (np > 255) throw ParseError("bad segment count");
+            for (u32 i = 0; i < np; i++) {
+                r.u8_(); // flags
+                u32 first = r.u32_(), tris = r.u32_();
+                parts.push_back({first, tris});
+            }
+        }
         if (skin >= 0 && !opt_.skinned) { out_.stats.skinned_skipped++; return; }
         if (!valid(data)) { out_.stats.geom_no_data++; return; }
         GeomData gd;
@@ -667,6 +679,12 @@ private:
         g.uv = std::move(gd.uv);
         g.col = std::move(gd.col);
         g.tris = std::move(gd.tris);
+        if (!parts.empty()) {
+            g.part.assign(nv, 0);
+            for (size_t i = 0; i < parts.size(); i++)
+                for (size_t k = parts[i].first; k < (size_t)parts[i].first + (size_t)parts[i].tris * 3 && k < gd.raw.size(); k++)
+                    g.part[gd.raw[k]] = (u8)i;
+        }
         if (skin >= 0) {
             g.skinned = true;
             std::memcpy(g.skin.shape_world, w.m, sizeof w.m);
@@ -727,6 +745,7 @@ private:
             for (u32 i = 0; i < ntri; i++) {
                 u32 a = r.u16_(), bb = r.u16_(), c = r.u16_();
                 if (a >= nv || bb >= nv || c >= nv) throw ParseError("triangle index out of range");
+                g.raw.insert(g.raw.end(), {a, bb, c});
                 if (a == bb || bb == c || a == c) { g.degenerate++; continue; }
                 g.tris.insert(g.tris.end(), {a, bb, c});
             }

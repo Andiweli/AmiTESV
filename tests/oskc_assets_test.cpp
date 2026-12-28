@@ -575,6 +575,20 @@ static void test_lod_cells() {
         CHECK(validate_oskm(legacy.payload.data(), legacy.payload.size()).empty());
         auto oldh = (const OskMeshHeader *)legacy.payload.data();
         CHECK(oldh->index_count == h->index_count && oldh->vertex_count == h->vertex_count);
+        // The file's own segments (x * 4 + y) win over where a triangle lies: an object counts in the cell it stands in.
+        NifFile own = nf;
+        for (auto &g : own.geoms) g.part.assign(g.pos.size() / 3, 7); // cell (1, 3) of the block
+        opt.lod_cell_ranges = true;
+        MeshResult po;
+        CHECK(build_mesh(own, "meshes/terrain/tamriel/objects/tamriel.4.-4.-8.bto", opt, po, err));
+        auto ph = (const OskMeshHeader *)po.payload.data();
+        auto pt = osk_mesh_cell_table(ph, (u32)po.payload.size());
+        CHECK(pt != nullptr);
+        auto pl = (const OskMeshLodTable *)(po.payload.data() + ph->reserved[0]);
+        if (pt)
+            for (u32 k = 0; k < (1 + pl->level_count) * ph->submesh_count; k++)
+                CHECK(pt[k].offsets[13] == pt[k].offsets[0] && pt[k].offsets[14] == pt[k].offsets[16] &&
+                      pt[k].offsets[14] > pt[k].offsets[13]);
         // Each cell-sorted level is an exact triangle permutation of the old level (including winding).
         auto oldlt = (oldh->flags & OSK_MESH_F_LODS) ? (const OskMeshLodTable *)(legacy.payload.data() + oldh->reserved[0]) : nullptr;
         CHECK((oldlt ? oldlt->level_count : 0u) == lt->level_count);
