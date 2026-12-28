@@ -91,7 +91,8 @@ def follower(s):
     s.do("lydia", "Disable", False)
 
 
-TARGETS = ("Calm Fear Fury Paralyze SoulTrap Firebolt IceSpike LightningBolt Frostbite Sparks Flames Fireball IceStorm ChainLightning HealOther Courage "
+# (Fireball and Ice Storm reach the neighbours: they have a run of their own, "bursts")
+TARGETS = ("Calm Fear Fury Paralyze SoulTrap Firebolt IceSpike LightningBolt Frostbite Sparks Flames ChainLightning HealOther Courage "
            "VoiceUnrelentingForce3 VoiceIceForm3 VoiceDisarm3 VoiceMarkedforDeath3 VoiceKynesPeace3 VoiceDismayingShout3 VampireDrain01").split()
 
 
@@ -370,7 +371,7 @@ SCENES = {
     "races1": (PLAIN, fight(MELEE[0], 600, "beasts"), fight(MELEE[1], 600, "monsters")),
     "races2": (PLAIN, fight(MELEE[2], 600, "fighters"), fight(CASTERS, 900, "casters")),
     "people": (PLAIN, follower, timid),
-    "spells": (PLAIN, spells(TARGETS[:12], "spells1"), spells(TARGETS[12:], "spells2")),
+    "spells": (PLAIN, spells(TARGETS[:11], "spells1"), spells(TARGETS[11:], "spells2")),
     "things": (PLAIN, things, looted, raised, seats),
     "values": (PLAIN, numbers, doses, worn, powers, regen),
     "crime": (TOWN, crime),

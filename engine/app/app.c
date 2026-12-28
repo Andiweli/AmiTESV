@@ -6828,6 +6828,12 @@ static void quest_on_combat(u32 actor, int state);
 static void cb_angers(OskCombatant *c) {
     c->mood &= (u8)~OSK_MOOD_CALM; /* struck: the spell is broken */
     if (osk_quest_ignores_combat(osk_quest_app_sys(), c->ref_id)) return; /* held still by a script, or its package has better to do: no blow starts a fight */
+    const int k = cb_cap(c->ref_id);
+    if (k >= 0 && !(c->flags & OSK_CBT_F_IN_COMBAT) && osk_quest_app_sys() && osk_quest_confidence(osk_quest_app_sys(), c->ref_id, CB.caps[k].id) == 0 &&
+        app_classify_kill(c->ref_id, CB.caps[k].id, CB.cap_dragon[k]) == OSK_STAT_KILL_ANIMAL) { /* a deer, a cow: it runs, and that is no fight (no music, no "enemies nearby") */
+        c->shies_t = OSK_LOST_AFTER_S;
+        return;
+    }
     const int was = c->flags & OSK_CBT_F_IN_COMBAT;
     c->flags |= OSK_CBT_F_IN_COMBAT | OSK_CBT_F_HOSTILE;
     if (!app_detects_player(c->ref_id)) { /* struck out of the dark: it goes to where that came from */
@@ -8347,7 +8353,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             c->flags |= OSK_CBT_F_IN_COMBAT;
             CB.pc.combat_t = 0.f;
         }
-        if (alive && c->shy > 0.f && !ignore_cbt && !fights && !engage && !free_cam && !s_undetected && !s_combat_ai_disabled) { /* a deer: no fight, it runs */
+        if (alive && (c->shy > 0.f || c->shies_t > 0.f) && !ignore_cbt && !fights && !engage && !free_cam && !s_undetected && !s_combat_ai_disabled) { /* a deer: no fight, it runs */
             const f32 done = DR.interior ? 2048.f : 4096.f; /* fCombatFleeDistanceInterior, .._Exterior */
             const int ran = c->shies_t > 0.f;
             if (d < (ran ? done : c->shy) && app_detects_player(c->ref_id)) c->shies_t = OSK_LOST_AFTER_S;
