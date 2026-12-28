@@ -139,9 +139,10 @@ typedef struct AiProcAux {
     u8 has_anchor;
     u8 guard_phase;
     u8 starts_dead;    /* cached REFL OSK_REFL_STARTS_DEAD: 0 unknown, 1 alive, 2 starts dead */
-    /* Cached door_toward() result for move_step (multi == 0): -1 uncached, -2 none, >=0 row index in qs->t.door. */
+    /* Cached door_toward() result for move_step: -1 uncached, -2 none, >=0 row index in qs->t.door. */
     s32 door_row;
     u32 door_sw, door_sc, door_tw, door_tc, door_egen;
+    u8 door_seen;
     f32 door_pos[2], door_goal[2];
     f32 esc_t;             /* ESCORT: until he looks again whether the other keeps up */
     u8 esc_waits;          /* ... and what he does meanwhile */
@@ -373,28 +374,31 @@ static const OskRecDoor *door_toward(const OskQuestSys *qs, u32 w, u32 c, const 
     return any_out;
 }
 
-/* Cached door_toward() for move_step (multi == 0): avoids rescanning all ~7,500 doors every frame while an actor
- * walks toward a door in the same space. Re-queries when space, goal, enable_gen, or >512 u position changes. */
+/* Cached door_toward() for move_step: avoids rescanning all ~7,500 doors every frame while an actor walks toward a door in the
+ * same space. Re-queries when space, goal, enable_gen, or >512 u position changes. seen: where no door leads right there, the first
+ * of the way (a housecarl on the tundra whose place is Dragonsreach). */
 static const OskRecDoor *door_toward_cached(const OskQuestSys *qs, const AiActor *a, u32 w, u32 c, const f32 pos[3],
-                                            const f32 goal[3], u32 tw, u32 tc) {
+                                            const f32 goal[3], u32 tw, u32 tc, int seen) {
     if (!qs->t.door) return NULL;
     AiProcAux *ax = ai_aux(qs, a);
     const OskRecTableHeader *h = th(qs->t.door);
     const OskRecDoor *rows = (const OskRecDoor *)((const u8 *)qs->t.door + h->rows_offset);
     if (ax && ax->door_qs == qs && ax->door_row != -1 &&
         ax->door_sw == w && ax->door_sc == c && ax->door_tw == tw && ax->door_tc == tc &&
-        ax->door_egen == qs->enable_gen) {
+        ax->door_egen == qs->enable_gen && ax->door_seen == (u8)seen) {
         if (ax->door_row == -2) return NULL;
         const f32 dx = pos[0] - ax->door_pos[0], dy = pos[1] - ax->door_pos[1];
         if (dx * dx + dy * dy < 512.f * 512.f && (u32)ax->door_row < h->count && dist2d(ax->door_goal, goal) < 512.f)
             return &rows[ax->door_row];
     }
     const OskRecDoor *d = door_toward(qs, w, c, pos, goal, tw, tc, NULL, 0);
+    if (!d && seen) d = door_toward(qs, w, c, pos, goal, tw, tc, NULL, 1);
     if (ax) {
         ax->door_qs = qs;
         ax->door_sw = w; ax->door_sc = c;
         ax->door_tw = tw; ax->door_tc = tc;
         ax->door_egen = qs->enable_gen;
+        ax->door_seen = (u8)seen;
         ax->door_pos[0] = pos[0]; ax->door_pos[1] = pos[1];
         ax->door_goal[0] = goal[0]; ax->door_goal[1] = goal[1];
         ax->door_row = d ? (s32)(d - rows) : -2;
@@ -1465,7 +1469,9 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
     }
     if (here) path_target(qs, a, &cur, a->goal, a->goal_world, a->goal_cell, kSpeed[a->speed & 3] * dt, tgt);
     else {
-        door = door_toward_cached(qs, a, cur.world, cur.cell, cur.pos, a->goal, a->goal_world, a->goal_cell);
+        f32 at[3];
+        const int seen = qs->wf.walker && !a->mount && qs->wf.walker(qs->wf.user, a->ref, at) != 0; /* (it goes there on its feet) */
+        door = door_toward_cached(qs, a, cur.world, cur.cell, cur.pos, a->goal, a->goal_world, a->goal_cell, seen);
         if (!door) { /* no route: appear there once the trip time is over */
             if (a->t > 5.f) { set_logical(qs, a->ref, a->goal, a->goal_world, a->goal_cell); qs->ai_st.door_hops++; }
             return 0;

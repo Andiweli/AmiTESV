@@ -561,6 +561,11 @@ static void test_dress() {
             CHECK(osk_loot_dress(&low, &d) && d.weapon == GREATSWORD && !d.shield && d.gained);
             low.given_n = 0;
             CHECK(osk_loot_dress(&low, &d) && d.weapon == DAGGER && !d.gained);
+            const auto wears = [&](u32 armo) { u32 n = 0; for (u32 i = 0; i < d.wears_n; i++) n += d.wears[i] == armo; return n; };
+            gift[0] = CUIRASS, low.given_n = 1; // clothes and armour only one who goes with the player
+            CHECK(osk_loot_dress(&low, &d) && !wears(CUIRASS) && !d.gained);
+            low.follows = 1;
+            CHECK(osk_loot_dress(&low, &d) && wears(CUIRASS) == 1 && d.gained == 1);
         }
         CHECK(osk_inv_remove(osk_loot_open(0x7200, BANDIT, OSK_CONT_KIND_CORPSE), GREATSWORD, 9) >= 1 && osk_loot_dress(&left, &d) && d.weapon == BOW); // what it has left
     }

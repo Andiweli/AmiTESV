@@ -353,6 +353,40 @@ def things(s):
 NEAR = [("mid", 0), ("at80", -80), ("at130", 130), ("at200", -200), ("at280", 280), ("at360", -360)]
 
 
+def gifts(s):
+    """somebody who follows nobody is given better things, and has them taken again"""
+    who = [("nazeem", "Nazeem"), ("ysolda", "Ysolda"), ("bandit", "EncBandit01Melee1HTankNordM"), ("warlock", "EncWarlock01TemplateFire")]
+    things = ("ArmorDaedricCuirass", "ArmorDaedricHelmet", "ArmorDaedricBoots", "DaedricGreatsword")
+    s.step("calm"), s.ring(who, 300), s.tame(*[n for n, _ in who])
+    s.ref("lydia", "HousecarlWhiterunRef"), s.do("lydia", "Enable", False), s.do("lydia", "MoveTo", "@player", 0.0, 200.0, 0.0, False), s.wait(3)
+    for step, take in (("given", False), ("taken", True)):
+        s.step(step)
+        for n in [n for n, _ in who] + ["lydia"]:
+            for x in things:
+                s.do(n, "RemoveItem", "form:" + x, 1, True, None) if take else s.do(n, "AddItem", "form:" + x, 1, True)
+        s.wait(5)
+        for n in [n for n, _ in who] + ["lydia"]:
+            for x in things:
+                s.ask(n, "IsEquipped", "form:" + x)
+            s.ask(n, "WornHasKeyword", "form:ArmorCuirass"), s.ask(n, "WornHasKeyword", "form:ClothingBody")
+
+    def worn():
+        for n in ("nazeem", "bandit", "ysolda"):
+            for x in things:
+                s.ask(n, "IsEquipped", "form:" + x)
+            s.ask(n, "WornHasKeyword", "form:ArmorCuirass"), s.ask(n, "WornHasKeyword", "form:ClothingBody")
+    s.step("stripped")
+    s.do("nazeem", "RemoveAllItems", None, False, False), s.do("bandit", "RemoveAllItems", None, False, False), s.do("ysolda", "SetPlayerTeammate", True, True)
+    s.wait(3), worn()
+    s.step("given again")
+    for n in ("nazeem", "bandit", "ysolda"):
+        for x in things:
+            s.do(n, "AddItem", "form:" + x, 1, True)
+    s.wait(5), worn()
+    s.step("left alone"), s.do("ysolda", "SetPlayerTeammate", False, True), s.wait(6), worn()
+    s.do("lydia", "Disable", False)
+
+
 def blast(s):
     """how far a spell that bursts reaches, and what those further off take; held streams from a marker"""
     s.step("comes")
@@ -380,4 +414,5 @@ SCENES = {
     "expiry": (PLAIN, expiry),
     "odd": (PLAIN, essential, dragon),
     "bursts": (PLAIN, blast),
+    "gifts": (PLAIN, gifts),
 }

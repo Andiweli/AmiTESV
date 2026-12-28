@@ -50,6 +50,11 @@ static u32 given(u32 ref, u32 *form) {
         if (count[i] > 0 && osk_loot_has(ref, item[i]) && !osk_loot_laid(ref, item[i])) form[n++] = item[i];
     return n;
 }
+/* Sent home it keeps on what it was given, until it is out of sight. */
+static int follows(u32 ref) {
+    const OskActorPerson *a;
+    return osk_quest_is_teammate(osk_quest_app_sys(), ref) || (osk_actors_person(ref, &a) && a->gifts);
+}
 static void dress(u32 ref, const OskQuestPerson *p, const OskRecNpcLook *b, int bow, int left, OskDress *d) {
     OskRecNpc st, inv;
     memset(&st, 0, sizeof st);
@@ -59,7 +64,7 @@ static void dress(u32 ref, const OskQuestPerson *p, const OskRecNpcLook *b, int 
     u32 gift[GIVEN];
     const u32 gifts = given(ref, gift);
     const OskDressWho w = {ref, p->inventory, (u32)p->level, things, b ? b->race : 0u, b ? b->pad0 : 0u, b ? b->weight : 100.f,
-                           b && (b->flags & OSK_LOOK_F_FEMALE), (u8)(bow < 0 ? likes_bows(p->ai, &st) : bow), (u8)left, gift, gifts};
+                           b && (b->flags & OSK_LOOK_F_FEMALE), (u8)(bow < 0 ? likes_bows(p->ai, &st) : bow), (u8)left, gift, gifts, (u8)follows(ref)};
     osk_loot_dress(&w, d);
 }
 int app_person_arm(u32 ref, u32 npc, int bow, u32 (*held)[4], u32 *n, u32 *weapon, u32 *ammo) {
@@ -96,6 +101,7 @@ int app_person_dress(u32 ref, u32 npc, int met, OskActorPerson *out) {
     out->npc = p.entry && p.traits != p.base ? p.entry : p.base;
     out->traits = p.traits;
     out->covered = d.covered;
+    out->gifts = (u8)follows(ref);
     OSK_STATIC_ASSERT(sizeof out->worn == sizeof d.worn && sizeof out->held == sizeof d.held, "OskDress");
     memcpy(out->worn, d.worn, sizeof d.worn), out->worn_n = d.worn_n;
     memcpy(out->held, d.held, sizeof d.held), out->held_n = d.held_n;

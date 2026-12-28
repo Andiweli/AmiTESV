@@ -129,6 +129,8 @@ powers/abvampire01/player/ask getactorvalue:frostresist
 
 # she walks to the player in the original, ours stands there at once; the weapon of the start save is out
 follower/comes/lydia/moved
+# sent away she sets out for home, in the original a little later
+follower/left alone/lydia/moved
 follower/comes/lydia/drawn
 # where the first cover is: she reaches it within these eight seconds in the original, a little later in ours
 timid/hurt/ysolda/sneak
@@ -164,3 +166,9 @@ essential/*/*/moved
 dragon/*/dragon/drawn
 # when it lands and takes off again: chance
 dragon/*/dragon/fly
+
+# who stands about takes a step or two, or none
+gifts/*/*/moved
+# LEFT: somebody alive who was stripped of everything gets the clothes of his own back in the original as soon as he is given anything
+gifts/given again/*/ask wornhaskeyword*
+gifts/left alone/*/ask wornhaskeyword*

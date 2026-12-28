@@ -296,6 +296,7 @@ typedef struct OskActorPerson {
     u32 npc;                 /* whom it goes by (OskActorState.npc_id) */
     u32 traits, covered, worn_n, held_n;
     u32 worn[OSK_ACTOR_WORN][4], held[OSK_ACTOR_HELD][4];
+    u8 gifts;                /* it goes, or went, with the player: what it was given it wears */
 } OskActorPerson;
 /* npc: ACHR.npc. Returns 0 for one who is always the same: as the converter has it. */
 typedef int (*OskActorPersonFn)(void *user, u32 ref, u32 npc, OskActorPerson *out);

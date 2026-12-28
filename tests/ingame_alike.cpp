@@ -3,7 +3,7 @@
 //   - one held by a script is drawn into no fight by a blow
 //   - the wispmother has a body
 //   - one who only fights does not heal by himself; an essential one does
-//   - Lydia takes up and puts on what she is given, and her own again when it is taken back; robbed when dead she lies bare
+//   - Lydia takes up what she is given, and her own again when it is taken back; she puts clothes on only as a follower; robbed when dead she lies bare
 //   - Raise Zombie gets the dead up at the caster's side, and they are ashes when the time is up
 #include "ingame_harness.h"
 
@@ -13,10 +13,11 @@
 extern "C" void osk_q_set_restrained(OskQuestSys *qs, u32 ref, int on);
 extern "C" f32 osk_q_cond_value(OskQuestSys *qs, u32 func, u32 ref, u32 p1, u32 p2);
 extern "C" u32 osk_q_worn_item(OskQuestSys *qs, u32 actor, int left_hand, u32 type);
+extern "C" int osk_q_is_equipped(OskQuestSys *qs, u32 actor, u32 item);
 
 namespace {
 constexpr u32 DEER = 0xCF89D, WISPMOTHER = 0x23ABD, BANDIT = 0x3DE8A, LYDIA = 0xA2C94, FIREBOLT = 0x12FD0, RAISE = 0x7E8E1;
-constexpr u32 GREATSWORD = 0x1359D, CUIRASS = 0x12E49;
+constexpr u32 GREATSWORD = 0x1359D, DAEDRIC = 0x1396B, CUIRASS = 0x12E49;
 constexpr IgV3 AT = {4000.f, -20000.f, -5170.f};
 bool state(u32 ref, OskActorState *s) { return osk_actors_get_loaded(ref, s) != 0; }
 u32 spawn(u32 npc, f32 x, f32 y) {
@@ -123,6 +124,19 @@ void gifts() {
     IG_CHECK(ig_until(300, [&] { return osk_q_worn_item(qs, LYDIA, 0, OSK_FOURCC('W', 'E', 'A', 'P')) == GREATSWORD; }), "Lydia takes up the greatsword she is given");
     snprintf(t, sizeof t, "%08x.removeitem %x 1", LYDIA, GREATSWORD), ig_console(t);
     IG_CHECK(ig_until(300, [&] { return osk_q_worn_item(qs, LYDIA, 0, OSK_FOURCC('W', 'E', 'A', 'P')) == own; }), "and her own again when it is taken back");
+    // her place is Dragonsreach, two doors away: she goes there on her feet, not in a blink
+    ig_until(30 * 8, [&] { OskActorState s; return !state(LYDIA, &s); });
+    { OskActorState s; IG_CHECK(state(LYDIA, &s), "Lydia does not vanish on her way home"); }
+    snprintf(t, sizeof t, "%08x.additem %x 1", LYDIA, DAEDRIC), ig_console(t);
+    IG_CHECK(!ig_until(90, [&] { return osk_q_is_equipped(qs, LYDIA, DAEDRIC); }), "she does not wear what she is given while she follows nobody");
+    snprintf(t, sizeof t, "%08x.removeitem %x 1", LYDIA, DAEDRIC), ig_console(t);
+    snprintf(t, sizeof t, "%08x.setplayerteammate 1", LYDIA), ig_console(t);
+    snprintf(t, sizeof t, "%08x.additem %x 1", LYDIA, DAEDRIC), ig_console(t);
+    IG_CHECK(ig_until(300, [&] { return osk_q_is_equipped(qs, LYDIA, DAEDRIC); }), "she does once she goes with the player");
+    ig_idle(30); // (dressed)
+    snprintf(t, sizeof t, "%08x.setplayerteammate 0", LYDIA), ig_console(t), ig_idle(60);
+    if (osk_actors_dressed(LYDIA)) IG_CHECK(osk_q_is_equipped(qs, LYDIA, DAEDRIC), "and keeps it on when she is sent home");
+    else ig_note("records from before format 25: Lydia cannot change clothes");
 }
 void dragon() { // MQ301, MQ104's crash: GetFlyingState of one no quest leads
     ig_stand(AT, 0.f);

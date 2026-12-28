@@ -468,6 +468,7 @@ typedef struct OskDressWho {
     u8 left;             /* only what is still on it (osk_loot_has): it was robbed */
     const u32 *given;    /* what the player and scripts gave it besides: worn and taken up where it is better (osk_loot_given) */
     u32 given_n;
+    u8 follows;          /* goes with the player: only then armour and clothes that were given are put on (anybody takes up a weapon) */
 } OskDressWho;
 #define OSK_DRESS_WORN 24
 #define OSK_DRESS_HELD 3

@@ -31,6 +31,7 @@ poses that stand still, missing meshes and scripts that fail.
 | crime, murder | theft, assault, trespass, fines; what each blow and a killing cost |
 | summons, expiry | six summons: come, fight, sent away; what is left when the time is up |
 | odd | an essential one goes down and gets up; sleep; a dragon flies, fights, dies |
+| gifts | five people who follow nobody are given armour and a sword, stripped, given again; one becomes a follower and is sent home |
 
 - The original's log is kept while its scene stays the same. After a change to a scene it is played again by itself (75 to 170 s a
   scene, one at a time); `--again original` forces it.
@@ -47,14 +48,15 @@ The same creatures and spells before the camera of both games, at one place, hou
 
 ```sh
 python3 scripts/line_up.py list                    # the parts: who is in them, how long
-python3 scripts/line_up.py original casters        # the original's pictures, about 7 minutes a part
+python3 scripts/line_up.py original casters        # the original's pictures, about 5 minutes a part
 python3 scripts/line_up.py vita                    # build/line_up/PART.txt, at most 3 minutes each on the Vita
 scripts/vita_usb.py run --eboot --file autostart.txt=1 --file script.txt="$(cat build/line_up/casters.txt)" --timeout 6 --tag casters
 python3 scripts/line_up.py sheet casters RUN       # RUN: that run's folder in bench/hardware
 ```
 
-Everybody stands 250 units north of the camera (small ones nearer, big ones farther), and the next one comes 500 units further
-east. One original at a time: `line_up.py` stops when one is running, `side_by_side.py` waits for it.
+Everybody stands 400 units north of the camera (small ones nearer, big ones farther), and the next one comes 500 units further
+east. The original puts a new creature up to 200 units beside the spot and turned any way, ours puts it on the spot facing the
+camera: that difference means nothing. One original at a time: both tools wait while one is running.
 
 Only pictures from a real Vita count. The simulator can tell whether a part runs through (`OSK_SIM_SCRIPT=build/line_up/PART.txt`
 with `--still`), but it draws nothing.
@@ -67,5 +69,5 @@ What to look for:
 - `dead`: it lies limp on the ground, does not stand or float; ice wraith, atronachs and wispmother go their own way
 - summons: the portal when they come, whole after 3 s, gone or dissolving at `goes`
 - raised: up on its feet with the blue glow, then a pile of ashes and no body
-- lydia: in Daedric armour with the greatsword once it is given, in her own again afterwards; nazeem lies bare when robbed
+- lydia: a follower here: in Daedric armour with the greatsword once it is given, in her own again afterwards; nazeem lies bare when robbed
 - spells: in the hand, in flight, on the ground or the target; streams reach forward from the hand
