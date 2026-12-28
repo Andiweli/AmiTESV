@@ -15,6 +15,7 @@
 #include "efsh_bake.h"
 #include "cell_build.h"
 #include "esm_reader.h"
+#include "nif_parts.h"
 #include "nif_chain.h"
 #include "particles_build.h"
 #include "placed_models.h"
@@ -169,7 +170,7 @@ int main(int argc, char **argv) {
         if (it != cache.end()) return it->second;
         Parsed &p = cache[model];
         std::vector<u8> bytes;
-        if (!bsa.extract(model, bytes, &p.err)) return p;
+        if (!extract_model(bsa, model, bytes, &p.err)) return p;
         NifParseOptions po;
         po.particles = true;
         p.ok = nif_parse(bytes.data(), bytes.size(), po, p.nif, p.err);
@@ -365,6 +366,13 @@ int main(int argc, char **argv) {
             if (!lo.read(r, d)) continue;
             const esm::Subrecord *x = d.find(tag("DATA"));
             if (x && x->size >= 12 && rd_u32(x->data) && !(rd_u32(x->data + 8) & 2u)) add(lo.resolve(r.plugin, rd_u32(x->data))); // (2: over the camera, app/lens_fx)
+        }
+        for (const std::string &m : std::vector<std::string>(art.begin(), art.end())) { // what hangs on several bones: each part by itself
+            std::vector<u8> b;
+            NifFile nif;
+            if (!bsa.extract(m, b, &err) || !nif_parse(b.data(), b.size(), nif, err)) continue;
+            const size_t parts = nif_parts(b, nif.blocks).size();
+            for (size_t k = 0; k < parts; k++) art.insert(m + "@" + std::to_string(k));
         }
         FILE *f = std::fopen(magic_out.c_str(), "wb");
         if (!f) { std::fprintf(stderr, "error: cannot write %s\n", magic_out.c_str()); return 1; }

@@ -1,14 +1,14 @@
 /* Visual effects on bodies (VisualEffect.Play, RFCT), part of app.c: an art object on a bone of somebody, turned to somebody
  * else when the record says so (the streams from a dying dragon to the player and back), with the effect shader of the record.
  * What scripts have started is in the quest state and its save; here is what of it is near enough to be drawn. */
-#define VISUAL_MAX 24u
+#define VISUAL_MAX 64u /* (a spriggan's has eight parts) */
 #define VISUAL_FAR 6000.f
 typedef struct Visual {
     u32 ref, rfct; /* 0 = free */
     u32 target;
     const OskRecRfct *rec;
     u64 model;
-    u32 node;
+    u32 node, part;
     OskArtId art;
     f32 left;      /* seconds, < 0 until stopped */
     u8 asked;
@@ -66,26 +66,48 @@ static int visual_place(const Visual *v, f32 m[12]) {
     osk_art_frame_at(m, at, to, 2);
     return 1;
 }
+static Visual *visual_new(u32 ref, u32 rfct, u32 target, f32 left, const OskRecRfct *r) {
+    Visual *v = s_visual.e;
+    while (v < s_visual.e + VISUAL_MAX && v->rfct) v++;
+    if (v == s_visual.e + VISUAL_MAX) return NULL;
+    memset(v, 0, sizeof *v);
+    v->ref = ref, v->rfct = rfct, v->target = target, v->rec = r, v->left = left, v->asked = 1;
+    s_visual.live++;
+    return v;
+}
 static void visual_want(u32 ref, u32 rfct, u32 target, f32 left) {
-    Visual *slot = NULL;
+    int there = 0;
     for (u32 i = 0; i < VISUAL_MAX; i++) {
         Visual *v = &s_visual.e[i];
-        if (!v->rfct) { if (!slot) slot = v; continue; }
         if (v->ref != ref || v->rfct != rfct) continue;
         v->asked = 1, v->left = left, v->target = target;
-        return;
+        there = 1;
     }
-    const OskRecRfct *r = slot ? osk_rec_rfct(rfct) : NULL;
+    const OskRecRfct *r = there ? NULL : osk_rec_rfct(rfct);
     if (!r || r->flags & OSK_RFCT_F_ATTACH_TO_CAMERA) return;
     const u64 model = visual_model(r->art);
     const u32 node = model ? osk_body_clips_node(model) : 0;
     const int draws = node != OSK_BODYFX_NODE_NONE && osk_art_has(model);
-    if (!draws && !r->shader) return;
-    memset(slot, 0, sizeof *slot);
-    slot->ref = ref, slot->rfct = rfct, slot->target = target, slot->rec = r, slot->left = left, slot->asked = 1;
-    if (draws) slot->model = model, slot->node = node;
-    s_visual.live++;
-    OSK_LOGI("app: %08x has visual effect %08x%s", (unsigned)ref, (unsigned)rfct, draws ? "" : " (its shader only)");
+    u32 parts = 0;
+    for (u32 k = 0; node == OSK_BODYFX_NODE_NONE && k < 16u; k++) { /* one that hangs on several bones */
+        const u64 pm = osk_part_key(model, k);
+        const u32 pn = osk_body_clips_node(pm);
+        if (!pn) break;
+        Visual *v = osk_art_has(pm) ? visual_new(ref, rfct, target, left, r) : NULL;
+        if (v) v->model = pm, v->node = pn, v->part = parts++;
+    }
+    if (!parts && (draws || r->shader)) {
+        Visual *v = visual_new(ref, rfct, target, left, r);
+        if (v && draws) v->model = model, v->node = node;
+        parts = v != NULL;
+    }
+    if (parts) OSK_LOGI("app: %08x has visual effect %08x%s", (unsigned)ref, (unsigned)rfct, draws ? "" : s_visual.live && parts > 1u ? " (in parts)" : r->shader ? " (its shader only)" : "");
+    else {
+        static u32 told[16], n;
+        for (u32 i = 0; i < 16u; i++) if (told[i] == rfct) return;
+        told[n++ % 16u] = rfct;
+        OSK_LOGW("app: nothing of visual effect %08x can be shown", (unsigned)rfct);
+    }
 }
 /* Each frame, before the art moves on. */
 static void visual_step(f32 dt) {
@@ -109,7 +131,7 @@ static void visual_step(f32 dt) {
         Visual *v = &s_visual.e[i];
         if (!v->rfct) continue;
         if (v->left >= 0.f && (v->left -= dt) <= 0.f) { visual_free(v); continue; }
-        if (v->rec->shader) worn_want(v->ref, v->rec->shader, OSK_LAYER_BODY, 0.f, 0.f);
+        if (v->rec->shader && !v->part) worn_want(v->ref, v->rec->shader, OSK_LAYER_BODY, 0.f, 0.f);
         f32 m[12];
         if (!v->model || !visual_place(v, m)) continue;
         if (v->art) { osk_art_move(v->art, m); continue; }

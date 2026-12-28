@@ -42,7 +42,9 @@ enum { /* RefState.flags */
     RS_GHOST_SET = 1u << 13 /* T-QUEST8: a script decided RS_GHOST (overrides the base's "Is Ghost" flag) */,
     RS_LOCK_BROKEN = 1u << 16 /* its lock was forced (IsLockBroken) */,
     RS_LOADED = 1u << 17 /* its scripts were told that it loaded, and not yet that it is gone (unload_step) */,
-    RS_UNLOADED = 1u << 18 /* they were told that it is gone: they hear it when it loads again */
+    RS_UNLOADED = 1u << 18 /* they were told that it is gone, or began while it was away: they hear it when it loads */,
+    RS_LOADED_SAVE = 1u << 19 /* RS_LOADED comes from the saved game: they hear it once more here */,
+    RS_LOADED_OFF = 1u << 20 /* RS_LOADED, but it was disabled: OnLoad is still to come, when it is enabled */
 };
 
 #define OSK_Q_NEAR_USE 384
@@ -168,6 +170,7 @@ typedef struct SceneRun {
 #define OSK_Q_XACT 256 /* T-QUEST7: pending activate-parent activations */
 #define OSK_Q_FX_OVER 16
 typedef struct OskQFxOver { OskScriptValue obj; u32 target, caster; } OskQFxOver;
+#define OSK_Q_ABILITIES 160 /* effects of abilities whose scripts run at once (one or two on a creature, the player's) */
 #define OSK_Q_FX_RECENT 32 /* T-QUEST6: recently applied magic effects (HasMagicEffect*) */
 #define OSK_Q_FX_SECONDS 10.f /* [ASSUMED] how long an applied effect counts as active (durations are not tracked) */
 #define OSK_Q_RIDERS 24        /* Actor.SetVehicle riders (MQ101: 10 in two carts) */
@@ -477,6 +480,9 @@ struct OskQuestSys {
     u32 ai_rr;               /* round-robin cursor for time slicing */
     /* T-QUEST6: effects applied in the last OSK_Q_FX_SECONDS (Actor.HasMagicEffect / HasMagicEffectWithKeyword) */
     struct { u32 target, mgef, caster; f32 until; u8 scripted; f32 duration, magnitude; } fx_recent[OSK_Q_FX_RECENT]; /* T-QUEST7: caster, scripted */
+    struct { u32 mgef, actor; u16 n; } abil[OSK_Q_ABILITIES]; /* the KV_ABILITY entries, as ability_list found them */
+    u32 nabil;
+    u8 abil_known;           /* 0: look again (one came or went, a save was loaded) */
     u32 nfx_scripted;        /* T-QUEST7: fx_recent slots whose effect's ActiveMagicEffect scripts started */
     OskQFxOver fx_over[OSK_Q_FX_OVER]; /* the last that ended (their OnEffectFinish may still ask whom they were on) */
     u32 nfx_over;
@@ -663,6 +669,7 @@ u32 osk_q_ref_base(const OskQuestSys *qs, u32 form);
 u32 osk_q_unique_ref(const OskQuestSys *qs, u32 npc); /* placed reference of a unique actor base (LCTN LCUN/ACUN), 0 none */
 int osk_q_ref_loc(const OskQuestSys *qs, u32 form, f32 pos[3], f32 rot[3], u32 *world, u32 *cell);
 int osk_q_ref_loaded(const OskQuestSys *qs, u32 form);
+int osk_q_ref_load(OskQuestSys *qs, u32 ref); /* its scripts begin, or hear that it loaded, unless they have been told; 1: something was sent */
 void osk_q_ref_told(OskQuestSys *qs, u32 ref, int loaded); /* its scripts have the load events (1) or those of its going (0) */
 int osk_q_ref_has_3d(const OskQuestSys *qs, u32 form);
 u32 *osk_q_kv(OskQuestSys *qs, u32 kind, u32 a, u32 b, int create);
@@ -707,7 +714,7 @@ int osk_q_speech_state(const OskQuestSys *qs, u32 actor, u32 bit); /* 1 bribed, 
 f32 osk_q_graph_variable(OskQuestSys *qs, u32 ref, const char *name, int kind); /* behaviour graph variable: 0 float, 1 int, 2 bool */
 u32 osk_q_scripts_base(const OskQuestSys *qs, u32 ref);                    /* whose scripts run on it: its base's, or the template's */
 void osk_q_actor_ability(OskQuestSys *qs, u32 actor, u32 spell, int on);   /* AddSpell / RemoveSpell of an ability or disease: its effects' scripts */
-void osk_q_ability_start(OskQuestSys *qs, u32 actor, u32 mgef);              /* OnEffectStart of an effect it always has */
+void osk_q_ability_start(OskQuestSys *qs, u32 actor, u32 mgef);              /* an effect it always has: its scripts, unless they run already */
 int osk_q_same_side(OskQuestSys *qs, u32 a, u32 b);                        /* one fights for the other, or both for a third */
 int osk_q_hostile_to(OskQuestSys *qs, u32 a, u32 b);                        /* Actor.IsHostileToActor */
 int osk_q_effect_on(OskQuestSys *qs, u32 ref, u32 mgef, u32 keyword);       /* the game's active effects, else the module's log */

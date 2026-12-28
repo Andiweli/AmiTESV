@@ -151,6 +151,19 @@ void dragon() { // MQ301, MQ104's crash: GetFlyingState of one no quest leads
     ig_note("its states (bits): %x", seen);
     ig_console("tgm"), ig_console("killall"), ig_idle(60);
 }
+void walls() { // words of power: whoever arrives inside a wall's trigger area sets it off before its OnLoad had its turn
+    static const struct { const char *name; u32 cell, word; IgV3 at; f32 yaw; } W[] = {
+        {"the Dark Brotherhood's sanctuary", 0xAD5A1, 0x60297, {-1273, -904, -829}, 288},
+        {"Bleak Falls Barrow", 0x371DD, 0x13E22, {-7747, 34, 582}, 320}};
+    const auto taught = [](u32 word) { return (osk_quest_word_state(ig_qs(), word) & OSK_QWORD_LEARNED) != 0; };
+    for (const auto &w : W) {
+        const bool known = taught(w.word);
+        if (!ig_travel(0, w.cell, w.at, w.yaw * 0.0174533f)) { IG_CHECK(false, "the player gets to %s", w.name); continue; }
+        ig_console("tcai");
+        IG_CHECK(!known && ig_until(30 * 12, [&] { return taught(w.word); }), "the wall in %s teaches its word", w.name);
+        ig_console("tcai");
+    }
+}
 } // namespace
 
 void ig_alike(const std::string &data) { // 33
@@ -165,4 +178,5 @@ void ig_alike(const std::string &data) { // 33
     raised();
     dragon();
     gifts();
+    walls();
 }

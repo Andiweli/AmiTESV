@@ -1041,6 +1041,26 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                 }
         }
         out.wardrobe.assign(wardrobe.begin(), wardrobe.end());
+        // what scripts put on creatures: the mist of a dragon priest, the smoke of an ice wraith, a burnt-out flame atronach
+        size_t put_on = 0;
+        for (const Record &r : lo.records()) {
+            if (lo.winner(r.form_id) != &r || !lo.read(r, d)) continue;
+            for (const auto &x : d.subs())
+                for (size_t o = 0; x.type == tag("VMAD") && o + 4 <= x.size; o++) {
+                    const u32 v = rd32(x.data + o), f = v ? lo.resolve(r.plugin, v) : 0;
+                    const auto it = f ? db.armo.find(f) : db.armo.end();
+                    if (it == db.armo.end() || osk_look_is_shield(it->second.biped)) continue;
+                    for (u32 ad : it->second.addons) {
+                        const auto am = db.arma.find(ad);
+                        for (int sex = 0; am != db.arma.end() && sex < 2; sex++) {
+                            const std::string m = db.arma_model(am->second, sex, 100.f);
+                            if (!m.empty() && db.has(m) && !wardrobe.count(m) && meshes_needed.insert(m).second) appendf(rep, "put on by a script (%08X): %s\n", r.form_id, m.c_str()), put_on++;
+                        }
+                    }
+                }
+        }
+        appendf(rep, "models only scripts put on somebody: %zu\n", put_on);
+        out.meshes_needed.assign(meshes_needed.begin(), meshes_needed.end());
     }
     for (const auto &am : db.armo) {
         if (!osk_look_is_shield(am.second.biped)) continue;

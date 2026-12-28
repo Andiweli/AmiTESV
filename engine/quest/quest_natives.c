@@ -439,8 +439,10 @@ static int set_disabled(OskQuestSys *qs, u32 ref, int dis) {
         osk_q_ai_on_ref_enabled(qs, ref);
         return 1;
     }
-    if (!dis && was && (r->flags & (1u << 31)) && qs->n_onload != OSK_SCR_NONE && placed_ref && osk_q_ref_loaded(qs, ref))
-        osk_script_send_event(qs->vm, osk_script_obj(ref, 0), qs->n_onload, NULL, 0);
+    if (!dis && was && (r->flags & (1u << 31)) && qs->n_onload != OSK_SCR_NONE && placed_ref && osk_q_ref_loaded(qs, ref)) {
+        if (!(r->flags & RS_LOADED) || r->flags & RS_LOADED_SAVE) osk_q_ref_load(qs, ref);
+        else osk_script_send_event(qs->vm, osk_script_obj(ref, 0), qs->n_onload, NULL, 0), osk_q_ref_told(qs, ref, 1);
+    }
     if (!dis && was) osk_q_ai_on_ref_enabled(qs, ref);
     return 1;
 }
@@ -1818,6 +1820,7 @@ u32 osk_quest_word_state(OskQuestSys *qs, u32 word) {
 }
 void osk_quest_set_word_state(OskQuestSys *qs, u32 word, u32 bits) {
     u32 *v = qs && word ? osk_q_kv(qs, KV_WORD, word, 0, 1) : NULL;
+    if (v && (*v & bits) != bits) OSK_LOGI("quest: word %08x %s", (unsigned)word, bits & OSK_QWORD_UNLOCKED ? "unlocked" : "learned");
     if (v) *v |= bits;
 }
 static int g_inc_stat(OskScriptCall *c, void *u) {
@@ -1834,7 +1837,13 @@ static int g_inc_stat(OskScriptCall *c, void *u) {
     return done(c);
 }
 static int g_query_stat(OskScriptCall *c, void *u) { (void)u; return ret_i(c, osk_stat_get(av_name_arg(c))); }
-static int g_teach_word(OskScriptCall *c, void *u) { osk_quest_set_word_state(QS(u), aform(c, 0), OSK_QWORD_LEARNED); return done(c); }
+static int g_teach_word(OskScriptCall *c, void *u) {
+    OskQuestSys *qs = QS(u);
+    const u32 word = aform(c, 0);
+    osk_quest_set_word_state(qs, word, OSK_QWORD_LEARNED);
+    if (word) osk_q_service(qs, OSK_QSVC_WORD_TAUGHT, word, 0); /* it is told, known before or not (0x8f4140) */
+    return done(c);
+}
 static int g_unlock_word(OskScriptCall *c, void *u) {
     osk_quest_set_word_state(QS(u), aform(c, 0), OSK_QWORD_LEARNED | OSK_QWORD_UNLOCKED);
     return done(c);

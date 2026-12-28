@@ -854,8 +854,9 @@ f32 osk_quest_actor_alpha(const OskQuestSys *qs, u32 ref) {
     const u32 a = qs && ref ? osk_q_x(qs, ref, OSK_QX_ALPHA) : 0;
     return a ? bits_f(a) - 1.f : 1.f;
 }
-/* The abilities an actor always has (NPC_ spell list) that show on it: their scripts start (the ghosts' SetAlpha), and the
- * shader of the first is returned. Effects with conditions are left out, as everywhere in the game's magic. */
+/* The abilities an actor always has (its own and its race's spell lists): their scripts start (the ghosts' SetAlpha, the mist, steam
+ * and light of creatures), and the shader of the first with one is returned. Effects with conditions are left out, as everywhere in
+ * the game's magic. */
 u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc) {
     if (!qs || !ref || ref == OSK_PLAYER_REF || !qs->cb.form_row || !qs->cb.form_list) return 0;
     const u32 own = osk_q_ref_base(qs, ref);
@@ -863,20 +864,28 @@ u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc) {
     if (!n && own) n = osk_q_npc_part(qs, own, OSK_TPL_SPELL_LIST);
     const u32 *sp = n ? osk_q_list(qs->t.npc, n->spells, 1) : NULL;
     const u32 nown = sp ? n->spells.count : 0;
-    u32 shader = 0, added[8];
+    u32 shader = 0, added[8], race = osk_q_race_of(qs, ref);
     const u32 nadd = osk_quest_added_spells(qs, ref, added, 8);
-    for (u32 i = 0; i < nown + nadd; i++) {
+    if (!race) {
+        const OskRecNpc *t = osk_q_npc_part(qs, npc ? npc : own, OSK_TPL_TRAITS);
+        race = t ? t->race : 0;
+    }
+    const OskRecRace *r = race && qs->t.race && !osk_q_ref_dead(qs, ref) ? (const OskRecRace *)osk_rec_find(qs->t.race, race) : NULL;
+    const u32 *rs = r ? osk_q_list(qs->t.race, r->spells, 1) : NULL;
+    const u32 nrace = rs ? r->spells.count : 0;
+    for (u32 i = 0; i < nown + nadd + nrace; i++) {
         OskRecSpel s;
         u32 e[4 * 8];
-        if (!qs->cb.form_row(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), i < nown ? sp[i] : added[i - nown], &s, sizeof s) || s.type != OSK_SPEL_ABILITY) continue;
+        const u32 spell = i < nown ? sp[i] : i < nown + nadd ? added[i - nown] : rs[i - nown - nadd];
+        if (!qs->cb.form_row(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), spell, &s, sizeof s) || s.type != OSK_SPEL_ABILITY) continue;
         const u32 ne = qs->cb.form_list(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), s.effects, 4, e, 8);
         for (u32 k = 0; k < ne; k++) {
             OskRecMgef m;
             if (s.cond_mask >> k & 1u || !qs->cb.form_row(qs->cb.user, OSK_FOURCC('M', 'G', 'E', 'F'), e[4 * k], &m, sizeof m) ||
-                m.conditions || !m.hit_shader)
+                m.conditions)
                 continue;
-            if (!shader) shader = m.hit_shader;
-            if (i < nown) osk_q_ability_start(qs, ref, e[4 * k]); /* (AddSpell started the others') */
+            if (!shader && i < nown + nadd) shader = m.hit_shader;
+            osk_q_ability_start(qs, ref, e[4 * k]); /* (unless AddSpell or a save has them running) */
         }
     }
     return shader;

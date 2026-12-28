@@ -2252,6 +2252,17 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Effects with a light source of their own** (XEMI: window beams, fog, waterfalls; 4,446 placements) take its colour and no lamps or room light at all
   (TESV.exe 0xc75700 clears Effect_Lighting; `osk_draw_emittance`). Effects without one are lit as before.
 - **Clouds around the mountains** (env 4, `env/clouds.bin`, world_clouds.c): each weather's cloud banks, drawn at any distance. docs/env/WEATHER_NOTES.md.
+  They cost up to 3 ms of GPU time (all of it pixels: up to four layers over the picture); leaving out their faint
+  triangles (opacity up to 0.08) saved 0.2 ms, so it isn't done.
+- **"Loaded" comes before anything else that happens to a thing** (`osk_q_ref_load`, quest_ai.c). Load events are handed out a few an
+  update, and whoever arrived inside a trigger's volume set that off first: the word wall of the Dark Brotherhood's sanctuary keeps
+  itself in a variable on OnLoad and stayed dead. Now a script hears OnLoad once a visit, before the event that touches it; also when its
+  thing was away as the script began (`RS_UNLOADED`), or disabled and enabled later by its parent (`RS_LOADED_OFF`).
+- **A word of power is told** (`OSK_QSVC_WORD_TAUGHT`): the shout's name, the word in dragon letters and the music, as TESV.exe's message
+  0x15 and hudmenu's SHOUT_UPDATE; ui format 9 (hud.osk: `$DragonFont`). Up to 1.2 the wall taught it without a sign.
+- **The effects creatures have on them by ability** (`abil`, quest_ai.c): the scripts of all their abilities, of their race's too, start
+  and end with them. Art that hangs on several bones is cut into its parts, "PATH.nif@k" (`nif_parts.h`, effects format 16), each on its
+  bone in place of where the file has it. What scripts put on creatures is converted (records 26, actors 12).
 - **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
 - Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
 - `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.

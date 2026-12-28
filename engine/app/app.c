@@ -3747,6 +3747,8 @@ static int app_unlock_shout(u32 shout_form, const u32 words[3]) {
         if ((st & OSK_QWORD_LEARNED) && !(st & OSK_QWORD_UNLOCKED)) {
             osk_quest_set_word_state(qs, words[i], OSK_QWORD_LEARNED | OSK_QWORD_UNLOCKED);
             sk->dragon_souls--;
+            const OskSoundDesc *d = osk_audio_find_desc_by_name(i == 2 || !words[i + 1] ? "UIShoutLearnAll" : "UIShoutLearnSingle"); /* 0x872e30 */
+            if (d) osk_audio_play_desc(d, NULL, 1.f);
             return 1;
         }
     }
@@ -4009,6 +4011,11 @@ static void looks_tick(void) {
         const u32 sh = as[i].loaded && !as[i].dead ? app_magic_detects(as[i].ref_id, sqrtf(dx * dx + dy * dy + dz * dz)) : 0;
         if (sh) worn_want(as[i].ref_id, sh, OSK_LAYER_BODY, 0.3f, 0.f);
     }
+    for (u32 k = 0; k < s_looks.n; k++) {
+        u32 i = 0;
+        while (s_looks.ref[k] && i < n && as[i].ref_id != s_looks.ref[k]) i++;
+        if (s_looks.ref[k] && i == n && n < 64u) osk_quest_actor_gone(qs, s_looks.ref[k]), s_looks.ref[k] = 0;
+    }
     for (u32 i = 0, done = 0; i < n && done < 4; i++) {
         u32 k = 0;
         while (k < s_looks.n && s_looks.ref[k] != as[i].ref_id) k++;
@@ -4019,7 +4026,8 @@ static void looks_tick(void) {
             continue;
         }
         done++;
-        k = s_looks.n < OSK_ARRAY_COUNT(s_looks.ref) ? s_looks.n++ : s_looks.at++ % OSK_ARRAY_COUNT(s_looks.ref);
+        for (k = 0; k < s_looks.n && s_looks.ref[k];) k++; /* (the place of one who left) */
+        if (k == s_looks.n) k = s_looks.n < OSK_ARRAY_COUNT(s_looks.ref) ? s_looks.n++ : s_looks.at++ % OSK_ARRAY_COUNT(s_looks.ref);
         s_looks.ref[k] = as[i].ref_id, s_looks.shader[k] = 0, s_looks.weapon[k] = 0, s_looks.here[k] = 0;
         u32 held = 0;
         const u32 *hf = osk_actors_held(as[i].ref_id, as[i].npc_id, &held);
@@ -12554,6 +12562,28 @@ static f32 qcb_perk_entry(void *user, u32 actor, int entry, u32 target, f32 valu
     return target ? osk_perk_value2(&s_player_perks, entry, target, value)
                   : osk_perk_value1(&s_player_perks, entry, value);
 }
+/* A word of power: the name of each shout it is part of, the word in dragon letters under it, and the music (message 0x15,
+ * 0x860580, 0x864a90, 0x865820). */
+static void word_taught(u32 word) {
+    OskRecLookup t, wt;
+    OskRecWoop w;
+    OskRecShou s;
+    char name[OSK_HUD_TEXT_LEN], letters[16];
+    osk_rec_lookup_open(&t, OSK_FOURCC('S', 'H', 'O', 'U'));
+    osk_rec_lookup_open(&wt, OSK_FOURCC('W', 'O', 'O', 'P'));
+    if (t.ok && wt.ok && osk_rec_lookup_row(&wt, word, &w, sizeof w) && osk_rec_shared_str(w.name, letters, sizeof letters)) {
+        for (u32 i = 0; i < t.hdr.count; i++) {
+            if (!osk_rec_lookup_row_at(&t, i, &s, sizeof s) || (s.words[0] != word && s.words[1] != word && s.words[2] != word)) continue;
+            if (!osk_rec_shared_str(s.name, name, sizeof name)) continue;
+            osk_hud_shout_update(&CB.hud, name, letters);
+            osk_soundscape_music(0x17415u, 1); /* MUSSpecialWordOfPower */
+            OSK_LOGI("hud: word of power %s (%s)", letters, name);
+            break; /* (a word that can be taught belongs to one) */
+        }
+    }
+    osk_rec_lookup_close(&t);
+    osk_rec_lookup_close(&wt);
+}
 static void qcb_service(void *user, int service, u32 actor, s32 amount) {
     (void)user;
     if (service == OSK_QSVC_BRAWL && actor) {
@@ -12572,6 +12602,8 @@ static void qcb_service(void *user, int service, u32 actor, s32 amount) {
         osk_merchant_set_master_trader(1);
     } else if (service == OSK_QSVC_FAVOR && actor) {
         orders_service(actor, amount != 0);
+    } else if (service == OSK_QSVC_WORD_TAUGHT) {
+        word_taught(actor);
     }
 }
 

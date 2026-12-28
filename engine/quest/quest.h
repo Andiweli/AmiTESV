@@ -787,9 +787,11 @@ f32 osk_quest_ref_scale(const OskQuestSys *qs, u32 ref);                /* SetSc
 int osk_quest_expression(const OskQuestSys *qs, u32 actor, s32 *mood, s32 *strength); /* SetExpressionOverride: 1 = set */
 u32 osk_quest_landing_marker(const OskQuestSys *qs, u32 actor);         /* SetForcedLandingMarker */
 f32 osk_quest_actor_alpha(const OskQuestSys *qs, u32 ref);              /* Actor.SetAlpha, 1 = opaque */
-/* An actor came into being in the game (its NPC_: `npc`): starts the scripts of its abilities that show on it (a ghost's, a
- * conjured familiar's: magicSetActorAlphaScript) and returns the EFSH it wears for good, 0 none. Once per actor. */
+/* An actor came into being in the game (its NPC_: `npc`): starts the scripts of its abilities and its race's (a ghost's look, a
+ * draugr's eyes, a storm atronach's cloud, a wispmother's shades) and returns the EFSH it wears for good, 0 none. Once per actor,
+ * and again when it was gone. */
 u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc);
+void osk_quest_actor_gone(OskQuestSys *qs, u32 ref);                    /* it is out of the loaded world: those scripts end */
 void osk_quest_actor_here(OskQuestSys *qs, u32 ref);                    /* he is loaded: his scripts begin and get OnLoad, once until he is gone */
 u32 osk_quest_looks_changed(OskQuestSys *qs);                           /* the next one whom a script gave or took an ability, 0 none */
 u32 osk_quest_added_spells(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap); /* what AddSpell gave him */
@@ -864,7 +866,8 @@ enum { /* OskQuestCallbacks.service (the gift, barter and training menus themsel
     OSK_QSVC_FAVOR,         /* a follower's command mode: amount 1 begins, 0 is over */
     OSK_QSVC_INVEST,        /* Investor: amount: gold put into the shop (InvestAmount, 500) */
     OSK_QSVC_MASTER_TRADER, /* the perk was taken: amount: gold every merchant has more (the chests' leveled gold has it) */
-    OSK_QSVC_BRAWL          /* a fist fight is agreed on: amount: the rival's friend (reference), 0 none */
+    OSK_QSVC_BRAWL          /* a fist fight is agreed on: amount: the rival's friend (reference), 0 none */,
+    OSK_QSVC_WORD_TAUGHT    /* Game.TeachWord: actor: the word of power (WOOP) */
 };
 f32 osk_quest_game_setting_f(const OskQuestSys *qs, const char *name, f32 def);
 

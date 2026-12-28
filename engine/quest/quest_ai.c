@@ -5345,11 +5345,17 @@ int osk_quest_player_vehicle(const OskQuestSys *qs, f32 pos[3]) {
 #define CELL_PASS_FORMS 1024
 #define CELL_PASS_ROWS 4096 /* REFL rows: one compare each, unless it is in the cell */
 #define CELL_PASS_SENDS 6
-static int cell_pass_send(OskQuestSys *qs, u32 ref) {
-    if (getenv("OSK_QUEST_TRACE")) OSK_LOGI("TRACE cell load %08X disabled %d", ref, osk_quest_ref_disabled(qs, ref));
+int osk_q_ref_load(OskQuestSys *qs, u32 ref) {
+    if (quest_trace_on()) OSK_LOGI("TRACE cell load %08X disabled %d", ref, osk_quest_ref_disabled(qs, ref));
     const RefState *r = osk_q_ref(qs, ref, 0);
     /* a fresh attach already queues OnLoad + OnCellLoad + OnCellAttach (osk_quest_vm_attach_on_demand) */
     if (!r || !(r->flags & (1u << 31))) return osk_quest_vm_attach_on_demand(&(OskQuestVmUser){qs}, qs->vm, ref, 0);
+    if ((r->flags & (RS_LOADED | RS_LOADED_SAVE)) == RS_LOADED) { /* told already, as something touched it */
+        if (!(r->flags & RS_LOADED_OFF) || osk_quest_ref_disabled(qs, ref)) return 0;
+        osk_script_send_event(qs->vm, osk_script_obj(ref, 0), qs->n_onload, NULL, 0); /* enabled since, by its parent */
+        osk_q_ref_told(qs, ref, 1);
+        return 1;
+    }
     const u32 ev[3] = {qs->n_oncellload, osk_quest_ref_disabled(qs, ref) ? OSK_SCR_NONE : qs->n_onload, qs->n_oncellattach};
     for (u32 k = 0; k < 3; k++) {
         if (ev[k] == OSK_SCR_NONE) continue;
@@ -5402,7 +5408,7 @@ static void cell_pass_step(OskQuestSys *qs) {
         const u32 ref = keys[qs->cl_next];
         const RefState *r = osk_q_ref(qs, ref, 0);
         if (r && (r->flags & RS_MOVED) && r->cell != qs->cl_cell) continue; /* T-QUEST8: it is not here any more */
-        if (!cell_pass_scripted(qs, ref, &rows[qs->cl_next]) || !cell_pass_send(qs, ref)) continue;
+        if (!cell_pass_scripted(qs, ref, &rows[qs->cl_next]) || !osk_q_ref_load(qs, ref)) continue;
         qs->ai_st.cell_load_refs++;
         sent++;
     }
@@ -5414,7 +5420,7 @@ static void cell_pass_step(OskQuestSys *qs) {
         const RefState *r = &qs->refs[qs->cl_mnext];
         if (!r->form || (r->flags & (RS_MOVED | RS_DYNAMIC | RS_DELETED)) != RS_MOVED || r->cell != qs->cl_cell || r->form == OSK_PLAYER_REF) continue;
         const OskRecRefLoc *l = osk_q_refl(qs, r->form);
-        if (!l || l->cell == qs->cl_cell || !cell_pass_send(qs, r->form)) continue;
+        if (!l || l->cell == qs->cl_cell || !osk_q_ref_load(qs, r->form)) continue;
         qs->ai_st.cell_load_refs++;
         sent++;
     }
@@ -5577,7 +5583,7 @@ static void carriage_onload_step(OskQuestSys *qs) {
         if (!cx_in(rx, ry, g_carriage.world[i], qs->player_world, gx, gy) || osk_quest_ref_disabled(qs, ref)) continue;
         if (sent >= CARRIAGE_ONLOAD_BUDGET) { more = 1; continue; }
         g_carriage.loaded[i] = 1;
-        if (cell_pass_send(qs, ref)) {
+        if (osk_q_ref_load(qs, ref)) {
             qs->ai_st.cell_load_refs++;
             sent++;
         }
@@ -5610,7 +5616,11 @@ static void unload_step(OskQuestSys *qs, int all) {
         const u32 ref = r->form;
         if (!ref || !(r->flags & (RS_LOADED | RS_UNLOADED)) || ref == OSK_PLAYER_REF || (r->flags & RS_DELETED)) continue;
         if (r->flags & RS_LOADED) {
-            if (ref_near(qs, ref, 3)) continue;
+            if (ref_near(qs, ref, 3)) {
+                if (!(r->flags & RS_LOADED_OFF) || !osk_q_ref_loaded(qs, ref) || !osk_q_ref_load(qs, ref)) continue;
+                sent++;
+                continue;
+            }
             const OskScriptValue self = osk_script_obj(ref, 0);
             if (!osk_quest_ref_disabled(qs, ref)) osk_script_send_event_handled(qs->vm, self, qs->n_onunload, NULL, 0);
             osk_script_send_event_handled(qs->vm, self, qs->n_oncelldetach, NULL, 0);
@@ -5619,7 +5629,7 @@ static void unload_step(OskQuestSys *qs, int all) {
             if (quest_trace_on()) OSK_LOGI("TRACE unload %08X", ref);
         } else {
             const OskRecRefLoc *l = back ? osk_q_refl(qs, ref) : NULL;
-            if (!back || (l && l->flags & OSK_REFL_FX_ONLOAD) || !ref_near(qs, ref, 2) || !cell_pass_send(qs, ref)) continue;
+            if (!back || (l && l->flags & OSK_REFL_FX_ONLOAD) || !ref_near(qs, ref, 2) || !osk_q_ref_load(qs, ref)) continue;
         }
         sent++;
     }
@@ -6664,11 +6674,20 @@ int osk_quest_has_magic_effect(const OskQuestSys *qs, u32 target, u32 mgef, u32 
     }
     return 0;
 }
+static u32 ability_list(OskQuestSys *qs) {
+    if (qs->abil_known) return qs->nabil;
+    qs->abil_known = 1, qs->nabil = 0;
+    for (u32 i = 0; i < qs->kv_cap && qs->nabil < OSK_Q_ABILITIES; i++)
+        if (qs->kv[i].kind == KV_ABILITY) qs->abil[qs->nabil].mgef = qs->kv[i].a, qs->abil[qs->nabil].n = (u16)qs->kv[i].b, qs->abil[qs->nabil++].actor = qs->kv[i].val;
+    return qs->nabil;
+}
 /* An effect's script hears what happens to the actor it is on, as an alias does (OnDying, OnHit, OnObjectEquipped ...). */
 void osk_q_effect_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue *args, u32 argc) {
     if (!ref || name == OSK_SCR_NONE) return;
     for (u32 i = 0; qs->nfx_scripted && i < OSK_Q_FX_RECENT; i++)
         if (qs->fx_recent[i].scripted && qs->fx_recent[i].target == ref) osk_script_send_event(qs->vm, osk_q_fx_object(qs, i), name, args, argc);
+    for (u32 i = 0, n = ability_list(qs); i < n; i++) /* the effects of what it always has */
+        if (qs->abil[i].actor == ref) osk_script_send_event(qs->vm, osk_script_obj(qs->abil[i].mgef, qs->abil[i].n), name, args, argc);
 }
 /* T-QUEST7: ActiveMagicEffect scripts (MGEF VMAD: Call Dragon's sends the story event that brings Odahviing, MQ301).
  * Each one it is on has scripts of its own, with their own variables and timers: object (effect, n), n counted from 0 among
@@ -6711,24 +6730,20 @@ void osk_quest_actor_here(OskQuestSys *qs, u32 ref) {
         r = osk_q_ref(qs, ref, 0);
         if (!r || r->flags & RS_LOADED) return; /* (told as they began) */
     }
-    cell_pass_send(qs, ref);
+    osk_q_ref_load(qs, ref);
 }
 /* The number of the scripts an ability's effect runs on this actor; -1: none do. */
-static s32 ability_object(const OskQuestSys *qs, u32 mgef, u32 actor) {
-    for (u32 i = 0; i < qs->kv_cap; i++)
-        if (qs->kv[i].kind == KV_ABILITY && qs->kv[i].a == mgef && qs->kv[i].val == actor) return (s32)qs->kv[i].b;
+static s32 ability_object(OskQuestSys *qs, u32 mgef, u32 actor) {
+    for (u32 i = 0, n = ability_list(qs); i < n; i++)
+        if (qs->abil[i].mgef == mgef && qs->abil[i].actor == actor) return (s32)qs->abil[i].n;
     return -1;
 }
 static OskScriptValue ability_object_new(OskQuestSys *qs, u32 mgef, u32 actor) {
     const u16 n = fx_object_new(qs, mgef);
     u32 *k = osk_q_kv(qs, KV_ABILITY, mgef, n, 1);
     if (k) *k = actor;
+    qs->abil_known = 0;
     return osk_script_obj(mgef, n);
-}
-void osk_q_ability_start(OskQuestSys *qs, u32 actor, u32 mgef) { /* (no slot: it never runs out) */
-    if (!qs->bind || !osk_script_bindings_find(qs->bind, mgef)) return;
-    const s32 n = ability_object(qs, mgef, actor);
-    fx_script_event(qs, n < 0 ? ability_object_new(qs, mgef, actor) : osk_script_obj(mgef, (u16)n), "oneffectstart", actor, actor);
 }
 /* An ability or a disease the player has from now on, or no longer: the scripts of an effect of it start anew, or end. One with
  * conditions comes and goes with them (the app says so). */
@@ -6741,12 +6756,23 @@ static int ability_effect(OskQuestSys *qs, u32 who, u32 mgef, int on) {
     if (!on) {
         fx_object_over(qs, obj);
         osk_q_kv_remove(qs, KV_ABILITY, mgef, (u32)had);
+        qs->abil_known = 0;
     }
     if (who == OSK_PLAYER_REF) OSK_LOGI("quest: effect %08x of an ability %s", (unsigned)mgef, on ? "starts" : "ends");
     else OSK_LOGI("quest: effect %08x of an ability of %08x %s", (unsigned)mgef, (unsigned)who, on ? "starts" : "ends");
     return 1;
 }
 int osk_quest_ability_effect(OskQuestSys *qs, u32 mgef, int on) { return ability_effect(qs, OSK_PLAYER_REF, mgef, on); }
+void osk_q_ability_start(OskQuestSys *qs, u32 actor, u32 mgef) {
+    if (ability_list(qs) < OSK_Q_ABILITIES) ability_effect(qs, actor, mgef, 1);
+}
+/* Skyrim keeps the effect on whoever left; here its scripts end (the mist, the glow, the armour of light they put on him go) and
+ * begin again when he is back: osk_quest_actor_visual_abilities. */
+void osk_quest_actor_gone(OskQuestSys *qs, u32 ref) {
+    if (!qs || !ref || ref == OSK_PLAYER_REF) return;
+    for (u32 i = 0; i < ability_list(qs);)
+        if (qs->abil[i].actor != ref || !ability_effect(qs, ref, qs->abil[i].mgef, 0)) i++;
+}
 void osk_q_actor_ability(OskQuestSys *qs, u32 actor, u32 spell, int on) {
     OskRecSpel s;
     u32 e[4 * 8];
@@ -8204,6 +8230,7 @@ void osk_q_ai_reset(OskQuestSys *qs) {
     memset(qs->near_use, 0, sizeof qs->near_use);
     qs->nriders = qs->ntethers = qs->nidle_play = qs->nxact = qs->npending_trigs = 0;
     qs->nfx_scripted = qs->fx_next = 0;
+    qs->abil_known = 0;
     qs->summon_rr = qs->break_rr = qs->nbreak_self = 0;
     qs->fx_clock = 0.f;
     qs->los_t = 0.f;
@@ -8250,6 +8277,7 @@ void osk_q_ai_after_load(OskQuestSys *qs) {
     u32 nfx = 0;
     for (u32 i = 0; i < OSK_Q_FX_RECENT; i++) nfx += qs->fx_recent[i].scripted && qs->fx_recent[i].until > qs->fx_clock;
     qs->nfx_scripted = nfx;
+    qs->abil_known = 0;
     qs->nrestrained = 0;
     for (u32 i = 0; i < qs->ref_cap && qs->nrestrained < OSK_ARRAY_COUNT(qs->restrained); i++)
         if (qs->refs[i].form && (qs->refs[i].flags & RS_RESTRAINED)) qs->restrained[qs->nrestrained++] = qs->refs[i].form;
