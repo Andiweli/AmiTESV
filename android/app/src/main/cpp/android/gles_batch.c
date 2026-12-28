@@ -154,6 +154,8 @@ static void part_write(const Batch *b, const Part *p, const GlMesh *g, const GlS
         for (int c = 0; c < 3; c++) M[r * 4 + 3] += W[r * 4 + c] * g->pos_bias[c], M[r * 4 + c] = W[r * 4 + c] * g->pos_scale[c];
     }
     const f32 *sn = b->key & PF_SNOW ? gl_snow(p->snow) : NULL;
+    f32 tone[4];
+    if (sn) gl_unpack_rgb(tone, sn[2], 2.f / 255.f);
     const int raw = (b->key & 15u) != K_LIT; /* a tree's billboard: how far a corner is from the middle; water has none */
     for (u32 i = 0; i < p->nv; i++, s += st, o++) {
         const s16 *q = (const s16 *)(const void *)s;
@@ -171,7 +173,12 @@ static void part_write(const Batch *b, const Part *p, const GlMesh *g, const GlS
         memcpy(o->uv, s + 12, 8);
         if (sn) { /* how much snow lies there, once for all (gles_core.c, SNOW): each kind of thing has its own values */
             const f32 w = (t[2] * l / 127.f * sn[0] * (o->c[3] / 255.f) + sn[1]) * .3f + .25f;
-            o->c[3] = (u8)((w < 0.f ? 0.f : w > .88f ? .88f : w) * 255.f + .5f);
+            const f32 k = w < 0.f ? 0.f : w > .88f ? .88f : w;
+            for (int r = 0; r < 3; r++) { /* the colour of the cover, over the vertex colour as in the shader */
+                const f32 v = o->c[r] * (1.f + (tone[r] - 1.f) * k);
+                o->c[r] = (u8)(v > 255.f ? 255.f : v + .5f);
+            }
+            o->c[3] = (u8)(k * 255.f + .5f);
         }
     }
 }

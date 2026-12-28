@@ -1556,6 +1556,7 @@ static int backdrop_soft(void) {
     }
 }
 /* Skyrim's own interface movies (engine/ui/ui_swf.h) */
+static void menu_room(void) { osk_res_drop_cached(); } /* the world's things nobody looks at: they come back from the drive */
 static int swf_image_up(const SwfImage *im) {
     osk_gfx_rt_sync(); /* a conversation starts over the running game */
     return im->fmt == 3 ? osk_gfx_ui_image_bc4(im->px, im->w, im->h) : im->fmt == 2 ? osk_gfx_ui_image_bc3(im->px, im->w, im->h) : osk_gfx_ui_image(im->px, im->w, im->h, im->fmt == 1, 1);
@@ -1769,7 +1770,7 @@ int osk_android_main(void) {
     osk_gfx_set_actor_lod(osk_app_actor_lod_px()); /* T-ACTORLOD */
     { /* T-SNOW: the ramps of the projected-snow table (0 = no snow.osk, or snow.txt 0) */
         u32 nr = 0;
-        const f32 (*ramps)[2] = osk_world_snow_ramps(&nr);
+        const f32 (*ramps)[4] = osk_world_snow_ramps(&nr);
         osk_gfx_set_snow(ramps, nr);
     }
     osk_gfx_sunverts_prewarm(); /* the drawing programs */
@@ -1804,7 +1805,7 @@ int osk_android_main(void) {
     osk_ui_settings_from_ini(osk_settings_ini());
     osk_ui_set_notice(osk_app_message);
     menu_art_load(ac.data_root);
-    static const OskUiSwfHost swf_host = {swf_image_up, osk_gfx_ui_image_free, swf_quad, osk_app_ui_sound, osk_app_item_sound, osk_app_ui_sound_loop};
+    static const OskUiSwfHost swf_host = {swf_image_up, osk_gfx_ui_image_free, swf_quad, osk_app_ui_sound, osk_app_item_sound, osk_app_ui_sound_loop, menu_room};
     osk_ui_swf_init(ac.data_root, &swf_host);
     osk_ui_map_load(ac.data_root);
     {
@@ -2334,6 +2335,7 @@ int osk_android_main(void) {
                                   (app_hidden & OSK_APP_HIDE_SKY ? OSK_GFX_DBG_SKIP_SKY : 0u));
             }
             osk_gfx_set_snow_noise(osk_app_snow_noise());
+            osk_gfx_set_snow_glow(osk_app_snow_glow());
         }
         if (!map || !mv.local) {
             s_under_local = 0;

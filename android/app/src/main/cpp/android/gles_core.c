@@ -103,6 +103,16 @@ static const char k_lit_vs[] =
     "#ifdef FALLOFF\nal=dot(sl*kk,vec3(0.3333));\n#elif defined(LODSNOW)\nvFg+=sl*mSP.rgb*kk*sw;kk*=1.0-sw;\n#endif\n"
     "#ifdef AT\nvRef=mPA.x;\n#endif\n#ifdef TINT\nvTi=2.0*uTint.rgb;\n#endif\n"
     "vL=vec4(li*kk,al);}\n";
+/* What only a few of them have: gl_prog puts it in front of `at`. The text of all the others stays as it is that way, and with
+ * it the name of their precompiled programs on the Amiga. */
+static const struct { u32 key; const char *at, *text; } k_lit_more[] = {
+    {PF_SNOW, "#ifdef CUT\nvarying", "uniform vec4 uEd[2];\n"},
+    {PF_SNOW, "vFg+=li*vec3(0.445", "kk*=mix(vec3(1.0),uEd[0].rgb,sw);"},
+    {PF_EDGE, "#ifdef CUT\nvarying", "uniform vec4 uEd[2];uniform vec4 uEye;\n"},
+    {PF_EDGE, "vec3 li=am+sun;\n",
+     "vec3 ev=normalize(uEye.xyz-p);float ep=mPA.y-1.0;vec2 ef=vec2(clamp((nl+mPA.z)/(1.0+mPA.z),0.0,1.0),s);ef=ef*ef*(3.0-2.0*ef);"
+     "float er=ep>0.0?pow(1.0001-clamp(dot(n,ev),0.0,1.0),ep)*clamp(-dot(ev,uD[4].xyz),0.0,1.0):0.0;"
+     "sun+=SUNC*(uEd[0].rgb*(clamp(ef.x-ef.y,0.0,1.0)+er)+uEd[1].rgb*clamp(-nl,0.0,1.0));\n"}};
 static const char k_cut_fs[] =
     "#ifdef CUT\nvarying vec2 vCell;varying vec4 vRows;\n"
     "void cut(){vec2 q=clamp(floor(vCell),0.0,3.0);float r=q.y<1.0?vRows.x:q.y<2.0?vRows.y:q.y<3.0?vRows.z:vRows.w;"
@@ -234,6 +244,14 @@ static const char k_effect_fs[] =
     "#ifdef ADD\ngl_FragColor=vec4(grd(c.rgb*vFg.a),c.a);\n#else\n"
     "#ifdef PALC\nfloat o=max(1.0,max(c.r,max(c.g,c.b)));c.rgb/=o;c.a=clamp(c.a*o,0.0,1.0);\n#endif\n"
     "gl_FragColor=vec4(grd(c.rgb*vFg.a+vFg.rgb),c.a);\n#endif\n}\n";
+
+static const char k_lichen_vs[] = /* shaders/lichen_v.cg, _f.cg: uEd[0] the way it is thrown in object space, [1].x how solid */
+    "varying vec4 vUv;varying float vB;uniform vec4 uEd[2];\n"
+    "void main(){vec3 p=aPos.xyz*uMt[0].xyz+uMt[1].xyz;vec4 c=clipp(p);gl_Position=outp(c);float w=clamp(dot(normalize(aNrm.xyz),uEd[0].xyz)+uEd[0].w,0.0,1.0);\n"
+    "vUv=vec4(aUv*uMt[5].xy+uMt[5].zw,clamp(aCol.a*4.0,0.0,1.0)*uEd[1].x*fogv(c).a,w);vB=fract(sin(dot(aPos.xyz,vec3(12.9898,78.233,37.719)))*437.5);}\n";
+static const char k_lichen_fs[] =
+    "varying vec4 vUv;varying float vB;uniform sampler2D uT0;\n"
+    "void main(){vec3 c=texture2D(uT0,vUv.xy).rgb;c=vB>0.5?vec3(0.0,0.02,1.0)*c.b:c;c*=vUv.z*clamp(vUv.w*8.0,0.0,1.0)*4.0;c/=max(1.0,max(c.g,c.b));gl_FragColor=vec4(grd(c),1.0);}\n";
 
 static const char k_sky_vs[] = /* full grade per vertex, folded: y = alpha c + beta, then y + V dot(y) */
     "varying vec3 vC;void main(){vec4 c=clipp(aPos.xyz);gl_Position=c.xyww;vec3 k=uF[10].rgb*aCol.r+uF[11].rgb*aCol.g+uF[12].rgb*aCol.b+uF[10].w;\n"
@@ -448,18 +466,26 @@ GlProg *gl_prog(u32 key) {
     if ((key & PF_PL8) == PF_PL8) n += snprintf(def + n, sizeof def - (size_t)n, "#define PLN 8\n");
     snprintf(def + n, sizeof def - (size_t)n, "#define LAYERS %u\n", (unsigned)(key >> 23 & 7));
     const u32 k = key & 15;
-    const int ui = k == K_UI || k == K_BLOOD;
-    /* A batch has the amount of snow in its vertices (part_write), and no uniform for it. Put in here and not in the shader, so
-     * that the text of every other program (the name of its precompiled binary) stays as it is. */
-    static char snow[sizeof k_lit_vs + 80];
-    const char *vs = k_src[k].vs, *const sn = "uniform vec4 uSn;\n";
-    if ((key & (PF_SNOW | PF_BATCH)) == (PF_SNOW | PF_BATCH) && strstr(vs, sn)) {
+    const int ui = k == K_UI || k == K_BLOOD, lichen = k == K_EFFECT && (key & PF_LICHEN);
+    static char text[sizeof k_lit_vs + 1024];
+    const char *vs = lichen ? k_lichen_vs : k_src[k].vs, *const sn = "uniform vec4 uSn;\n";
+    if (k == K_LIT && (key & (PF_SNOW | PF_BATCH)) == (PF_SNOW | PF_BATCH)) { /* it has the amount of snow in its vertices (part_write), and no uniform for it */
         const char *const at = strstr(vs, sn);
-        snprintf(snow, sizeof snow, "%.*s#define uSn vec4(vec3(0.0),(aCol.a-0.25)/0.3)\n%s", (int)(at - vs), vs, at + strlen(sn));
-        vs = snow;
+        snprintf(text, sizeof text, "%.*s#define uSn vec4(vec3(0.0),(aCol.a-0.25)/0.3)\n%s", (int)(at - vs), vs, at + strlen(sn));
+        vs = text;
+    } else if (k == K_LIT && key & (PF_SNOW | PF_EDGE)) {
+        memcpy(text, k_lit_vs, sizeof k_lit_vs);
+        for (u32 i = 0; i < OSK_ARRAY_COUNT(k_lit_more); i++) {
+            char *const at = key & k_lit_more[i].key ? strstr(text, k_lit_more[i].at) : NULL;
+            const size_t more = strlen(k_lit_more[i].text);
+            if (!at || strlen(text) + more >= sizeof text) continue;
+            memmove(at + more, at, strlen(at) + 1);
+            memcpy(at, k_lit_more[i].text, more);
+        }
+        vs = text;
     }
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
-    const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, k_src[k].fs, key);
+    const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, lichen ? k_lichen_fs : k_src[k].fs, key);
 #ifdef OSK_AMIGA /* without its file in shaders/ the library starts a compiler of 19 MB here and waits for it: the picture stands still */
     OSK_LOGI("gles: program 0x%x wanted", (unsigned)key);
 #endif
@@ -490,7 +516,7 @@ GlProg *gl_prog(u32 key) {
 #define U(m, name) p->m = glGetUniformLocation(p->id, name)
     U(uD, "uD"); U(uMt, "uMt"); U(uF, "uF"); U(uL, "uL"); U(uB, "uB"); U(uW, "uW"); U(uEye, "uEye"); U(uV, "uV"); U(uTint, "uTint");
     U(uCut, "uCut"); U(uSn, "uSn"); U(uUp, "uUp"); U(uRows, "uRows"); U(uRef, "uRef"); U(uSun, "uSun"); U(uDisc, "uDisc"); U(uX, "uX");
-    U(uOff, "uOff");
+    U(uOff, "uOff"); U(uEd, "uEd");
 #undef U
     p->frame = g_gl.block_gen - 1;
     g_gl.ex.programs_created++;
