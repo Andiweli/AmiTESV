@@ -294,6 +294,8 @@ typedef struct OskResMeshIoHint {
     u32 skin_vb_bytes;
     struct OskSkinView **skv_ptr;  /* asset/skin_view.h: a body's pieces against the view (NULL = none); claimed the same way */
     struct OskFxTrim **fx_ptr;     /* asset/fx_trim.h: haze that is partly transparent (NULL = none); claimed the same way */
+    const struct OskMeshLevels *levels; /* asset/mesh_brim.h: the detail levels' index lists to take in place of the payload's (NULL = those are
+                                           fine). runs_ptr goes with them */
     struct OskMeshRuns **runs_ptr; /* asset/mesh_runs.h: the mesh's index lists cut into runs (NULL = none); claimed like skin_vb_ptr */
 } OskResMeshIoHint;
 const OskResMeshIoHint *osk_res_mesh_io_hint(void);
