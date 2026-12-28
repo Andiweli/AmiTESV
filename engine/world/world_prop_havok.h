@@ -120,7 +120,8 @@ static const OskPropHavokSeq kPhLidSeq[] = {
     {"PushUp", .6667f, -45.f, 45.f, &kPhFast, NULL, NULL, {{0.f, PH_S("OBJLeverNordic01Return")}, {-0.f, "UnPushed"}}, 0}, \
     {"PulledPosition", 0.f, 45.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}, {"PullPosition", 0.f, 45.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}, \
     {"PushedPosition", 0.f, -45.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}, {"PushPosition", 0.f, -45.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}, \
-    {"MidPosition", 0.f, 0.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}
+    {"MidPosition", 0.f, 0.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0}, \
+    {OSK_PROP_HAVOK_REST, 0.f, 45.f, 0.f, NULL, NULL, NULL, {{0.f, NULL}}, 0} /* its graph starts pulled down */
 static const OskPropHavokSeq kPhLeverSeq[] = {PH_LEVER(4.567f)};
 static const OskPropHavokSeq kPhPushSeq[] = {
     {"LeverPushStart", 4.f, 0.f, -1.f, &kPhPush, NULL, NULL, {{2.155f, "ObjectActivated"}, {-0.f, "LeverPushReset"}}, 0},

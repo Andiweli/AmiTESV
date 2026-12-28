@@ -392,7 +392,8 @@ static void hidden_waits() {
     alignas(4) static u8 graph[65536];
     for (const char *p : {"nordic/doors/animated/puzzledoor/puzzledoorkeyhole01.hkx", "clutter/dragonpriestmaskaltar/bust/x.hkx", "clutter/blackpool/blackpoolchamber/x.hkx",
                           "clutter/daedric/daedricreliquary/x.hkx", "sarcophagusboltlock/sarcophagusskulllock/x.hkx", "exterior/animated/norlabyrinthiandoor/x.hkx",
-                          "animated/astrolabe/lexiconstand/x.hkx", "animated/blackreachlock/x.hkx", "animated/observatory/armillary/x.hkx"}) {
+                          "animated/astrolabe/lexiconstand/x.hkx", "animated/blackreachlock/x.hkx", "animated/observatory/armillary/x.hkx",
+                          "dwemer/levers/ruinslever02/x.hkx"}) {
         const std::string project = std::string("meshes/") + p;
         const u32 n = osk_prop_havok_build(project.c_str(), 0, graph, sizeof graph);
         const OskPropAnimHeader *h = n ? osk_prop_anim_bind(graph, n) : nullptr;

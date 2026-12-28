@@ -746,7 +746,7 @@ bool prop_parts(const BsaSet &bsa, const std::string &model, const std::string &
             }
             tracks.push_back(t);
         }
-        if (waits && !differs) { // nothing is hidden: it lies as in its file
+        if (waits && !differs && model.find("levers/ruinslever") == std::string::npos) { // nothing is hidden: it lies as in its file (a lever hangs down)
             if (!off.empty()) other += ", waits otherwise than it lies:" + off;
             keys.resize(had), tracks.resize(had_tracks);
             continue;
