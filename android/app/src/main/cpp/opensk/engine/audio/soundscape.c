@@ -18,6 +18,7 @@
 #define SS_ROLL_PERIOD 4.0f       /* region one-shot chance is rolled once per this many seconds [M] */
 #define SS_BED_FADE_IN 6.0f       /* fRegionLoopFadeInTime:Audio */
 #define SS_BED_FADE_OUT 8.0f      /* fRegionLoopFadeOutTime:Audio */
+#define SS_HUSH_FADE 0.5f
 #define SS_AS_FADE_IN 3.0f        /* fASFadeInTime:Audio */
 #define SS_AS_FADE_OUT 8.0f       /* fASFadeOutTime:Audio */
 #define SS_WATER_FADE_IN 3.0f     /* fWaterAudioFadeInSeconds:Audio */
@@ -1240,6 +1241,22 @@ static void footsteps_update(const OskSoundscapeInput *in)
     }
 }
 
+/* Behind the title and a loading screen: what the place itself sounds like (wind, crickets, a mill) ends, and starts anew after. */
+static void hush(const OskSoundscapeInput *in)
+{
+    for (u32 i = 0; i < SS_MAX_BEDS; i++)
+        if (S.beds[i].voice)
+            osk_audio_stop(S.beds[i].voice, SS_HUSH_FADE);
+    for (u32 i = 0; i < SS_MAX_EMIT; i++)
+        if (S.emit[i].voice)
+            osk_audio_stop(S.emit[i].voice, SS_HUSH_FADE);
+    memset(S.beds, 0, sizeof S.beds);
+    memset(S.emit, 0, sizeof S.emit);
+    S.scan_timer = S.water_amb_fade = S.step_dist = 0.0f;
+    S.was_grounded = in->grounded;
+    S.st.beds_active = S.st.emitters_active = 0;
+}
+
 static f32 ramp_toward(f32 cur, f32 target, f32 dt, f32 t_in, f32 t_out)
 {
     if (!(dt > 0.0f))
@@ -1330,9 +1347,13 @@ void osk_soundscape_update(const OskSoundscapeInput *in)
         osk_audio_set_listener_velocity(in->player_vel);
 
     music_update(in, cell, hb);
-    ambience_update(in, cell, hb);
-    emitters_update(in, cell);
-    footsteps_update(in);
+    if (in->no_world) {
+        hush(in);
+    } else {
+        ambience_update(in, cell, hb);
+        emitters_update(in, cell);
+        footsteps_update(in);
+    }
 
     const u32 us = (u32)(osk_time_us() - t0);
     S.st.update_us_last = us;

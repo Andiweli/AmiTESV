@@ -6,7 +6,8 @@
 #include "ui/ui.h"
 #include "ui/ui_data.h"
 
-enum { K_ENTER = 0x43, K_RETURN = 0x44, K_LSHIFT = 0x60, K_RSHIFT = 0x61 };
+enum { K_TILDE = 0, K_ENTER = 0x43, K_RETURN = 0x44, K_LSHIFT = 0x60, K_RSHIFT = 0x61 };
+#define SAVED_TILDE 0xFF /* in the settings 0 is "the usual one" */
 
 /* raw key codes are places on the keyboard */
 static const u8 k_plain[OSK_ACT_ROWS] = {
@@ -30,6 +31,8 @@ static const struct { u8 key; const char *picture, *word; } k_named[] = {
     {0x42, "Tab", NULL}, {K_RETURN, "Enter", "Return"},
     {0x50, "F1", NULL}, {0x51, "F2", NULL}, {0x52, "F3", NULL}, {0x53, "F4", NULL}, {0x55, "F6", NULL}, {0x56, "F7", NULL}, {0x57, "F8", NULL},
     {K_LSHIFT, "L-Shift", "Shift"}, {0x63, "L-Ctrl", "Ctrl"}, {0x64, "L-Alt", "Alt"}, {0x65, "R-Alt", "Alt"},
+    {K_TILDE, "Tilde", NULL}, {0x46, "AmiDel", "Del"}, {0x5F, "AmiHelp", "Help"}, /* (AmiDel, AmiHelp: swf/amiga_keys.h) */
+    {0x5C, "NumPadDivide", "Num /"}, {0x5D, "NumPadMult", "Num *"},
     {OSK_AM_MOUSE_LEFT, "Mouse1", "the left mouse button"}, {OSK_AM_MOUSE_RIGHT, "Mouse2", "the right mouse button"},
     {OSK_AM_MOUSE_MIDDLE, "Mouse3", "the middle mouse button"},
 };
@@ -61,7 +64,7 @@ const char *osk_am_key_picture(int k) {
 int osk_am_key(int action) {
     if (action < 0 || action >= OSK_ACT_ROWS) return -1;
     const int k = osk_ui_settings()->keys[action];
-    return k ? k : k_plain[action];
+    return k == SAVED_TILDE ? K_TILDE : k ? k : k_plain[action];
 }
 int osk_am_key_plain(int k) {
     k = one_of_two(k);
@@ -74,8 +77,8 @@ int osk_am_key_set(int action, int k) {
     k = one_of_two(k);
     if (was < 0 || k < 0 || stays(k) || !osk_am_key_picture(k)) return 0;
     for (int i = 0; i < OSK_ACT_ROWS; i++)
-        if (i != action && osk_am_key(i) == k) osk_ui_settings()->keys[i] = (u8)was;
-    osk_ui_settings()->keys[action] = (u8)k;
+        if (i != action && osk_am_key(i) == k) osk_ui_settings()->keys[i] = was == K_TILDE ? SAVED_TILDE : (u8)was;
+    osk_ui_settings()->keys[action] = k == K_TILDE ? SAVED_TILDE : (u8)k;
     return 1;
 }
 const char *osk_am_key_word(int action) {

@@ -58,6 +58,9 @@ void swf_draw_at(SwfPlayer *p, float scale, float x, float y, const float clip[4
 void swf_key(SwfPlayer *p, int code, int down);       /* ActionScript key codes */
 void swf_mouse(SwfPlayer *p, float x, float y, int down); /* stage coordinates; down 1 press, 0 release, -1 move */
 
+int swf_over(SwfPlayer *p, SwfVal clip, float x, float y); /* is this point of the 960x544 screen on the clip (its box)? */
+void swf_pointer(float x, float y, SwfEmit emit, void *user); /* Amiga: an arrow with its corner there */
+
 /* Values. Objects, arrays and strings made by the host live until the next swf_advance unless the movie keeps them. */
 SwfVal swf_undef(void);
 SwfVal swf_num(double n);

@@ -84,6 +84,18 @@ static void box_request(const char *n, SwfVal id, int argc, const SwfVal *argv) 
 }
 static int box_buttons(u32 pressed) {
     const int n = (int)B.q[0].n, at = B.sel;
+#ifdef OSK_AMIGA /* a question on the map: the pointer chooses, too */
+    f32 where[2];
+    int click = 0;
+    const int pointed = ui_map_pointed(where, &click);
+    for (int i = 0; i < n && pointed; i++) {
+        char path[64];
+        snprintf(path, sizeof path, "MessageMenu.Buttons.Button%d", i);
+        if (!swf_over(W.p, swf_path(W.p, path), where[0], where[1])) continue;
+        if (pointed > 1 || click) B.sel = i;
+        if (click) pressed |= OSK_BTN_CROSS;
+    }
+#endif
     if (pressed & OSK_BTN_LEFT && B.sel > 0) B.sel--;
     if (pressed & OSK_BTN_RIGHT && B.sel < n - 1) B.sel++;
     if (B.sel != at) {
@@ -107,6 +119,11 @@ static void help_show(void) {
     B.press = -1;
 }
 static int help_buttons(u32 pressed) {
+#ifdef OSK_AMIGA
+    f32 where[2];
+    int click = 0;
+    if (ui_map_pointed(where, &click) && click) pressed |= OSK_BTN_CROSS;
+#endif
     if (pressed & (OSK_BTN_CROSS | OSK_BTN_CIRCLE)) B.press = 0;
     return (pressed & (OSK_BTN_CROSS | OSK_BTN_CIRCLE)) != 0;
 }

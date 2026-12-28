@@ -816,6 +816,16 @@ static void draw_clip(P *p, Clip *c, const float *pm, const float *pmul, const f
         add[i] = pmul[i] * c->add[i] + padd[i];
     }
     if (mul[3] + add[3] <= 0.002f) return;
+#ifdef OSK_AMIGA
+    if (c->own) {
+        static const float one[6] = {1, 0, 0, 1, 0, 0};
+        const float u = k_btn_own[c->own - 1].u48, v = k_btn_own[c->own - 1].v48;
+        const float uv[4] = {u / BTN48_W, v / BTN48_H, (u + 48.f) / BTN48_W, (v + 48.f) / BTN48_H};
+        float b[4] = {0, 0, 0, 0};
+        if (swfi_bounds(p, c, one, b, 0)) draw_quad(p, ds, m, (u32)SWF_BUTTONS, 0xFFFFFFFFu, b, uv, mul, add, clip);
+        return;
+    }
+#endif
     if (c->kind == 2 && c->ch) { /* OUYA: this console's button instead of the PlayStation one, in the same place */
         for (u32 i = 0; i < OUYA_BTN_COUNT; i++) {
             static const float one[6] = {1, 0, 0, 1, 0, 0};
@@ -940,6 +950,30 @@ void swf_draw_at(P *p, float scale, float x, float y, const float clip[4], SwfEm
 void swf_draw(P *p, SwfEmit emit, void *user) {
     static const float clip[4] = {0, 0, 960, 544};
     swf_draw_at(p, p->scale, 0, (544.f - wf(p->h[3].v) * p->scale) * 0.5f, clip, emit, user);
+}
+
+#ifdef OSK_AMIGA
+u32 swfi_own_key(P *p, const char *name, u8 *own) {
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_btn_own); i++)
+        if (!strcmp(k_btn_own[i].name, name)) {
+            *own = (u8)(i + 1);
+            return p->btn[0];
+        }
+    return 0;
+}
+void swf_pointer(float x, float y, SwfEmit emit, void *user) {
+    const float s = 32.f, u = k_btn_own[BTN48_POINTER].u48, v = k_btn_own[BTN48_POINTER].v48;
+    const SwfQuad q = {SWF_BUTTONS, {x, x + s, x + s, x}, {y, y, y + s, y + s}, u / BTN48_W, v / BTN48_H, (u + 48.f) / BTN48_W, (v + 48.f) / BTN48_H, 0xFFFFFFFFu, 0, 1};
+    emit(user, &q);
+}
+#endif
+int swf_over(P *p, Val clip, float x, float y) {
+    Clip *c = as_clip(clip);
+    float m[6], b[4] = {0, 0, 0, 0};
+    if (!c || c->gone) return 0;
+    x /= p->scale, y = (y - (544.f - wf(p->h[3].v) * p->scale) * 0.5f) / p->scale;
+    swfi_world(c, m);
+    return swfi_bounds(p, c, m, b, 0) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 }
 
 /* ---- player ------------------------------------------------------------------------------------------------------- */

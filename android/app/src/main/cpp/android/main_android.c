@@ -159,6 +159,7 @@ static int rm_look_ready(const OskCgLook *look) {
 extern const u32 *osk_ouya_btn24(void);
 #ifdef OSK_AMIGA
 extern int g_osk_race_menu; /* amiga/input_amiga.c: Esc goes back in the choice of a face too */
+extern int osk_am_swap_sides; /* amiga/audio_amiga.c */
 extern void osk_am_mouse_turns(OskInput *in, f32 dt); /* the same: the item in a menu, by mouse */
 #endif
 static void ouya_buttons(u8 *buf) {
@@ -730,6 +731,7 @@ static void apply_settings(void) {
     g_osk_app_leave_out = st->no_clouds ? g_osk_app_leave_out | OSK_LEAVE_CLOUDS : g_osk_app_leave_out & ~OSK_LEAVE_CLOUDS;
 #ifdef OSK_AMIGA
     far_view(!st->near_view);
+    osk_am_swap_sides = st->swap_sides != 0;
 #endif
 }
 

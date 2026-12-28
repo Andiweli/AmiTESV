@@ -85,9 +85,13 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
 end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
-For more frame rate, look under **System > Settings > Display** in the game: **Shadows** and **Clouds** (the banks of clouds
+For more frame rate, look under **System > Settings > Performance** in the game: **Shadows** and **Clouds** (the banks of clouds
 around the mountains) are off at first, and **Far View** can be switched off. Small things and people in the distance vanish
 sooner then.
+
+The sound goes through unit 0 of AHI. Choose a mode with 14 bits for it in AHI's preferences, for example `Paula: Fast 14 bit
+stereo++ calibrated`: with 8 bits, quiet sounds rustle and crackle. If left and right are the wrong way round, change
+**System > Settings > Audio > Swap Left/Right**.
 
 The FPS counter shows the pictures per second in the top right corner: green, or red below 10. Switch it on in the game under
 **System > Settings > Display > FPS Counter**, or with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
@@ -121,6 +125,10 @@ You can change the keys in the game under **System > Controls**: choose a line w
 that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside
 menus stay as they are. To sleep, use a free bed with E.
 
+On the map the mouse moves the pointer, and the edges of the screen scroll. A click on a place travels there or sets the marker,
+the wheel or + and - on the numeric keypad zoom, and the right button held turns the view. Tab closes the character menu and what
+you opened from it.
+
 In the game menu, Tab or X goes to the next page and Shift to the previous one. Your character's name is typed on the keyboard.
 
 ## If something goes wrong
@@ -141,7 +149,7 @@ Everything of the Amiga is in [`amiga`](amiga), the renderer in `android/app/src
 
 - [OpenSK-Vita](https://github.com/j-w-i/OpenSK-Vita) by J_W_I_: the engine and the converter
 - [ouyaRim](https://github.com/Andiweli/ouyaRim): the OpenGL ES renderer this port builds on
-- [ogles3.library](https://github.com/AmigaPorts/ogles3.library): OpenGL ES on the PiStorm
+- [ogles3](https://github.com/ladislawv/ogles3) by Ladislav Vojnic and Aleksandar Vojnic: OpenGL ES on the PiStorm
 
 The code is under the [MIT licence](LICENSE). The libraries that come with it have their own licences, in the folder `licences`
 of the download.

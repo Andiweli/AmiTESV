@@ -65,8 +65,8 @@ static const struct { const char *en, *gmst; } k_say[] = {
     {"Choose an item to destroy and learn its Enchantment, or combine an Item, Enchantment, and Soul Gem to create magic items", "sEnchantMenuDescription"},
     {"Spell", "sMagicTypeSpell"},
     {"Prisoner", "sPrisoner"},
-    {"Yes", "sYesText"},
-    {"No", "sNoText"},
+    {"Yes", "sYes"},
+    {"No", "sNo"}, /* (the German sNoText is "No") */
     {"Ok", "sOk"},
     {"Cancel", "sCancel"},
     {"Are you sure you want this perk?", "sStatsPerkConfirm"},

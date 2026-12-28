@@ -1,11 +1,35 @@
-AmiTESV 1.3.0 for AmigaOS 3.x
-=============================
+AmiTESV 1.3.0a for AmigaOS 3.x
+==============================
 
 This is the real game. What is in it depends on the folder "Data":
   - Data for the whole game (about 6 GB): title menu, New Game with the
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.3.0a
+  - Coming from 1.3.0, replace the program AmiTESV and the folder libs.
+    The folder shaders, the game data and your saved games stay.
+  - Left and right are no longer the wrong way round with AHI's modes for
+    Paula. If they are with your sound card, there is a switch: Esc,
+    System > Settings > Audio > Swap Left/Right.
+  - Wind and crickets no longer play behind the title menu and the
+    loading screens. If quiet sounds still rustle or crackle, look at
+    "Sound" below: an 8-bit mode of AHI does that.
+  - The map works with the mouse: move the pointer to the edges to scroll,
+    click a place to travel there or to set the marker, click on free
+    ground to set the marker there. The wheel, or + and - on the numeric
+    keypad, zoom. Hold the right button to turn the view.
+  - The key that opens the character menu (Tab) closes it, too, and also
+    the inventory, magic, skills and the map.
+  - System > Controls takes more keys: the one below Esc (tilde), Del,
+    Help, and * and / on the numeric keypad. The key for the third
+    person view is there as well.
+  - Shadows, Clouds and Far View have their own page: Esc, System >
+    Settings > Performance. It is in the language of your game data.
+  - ogles3.library 1.3 (release 1.1 of ogles3). It fixes a fault that
+    could overwrite another program's graphics memory, and many drawing
+    calls take less time in it.
 
 New in 1.3.0
   - Coming from an older version, replace the program AmiTESV AND the
@@ -18,7 +42,7 @@ New in 1.3.0
     could freeze the game. Shaders for them were missing.
   - Learning a word at a word wall: the streams of light between the
     wall and you were often missing. Spells had the same fault.
-  - Two new switches under Esc, System > Settings > Display:
+  - Two new switches (since 1.3.0a under Settings > Performance):
     Clouds: the banks of clouds around the mountains *. Off at first,
     they cost frame rate.
     Far View: on at first. Off, small things and people in the distance
@@ -133,8 +157,12 @@ Keys
   F              first / third person  X              shout
   Tab            inventory, magic ...  Q              favourites
   T              wait, rest            Cursor keys    in menus
+                 (inventory: charge a weapon)
   J              game menu
   Mouse          in the inventory, chests, shops: turns the item
+                 on the map: pointer; left button travel or set the
+                 marker, right button held turns the view
+  Wheel, + and - on the numeric keypad: zoom the map
   Esc            game menu, back, end a conversation
                  pages of the game menu (quests, stats, system): Tab or X
                  forward, Shift back
@@ -145,6 +173,7 @@ Keys
   brings back the usual keys. W A S D, Q, Esc, F5, F9, F10 and the cursor
   keys always stay, and so do the keys inside menus. The middle mouse
   button changes the view as well.
+  Tab, or the key you chose for it, also closes what it opened.
   To sleep, use a free bed with E.
   You type your character's name on the keyboard: Return is OK, Esc goes
   back.
@@ -158,6 +187,18 @@ Settings.txt (change it with a text editor)
                  Profile.bin (about 4 MB, no game data in it) when you
                  quit. A virus checker may then report "Level_3
                  Autovector" as changed: that is the measurement.
+
+Sound
+  The game plays through unit 0 of AHI. Choose a mode with 14 bits (or 16
+  with a sound card) for it in AHI's preferences, for example "Paula: Fast
+  14 bit stereo++ calibrated". In a mode with 8 bits quiet sounds turn into
+  a rustle, and the clicks of the menus crackle. Saves/log.txt names the
+  mode in use in a line that starts with "audio: mode".
+
+More frame rate
+  Esc, System > Settings > Performance: Shadows and Clouds are off at
+  first. With Far View off, small things and people in the distance
+  vanish sooner.
 
 FPS counter
   It shows the pictures per second in the top right corner: green, or red
@@ -184,5 +225,4 @@ the text stays.
 
 The folder Data contains parts of your Skyrim: please don't share it. The
 program is based on OpenSK-Vita (MIT licence) and uses ogles3.library from
-https://github.com/AmigaPorts/ogles3.library (licences in the folder
-licences).
+https://github.com/ladislawv/ogles3 (licences in the folder licences).

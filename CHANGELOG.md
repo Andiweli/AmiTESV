@@ -1,5 +1,18 @@
 # AmiTESV changelog
 
+## 1.3.0a
+
+Coming from 1.3.0, replace the program and the folder `libs`. The folder `shaders`, the game data and your saved games stay.
+
+- Left and right are no longer the wrong way round with AHI's modes for Paula. For other sound cards there is a switch: System > Settings > Audio > Swap Left/Right
+- Wind, crickets and other sounds of the world no longer play behind the title menu and the loading screens. The log names AHI's mode and says when it has only 8 bits, as quiet sounds rustle and crackle then
+- The map works with the mouse: the edges of the screen scroll it, a click on a place travels there or sets the marker, a click on free ground sets the marker there. The wheel, or + and - on the numeric keypad, zoom, and with the right button held the mouse turns the view
+- The key that opens the character menu closes it, too, and also the inventory, magic, skills and the map. In the inventory, T charges a weapon
+- System > Controls takes the key below Esc (tilde), Del, Help, and * and / on the numeric keypad
+- Shadows, Clouds and Far View have their own page, System > Settings > Performance, in the language of the game data
+- Yes and No in the game's questions are in the language of the game data
+- [ogles3 1.1](https://github.com/ladislawv/ogles3/releases/tag/v1.1) (library 1.3): a fault that could overwrite another program's graphics memory is fixed, and many drawing calls take less time
+
 ## 1.3.0
 
 Based on OpenSK-Vita 1.3.0. Coming from an older version, replace the program **and** the folder `shaders`.

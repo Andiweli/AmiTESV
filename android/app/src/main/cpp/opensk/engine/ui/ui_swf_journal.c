@@ -281,7 +281,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR, OPT_SIDES
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -331,6 +331,7 @@ static double opt_get(int id) {
 #ifdef OSK_AMIGA
     case OPT_FPS: return osk_am_fps != 0;
     case OPT_FAR: return !s->near_view;
+    case OPT_SIDES: return s->swap_sides != 0;
 #endif
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
@@ -371,6 +372,7 @@ static void opt_set(int id, double v) {
 #ifdef OSK_AMIGA
     case OPT_FPS: s->show_fps = osk_am_fps = v != 0; break;
     case OPT_FAR: s->near_view = v == 0; break;
+    case OPT_SIDES: s->swap_sides = v != 0; break;
 #endif
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
@@ -445,6 +447,9 @@ static void audio_options(SwfVal list) {
     options(list);
     for (int i = 0; i < (int)OSK_ARRAY_COUNT(k_volume); i++)
         ensure_opt(list, k_volume[i].text, 0, OPT_VOLUME + i, k_volume[i].def);
+#ifdef OSK_AMIGA
+    ensure_opt(list, "Swap Left/Right", 2, OPT_SIDES, 0);
+#endif
 }
 /* The display page with fade sliders + this port's own HUD/subtitle size rows. */
 static void display_options(SwfVal list) {
@@ -453,12 +458,10 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "$Item Fade", 0, OPT_FADE_ITEM, 1);
     ensure_opt(list, "$Object Fade", 0, OPT_FADE_OBJECT, 1);
     ensure_opt(list, "Field of View", 0, OPT_FOV, 0);
-    ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 0);
 #ifndef OSK_AMIGA
+    ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 0);
     ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 1);
-#else /* off unless one wants them */
-    ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 0);
-    ensure_opt(list, "Far View", 2, OPT_FAR, 1);
+#else /* (the others have a page of their own) */
     ensure_opt(list, "FPS Counter", 2, OPT_FPS, 0);
 #endif
 #ifndef OSK_ANDROID /* here quality.txt says how far one sees; frames come as fast as they can */
@@ -471,6 +474,55 @@ static void display_options(SwfVal list) {
                (double)((OSK_DIALOGUE_FONT_SCALE_DEFAULT - OSK_DIALOGUE_FONT_SCALE_MIN) / TALK_SIZE_RANGE));
 }
 #ifdef OSK_AMIGA
+/* A fourth page of settings below "Audio", with what decides about the frame rate. The movie shows the list it has when it
+ * does not know the page that is chosen: it gets ours just before that. */
+#define SYSTEM J ".SystemFader.Page_mc"
+#define PAGES SYSTEM ".SettingsPanel.List_mc"
+#define ROWS SYSTEM ".OptionsListsPanel.OptionsLists.List_mc"
+enum { AUDIO_PAGE = 2, PERFORMANCE_PAGE = 3 };
+static SwfVal page_chosen(SwfPlayer *p, SwfVal self, int argc, const SwfVal *argv) {
+    const int page = (int)swf_tonum(p, swf_path(p, PAGES ".selectedIndex"));
+    if (page == PERFORMANCE_PAGE) {
+        SwfVal list = swf_array(p);
+        ensure_opt(list, "Far View", 2, OPT_FAR, 1);
+        ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 0);
+        ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 0);
+        swf_set(p, swf_path(p, ROWS), "entryList", list);
+    }
+    const SwfVal r = swf_method(p, self, "movieSettingsPress", argc, argv);
+    if (page == AUDIO_PAGE) { /* there it makes sliders of all rows */
+        SwfVal rows = swf_path(p, ROWS), all = swf_get(p, rows, "entryList");
+        const int n = (int)swf_tonum(p, swf_get(p, all, "length"));
+        for (int i = 0; i < n; i++) {
+            char key[8];
+            snprintf(key, sizeof key, "%d", i);
+            SwfVal e = swf_get(p, all, key);
+            if ((int)swf_tonum(p, swf_get(p, e, "ID")) == OPT_SIDES) swfm_setn(e, "movieType", 2);
+        }
+        swf_set(p, rows, "bAllowValueOverwrite", swf_bool(1)); /* (or it leaves a row that it has shown as it is) */
+        swfm_call(ROWS ".InvalidateData", 0, NULL);
+        swf_set(p, rows, "bAllowValueOverwrite", swf_bool(0));
+    }
+    return r;
+}
+static void performance_page(void) {
+    SwfVal page = swf_path(W.p, SYSTEM), list = swf_path(W.p, PAGES ".entryList");
+    SwfVal press = page.t == SWF_OBJ ? swf_get(W.p, page, "onSettingsCategoryPress") : swf_undef();
+    if (press.t != SWF_OBJ || list.t != SWF_OBJ || (int)swf_tonum(W.p, swf_get(W.p, list, "length")) != PERFORMANCE_PAGE) return;
+    swf_set(W.p, page, "movieSettingsPress", press);
+    swf_set(W.p, page, "onSettingsCategoryPress", swf_func(W.p, page_chosen));
+    SwfVal e = swf_object(W.p);
+    swfm_sets(e, "text", "Performance");
+    swf_push(W.p, list, e);
+    SwfVal pages = swf_path(W.p, PAGES), line[2] = {swfm_str("Entry3"), swf_num(1000)}; /* it has room and lines for three */
+    if (swf_get(W.p, pages, "Entry3").t == SWF_UNDEF) {
+        swfm_call(PAGES ".Entry2.duplicateMovieClip", 2, line);
+        swf_set(W.p, swf_get(W.p, pages, "Entry3"), "clipIndex", swf_num(3));
+        swf_set(W.p, pages, "iMaxItemsShown", swf_num(4));
+        swf_set(W.p, swf_get(W.p, pages, "border"), "_height", swf_num(swfm_getn(PAGES ".border._height") * 4 / 3));
+    }
+    swfm_call(PAGES ".InvalidateData", 0, NULL);
+}
 enum { CONTROL_ROWS = OSK_ACT_ROWS };
 static const char *key_picture(int action) {
     const char *p = osk_am_key_picture(osk_am_key(action));
@@ -524,6 +576,9 @@ static void journal_open(void) {
     SwfVal plat[2] = {swf_num(3), swf_bool(0)};
     swfm_call(J ".SetPlatform", 2, plat);
     swfm_call(J ".InitExtensions", 0, NULL);
+#ifdef OSK_AMIGA
+    performance_page();
+#endif
     SwfVal a[2] = {swf_num(J_.tab), swf_bool(0)};
     swf_delegate(W.p, "RestoreSavedSettings", 2, a);
 }

@@ -113,6 +113,7 @@ typedef struct Clip {
     u32 ch;
     u8 kind; /* 1 shape, 2 sprite, 3 text, 4 morphshape */
     u8 visible, playing, gone, timeline, moved, loaded, recolored, has_enter, picture;
+    u8 own; /* 1 + a key's picture of our own (amiga_keys.h) */
     struct Clip *parent;
     s32 depth;
     u32 clip_depth;
@@ -247,6 +248,7 @@ static inline const OskLeU32 *char_rec(P *p, u32 ch) { return (const OskLeU32 *)
 int swfi_clip_get(P *p, Clip *c, Str *k, Val *out);
 int swfi_clip_set(P *p, Clip *c, Str *k, Val v);
 Clip *swfi_clip_child(Clip *c, Str *name);
+u32 swfi_own_key(P *p, const char *name, u8 *own); /* Amiga: a key's picture of our own, drawn in the place of another: that one, 0 = none */
 Clip *swfi_place(P *p, Clip *parent, u32 ch, s32 depth, Str *name, const OskLeU32 *place, Val init, int immediate);
 void swfi_remove(P *p, Clip *c);
 void swfi_goto(P *p, Clip *c, int frame);

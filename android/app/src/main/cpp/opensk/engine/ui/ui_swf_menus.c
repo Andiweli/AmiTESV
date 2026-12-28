@@ -447,7 +447,7 @@ static void inv_open(void) {
     swfm_sets(art, "PCArt", "None"), swfm_sets(art, "XBoxArt", "None"), swfm_sets(art, "PS3Art", "None");
     swfm_call("Menu_mc.BottomBar_mc.SetButtonArt", 2, a);
 #ifdef OSK_AMIGA
-    swf_alias(W.p, "$Charge", "[Tab] ");
+    swf_alias(W.p, "$Charge", "[T] ");
 #else
     swf_alias(W.p, "$Charge", "[Select] ");
 #endif

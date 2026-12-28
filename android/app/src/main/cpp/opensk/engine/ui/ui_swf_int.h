@@ -83,6 +83,9 @@ void ui_swf_save_info(SwfVal entry, int slot);
 /* ui_swf_map.c */
 const f32 *ui_map_quest_at(const OskQuestTarget *t, u32 *door); /* on the world map, NULL = it is not */
 void ui_map_look_at(const f32 pos[3]); /* where the map opens next time */
+/* Amiga: the map's pointer, also over a question on it. */
+void ui_map_pointer(void);                   /* once a frame, before anything else */
+int ui_map_pointed(f32 at[2], int *click);   /* where on the 960x544 screen; takes the click. 0 = no pointer, 2 = it has just moved */
 /* ui_inventory.c */
 void ui_inv_activate_stack(u32 idx);          /* equip / use / read */
 void ui_inv_activate_stack_hand(u32 idx, int hand); /* hand 0 right, 1 left */

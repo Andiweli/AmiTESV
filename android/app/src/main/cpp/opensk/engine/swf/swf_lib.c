@@ -566,8 +566,16 @@ NATIVE(mc_attach) {
     UNUSED;
     Clip *c = as_clip(self);
     u32 ch = swfi_export(p, swfi_tostr(p, ARG(0))->c);
+#ifdef OSK_AMIGA /* a key the movie has no picture of */
+    u8 own = 0;
+    if (!ch) ch = swfi_own_key(p, swfi_tostr(p, ARG(0))->c, &own);
+#endif
     if (!c || c->gone || !ch) return V_undef();
-    return V_clip(swfi_place(p, c, ch, swfi_int(p, ARG(2)), swfi_tostr(p, ARG(1)), NULL, ARG(3), 1));
+    Clip *k = swfi_place(p, c, ch, swfi_int(p, ARG(2)), swfi_tostr(p, ARG(1)), NULL, ARG(3), 1);
+#ifdef OSK_AMIGA
+    if (k) k->own = own;
+#endif
+    return V_clip(k);
 }
 NATIVE(mc_empty) {
     UNUSED;

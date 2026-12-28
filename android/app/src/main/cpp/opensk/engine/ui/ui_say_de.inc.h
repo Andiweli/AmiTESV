@@ -72,7 +72,11 @@
     {"Shadows", "=Schatten"},
     {"Clouds", "=Wolken"},
     {"FPS Counter", "=FPS-Anzeige"},
-    {"Far View", "=Weitsicht"},
+    {"Far View", "=Sichtweite"},
+#ifdef OSK_AMIGA
+    {"Performance", "=Performance"},
+    {"Swap Left/Right", "=Links/Rechts tauschen"},
+#endif
     {"HUD Size", "=HUD-Größe"},
     {"Subtitle Size", "=Untertitelgröße"},
     {"Dialogue Text Size", "=Größe der Dialogtexte"},

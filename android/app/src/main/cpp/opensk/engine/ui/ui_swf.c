@@ -423,6 +423,14 @@ static void emit(void *user, const SwfQuad *q) {
     if (q->img == SWF_BUTTONS) { if (ui_swf_buttons()) L.host.poly(ui_swf_buttons(), q); return; }
     L.host.poly(ui_swf_quad_image(q, M.img, M.nimg), q);
 }
+#ifdef OSK_AMIGA
+static void draw_pointer(void) {
+    f32 at[2];
+    if (osk_ui_screen() == OSK_UI_MAP && ui_map_pointed(at, NULL)) swf_pointer(at[0] - 5.f, at[1] - 3.f, emit, NULL); /* (its tip is that far in) */
+}
+#else
+static void draw_pointer(void) {}
+#endif
 int osk_ui_swf_draw(void) {
     const OskUiScreen s = on_screen();
     /* a screen opened (or switched to) after this frame's update: its movie starts next frame. Nothing until then, not a
@@ -430,6 +438,7 @@ int osk_ui_swf_draw(void) {
     if (M.cur < 0 || s != k_menus[M.cur].screen) return menu_of(s) >= 0;
     if (W.p && W.menu->draw) W.menu->draw();
     if (W.p) swf_draw(W.p, emit, NULL);
+    if (s_movie[1].cur < 0) draw_pointer();
     return 1;
 }
 void osk_ui_swf_draw_box(void) {
@@ -437,6 +446,7 @@ void osk_ui_swf_draw_box(void) {
     turn_to(1);
     if (W.p) swf_draw(W.p, emit, NULL);
     turn_to(0);
+    draw_pointer();
 }
 int osk_ui_swf_has(OskUiScreen s) { return menu_of(s) >= 0; }
 u32 osk_ui_swf_item(void) { return W.p ? W.item : 0; }

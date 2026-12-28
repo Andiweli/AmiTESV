@@ -14,6 +14,7 @@
 #include <cybergraphx/cybergraphics.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <exec/memory.h>
 #include <graphics/gfxbase.h>
 #include <intuition/intuition.h>
@@ -101,6 +102,52 @@ static int usable(struct Screen *s) {
     am_say("    screen %dx%d, format %ld, row %lu\n", s->Width, s->Height, (long)pf, (unsigned long)bpr);
     return l && fits(pf) && bpr >= (ULONG)s->Width * 4;
 }
+/* The program is linked with the first release's import library, so that every ogles3.library will do, also the one an older
+ * package brought. That one takes what is installed first, however old: a newer copy in our folder libs is put into memory
+ * before it looks, and then it finds that one. */
+#ifndef OSK_AMIGA_NULLGL
+#define OWN_GL "PROGDIR:libs/ogles3.library"
+#define SWAP_BEHAVIOR (OGLES3_CCT_PISTORM_MIN + 7) /* release 1.0.2 and later; older ones ignore it and keep the picture anyway */
+#define SWAP_PRESERVED 0x3094
+static ULONG gl_file(const char *path) { /* version << 16 | revision */
+    static const char tag[] = "$VER: ogles3.library ";
+    char b[1024];
+    unsigned v = 0, r = 0;
+    BPTR f = Open((CONST_STRPTR)path, MODE_OLDFILE);
+    const LONG n = f ? Read(f, b, sizeof b - 1) : 0;
+    if (f) Close(f);
+    for (LONG i = 0; i + (LONG)sizeof tag < n; i++)
+        if (!memcmp(b + i, tag, sizeof tag - 1)) { b[n] = 0; sscanf(b + i + sizeof tag - 1, "%u.%u", &v, &r); break; }
+    return (ULONG)v << 16 | r;
+}
+static struct Library *own_gl(void) {
+    const ULONG own = gl_file(OWN_GL);
+    ULONG there = 0;
+    if (!own) return NULL;
+    Forbid();
+    struct Library *l = (struct Library *)FindName(&SysBase->LibList, (CONST_STRPTR)"ogles3.library");
+    if (l) there = (ULONG)l->lib_Version << 16 | l->lib_Revision;
+    Permit();
+    if (!there) there = gl_file("LIBS:ogles3.library");
+    if (own <= there) return NULL;
+    Forbid(); /* one of a name in memory: the older one goes, unless a program uses it */
+    l = (struct Library *)FindName(&SysBase->LibList, (CONST_STRPTR)"ogles3.library");
+    if (l && !l->lib_OpenCnt) RemLibrary(l);
+    Permit();
+    return OpenLibrary((CONST_STRPTR)OWN_GL, 0);
+}
+static int gl_open(void) {
+    struct Library *own = own_gl();
+    const int ok = OGLES3Open() != 0;
+    if (own) CloseLibrary(own);
+    return ok;
+}
+#else
+#define SWAP_BEHAVIOR TAG_IGNORE
+#define SWAP_PRESERVED 0
+static int gl_open(void) { return OGLES3Open() != 0; }
+#endif
+
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     ULONG err = 0, w = 0, h = 0;
     s_front = s_splash == NULL;
@@ -123,8 +170,9 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
             if (again && s_front) break;
             if (again) ScreenToFront(s_scr), ActivateWindow(s_win), s_front = 1, Delay(50); /* not while it is behind the Workbench, then */
         s_ctx = aglCreateContextTags2(&err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, 0,
-                                      OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE, OGLES3_CCT_GET_WIDTH, (ULONG)&w,
-                                      OGLES3_CCT_GET_HEIGHT, (ULONG)&h, TAG_DONE);
+                                      OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE,
+                                      SWAP_BEHAVIOR, SWAP_PRESERVED, /* the black bars are drawn once, and menus read the last picture */
+                                      OGLES3_CCT_GET_WIDTH, (ULONG)&w, OGLES3_CCT_GET_HEIGHT, (ULONG)&h, TAG_DONE);
         }
 #ifdef OSK_AMIGA_NULLGL
         w = 960, h = 544;
@@ -172,7 +220,7 @@ int am_screen_open(void) {
 #else
     if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_fail("cybergraphics.library is missing (Picasso96 / RTG)."); return 0; }
 #endif
-    if (!(s_gl = OGLES3Open() != 0)) { am_fail("ogles3.library is missing: it must be in LIBS:\nor in the folder libs next to the program."); return 0; }
+    if (!(s_gl = gl_open())) { am_fail("ogles3.library is missing: it must be in LIBS:\nor in the folder libs next to the program."); return 0; }
     splash_open();
     if (!open_screen()) {
         am_splash_close();

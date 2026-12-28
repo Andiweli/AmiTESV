@@ -1,5 +1,6 @@
 /* The map: Skyrim's own map movie (bottom bar, markers) over the 3D map, which the app draws from the camera here
- * (osk_ui_map_view) and, with the local map open, a picture of that. The cursor is the middle of the screen. */
+ * (osk_ui_map_view) and, with the local map open, a picture of that. The cursor is the middle of the screen; on the Amiga it is
+ * a pointer that the mouse moves, and at the screen's edges the map moves. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,6 +35,11 @@ static const f32 k_bounds[4] = {-30.f * 4096.f, -40.f * 4096.f, 40.f * 4096.f, 1
 #define LOCAL_MAX 12288.f
 #define LOCAL_ZOOM 0.9f
 #define LOCAL_PAN 0.75f /* widths a second */
+#define WHEEL_ZOOM 0.15f /* seconds of zooming for a notch of the mouse's wheel */
+#define POINTER_DIST 0.0009f /* squared, in screens' widths: as SELECT_DIST for the pointer, which is more exact */
+#define LOCAL_SIZE 0.625f /* of the screen: 800 of 1280 */
+#define EDGE 0.005f /* of the screen: a pointer this near moves the map */
+#define BAR_TOP 0.915f /* below is the bottom bar */
 /* the movie's marker types past the places' own */
 enum { ICON_DOOR = 61, ICON_QUEST = 62, ICON_QUEST_DOOR = 63, ICON_MARK = 65, ICON_YOU = 66 };
 
@@ -62,6 +68,12 @@ static struct {
     f32 look_at[2];
     int local; /* the local map is open */
     f32 centre[2], zoom, width;
+    f32 at[2]; /* the cursor, 0..1 across and down */
+#ifdef OSK_AMIGA
+    OskAmPointer mouse;
+    int by_mouse, moved, click; /* it was moved at all; this frame; frames a click still waits for the marker below to be ready */
+    f32 wheel; /* seconds of zooming still to do, out = more than 0 */
+#endif
     f32 audio_fade; /* 0..1 map ambient loop fade progress (MAP_LOOP_FADE_S = 1.0 s) */
     u8 fog[OSK_LOCAL_MAP_FOG_H][OSK_LOCAL_MAP_FOG_W];
 } C;
@@ -102,6 +114,9 @@ static void look_at(const f32 p[3]) {
     C.eye[1] = clampf(p[1] - cosf(C.yaw) * back, k_bounds[1], k_bounds[3]);
 }
 
+static f32 view_y(void) { return tanf(32.5f * RAD) * 0.75f; } /* as osk_camera_frame_view */
+static f32 view_x(void) { return view_y() * (f32)UI_SCREEN_W / (f32)UI_SCREEN_H; }
+
 /* world -> 0..1 across and down the map; 0 = behind the camera */
 static int project(const f32 p[3], f32 *x, f32 *y) {
     if (C.local) {
@@ -109,7 +124,7 @@ static int project(const f32 p[3], f32 *x, f32 *y) {
         *y = 0.5f - (p[1] - C.centre[1]) / C.width * 16.f / 9.f;
         return 1;
     }
-    const f32 ty = tanf(32.5f * RAD) * 0.75f, tx = ty * (f32)UI_SCREEN_W / (f32)UI_SCREEN_H; /* as osk_camera_frame_view */
+    const f32 ty = view_y(), tx = view_x();
     const f32 dx = p[0] - C.eye[0], dy = p[1] - C.eye[1], dz = p[2] - C.eye[2];
     const f32 sy = sinf(C.yaw), cy = cosf(C.yaw), sd = sinf(C.down), cd = cosf(C.down);
     const f32 along = dx * sy + dy * cy, z = along * cd - dz * sd;
@@ -262,6 +277,10 @@ static void show_map(int local) {
 static void map_open(void) {
     SwfVal plat[2] = {swf_num(3), swf_bool(0)}, v;
     char date[96];
+#ifdef OSK_AMIGA /* what zooms, and what sets the marker */
+    swf_set(W.p, swf_path(W.p, "Bottom.LeftButton"), "PS3Art", swfm_str("AmiWheel"));
+    swf_set(W.p, swf_path(W.p, "Bottom.RightButton"), "PS3Art", swfm_str("AmiClick"));
+#endif
     swfm_call("SetPlatform", 2, plat);
     swfm_date(date, sizeof date, W.ctx->hour, W.ctx->day);
     v = swfm_str(date);
@@ -270,6 +289,10 @@ static void map_open(void) {
     C.down = START_PITCH;
     C.eye[2] = START_HEIGHT;
     C.travel = -1;
+    C.at[0] = C.at[1] = 0.5f;
+#ifdef OSK_AMIGA
+    C.by_mouse = C.click = 0, C.wheel = 0.f;
+#endif
     f32 at[3];
     memcpy(at, W.ctx->map_pos, sizeof at);
     if (C.look) memcpy(at, C.look_at, sizeof C.look_at);
@@ -282,9 +305,38 @@ static void map_open(void) {
 }
 static void map_close(void) { C.audio_fade = 0.f; }
 
-static void move_local(f32 x, f32 y, int zoom, f32 dt) {
+#ifdef OSK_AMIGA
+void ui_map_pointer(void) {
+    osk_am_pointer(&C.mouse);
+    C.moved = !C.mouse.turns && (C.mouse.x != 0.f || C.mouse.y != 0.f);
+    C.click = C.mouse.click ? 10 : C.click ? C.click - 1 : 0;
+    C.wheel = clampf(C.wheel - (f32)C.mouse.wheel * WHEEL_ZOOM, -1.f, 1.f);
+    if (!C.moved) return;
+    C.by_mouse = 1;
+    C.at[0] = clampf(C.at[0] + C.mouse.x, 0.f, 1.f);
+    C.at[1] = clampf(C.at[1] + C.mouse.y, 0.f, 1.f);
+}
+int ui_map_pointed(f32 at[2], int *click) {
+    if (osk_ui_screen() != OSK_UI_MAP) return 0;
+    at[0] = C.at[0] * 960.f, at[1] = 2.f + C.at[1] * 540.f; /* (as swf_draw puts a movie on the screen) */
+    if (click) *click = C.click != 0, C.click = 0;
+    return C.moved ? 2 : 1;
+}
+static void by_mouse(f32 *x, f32 *y, f32 *zoom, f32 dt) {
+    if (C.mouse.turns) C.yaw += C.mouse.x, C.down -= C.mouse.y;
+    if (C.at[0] < EDGE || C.at[0] > 1.f - EDGE) *x = C.at[0] < EDGE ? -1.f : 1.f;
+    if (C.at[1] < EDGE || C.at[1] > 1.f - EDGE) *y = C.at[1] < EDGE ? 1.f : -1.f;
+    if (C.wheel != 0.f && dt > 0.f) {
+        const f32 now = clampf(C.wheel, -2.f * dt, 2.f * dt);
+        C.wheel -= now;
+        *zoom += now / dt;
+    }
+}
+#endif
+
+static void move_local(f32 x, f32 y, f32 zoom, f32 dt) {
     const f32 *a = W.ctx->local->area;
-    C.zoom = clampf(C.zoom + (f32)zoom * LOCAL_ZOOM * dt, 0, 1.f);
+    C.zoom = clampf(C.zoom + zoom * LOCAL_ZOOM * dt, 0, 1.f);
     C.width = LOCAL_MIN + (clampf(a[2] - a[0], LOCAL_MIN, LOCAL_MAX) - LOCAL_MIN) * C.zoom;
     C.centre[0] = clampf(C.centre[0] + x * LOCAL_PAN * C.width * dt, a[0], a[2]);
     C.centre[1] = clampf(C.centre[1] + y * LOCAL_PAN * C.width * dt, a[1], a[3]);
@@ -297,7 +349,10 @@ static void move(f32 dt) {
     if (W.in->buttons & OSK_BTN_RIGHT) x = 1.f;
     if (W.in->buttons & OSK_BTN_UP) y = 1.f;
     if (W.in->buttons & OSK_BTN_DOWN) y = -1.f;
-    const int zoom = ((W.in->buttons & OSK_BTN_L) != 0) - ((W.in->buttons & OSK_BTN_R) != 0);
+    f32 zoom = (f32)(((W.in->buttons & OSK_BTN_L) != 0) - ((W.in->buttons & OSK_BTN_R) != 0));
+#ifdef OSK_AMIGA
+    by_mouse(&x, &y, &zoom, dt);
+#endif
     if (C.local) {
         if (W.ctx->local) move_local(x, y, zoom, dt);
         return;
@@ -305,16 +360,22 @@ static void move(f32 dt) {
     C.yaw = clampf(C.yaw + W.in->rx * LOOK_SPEED * dt, -YAW_RANGE, YAW_RANGE);
     C.down = clampf(C.down - W.in->ry * LOOK_SPEED * dt, MIN_PITCH, MAX_PITCH);
     const f32 sy = sinf(C.yaw), cy = cosf(C.yaw);
-    const f32 h = clampf(C.eye[2] + (f32)zoom * ZOOM_SPEED * dt, MIN_HEIGHT, MAX_HEIGHT), back = (h - C.eye[2]) / tanf(C.down);
+    const f32 h = clampf(C.eye[2] + zoom * ZOOM_SPEED * dt, MIN_HEIGHT, MAX_HEIGHT), back = (h - C.eye[2]) / tanf(C.down);
     const f32 pan = (MIN_PAN + (MAX_PAN - MIN_PAN) * (h - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT)) * dt;
     C.eye[2] = h;
     C.eye[0] = clampf(C.eye[0] + (x * cy + y * sy) * pan - sy * back, k_bounds[0], k_bounds[2]);
     C.eye[1] = clampf(C.eye[1] + (y * cy - x * sy) * pan - cy * back, k_bounds[1], k_bounds[3]);
 }
 
-static void show_pins(void) {
+static int show_pins(void) {
     int best = -1;
+#ifdef OSK_AMIGA
+    f32 best_d = C.by_mouse ? POINTER_DIST : SELECT_DIST;
+    const f32 flat = C.by_mouse ? 0.316f : 1.f; /* (9/16) squared */
+#else
     f32 best_d = SELECT_DIST;
+    const f32 flat = 1.f;
+#endif
     for (u32 i = 0; i < C.n; i++) {
         Pin *p = &C.pin[i];
         f32 x, y;
@@ -326,18 +387,26 @@ static void show_pins(void) {
         swf_set(W.p, p->clip, "_y", swf_num(y * C.h));
         if (p->place < 0 && p->quest < 0 && p->door < 0 && !p->mark)
             swf_set(W.p, p->clip, "_rotation", swf_num((C.local ? W.ctx->player_heading : W.ctx->map_heading - C.yaw) / RAD));
-        const f32 d = (x - .5f) * (x - .5f) + (y - .5f) * (y - .5f);
+#ifdef OSK_AMIGA
+        if (C.local) x = 0.5f + (x - 0.5f) * LOCAL_SIZE, y = 0.5f + (y - 0.5f) * LOCAL_SIZE; /* the pointer has the whole screen */
+#endif
+        f32 d = (x - C.at[0]) * (x - C.at[0]) + (y - C.at[1]) * (y - C.at[1]) * flat;
+#ifdef OSK_AMIGA /* the player's arrow stands on the place one is in: that is what one points at */
+        if (C.by_mouse && p->place < 0 && p->quest < 0 && p->door < 0 && !p->mark && d < POINTER_DIST) d = POINTER_DIST * 0.99f;
+#endif
         if (d < best_d) best_d = d, best = (int)i;
     }
     select_pin(best);
-    if (best < 0) return;
+    if (best < 0) return best;
     f32 x, y;
     project(C.pin[best].pos, &x, &y);
     SwfVal text = swf_path(W.p, of_map("MarkerDescriptionHolder"));
     swf_set(W.p, text, "_x", swf_num(x * C.w + C.x0));
     swf_set(W.p, text, "_y", swf_num(y * C.h + C.y0));
+    return best;
 }
 
+static void place_mark(const Pin *p);
 static void map_tick(f32 dt) {
     if (C.audio_fade < 1.f) {
         C.audio_fade += dt / MAP_LOOP_FADE_S;
@@ -365,7 +434,16 @@ static void map_tick(f32 dt) {
             C.pin[i].clip = swf_get(W.p, all, k);
         }
     }
+#ifdef OSK_AMIGA
+    const int best = show_pins();
+    if (!C.click || !W.ctx->map_shown || (best >= 0 && C.selected < 0)) return;
+    C.click = 0;
+    if (C.local || C.at[1] > BAR_TOP) return;
+    if (best >= 0) swf_delegate(W.p, "ClickSelectedMarker", 0, NULL);
+    else place_mark(NULL);
+#else
     show_pins();
+#endif
 }
 
 static void travel_answer(void *user, int button) {
@@ -384,16 +462,19 @@ static void move_answer(void *user, int button) {
     if (button != 1) set_mark(button ? NULL : C.mark_at);
 }
 
-/* The player's own marker: on a pin, or (NULL) on the ground in the middle of the screen. */
+/* The player's own marker: on a pin, or (NULL) on the ground below the cursor. */
 static void place_mark(const Pin *p) {
     static const char *const yes_no[] = {"Yes", "No"}, *const move_it[] = {"Move It", "Leave It", "Remove It"};
     f32 *at = C.mark_at;
     f32 ground[3]; /* as high as the nearest place */
     memcpy(ground, W.ctx->map_pos, sizeof ground);
+    const f32 side = (2.f * C.at[0] - 1.f) * view_x(), up = (1.f - 2.f * C.at[1]) * view_y(); /* the way there, see project */
+    const f32 along = cosf(C.down) + up * sinf(C.down), fall = sinf(C.down) - up * cosf(C.down);
+    if (!p && fall < 0.05f) return; /* the sky */
     for (int i = 0; !p && i < 3; i++) {
-        const f32 ahead = (C.eye[2] - ground[2]) / tanf(C.down);
-        at[0] = C.eye[0] + sinf(C.yaw) * ahead;
-        at[1] = C.eye[1] + cosf(C.yaw) * ahead;
+        const f32 far = (C.eye[2] - ground[2]) / fall;
+        at[0] = C.eye[0] + (sinf(C.yaw) * along + cosf(C.yaw) * side) * far;
+        at[1] = C.eye[1] + (cosf(C.yaw) * along - sinf(C.yaw) * side) * far;
         at[2] = ground[2];
         const OskUiMarker *m = osk_ui_map_nearest(at, ui_map_world(), 0, NULL);
         if (m) osk_le32_copy(ground, m->at.pos, sizeof ground);

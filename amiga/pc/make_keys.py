@@ -48,16 +48,18 @@ def wasd(d, s, w):
 
 
 def mouse(d, s, x, hot):
-    """x = its middle; hot: 0 = moved, 1 = the left button, 2 = the right one"""
+    """x = its middle; hot: 0 = moved, 1 = the left button, 2 = the right one, 3 = the wheel"""
     body = [round(v * s) for v in (x - 7.5, 1, x + 7.5, 23)]
     d.rounded_rectangle(body, 7 * s, fill=FILL)
-    if hot:
+    if hot in (1, 2):
         d.pieslice([round(v * s) for v in (x - 7.5, 1, x + 7.5, 16)], 180 if hot == 1 else 270, 270 if hot == 1 else 360, fill=HOT)
         a = (x - 7.5, x) if hot == 1 else (x, x + 7.5)
         d.rectangle([round(a[0] * s), round(8.5 * s), round(a[1] * s), round(11 * s)], fill=HOT)
     d.rounded_rectangle(body, 7 * s, outline=LINE, width=round(1.5 * s))
     d.line([((x - 7) * s, 11 * s), ((x + 7) * s, 11 * s)], fill=LINE, width=round(1.3 * s))
     d.line([(x * s, 1.5 * s), (x * s, 11 * s)], fill=LINE, width=round(1.3 * s))
+    if hot == 3:
+        d.rounded_rectangle([round(v * s) for v in (x - 2.6, 3, x + 2.6, 12.5)], 2.6 * s, fill=HOT, outline=FILL, width=round(0.8 * s))
 
 
 def button(hot):
@@ -81,6 +83,17 @@ KEYS = [('A', key('E', 16), 24), ('B', key('Esc', 9.5), 24), ('X', key('R', 16),
         ('Back', key('Tab', 14), 48), ('Start', key('Esc', 14), 48), ('LBRB', both, 48), ('LTRT', both, 48)]
 
 
+def pointer(d, s, w):
+    """the map's (ui/ui_swf_map.c): its tip is at (4, 2)"""
+    p = [(4, 2), (4, 19), (8.2, 15.4), (11, 21.5), (14, 20.2), (11.2, 14.2), (16.6, 13.8)]
+    d.polygon([(x * s, y * s) for x, y in p], fill=(245, 240, 225, 255))
+    d.line([(x * s, y * s) for x, y in p + p[:2]], fill=(20, 18, 14, 255), width=round(1.5 * s), joint='curve')
+
+
+# what the menus' movies have no picture of (Amiga: keys one can choose, what works on the map), and the pointer; below the others in the big sheet
+OWN = [('Del', key('Del', 10)), ('Help', key('Help', 8.5)), ('Wheel', button(3)), ('Click', button(1)), ('Pointer', pointer)]
+
+
 def cell(draw, w, h):
     s = h / 24 * K
     i = Image.new('RGBA', (round(w * s), h * K), (205, 205, 205, 0))
@@ -89,7 +102,7 @@ def cell(draw, w, h):
 
 
 def main():
-    small, big = Image.new('RGBA', (512, 24)), Image.new('RGBA', (512, 128))
+    small, big = Image.new('RGBA', (512, 24)), Image.new('RGBA', (512, 256))
     rows, x, bx, by = [], 0, 2, 2
     for name, draw, w in KEYS:
         if name == 'LTRT':
@@ -101,11 +114,19 @@ def main():
         big.paste(cell(draw, w, 48), (bx, by))
         rows.append((name, x, w, bx, by))
         x, bx = x + w, bx + 2 * w + 4
+    own = []
+    for i, (name, draw) in enumerate(OWN):
+        big.paste(cell(draw, 24, 48), (2 + 52 * i, 130))
+        own.append((name, 2 + 52 * i, 130))
     out = ['/* Made by amiga/pc/make_keys.py: keys and mouse buttons where the menus name a gamepad\'s. k_btn24: for hud.osk / racemenu.osk;',
            ' * k_btn48: the bytes of the sheet for the menu movies. */', '#pragma once', '#include <osk/types.h>',
-           '#define OUYA_BTN_COUNT %d' % len(rows), '#define BTN24_W 512u', '#define BTN48_W 512', '#define BTN48_H 128',
+           '#define OUYA_BTN_COUNT %d' % len(rows), '#define BTN24_W 512u', '#define BTN48_W 512', '#define BTN48_H 256',
            'static const struct { const char *name; u16 u24, w24, u48, v48; } k_btn[OUYA_BTN_COUNT] = {']
-    out += ['    {"PS3_%s", %d, %d, %d, %d},' % r for r in rows] + ['};', '#ifdef OUYA_BTN_PIXELS']
+    out += ['    {"PS3_%s", %d, %d, %d, %d},' % r for r in rows] + ['};',
+            '/* more of the big sheet, 48 x 48: keys the movies have no picture of, by the names the control list gives them (keys_amiga.c), and a pointer */',
+            'enum { BTN48_POINTER = %d };' % (len(own) - 1),
+            'static const struct { const char *name; u16 u48, v48; } k_btn_own[%d] = {' % len(own)]
+    out += ['    {"Ami%s", %d, %d},' % r for r in own] + ['};', '#ifdef OUYA_BTN_PIXELS']
     b = small.tobytes()
     v = [int.from_bytes(b[i:i + 4], 'little') if b[i + 3] else 0 for i in range(0, len(b), 4)]
     out.append('static const u32 k_btn24[%d] = {' % len(v))
@@ -117,10 +138,10 @@ def main():
     with open(os.path.join(here, '../../android/app/src/main/cpp/opensk/engine/swf/amiga_keys.h'), 'w', newline='\n') as f:
         f.write('\n'.join(out) + '\n')
     if len(sys.argv) > 1:
-        p = Image.new('RGBA', (1024, 330), (70, 70, 70, 255))
+        p = Image.new('RGBA', (1024, 560), (70, 70, 70, 255))
         p.alpha_composite(small.resize((1024, 48), Image.LANCZOS), (0, 5))
-        p.alpha_composite(small, (0, 290))
-        p.alpha_composite(big.resize((896, 224), Image.LANCZOS), (0, 60))
+        p.alpha_composite(small, (0, 520))
+        p.alpha_composite(big.resize((896, 448), Image.LANCZOS), (0, 60))
         p.save(sys.argv[1])
 
 

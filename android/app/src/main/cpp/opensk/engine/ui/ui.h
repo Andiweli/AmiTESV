@@ -128,6 +128,7 @@ typedef struct OskUiSettings {
     s32 no_clouds;               /* ouyaRim: the clouds around the mountains switched off (they fill much of the picture); 0 = drawn */
 #ifdef OSK_AMIGA
     s32 near_view;               /* the switch "Far View" is off: small things and people in the distance go sooner */
+    s32 swap_sides;              /* left and right the other way round than amiga/audio_amiga.c finds right */
 #endif
 } OskUiSettings;
 #ifdef OSK_AMIGA
@@ -135,6 +136,12 @@ extern int osk_am_fps; /* from the start with the tooltype FPS (amiga/main_amiga
 /* amiga/keys_amiga.c: the game's keys. A key is its raw code or a button of the mouse. */
 enum { OSK_ACT_WAIT = OSK_ACT_COUNT, OSK_ACT_ROWS };
 enum { OSK_AM_MOUSE_LEFT = 0x80, OSK_AM_MOUSE_RIGHT, OSK_AM_MOUSE_MIDDLE, OSK_AM_KEYS };
+typedef struct OskAmPointer {
+    f32 x, y;          /* the mouse's way since the last call: in screens, right and down; or (turns) in radians, right and up */
+    int click, wheel;  /* the left button went down; notches, up = more than 0 */
+    int turns;
+} OskAmPointer;
+void osk_am_pointer(OskAmPointer *p); /* amiga/input_amiga.c */
 int osk_am_key(int action);
 int osk_am_key_plain(int key);              /* the action it is there for as long as nobody changes it, -1 = none */
 const char *osk_am_key_picture(int key);    /* its name in the journal's movie; NULL = it has none, so it cannot be chosen */

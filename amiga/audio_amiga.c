@@ -7,8 +7,11 @@
 #include "platform/thread.h"
 
 #include <devices/ahi.h>
+#include <dos/dos.h>
 #include <exec/io.h>
+#include <proto/dos.h>
 #include <proto/exec.h>
+#include <stdlib.h>
 
 /* 85 ms a buffer, two of them. A buffer that comes too late is worse than a gap: AHI then hangs the new request onto one that is
  * just ending, and by its own source (devcommands.c, PlayRequest) such a request may never come back. So there is time to
@@ -20,6 +23,41 @@ static struct AHIRequest *s_io[2], *s_prev, *s_first;
 static s16 *s_buf[2];
 static u32 s_grain, s_fill, s_cur, s_late, s_sent, s_lost;
 static int s_on, s_failed;
+int osk_am_swap_sides;    /* the player's switch "Swap Left/Right" */
+static int s_sides;       /* 1 = the driver has left and right the other way round */
+
+/* The mode AHI's preferences give unit 0, which is ours; 0 = they don't say. */
+static u32 unit_mode(void) {
+    static u8 b[2048];
+    const BPTR f = Open((CONST_STRPTR)"ENV:Sys/ahi.prefs", MODE_OLDFILE);
+    const s32 n = f ? Read(f, b, sizeof b) : 0;
+    if (f) Close(f);
+    for (s32 at = 12; at + 16 <= n && !memcmp(b, "FORM", 4);) { /* an IFF file: chunks of a name, a length and that many bytes */
+        const u32 size = *(const u32 *)(const void *)(b + at + 4);
+        if (!memcmp(b + at, "AHIU", 4) && size >= 8 && b[at + 8] == 0) return *(const u32 *)(const void *)(b + at + 12);
+        if (size > sizeof b) break;
+        at += 8 + (s32)((size + 1) & ~1u);
+    }
+    return 0;
+}
+/* Which side is which. AHI's driver for Paula (its modes are 0002xxxx) puts left on the channels 1 and 2 and right on 0 and 3. The
+ * Amiga's connectors have it the other way round, and so does nearly every other program. ENV:AHIpaulaSwapChannels = 1 tells the
+ * driver to change them; whoever has that set hears it right already. Other drivers are taken at their word. The mode's bits are
+ * for the log: with 8 of them everything quiet turns into a rustle and a crackle. */
+static void sides(void *ahi) {
+    char name[80] = "", env[8] = "";
+    s32 bits = 0;
+    u32 mode = unit_mode();
+    if (!mode || mode == AHI_INVALID_ID) {
+        const u32 tags[] = {AHIDB_Realtime, 1, TAG_DONE}; /* as AHI itself does then (device.c, ReadConfig) */
+        mode = ahi_best(ahi, (struct TagItem *)(void *)tags);
+    }
+    const u32 ask[] = {AHIDB_BufferLen, sizeof name, AHIDB_Name, (u32)name, AHIDB_Bits, (u32)&bits, TAG_DONE};
+    ahi_attrs(ahi, mode, (struct TagItem *)(void *)ask);
+    s_sides = mode >> 16 == 2u && !(GetVar((CONST_STRPTR)"AHIpaulaSwapChannels", (STRPTR)env, sizeof env, 0) > 0 && atoi(env));
+    OSK_LOGI("audio: mode %08x \"%s\", %d bits%s%s", (unsigned)mode, name, (int)bits, s_sides ? ", left and right changed" : "",
+             bits > 0 && bits < 14 ? " (quiet sounds rustle and crackle: choose a mode with 14 or more for unit 0 in AHI's preferences)" : "");
+}
 
 static int fresh(void) { /* two requests and their buffers */
     for (int i = 0; i < 2; i++) {
@@ -42,6 +80,7 @@ int osk_audio_device_open(u32 grain) {
             if (fresh()) {
                 s_on = 1, s_failed = 0;
                 OSK_LOGI("audio: ahi.device, %u ms a buffer", (unsigned)(FRAMES / KHZ));
+                sides(s_first->ahir_Std.io_Device);
                 return 0;
             }
             CloseDevice((struct IORequest *)s_first);
@@ -62,7 +101,12 @@ static int ended(struct AHIRequest *r) {
 }
 int osk_audio_device_write(const s16 *buf) {
     if (!s_on) { osk_thread_sleep_us(s_grain * 1000u / KHZ); return 0; }
-    memcpy(s_buf[s_cur] + s_fill * 2, buf, s_grain * 4);
+    if (s_sides == osk_am_swap_sides) memcpy(s_buf[s_cur] + s_fill * 2, buf, s_grain * 4);
+    else {
+        u32 *to = (u32 *)(void *)(s_buf[s_cur] + s_fill * 2);
+        const u32 *from = (const u32 *)(const void *)buf;
+        for (u32 i = 0; i < s_grain; i++) to[i] = from[i] << 16 | from[i] >> 16;
+    }
     if ((s_fill += s_grain) + s_grain <= FRAMES) return 0;
     struct AHIRequest *r = s_io[s_cur];
     const int late = s_prev && CheckIO((struct IORequest *)s_prev);
