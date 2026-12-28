@@ -2235,6 +2235,12 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Menus as bare text** after hours of play: what a menu could not load is asked for again (`UiSwf`), so are tables, water, shadows and camera tracks
   (`osk_rec_lookup_need`).
 - **Saarthal** (#184): its spikes stay down. **Map**: travel to a place a quest marked needs that place found, as in the original.
+- **The dead** lie there when a room comes into view (PR #187). **Claw doors** (PR #188): the claw goes into the keyhole, turns and is gone.
+- **Weather of another world**: a region counts in the world it names and nowhere else (TESV.exe 0x7537e0; `find_region`). The parent world's region at the same
+  numbers gave Shor's Hall Skyrim's snow clouds; every walled town, Blackreach and Skuldafn have regions of their own.
+- **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
+- Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
+- `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)
 
