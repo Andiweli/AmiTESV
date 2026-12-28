@@ -1302,7 +1302,8 @@ static u32 apply_ex(OskMagic *m, const OskMagicSpell *s, u32 caster_id, u32 id, 
                     if (e->taper_weight > 0.f && e->taper_duration > 0.f && amt > 0.f) { /* lingering "burn" */
                         OskMagicActive *a = start_active(m, s, e, caster_id, id, OSK_MAGIC_ACT_TAPER, e->av, amt, NULL);
                         a->av = (u8)avi;
-                        a->rate += amt * e->taper_weight;
+                        a->rate += amt * e->taper_weight * e->taper_duration / (e->taper_curve + 1.f); /* weight * (1 - t / duration) ^ curve a second */
+                        a->second_w = e->taper_curve;
                         a->remaining = e->taper_duration;
                         a->hostile = 1;
                     }
@@ -2608,6 +2609,26 @@ static void contact(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], c
     c->spell = p->spell, c->who = who, c->caster = p->caster, c->world = (u8)world;
     memcpy(c->at, at, sizeof c->at), memcpy(c->dir, dir, sizeof c->dir);
 }
+/* What has an area reaches whoever is near the one, or the place, that was struck (Fireball, Ice Storm, Chain Lightning). */
+static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 hp[3], const f32 along[3], int struck, u32 whom) {
+    const OskMagicSpell *s = p->spell;
+    f32 reach = 0.f;
+    for (u32 k = 0; k < s->effect_count; k++)
+        if (!s->effects[k].skipped && s->effects[k].area > 0u) reach = fmaxf(reach, (f32)s->effects[k].area * OSK_MAGIC_FOOT);
+    if (!(reach > 0.f) || s->delivery == OSK_DELIVERY_TARGET_LOCATION) return;
+    const u32 wide = bits_if(s, 1); /* an effect without an area stays with the one that was struck */
+    for (u32 ci = 0, n = tgt_n(m); ci < n; ci++) {
+        u32 cid;
+        const OskCombatCapsule *c = tgt_at(m, p->caster, ci, &cid);
+        if (!c || (struck && cid == whom)) continue;
+        f32 cc[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f}, to[3] = {cc[0] - hp[0], cc[1] - hp[1], cc[2] - hp[2]}, wt = 0.f;
+        const f32 dist = sqrtf(dot3(to, to));
+        if (dist > reach + c->radius) continue;
+        for (int k = 0; k < 3; k++) to[k] = dist > 1e-3f ? to[k] / dist : along[k];
+        if (m->hooks.raycast && dist > c->radius + 8.f && m->hooks.raycast(m->hooks.user, hp, to, dist - c->radius, &wt)) continue;
+        if (apply_ex(m, s, p->caster, cid, 1.f, p->dual, wide, cc, to, 1) && !struck) m->st.projectile_hits++;
+    }
+}
 static void update_projectiles(OskMagic *m, f32 dt) {
     for (u32 pi = 0; pi < OSK_MAGIC_MAX_PROJ; pi++) {
         OskMagicProjectile *p = &m->proj[pi];
@@ -2637,6 +2658,7 @@ static void update_projectiles(OskMagic *m, f32 dt) {
                 if (m->hooks.raycast && m->hooks.raycast(m->hooks.user, p->origin, n, d - c->radius, &t)) continue; /* behind a wall */
                 f32 hp[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f};
                 apply_ex(m, s, p->caster, cid, 1.f, p->dual, ALL_EFFECTS, hp, n, 1);
+                splash(m, p, hp, n, 1, cid);
                 m->st.wave_hits++;
                 contact(m, p, hp, n, cid, 0);
                 play(m, s->sounds[OSK_MGEF_SND_HIT], hp, 0);
@@ -2717,36 +2739,7 @@ static void update_projectiles(OskMagic *m, f32 dt) {
                         teach(m, s, e, 1.f, (e->duration > 0.f ? e->duration : 60.f) * kd);
                 }
             }
-            /* AoE splash damage on impact (Fireball, Ice Storm, Chain Lightning) — applies on BOTH actor and floor/wall impacts! */
-            f32 max_area_u = 0.f;
-            for (u32 k = 0; k < s->effect_count; k++) {
-                if (!s->effects[k].skipped && s->effects[k].area > 0u) {
-                    f32 au = (f32)s->effects[k].area * OSK_MAGIC_FOOT;
-                    if (au > max_area_u) max_area_u = au;
-                }
-            }
-            if (max_area_u > 0.f && s->delivery != OSK_DELIVERY_TARGET_LOCATION) {
-                const u32 wide = bits_if(s, 1); /* an effect without an area stays with the one that was struck */
-                for (u32 ci = 0, n = tgt_n(m); ci < n; ci++) {
-                    u32 cid;
-                    const OskCombatCapsule *c = tgt_at(m, pc, ci, &cid);
-                    if (!c || (i >= 0 && cid == tid)) continue;
-                    f32 cc[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f};
-                    f32 to[3] = {cc[0] - hp[0], cc[1] - hp[1], cc[2] - hp[2]};
-                    f32 dist = sqrtf(dot3(to, to));
-                    if (dist > max_area_u + c->radius) continue;
-                    f32 sdir[3] = {0.f, 0.f, 0.f};
-                    if (dist > 1e-3f) sdir[0] = to[0] / dist, sdir[1] = to[1] / dist, sdir[2] = to[2] / dist;
-                    else memcpy(sdir, step_dir, sizeof sdir);
-                    if (m->hooks.raycast && dist > c->radius + 8.f) {
-                        f32 wt = 0.f;
-                        if (m->hooks.raycast(m->hooks.user, hp, sdir, dist - c->radius, &wt)) continue;
-                    }
-                    if (apply_ex(m, s, pc, cid, 1.f, p->dual, wide, cc, sdir, 1)) {
-                        if (i < 0) m->st.projectile_hits++;
-                    }
-                }
-            }
+            splash(m, p, hp, step_dir, i >= 0, tid);
             play(m, s->sounds[OSK_MGEF_SND_HIT], hp, 0);
             flash(m, s, hp);
             memcpy(p->pos, hp, sizeof p->pos);
@@ -2847,7 +2840,7 @@ static void update_active(OskMagic *m, const OskMagicFrameIn *in, f32 wdt) {
         memset(&ev, 0, sizeof ev);
         ev.spell = a->spell, ev.mgef = a->mgef, ev.hostile = a->hostile, ev.caster = a->caster; /* (whose burn it is: not the player's) */
         if (a->kind == OSK_MAGIC_ACT_TAPER) {
-            f32 amt = a->rate * (dt / a->remaining);
+            f32 amt = a->rate * (dt < a->remaining ? 1.f - powf(1.f - dt / a->remaining, a->second_w + 1.f) : 1.f);
             a->rate -= amt;
             ev.damage = hurt(&ti, a->target, a->caster, a->av, amt, &ev.killed);
             m->st.damage_dealt += amt;

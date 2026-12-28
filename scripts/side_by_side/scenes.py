@@ -349,6 +349,23 @@ def things(s):
     s.do("chest", "RemoveAllItems", "@player", False, False), s.wait(1), s.ask("chest", "GetItemCount", "form:GemRuby"), s.ask("player", "GetItemCount", "form:GemRuby")
 
 
+NEAR = [("mid", 0), ("at80", -80), ("at130", 130), ("at200", -200), ("at280", 280), ("at360", -360)]
+
+
+def blast(s):
+    """how far a spell that bursts reaches, and what those further off take; held streams from a marker"""
+    s.step("comes")
+    for who, x in NEAR:
+        s.spawn(who, "EncBandit01Melee1HTankNordM", x, 600, 10.0, tame=True)
+        s.do(who, "SetActorValue", "Health", 1000.0), s.do(who, "SetRestrained", True)
+    s.wait(2)
+    for spell in ("Fireball", "IceStorm", "Firebolt", "ChainLightning", "Flames"):
+        s.step(spell), s.hurl(spell, "mid"), s.wait(5)
+        for who, _ in NEAR:
+            s.ask(who, "GetActorValue", "Health")
+    s.step("over")
+
+
 SCENES = {
     "races1": (PLAIN, fight(MELEE[0], 600, "beasts"), fight(MELEE[1], 600, "monsters")),
     "races2": (PLAIN, fight(MELEE[2], 600, "fighters"), fight(CASTERS, 900, "casters")),
@@ -361,4 +378,5 @@ SCENES = {
     "summons": (PLAIN, summons),
     "expiry": (PLAIN, expiry),
     "odd": (PLAIN, essential, dragon),
+    "bursts": (PLAIN, blast),
 }

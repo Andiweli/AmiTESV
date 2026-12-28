@@ -6827,6 +6827,7 @@ static int cb_forgives(OskCombatant *c) {
 static void quest_on_combat(u32 actor, int state);
 static void cb_angers(OskCombatant *c) {
     c->mood &= (u8)~OSK_MOOD_CALM; /* struck: the spell is broken */
+    if (osk_quest_ignores_combat(osk_quest_app_sys(), c->ref_id)) return; /* held still by a script, or its package has better to do: no blow starts a fight */
     const int was = c->flags & OSK_CBT_F_IN_COMBAT;
     c->flags |= OSK_CBT_F_IN_COMBAT | OSK_CBT_F_HOSTILE;
     if (!app_detects_player(c->ref_id)) { /* struck out of the dark: it goes to where that came from */

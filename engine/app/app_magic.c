@@ -1900,7 +1900,7 @@ static void item_spell(OskMagicSpell *s, u32 item, const u32 *e, u32 n, u32 cond
         memcpy(&fx->magnitude, &e[i * 4 + 1], 4);
         fx->archetype = osk_magic_archetype(fx->mgef, m.archetype), fx->cast_type = m.cast_type, fx->delivery = m.delivery, fx->from_record = 1;
         fx->av = (s16)m.actor_value, fx->second_av = (s16)m.second_av, fx->resist_av = (s16)m.resist_av, fx->skill = -1;
-        fx->second_av_weight = m.second_av_weight, fx->taper_weight = m.taper_weight, fx->taper_duration = m.taper_duration;
+        fx->second_av_weight = m.second_av_weight, fx->taper_weight = m.taper_weight, fx->taper_curve = fmaxf(0.f, m.taper_curve), fx->taper_duration = m.taper_duration;
         fx->assoc = m.assoc_item, fx->hit_shader = m.hit_shader, fx->base_cost = m.base_cost;
         fx->keyword_n = (u8)osk_rec_lookup_list(&M.data.mgef, m.keywords, 1, fx->keywords, OSK_MAGIC_EFFECT_KW);
         fx->item = item, fx->index = (u8)i;
@@ -2928,7 +2928,7 @@ int app_magic_npc_cast(u32 ref, u32 ev, u32 form, const f32 at[3]) {
     return 1;
 }
 /* A script's spell from a thing or a person (Spell.Cast, RemoteCast). */
-#define SCRIPT_HOLD_S 1.f /* how long a person holds a stream that a script has them cast */
+#define SCRIPT_HOLD_S 1.f /* how long a person or a marker holds a stream that a script has them cast */
 int app_magic_cast_aims(u32 spell) {
     const OskMagicSpell *s = M.ok && spell ? npc_spell(spell, 0) : NULL;
     return s && (s->delivery == OSK_DELIVERY_AIMED || s->delivery == OSK_DELIVERY_TARGET_LOCATION) && s->proj.form;
@@ -2940,6 +2940,8 @@ int app_magic_thing_cast(u32 from, u32 caster, u32 spell, const f32 o[3], const 
         OSK_LOGI("magic: thing %08x casts %08x \"%s\" from %.0f %.0f %.0f along %.2f %.2f %.2f", (unsigned)from, (unsigned)spell, s->name, (double)o[0],
                  (double)o[1], (double)o[2], (double)dir[0], (double)dir[1], (double)dir[2]);
     const int conc = s->cast_type == OSK_CAST_CONCENTRATION;
+    f32 m[12];
+    if (!person && !osk_world_ref_matrix(from, m)) person = 1; /* (a marker: it holds a stream no longer than a person) */
     return osk_magic_thing_cast(&M.m, s, conc ? from : caster == 0x14u ? 0u : caster ? caster : from, o, dir, person ? SCRIPT_HOLD_S : 1e9f);
 }
 void app_magic_ref_hand(u32 ref, f32 out[3]) { npc_hand(ref, OSK_MAGIC_HAND_RIGHT, out); }
@@ -3070,7 +3072,7 @@ static void npc_magic_frame(f32 dt) {
         const OskMagicNpcCast *c = &M.m.npc[k];
         if (!c->live || !c->thing) continue;
         f32 m[12];
-        if (!osk_world_ref_matrix(c->caster, m) && !osk_actors_position(c->caster, m, NULL)) { osk_magic_npc_stop(&M.m, c->caster, c->hand); continue; }
+        if (c->left > 1e6f && !osk_world_ref_matrix(c->caster, m) && !osk_actors_position(c->caster, m, NULL)) { osk_magic_npc_stop(&M.m, c->caster, c->hand); continue; }
         for (int i = 0; i < NPC_SPELL_CACHE; i++)
             if (&s_nsp[i].s == c->spell) s_nsp[i].idle = 0.f;
     }

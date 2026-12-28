@@ -11,7 +11,7 @@
  *    beam = hitscan, cone = expanding wave), contact (treated as a short stream).
  *  - Effects (MGEF archetypes): value modifiers on health/magicka/stamina (detrimental = damage, reduced by the
  *    target's resistance; restore otherwise), dual value modifiers (second AV * weight), taper (lingering damage =
- *    magnitude * taper weight over taper duration: Skyrim's "burn"), Light (point light on the caster for the
+ *    magnitude * taper weight * (1 - t / taper duration) ^ taper curve a second: Skyrim's "burn"), Light (point light on the caster for the
  *    duration), Stagger (hit event with magnitude: they stagger where they stand). All 47 archetypes of TESV.exe's table are handled;
  *    those that change the world (disarm, lock, summon, forms, ...) reach the app as an OskMagicSpecialEvent.
  *  - Conditions: the MGEF / SPEL conditions Skyrim.esm uses on spell effects are compiled into a gate per effect
@@ -173,7 +173,7 @@ typedef struct OskMagicEffect {
     s16 av, second_av, resist_av, skill;
     f32 magnitude, duration;
     u32 area;
-    f32 base_cost, second_av_weight, taper_weight, taper_duration;
+    f32 base_cost, second_av_weight, taper_weight, taper_curve, taper_duration;
     u32 assoc, projectile, casting_light;
     u32 sounds[OSK_MGEF_SND_COUNT];
     /* appended */
@@ -448,7 +448,7 @@ typedef struct OskMagicActive {
     u8 kind, av, second_av, hostile; /* av: OSK_AV_* index (255 none) */
     u8 archetype, peak, enemies, outlives; /* outlives: goes on when its target has died; enemies: Detect Life / Dead shows only those (it has another for the rest); peak: only the strongest of its keyword and actor value counts; its delta is second_w */
     s16 skyrim_av, resist_av; /* full Skyrim AV index for RECOVER / CLOAK */
-    f32 rate;                /* VALUE: per second (signed); TAPER: amount left; RECOVER: applied delta; STATUS: mag/range */
+    f32 rate;                /* VALUE: per second (signed); TAPER: amount left (second_w its curve); RECOVER: applied delta; STATUS: mag/range */
     f32 second_w;
     f32 remaining;           /* seconds */
     f32 area;                /* CLOAK radius */

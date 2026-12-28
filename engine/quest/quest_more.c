@@ -1179,32 +1179,32 @@ int osk_q_relation(const OskQuestSys *qs, u32 ref_a, u32 ref_b, u32 i, OskQuestR
     return a && (b || !ref_b) && qs->cb.relationship(qs->cb.user, a, b, i, out);
 }
 u32 osk_q_worn_item(OskQuestSys *qs, u32 actor, int left_hand, u32 type) { return equipped_of_type(qs, actor, type, left_hand); }
-static u32 worn_in_slot(OskQuestSys *qs, u32 actor, u32 slot) {
-    f32 v = 0.f;
-    return qs->cb.query && qs->cb.query(qs->cb.user, OSK_QASK_WORN_IN_SLOT, actor, slot, 0, NULL, &v) ? f_bits(v) : 0;
-}
 static int armor_row(const OskQuestSys *qs, u32 form, OskRecArmo *r) {
     return form && qs->cb.form_row && osk_q_fdir(qs, form) == FCC4('A', 'R', 'M', 'O') && qs->cb.form_row(qs->cb.user, FCC4('A', 'R', 'M', 'O'), form, r, sizeof *r);
 }
 /* The items an NPC is dressed in: its outfit's, and what scripts put on (KV_EQUIP) and took off it. */
 static u32 worn_list(OskQuestSys *qs, u32 actor, u32 *out, u32 cap) {
     u32 n = 0, slots = 0;
+    int known = 0; /* who has a look of its own wears what that has on, or nothing (robbed): its outfit says no more */
     for (u32 s = 30; qs->cb.query && s < 62 && n < cap; s++) {
-        const u32 a = worn_in_slot(qs, actor, s);
+        f32 v = 0.f;
+        const int got = qs->cb.query(qs->cb.user, OSK_QASK_WORN_IN_SLOT, actor, s, 0, NULL, &v);
+        const u32 a = got ? f_bits(v) : 0;
+        known |= got;
         u32 k = 0;
         while (a && k < n && out[k] != a) k++;
         const u32 *off = a ? osk_q_kv(qs, KV_EQUIP, actor, a, 0) : NULL;
         if (a && k == n && (actor == OSK_PLAYER_REF || !off || *off)) out[n++] = a;
         slots += a != 0;
     }
-    if (slots && actor != OSK_PLAYER_REF) /* and what scripts put on it besides */
+    if ((slots || known) && actor != OSK_PLAYER_REF) /* and what scripts put on it besides */
         for (u32 i = 0; i < qs->kv_cap && n < cap; i++) {
             u32 item = 0, k = 0;
             if (!qs->kv[i].kind || !osk_q_kv_slot_ab(&qs->kv[i], KV_EQUIP, actor, &item) || !item || !qs->kv[i].val) continue;
             while (k < n && out[k] != item) k++;
-            if (k == n) out[n++] = item;
+            if (k == n && (slots || osk_q_is_equipped(qs, actor, item))) out[n++] = item;
         }
-    if (!slots) {
+    if (!slots && !known) {
         for (u32 i = 0; i < qs->kv_cap && n < cap; i++) {
             u32 item = 0;
             if (qs->kv[i].kind && osk_q_kv_slot_ab(&qs->kv[i], KV_EQUIP, actor, &item) && item && qs->kv[i].val && osk_q_is_equipped(qs, actor, item))

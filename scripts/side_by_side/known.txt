@@ -1,0 +1,58 @@
+# Differences between the original game and ours that are understood: scene/step/who/what, with * as a wildcard; the reason above.
+# A new difference is either a fault of ours (fix it) or belongs here with its reason. Keep the patterns narrow.
+
+# how our start save differs from a game begun at the original's console: a disease (25 stamina), words of power, the last fight
+*/*/player/ask getactorvalue:stamina
+*/*/player/ask getactorvalue:voicepoints
+*/*/player/ask getactorvalue:variable01
+*/*/player/drawn
+
+# levelled people roll their weapon and armour anew each time, and two rolls are seldom the same
+*/*/*/right
+*/*/*/left
+numbers/all/bandit/ask getactorvalue:damageresist
+
+# who sees whom first, and which blow lands: chance, in the original as well
+*/calm/*/combat
+*/calm/*/drawn
+*/calm/*/runs
+*/calm/*/moved
+*/calm/*/isattacking
+*/calm/*/isstaggering
+*/calm/*/hp
+*/calm/*/event *
+*/*/*/isattacking
+*/*/*/isstaggering
+*/*/*/isrecoiling
+*/*/*/event hitframe
+*/*/*/event weaponswing
+*/*/*/event staggerstop
+# how often somebody is seen running depends on the moment it is asked
+*/*/*/runs
+
+# our simulator does not move whom nobody sees, and where a body comes to lie is chance
+seats/*/*/moved
+*/killed/*/moved
+*/over/*/moved
+raised/dies again/*/moved
+
+# a chest's GetOpenState is 3 (closed) in the original and 0 (none) in ours, a trap's changes as it shuts; no script of the game asks
+things/*/chest/open
+things/*/trap/open
+
+# the original takes the remains of a raised one out of the world, ours leaves the pile where it lies
+expiry/over/zombie/there
+expiry/over/zombie/dead
+
+# DamageActorValue still hurts in the original's god mode
+regen/*/player/hp
+regen/*/player/ask getactorvalue:*
+powers/altararkayspell/player/hp
+
+# asked in the middle of what the spell does
+powers/*/player/ghost
+# a disease that a script gives takes nothing from Lockpicking in the original (its effect is never applied); ours does what it says
+powers/diseaseataxia/player/ask getactorvalue:lockpickingmod
+powers/diseasebrainrot/player/ask getactorvalue:magicka
+# a vampire's cold comes with the stage of the vampire, not with the bare ability
+powers/abvampire01/player/ask getactorvalue:frostresist
