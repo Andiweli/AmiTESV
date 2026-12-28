@@ -1823,7 +1823,7 @@ void osk_world_lod_grid_origin(f32 out_origin[2], f32 *out_drop_amount, f32 *out
 
 f32 osk_world_fade_range_limit(f32 radius, int category) {
     if (!W.initialized || W.mode != MODE_EXTERIOR || W.cfg.fade_range <= 0.0f) return 0.0f;
-    const f32 grid = 2048.0f * (f32)(2u * W.cfg.detail_radius);
+    const f32 grid = OSK_FADE_GRID;
     f32 mult = category == OSK_WORLD_FADE_ITEM ? W.cfg.fade_range_mult_items
              : category == OSK_WORLD_FADE_ACTOR ? W.cfg.fade_range_mult_actors : 5.0f;
     if (mult <= 0.0f) mult = 5.0f;
@@ -3797,7 +3797,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
     f32 fr_k_item = W.cfg.fade_range * W.cfg.fade_range_mult *
                     (W.cfg.fade_range_mult_items > 0.0f ? W.cfg.fade_range_mult_items / 5.0f : 1.0f) * ctx_i * inv_cam_c;
     f32 fr_hyst = W.cfg.range_hyst; /* 0 (default): Skyrim's 0.3 / 0.7 fade score band (osk_fade_range) */
-    f32 fr_grid = 2048.0f * (f32)(2u * W.cfg.detail_radius); /* 2048 (N - 1), N = 2 * detail_radius + 1 */
+    const f32 fr_grid = OSK_FADE_GRID;
     st->rooms_total = rooms_on ? W.room_count : 0;
     st->rooms_visible = 0;
     st->refs_culled_room = 0;
@@ -3950,7 +3950,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                         f32 lt_enter = 0.f;
                         int lt_out = 0;
                         if (fr_on) { /* T-FADERANGE: Skyrim's per-object fade range (dither cross-fade) */
-                            /* Visible-When-Distant / Is-Full-LOD refs bypass the 10 r cap (00472d50 param_3) */
+                            /* Visible-When-Distant / Is-Full-LOD refs never go out of range (osk_fade_range) */
                             const OskFadeRange frg = osk_fade_range(
                                 s->sr[i], fr_grid, (ref->flags & OSK_REFF_VISIBLE_DISTANT) != 0,
                                 cat && cat[src_i] == 2u ? fr_k_item : fr_k, fr_hyst);

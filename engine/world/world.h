@@ -105,8 +105,8 @@ typedef struct OskWorldConfig {
      * OSK_WORLD_GRID_HYST=0, Vita ux0:data/opensk/world_grid_hyst.txt containing 0. */
     u32 grid_hyst;            /* default 1 */
     /* T-FADERANGE (clean-room behaviour report / 00472d50 + 00c6b620 + 00c6ba40: Skyrim's per-object fade range): an
-     * exterior ref of world radius r has far = min(2048 * (N - 1) - r, 10 r) (no 10 r cap for Visible-When-Distant refs),
-     * near = 0.6 far (near floor 500, raising far below 1000 to 1000), N = 2 * detail_radius + 1; with k = fade_range *
+     * exterior ref of world radius r has far = min(2048 * (N - 1) - r, 10 r) (what has a distant version: no end),
+     * near = 0.6 far (near floor 500, raising far below 1000 to 1000), N = 5 (OSK_FADE_GRID); with k = fade_range *
      * fade_range_mult it stops being drawn beyond k (near + 0.7 (far - near)) (fade score 0.3) and comes back inside
      * k (near + 0.3 (far - near)) (score 0.7) — engine/world/lod_select.h osk_fade_range. HOST env OSK_WORLD_FADE_RANGE,
      * Vita ux0:data/opensk/world_fade_range.txt (a number: 0 = off, 1 = Skyrim's range). */

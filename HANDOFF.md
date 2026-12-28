@@ -2238,6 +2238,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **The dead** lie there when a room comes into view (PR #187). **Claw doors** (PR #188): the claw goes into the keyhole, turns and is gone.
 - **Weather of another world**: a region counts in the world it names and nowhere else (TESV.exe 0x7537e0; `find_region`). The parent world's region at the same
   numbers gave Shor's Hall Skyrim's snow clouds; every walled town, Blackreach and Skuldafn have regions of their own.
+- **Mountains, cliffs and big buildings stay**: what has a distant version never goes out of range (TESV.exe 0xc6c980), and the range counts from Skyrim's five
+  cells, not from the three drawn here (`osk_fade_range`). 5,650 pieces went out about 4250 units from their middle with their distant ones hidden; Shor's Hall was gone.
 - **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
 - Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
 - `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.
