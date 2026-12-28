@@ -123,6 +123,7 @@ OPTIONAL_STAGES = ["pvs"]
 #   killmoves: a new stage (killmoves.osk, 5 MB: the finishing moves, both fighters' clips and the cameras).
 #   killmoves v3 (the cameras that go with an arrow and circle whom it struck).
 #   killmoves v4 (the finishing moves as they are seen through his own eyes).
+#   killmoves v6 (the pairs that scripts ask for: the cut wrist of the blood ritual, the wolf spirit let out).
 #   physics v6 (everything somebody can carry has its rigid body, not only what the world places: dropped steel swords hung in
 #   the air).
 #   records v16 (EFCD: the conditions of every magic effect: Soul Trap, chances to paralyse, traps by the player's level).
@@ -152,9 +153,9 @@ OPTIONAL_STAGES = ["pvs"]
 #   anims v11 (how atronachs step out of their portal) and effects v17 (what the art of spells calls out as it plays: its sounds, and
 #   when the portal lets the conjured one out).
 #   actors v13 (the frost atronach's ice: both layers of its material in one texture, tools/oskc/subspec.h).
-STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 18, "ui": 9, "audio": 5, "voices": 4,
-                "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
+STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 20, "ui": 9, "audio": 5, "voices": 4,
+                "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
 
 def merge_paks(out, paks):
@@ -630,7 +631,7 @@ class Converter:
                  self.data + "/Skyrim - Meshes.bsa")
         self.publish("anims.osk")
         self.run(self.t("osk-anim"), "convert", A, self.o("anims_turn.osk.tmp"), self.o("logs/anims_turn_report.md"),
-                 self.lists + "/anims_turn.txt")
+                 self.lists + "/anims_turn.txt", "--meshes", self.data + "/Skyrim - Meshes.bsa") # (its skeletons are the same ones)
         self.publish("anims_turn.osk")
         self.run(self.t("osk-ragdoll"), "--data", self.data, "--out", self.o("ragdoll.osk.tmp"))
         self.publish("ragdoll.osk")
@@ -660,7 +661,7 @@ class Converter:
     def stage_killmoves(self): # (a stage of its own: an install that lacks only this file makes only this file)
         S = self.scratch("killmoves")
         self.run(self.t("osk-anim"), "convert", self.data + "/Skyrim - Animations.bsa", S + "/clips.osk",
-                 self.o("logs/killmoves_report.md"), self.lists + "/killmoves.txt")
+                 self.o("logs/killmoves_report.md"), self.lists + "/killmoves.txt", "--meshes", self.data + "/Skyrim - Meshes.bsa")
         cams = [a + b for a in ("playeractioncam01", "playeractioncam02", "playerfacecam01") for b in "rl"]
         cams += [s + c for s in "rl" for c in ("sidecam01", "sidecam02", "sidebackcam01", "sidebackcam02")]
         cams += ["killcam_frontsidecloseup", "killcam_frontsidefara", "killcam_leftsidecloseupa", "killcam_leftsidefara",

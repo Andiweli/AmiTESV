@@ -1503,9 +1503,9 @@ static int a_idle_target(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 a = self_of(qs, c), idle = arg_of(qs, c, 0);
     if (!a || !idle) return ret_b(c, 0);
-    act(qs, OSK_QDO_PLAY_IDLE_TARGET, a, idle, arg_of(qs, c, 1), NULL, 0, NULL);
+    const int did = act(qs, OSK_QDO_PLAY_IDLE_TARGET, a, idle, arg_of(qs, c, 1), NULL, 0, NULL);
     osk_q_ai_anim_sent(qs, a);
-    return ret_b(c, 1);
+    return ret_b(c, did); /* (MS11: Calixto's victim is killed by hand if they cannot) */
 }
 static int a_keep_offset(OskScriptCall *c, void *u) { /* (actor, offset xyz, angle xyz, catch-up radius = 20, follow radius = 5) */
     OskQuestSys *qs = QS(u);

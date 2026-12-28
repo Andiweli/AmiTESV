@@ -3387,6 +3387,9 @@ static void km_look(f32 dt);
 static int km_begin(void);
 static void km_body(OskBodyFrame *bf);
 static void km_forget(void);
+static int ps_begin(u32 a, u32 idle, u32 b); /* app_pair.inc.h */
+static void ps_frame(f32 dt);
+static void ps_forget(void);
 static int s_km_strikes;
 static void sit_forget(void);
 static int sit_busy(void);
@@ -8027,6 +8030,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     if (!frozen && !free_cam) kf_look(dt);
     if (struck != CB.pc.attacks && !CB.pc.offhand_swing && (CB.pc.action == OSK_BODY_ACT_ATTACK_R || CB.pc.action == OSK_BODY_ACT_ATTACK_L)) km_begin();
     else if (!frozen && !free_cam) km_look(pdt);
+    if (!frozen) ps_frame(pdt);
     if (!frozen) flash_frame(dt);
     osk_pcombat_sync_player(&CB.pc, &A.player);
     A.player.holds = CB.weapon_anim >= 1 && CB.weapon_anim <= 4 ? OSK_MOVE_1H : CB.weapon_anim == 8 || app_magic_held(1) ? OSK_MOVE_MAGIC : 0;
@@ -12278,6 +12282,25 @@ static int script_do_world(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         if (a != 0x14u || !script_ref_place(ref, at, &world, &cell) || !space_is_here(world, cell)) return 0;
         app_detect_event(at, (f32)b);
         return 1;
+    case OSK_QDO_PLAY_IDLE_TARGET: return ps_begin(ref, a, b);
+    case OSK_QDO_IMPACT: { /* ref: whose node s, a: the impact set, f: which way to look for what is struck, and how far */
+        f32 m[12], way[3] = {f && nf >= 3 ? f[0] : 0.f, f && nf >= 3 ? f[1] : 0.f, f && nf >= 3 ? f[2] : -1.f};
+        const f32 far = f && nf >= 4 && f[3] > 1.f ? f[3] : 512.f;
+        if (!script_ref_place(ref, at, &world, &cell) || !space_is_here(world, cell)) return 0;
+        const int node = s && s[0] && osk_actors_node_xform(ref, osk_anim_name_hash(s), m);
+        if (node) for (int k = 0; k < 3; k++) at[k] = m[k * 4 + 3];
+        if (node && b & 3u) { /* the way is the node's own */
+            const f32 w[3] = {way[0], way[1], way[2]};
+            for (int k = 0; k < 3; k++) way[k] = m[k * 4] * w[0] + m[k * 4 + 1] * w[1] + m[k * 4 + 2] * w[2];
+        }
+        const f32 l = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+        if (l < 1e-3f) return 0;
+        for (int k = 0; k < 3; k++) way[k] /= l;
+        if (!node) for (int k = 0; k < 3; k++) at[k] -= way[k] * 32.f; /* (its foot may stand in the ground) */
+        OskRayHit h;
+        if (!A.col || !osk_collision_raycast(A.col, at, way, far, &h)) return 0;
+        return app_magic_impact(a, h.point, way, 0u, 0, 1, ref, -1.f);
+    }
     case OSK_QDO_KNOCK_AREA:
         return nf >= 2 && script_ref_place(ref, at, &world, &cell) && space_is_here(world, cell) && script_knock_area(at, f[0], f[1], ref);
     case OSK_QDO_FIRE_WEAPON: return script_fire_weapon(ref, a, b);
@@ -14340,6 +14363,7 @@ static void use_frame(const OskFrameView *v) {
 #include "app/app_grab.inc.h"
 #include "app/app_sit.inc.h"
 #include "app/app_killmove.inc.h"
+#include "app/app_pair.inc.h"
 #include "app/app_mount.inc.h"
 #include "app/app_orders.inc.h"
 #include "app/app_beast.inc.h"

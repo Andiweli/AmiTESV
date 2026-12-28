@@ -139,6 +139,7 @@ int osk_app_mq_stage_of(const char *edid, u32 n); /* a main quest's stage by its
  * see it. osk_app_watch_due is 1 in the one frame to take it. The player himself does not turn. ref 0: off. */
 void osk_app_watch(u32 ref, f32 every);
 int osk_app_shot_shown(void); /* the camera goes with the player's last arrow or spell: 1 it flies, 2 it has struck */
+int osk_app_pair(u32 a, u32 idle, u32 b); /* test aid: Actor.PlayIdleWithTarget */
 void osk_app_finish_with(const char *move, int camera); /* test aid: finishing moves are this one ("-": as they come), by that camera path (-1: any) */
 int osk_app_finishing(void);  /* one plays */
 int osk_app_watch_due(void);

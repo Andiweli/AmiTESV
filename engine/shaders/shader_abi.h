@@ -175,6 +175,8 @@
 #define OSK_M_EXTRA0 6        /* class specific, see below */
 #define OSK_M_EXTRA1 7
 #define OSK_M_COUNT 8
+/* Skinned LIT / LIT_NM programs (osk_edge_light): PARAMS.y 0 = none, else 1 + rim power (1 = no rim), PARAMS.z soft-light wrap (0 =
+ * none), EXTRA1.z / .w = the mean colours of the subsurface and the back light map, packed r * 65536 + g * 256 + b. */
 /* Terrain quadrant block: EXTRA0/EXTRA1 = rows mapping float4(q.xyz, 1) to layer uv (u, v).
  * Water block: EMIT = shallow rgb + fresnel R0, SPEC = deep rgb + depth control of the reflection,
  *              PARAMS = reflection rgb + reflectivity (0 = that colour, 1 = the sky's),

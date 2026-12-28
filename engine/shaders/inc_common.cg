@@ -163,6 +163,25 @@ float3 osk_vertex_light(float3 n)
     return osk_ambient(n) + uMat[OSK_M_EMIT].rgb + uFrame[OSK_F_SUN_COLOR].rgb * ndl;
 }
 
+/* Soft, rim and back light of a body (Skyrim's pixel shader terms 0x800, 0x1000, 0x2000, docs/visual/SKYRIM_RENDERING.md 1.1), per
+ * vertex with the maps' mean colours: furs lit past the terminator and around the edge, the sun through a dragon's wings, ice.
+ * v = towards the eye, l = towards the light (unit), n = the normal. Only within `if (uMat[OSK_M_PARAMS].y > 0.0)`. */
+float3 osk_unpack_rgb(float c)
+{
+    float r = floor(c * (1.0 / 65536.0));
+    c -= r * 65536.0;
+    float g = floor(c * (1.0 / 256.0));
+    return float3(r, g, c - g * 256.0) * (1.0 / 255.0);
+}
+float3 osk_edge_light(float3 n, float3 v, float3 l)
+{
+    float ndl = dot(n, l), w = uMat[OSK_M_PARAMS].z, p = uMat[OSK_M_PARAMS].y - 1.0;
+    float s = saturate((ndl + w) / (1.0 + w)), c = saturate(ndl);
+    float soft = saturate(s * s * (3.0 - 2.0 * s) - c * c * (3.0 - 2.0 * c));
+    float rim = p > 0.0 ? pow(1.0 - saturate(dot(n, v)) + 1e-4, p) * saturate(-dot(v, l)) : 0.0;
+    return osk_unpack_rgb(uMat[OSK_M_EXTRA1].z) * (soft + rim) + osk_unpack_rgb(uMat[OSK_M_EXTRA1].w) * saturate(-ndl);
+}
+
 /* How much of a lamp shines this way: 1 all round, less away from the axis of one that hangs from above with a cone
  * (w, draw.h point_lights; Skyrim's spotlights: 1 - (tan / tan half)^e, e = 5 as 1 - x^2, e = 1 as about (1 - x)^2 of
  * x = its square). lv = towards the lamp.

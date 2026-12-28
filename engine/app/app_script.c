@@ -465,6 +465,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             int hand = 0;
             sscanf(a, "%x %d", &q, &hand);
             printf("script: equip %08x into hand %d: %d\n", q, hand, osk_inv_equip_hand(q, hand, 1));
+        } else if (!strcmp(cmd, "pair")) { /* A IDLE B: what a script has the two do together */
+            u32 x = 0, idle = 0, y = 0;
+            sscanf(a, "%x %x %x", &x, &idle, &y);
+            printf("script: pair %08x %08x: %d\n", x, y, osk_app_pair(x, idle, y));
         } else if (!strcmp(cmd, "finish")) { /* NAME|- [CAMERA] */
             char move[48] = "-";
             int cam = -1;

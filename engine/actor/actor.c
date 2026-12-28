@@ -11633,11 +11633,27 @@ u32 osk_actors_weapon_blood_near(const f32 pos[3], f32 radius, u32 except) {
     best->wblood_at = G.clock > 0.f ? G.clock : 1e-3f, best->wblood_seen = 0;
     return best->ref_id;
 }
+/* A clip for two may take him along by its own root (the wolf spirit steps out of whom it was in): he goes on from where that ended. */
+static void pair_left(Actor *a) {
+    AnimSet *S = &G.sets[a->set];
+    const int k = a->q_idle ? qidle_get(S, a->q_idle) : -1;
+    if (k < 0 || !S->skel.hdr) return;
+    f32 q[4] = {0.f, 0.f, 0.f, 1.f}, t[3] = {0.f, 0.f, 0.f}, r[9];
+    if (!osk_anim_sample_bone(&S->qidle[k].clip, S->skel.hdr->root_bone, a->qi_t, q, t) || t[0] * t[0] + t[1] * t[1] < 4.f) return;
+    osk_refr_rot3(a->q_anchor_rot, r);
+    const f32 at[3] = {a->q_anchor[0] + r[0] * t[0] + r[1] * t[1], a->q_anchor[1] + r[3] * t[0] + r[4] * t[1], a->q_anchor[2]};
+    int gok = 0;
+    const f32 gz = ground_any(G.col, at[0], at[1], at[2] + 64.f, &gok);
+    a->pos[0] = at[0], a->pos[1] = at[1];
+    if (gok) a->pos[2] = gz;
+    a->heading = wrap_pi(a->q_anchor_rot[2] - atan2f(2.f * (q[3] * q[2] + q[0] * q[1]), 1.f - 2.f * (q[1] * q[1] + q[2] * q[2])));
+}
 void osk_actors_set_directive(u32 ref, const OskActorDirective *d) {
     Actor *a = find_actor(ref);
     if (s_ride.ref == ref && (!d || d->kind != 4)) s_ride.ref = 0;
     if (a && a->km_on && !(d && d->pair)) return; /* somebody has him by the throat: his package waits */
     if (a && d && d->pair) {
+        if (a->km_on && !d->kind && a->q_dir == 2 && !a->combat_dead) pair_left(a);
         a->km_on = d->kind != 0;
         if (a->km_on && a->blocking) block_end(a);
         if (a->km_on) a->combat = 0, a->combat_t = 0.f, a->kb_t = 0.f;

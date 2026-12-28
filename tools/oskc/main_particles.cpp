@@ -344,6 +344,18 @@ int main(int argc, char **argv) {
             const auto ip = x && x->size >= 16 ? ipds.find(lo.resolve(r->plugin, rd_u32(x->data + 12))) : ipds.end();
             if (ip != ipds.end()) for (u32 c : ip->second) add(c);
         }
+        for (const auto &r : lo.records()) { // what scripts play (PlayImpactEffect): the sets a record's script properties name
+            const bool k = r.type == tag("NPC_") || r.type == tag("RACE") || r.type == tag("ACTI") || r.type == tag("QUST") ||
+                           r.type == tag("MGEF") || r.type == tag("TACT") || r.type == tag("FURN");
+            esm::RecordData d;
+            if (!k || lo.winner(r.form_id) != &r || r.deleted() || !lo.read(r, d)) continue;
+            const esm::Subrecord *x = d.find(tag("VMAD"));
+            for (u32 i = 0; x && i + 4 <= x->size; i++) {
+                const u32 v = rd_u32(x->data + i);
+                const auto ip = v ? ipds.find(lo.resolve(r.plugin, v)) : ipds.end();
+                if (ip != ipds.end()) for (u32 c : ip->second) add(c);
+            }
+        }
         for (const auto &r : lo.records()) { // what weapons do to what they strike (osk/combatsnd.h impacts)
             const bool race = r.type == tag("RACE");
             if ((!race && r.type != tag("WEAP")) || lo.winner(r.form_id) != &r || r.deleted()) continue;

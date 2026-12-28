@@ -373,7 +373,7 @@ static int layer_parallax(const OskMaterial *m, int layout) {
 }
 
 /* ---- T-EFFECT2 (effect_fast.txt): fitted effect palettes (osk/effpal.h), copied by osk_gfx_set_effect_palettes ---- */
-#define GFX_MAX_EFFPALS 512
+#define GFX_MAX_EFFPALS 1024
 static OskEffPal s_effpal[GFX_MAX_EFFPALS];
 static u32 s_effpal_count;
 
@@ -881,6 +881,21 @@ static void build_material_block(OskShMaterial *b, const OskMaterial *m, const f
              * every lit plant too bright */
             const OskEffPal *e = effpal_find(m->diffuse_key);
             for (int i = 0; i < 3; i++) b->v[OSK_M_SPEC][i] = e ? e->corner[0][i] / 255.0f : 1.0f;
+        }
+    }
+    if (!effect && !synth && (m->shader_class == OSK_SHADER_LIT || m->shader_class == OSK_SHADER_LIT_NM) && !(m->flags & OSK_MAT_TREE_ANIM)) {
+        /* soft, rim and back light of a body (osk_edge_light, skinned programs) */
+        const OskEffPal *e = effpal_find(osk_edge_key(m->diffuse_key));
+        if (!e) e = effpal_find(osk_edge_key(m->normal_key));
+        b->v[OSK_M_PARAMS][2] = 0.0f;
+        if (e) {
+            const u8 *s = e->corner[0], *k = e->corner[1];
+            const int on = (m->flags & (OSK_MAT_SOFT_LIGHT | OSK_MAT_RIM_LIGHT)) != 0;
+            b->v[OSK_M_PARAMS][1] = m->flags & OSK_MAT_RIM_LIGHT ? 1.0f + half_to_f32(m->param_h[1]) : 1.0f;
+            b->v[OSK_M_PARAMS][2] = m->flags & OSK_MAT_SOFT_LIGHT ? half_to_f32(m->param_h[0]) : 0.0f;
+            b->v[OSK_M_EXTRA1][2] = on ? (f32)((u32)s[0] << 16 | (u32)s[1] << 8 | s[2]) : 0.0f;
+            b->v[OSK_M_EXTRA1][3] = (f32)((u32)k[0] << 16 | (u32)k[1] << 8 | k[2]);
+            if (b->v[OSK_M_EXTRA1][2] + b->v[OSK_M_EXTRA1][3] <= 0.0f) b->v[OSK_M_PARAMS][1] = 0.0f;
         }
     }
     /* foliage_shv_v's shadow bias over the shadow map's depth (~2350 u): 20 u clears roots sunk into the ground; a crown
