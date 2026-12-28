@@ -323,6 +323,8 @@ struct NifFile {
     std::vector<NifCollisionRef> collisions;
     std::map<std::string, std::array<f32, 12>> node_world_by_name;  // first node of each name (opt.node_worlds)
     std::map<std::string, std::string> node_parent_by_name;          // T-CHARS4: its parent node's name ("" = root)
+    struct Lag { std::string node; f32 move, turn, most; };
+    std::vector<Lag> lags;                   // BSLagBoneController of a node (opt.node_worlds)
     struct Moving { std::array<f32, 12> parent, local; }; // its parent in object space, itself in the parent
     std::map<std::string, Moving> moving;    // opt.moving: the topmost ones (opt.moving_nearest: every one met)
     std::map<std::string, std::array<f32, 12>> node_local; // where each node stands in its parent

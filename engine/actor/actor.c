@@ -5065,6 +5065,27 @@ static void actor_world(const Actor *a, f32 w[12]) {
             w[k * 4] = r[k * 3] * a->scale, w[k * 4 + 1] = r[k * 3 + 1] * a->scale, w[k * 4 + 2] = r[k * 3 + 2] * a->scale;
     }
 }
+/* The bones that trail behind (a wisp mother's scarves, an ice wraith's body). Few have any: they share some room, and who has
+ * found none, or was not moved for a while, starts anew where they rest. Called from the animation jobs. */
+#define LAG_SLOTS 12
+static struct { _Atomic u32 ref; f32 t; OskAnimLagState b[OSK_ANIM_LAGS]; } s_lag[LAG_SLOTS];
+static void trail_apply(const Actor *a, const AnimSet *S, const f32 w[12]) {
+    if (!S->skel.lag_count) return;
+    int k = -1;
+    for (int i = 0; i < LAG_SLOTS && k < 0; i++) if (a->ref_id && atomic_load(&s_lag[i].ref) == a->ref_id) k = i;
+    const int known = k >= 0;
+    f32 dt = k < 0 ? 0.f : G.clock - s_lag[k].t;
+    if (dt < 0.f || dt > 0.5f) dt = 0.f;
+    for (int i = 0; i < LAG_SLOTS && k < 0 && a->ref_id; i++) {
+        u32 was = atomic_load(&s_lag[i].ref);
+        if (was && fabsf(G.clock - s_lag[i].t) < 1.f) continue;
+        if (atomic_compare_exchange_strong(&s_lag[i].ref, &was, a->ref_id)) k = i;
+    }
+    OskAnimLagState still[OSK_ANIM_LAGS];
+    if (known && s_lag[k].t == G.clock) dt = 1e-6f; /* a second pose in one frame */
+    osk_anim_lag(&S->skel, k >= 0 ? s_lag[k].b : still, w, dt, a->model);
+    if (k >= 0) s_lag[k].t = G.clock;
+}
 /* OSK_FEET_TRACE=<units>: who has his feet that far off the floor under him, as drawn, twice a second (host) */
 static void feet_trace(const Actor *a, const OskCollisionWorld *col) {
     static f32 most = -1.f;
@@ -6385,6 +6406,7 @@ static void anim_job(void *arg) {
             else memcpy(a->pos, rp, sizeof a->pos);
             actor_world(a, w);
             osk_ragdoll_pose(r, &S->skel, w, a->model);
+            trail_apply(a, S, w);
             memcpy(a->model_w, w, sizeof a->model_w); /* what hangs on its bones goes with it */
             capsule_from_pose(a, S);
             a->model_seq++;
@@ -6583,6 +6605,7 @@ static void anim_job(void *arg) {
                 osk_ragdoll_blend_getup(&a->getup, a->model, S->skel.bone_count, G.dt);
             capsule_from_pose(a, S); /* A1: picking capsule */
             actor_world(a, a->model_w);
+            trail_apply(a, S, a->model_w);
             a->model_t = G.clock;
 #ifndef OSK_VITA
             static _Atomic int jerk_on = -1; /* (several anim jobs) */

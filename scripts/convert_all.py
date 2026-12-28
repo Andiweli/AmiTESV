@@ -153,7 +153,7 @@ OPTIONAL_STAGES = ["pvs"]
 #   when the portal lets the conjured one out).
 #   actors v13 (the frost atronach's ice: both layers of its material in one texture, tools/oskc/subspec.h).
 STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 11, "collision": 5, "effects": 17, "ui": 9, "audio": 5, "voices": 4,
+                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 18, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 
 

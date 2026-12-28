@@ -508,6 +508,18 @@ private:
             std::memcpy(a.data(), w.m, 48);
             out_.node_world_by_name[o.name] = a;
             out_.node_parent_by_name[o.name] = pctx.parent;
+            std::set<s32> met;
+            for (s32 c = o.controller; valid(c) && met.insert(c).second;) {
+                Reader cr = block(c);
+                const s32 next = cr.s32_();
+                if (type(c) == "BSLagBoneController") {
+                    cr.skip(2 + 4 * 4 + 4); // flags, frequency .. stop, target
+                    NifFile::Lag l{o.name, cr.f32_(), 0.f, 0.f};
+                    l.turn = cr.f32_(), l.most = cr.f32_();
+                    out_.lags.push_back(l);
+                }
+                c = next;
+            }
         }
         if ((o.flags & 1) && b != unhide_) {
             if (!hidden) out_.stats.hidden_skipped++;
