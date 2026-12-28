@@ -3,10 +3,7 @@
 name: linux
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+  workflow_dispatch: # OpenSK-Vita runs it on every push
 
 permissions:
   contents: read

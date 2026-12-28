@@ -38,5 +38,5 @@ If something goes wrong
 
 The data comes from your Skyrim. It is for you alone, please don't share it.
 
-Based on the converter of OpenSK-Vita (https://github.com/j-w-i/OpenSK-Vita, MIT licence), with corrections
-for distant mountains and Ulfric's gag. The licences are in the folder "licenses".
+Based on the converter of OpenSK-Vita (https://github.com/j-w-i/OpenSK-Vita, MIT licence). The licences are
+in the folder "licenses".

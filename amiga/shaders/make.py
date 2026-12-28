@@ -5,7 +5,8 @@
 # those two names, and must leave name-name.v3dp (and .v3dw): v3dglslc3 of ogles3.library, on a PC through vamos, e.g.
 #   vamos -C 68040 -H disable -m 262144 -s 512 -V w:/path/of/v3dglslc3 -- w:v3dglslc3 -o "" (3 to 7 s for each program)
 # keys.txt lists the programs the game can ask for; it goes into the package too (gles_core.c, nearest_there). A program is
-# named by the hash of its whole text: after a change of the shaders in gles_core.c the changed ones are compiled again.
+# named by the hash of its whole text: after a change of the shaders in gles_core.c only the changed ones are compiled again
+# (what OUT already has stays), and what nothing asks for any more goes.
 import os
 import re
 import shutil
@@ -75,6 +76,8 @@ def main():
 
     def build(item):
         name, (key, v, f) = item
+        if os.path.isfile(os.path.join(out, name[:24] + '.v3dp')) and all(os.path.isfile(os.path.join(out, s[:24] + '.v3ds')) for s in (v, f)):
+            return None
         d = os.path.join(work, 'run', name[:24])
         done = os.path.join(d, key + '-' + key + '.v3dp')
         if not os.path.isfile(done):
@@ -100,6 +103,10 @@ def main():
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         bad = [k for k in pool.map(build, programs.items()) if k]
+    used = {n[:24] for name, (_, v, f) in programs.items() for n in (name, v, f)}
+    for n in os.listdir(out):
+        if n.split('.')[0] not in used and n.split('.')[-1] in ('v3dp', 'v3dw', 'v3ds'):
+            os.remove(os.path.join(out, n))
     shutil.copyfile(os.path.join(HERE, 'keys.txt'), os.path.join(out, 'keys.txt'))
     print(f'{len(programs) - len(bad)} programs' + (f', failed: {" ".join(bad)}' if bad else ''))
     return 1 if bad else 0

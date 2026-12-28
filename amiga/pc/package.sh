@@ -1,13 +1,12 @@
 #!/bin/bash
-# The Windows folder AmiTESV-Converter: package.sh outdir released-converter-dir built-exes-dir version
-# Its base is OpenSK-Vita's released Windows converter (without its Vita program and installer menu); the programs of
-# built-exes-dir (osk-mesh.exe, osk-records.exe, made from this tree) replace its own.
+# The Windows folder AmiTESV-Converter: package.sh outdir released-converter-dir version
+# Its base is OpenSK-Vita's released Windows converter (without its Vita program and installer menu) of the version whose
+# scripts/ and tools/ are in this tree.
 set -e
-R=$(cd "$(dirname "$0")/../.." && pwd); D=$1/AmiTESV-Converter; B=$2; X=$3; V=$4
+R=$(cd "$(dirname "$0")/../.." && pwd); D=$1/AmiTESV-Converter; B=$2; V=$3
 rm -rf "$D"; mkdir -p "$D"/{scripts,amiga}
 cp -r "$B"/{bin,lists,licenses,python} "$D/"
 cp "$B/LICENSE" "$D/licenses/OpenSK-Vita.txt"
-for f in osk-mesh osk-records; do cp "$X/$f.exe" "$D/bin/"; done
 cp "$R"/scripts/{convert_all,opensk_install,pak_missing}.py "$D/scripts/"
 cp "$R"/amiga/pc/{converter.py,amiga_data.py,keys.txt} "$D/amiga/"
 echo "$V" > "$D/VERSION"
