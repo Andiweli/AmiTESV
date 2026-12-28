@@ -1923,6 +1923,8 @@ int osk_particles_fx_alive(OskFxId id) {
     return r;
 }
 
+/* max_effects is for this one, not max_particles. */
+static int own_room(const Slot *s) { return P.cfg.max_effects && (s->fx || s->trail || P.sets[P.cand[s->cand].set].flags & OSK_PSYS_SETF_EVENT); }
 u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
     P.st.live = P.st.drawn = P.st.draws = P.st.dropped_budget = P.st.shrunk = P.st.visible = P.st.births = P.st.deaths = 0;
     P.st.est_px = 0.f;
@@ -1976,9 +1978,9 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
         }
         list[j] = x;
     }
-    u32 live = 0;
-    for (u32 i = 0; i < n; i++) live += P.slot[list[i]].n;
-    u32 room = P.cfg.max_particles > live ? P.cfg.max_particles - live : 0;
+    u32 live = 0, own = 0;
+    for (u32 i = 0; i < n; i++) *(own_room(&P.slot[list[i]]) ? &own : &live) += P.slot[list[i]].n;
+    u32 room = P.cfg.max_particles > live ? P.cfg.max_particles - live : 0, room_own = P.cfg.max_effects > own ? P.cfg.max_effects - own : 0;
     for (u32 i = 0; i < n; i++) {
         Slot *s = &P.slot[list[i]];
         const OskPsysEmitter *e = &P.em[s->emitter];
@@ -1987,10 +1989,10 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
          * holding 64-slot capacities do not falsely exhaust `room` and starve spell FX with allow = 0. */
         u32 want = (u32)((s->rate > e->birth_rate ? s->rate : e->birth_rate) * s->rate_scale * dt * 2.f) + 4u;
         if (want > cap_left) want = cap_left;
-        u32 a = want;
-        if (a > room) a = room, osk_fid_note("budget", "particles.pool_full"); /* the game has no shared cap */
+        u32 a = want, *left = own_room(s) ? &room_own : &room;
+        if (a > *left) a = *left, osk_fid_note("budget", "particles.pool_full"); /* the game has no shared cap */
         s->allow = a;
-        room -= a;
+        *left -= a;
     }
     memcpy(P.right, v->view, sizeof P.right);
     memcpy(P.up, v->view + 4, sizeof P.up);

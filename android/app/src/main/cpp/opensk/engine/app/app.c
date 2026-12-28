@@ -2578,6 +2578,9 @@ static OskParticlesConfig particles_config(s32 sw) {
     pc.radius = A.quality.ptc_radius;
     pc.fill_budget_px = sw > 1 ? (f32)sw : A.quality.ptc_px;
     pc.birth_scale = A.quality.ptc_birth;
+#ifdef OSK_AMIGA /* quality.txt has 64 for ptc_max there: with dust falling somewhere none were left for a word wall or a spell */
+    pc.max_effects = 512;
+#endif
     return pc;
 }
 static void particles_reach(void) {
