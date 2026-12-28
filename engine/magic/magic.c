@@ -2609,13 +2609,40 @@ static void contact(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], c
     c->spell = p->spell, c->who = who, c->caster = p->caster, c->world = (u8)world;
     memcpy(c->at, at, sizeof c->at), memcpy(c->dir, dir, sizeof c->dir);
 }
+/* Somebody stands between a burst and whom it would reach: bodies shelter as walls do, also the one that was struck. It looks
+ * from 24 units on (fExplosionLOSBufferDistance; TESV.exe 0x791670), so whoever stands beside the struck one is in the open. */
+#define BURST_LOOKS_FROM 24.f
+static int sheltered(const OskMagic *m, u32 caster, u32 id, const f32 at[3], const f32 to[3], f32 dist, const f32 centre[3]) {
+    f32 a[3];
+    if (dist <= BURST_LOOKS_FROM) return 0;
+    madd(a, at, to, BURST_LOOKS_FROM);
+    for (u32 i = 0, n = tgt_n(m); i < n; i++) {
+        u32 o;
+        const OskCombatCapsule *c = tgt_at(m, caster, i, &o);
+        if (!c || o == id) continue;
+        OskCombatCapsule body = *c;
+        body.radius *= 0.5f; /* (a capsule leaves room to walk past; the body in it is half as wide) */
+        if (osk_combat_seg_capsule(a, centre, 0.f, &body)) return 1;
+    }
+    return 0;
+}
 /* What has an area reaches whoever is near the one, or the place, that was struck (Fireball, Ice Storm, Chain Lightning). */
-static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 hp[3], const f32 along[3], int struck, u32 whom) {
+static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], const f32 along[3], int struck, u32 whom) {
     const OskMagicSpell *s = p->spell;
-    f32 reach = 0.f;
+    f32 reach = 0.f, hp[3];
     for (u32 k = 0; k < s->effect_count; k++)
         if (!s->effects[k].skipped && s->effects[k].area > 0u) reach = fmaxf(reach, (f32)s->effects[k].area * OSK_MAGIC_FOOT);
     if (!(reach > 0.f) || s->delivery == OSK_DELIVERY_TARGET_LOCATION) return;
+    memcpy(hp, at, sizeof hp);
+    for (u32 ci = 0, n = tgt_n(m); struck && ci < n; ci++) { /* `at` is somewhere inside the one struck: it bursts where it touched that one */
+        u32 cid;
+        const OskCombatCapsule *c = tgt_at(m, p->caster, ci, &cid);
+        if (!c || cid != whom) continue;
+        const f32 x = at[0] - c->feet[0], y = at[1] - c->feet[1], l2 = along[0] * along[0] + along[1] * along[1];
+        const f32 in = c->radius * c->radius - x * x - y * y, pd = x * along[0] + y * along[1];
+        if (in > 0.f && l2 > 1e-3f) madd(hp, at, along, -(pd + sqrtf(pd * pd + l2 * in)) / l2);
+        break;
+    }
     const u32 wide = bits_if(s, 1); /* an effect without an area stays with the one that was struck */
     for (u32 ci = 0, n = tgt_n(m); ci < n; ci++) {
         u32 cid;
@@ -2623,9 +2650,11 @@ static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 hp[3], co
         if (!c || (struck && cid == whom)) continue;
         f32 cc[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f}, to[3] = {cc[0] - hp[0], cc[1] - hp[1], cc[2] - hp[2]}, wt = 0.f;
         const f32 dist = sqrtf(dot3(to, to));
-        if (dist > reach + c->radius) continue;
+        const f32 feet[3] = {c->feet[0] - hp[0], c->feet[1] - hp[1], c->feet[2] - hp[2]};
+        if (dot3(feet, feet) >= reach * reach) continue; /* (from where one stands: TESV.exe 0x7928d0) */
         for (int k = 0; k < 3; k++) to[k] = dist > 1e-3f ? to[k] / dist : along[k];
         if (m->hooks.raycast && dist > c->radius + 8.f && m->hooks.raycast(m->hooks.user, hp, to, dist - c->radius, &wt)) continue;
+        if (sheltered(m, p->caster, cid, hp, to, dist, cc)) continue;
         if (apply_ex(m, s, p->caster, cid, 1.f, p->dual, wide, cc, to, 1) && !struck) m->st.projectile_hits++;
     }
 }
