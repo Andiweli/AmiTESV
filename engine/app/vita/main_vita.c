@@ -38,6 +38,7 @@
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include "app/app.h"
+#include "asset/resource.h"
 #include "app/app_script.h"
 #include "app/data_check.h"
 #include "app/app_saves.h"
@@ -1528,6 +1529,7 @@ static int backdrop_soft(void) {
     }
 }
 /* Skyrim's own interface movies (engine/ui/ui_swf.h) */
+static void menu_room(void) { osk_res_drop_cached(); } /* the world's things nobody looks at: they come back from the card */
 static int swf_image_up(const SwfImage *im) {
     osk_gfx_rt_sync(); /* a conversation starts over the running game */
     return im->fmt == 3 ? osk_gfx_ui_image_bc4(im->px, im->w, im->h) : im->fmt == 2 ? osk_gfx_ui_image_bc3(im->px, im->w, im->h) : osk_gfx_ui_image(im->px, im->w, im->h, im->fmt == 1, 1);
@@ -1756,7 +1758,7 @@ int main(void) {
     osk_ui_settings_from_ini(osk_settings_ini());
     osk_ui_set_notice(osk_app_message);
     menu_art_load(ac.data_root);
-    static const OskUiSwfHost swf_host = {swf_image_up, osk_gfx_ui_image_free, swf_quad, osk_app_ui_sound, osk_app_item_sound, osk_app_ui_sound_loop};
+    static const OskUiSwfHost swf_host = {swf_image_up, osk_gfx_ui_image_free, swf_quad, osk_app_ui_sound, osk_app_item_sound, osk_app_ui_sound_loop, menu_room};
     osk_ui_swf_init(ac.data_root, &swf_host);
     osk_ui_map_load(ac.data_root);
     {

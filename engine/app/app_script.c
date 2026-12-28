@@ -195,6 +195,18 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             const f32 at[3] = {F->view.cam_pos[0] + 4000.f * sinf(yaw) * cosf(pitch), F->view.cam_pos[1] + 4000.f * cosf(yaw) * cosf(pitch),
                                F->view.cam_pos[2] + 4000.f * sinf(pitch)};
             osk_app_test_aim(at);
+        } else if (!strcmp(cmd, "turn")) { /* YAW PITCH YAW2 PITCH2 T: from there to there in T seconds, the eye in the log as by `eye` */
+            f32 v5[5] = {0.f, 0.f, 0.f, 0.f, 1.f}, e[6];
+            sscanf(a, "%f %f %f %f %f", &v5[0], &v5[1], &v5[2], &v5[3], &v5[4]);
+            const f32 u = v5[4] > 0.f && SC.waited < v5[4] ? SC.waited / v5[4] : 1.f;
+            const f32 yaw = (v5[0] + (v5[2] - v5[0]) * u) * 0.01745329f, pitch = (v5[1] + (v5[3] - v5[1]) * u) * 0.01745329f;
+            const f32 at[3] = {F->view.cam_pos[0] + 4000.f * sinf(yaw) * cosf(pitch), F->view.cam_pos[1] + 4000.f * cosf(yaw) * cosf(pitch),
+                               F->view.cam_pos[2] + 4000.f * sinf(pitch)};
+            osk_app_test_aim(at);
+            osk_app_exposure_probe(e);
+            printf("script: EYE %.3f shown %.4f scene %.4f fast %.4f slow %.4f k %.3f up %.2f yaw %.1f\n", (double)SC.waited, (double)e[1], (double)e[5], (double)e[4], (double)e[3], (double)e[0], (double)-F->view.view[10],
+                   (double)atan2f(-F->view.view[8], -F->view.view[9]) * 57.29578);
+            if (u < 1.f) return 0;
         } else if (!strcmp(cmd, "eye")) { /* T: what the eye adaptation measures and does, every frame for T seconds */
             f32 e[6];
             osk_app_exposure_probe(e);
