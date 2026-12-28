@@ -93,7 +93,7 @@ bool clip_of(const BsaSet &bsa, const std::string &path, const oskanim::HkxSkele
     const u32 n = std::max(2u, an.num_frames);
     for (u32 k = 0; k < an.num_tracks; k++) {
         const size_t bone = k < bind.track_to_bone.size() ? (size_t)bind.track_to_bone[k] : k;
-        if (bone >= sk.bones.size() || (sk.parents[bone] < 0 && sk.bones.size() > 1)) continue;
+        if (bone >= sk.bones.size()) continue;
         Track t;
         t.move.ncomp = 3, t.move.key_type = 1, t.move.key_count = n;
         for (u32 f = 0; f < n; f++) {
@@ -135,8 +135,8 @@ OskPropKey between(const OskPropKey &a, const OskPropKey &b, f32 t) {
     r.t = t;
     return r;
 }
-void thin(const std::vector<OskPropKey> &k, size_t a, size_t b, std::vector<bool> &keep) { // none further than 0.05 from its place
-    f32 worst = 0.05f;
+void thin(const std::vector<OskPropKey> &k, size_t a, size_t b, std::vector<bool> &keep) { // none further than 0.1 from its place
+    f32 worst = 0.1f;
     size_t at = 0;
     for (size_t i = a + 1; i < b; i++)
         if (const f32 d = apart(k[i], between(k[a], k[b], k[i].t)); d > worst) worst = d, at = i;
@@ -239,7 +239,7 @@ struct Beams {
         std::map<std::string, bool> shown;
         for (const auto &v : seq.at(clip).shown) for (const auto &k : v.second) shown[v.first] |= k.second != 0;
         NifParseOptions po;
-        po.sequences = &plays, po.shown = &shown;
+        po.sequences = &plays, po.shown = &shown, po.node_worlds = true;
         return nif_parse(nd.data(), nd.size(), po, f, err);
     }
     size_t use(const Clip &c) {
@@ -539,7 +539,7 @@ bool prop_parts(const BsaSet &bsa, const std::string &model, const std::string &
     if (rig.empty() || !bsa.extract(rig, d, &err) || !sp.parse(d, &err) || !oskanim::hkx_read_skeletons(sp, sks, &err) || sks.empty()) { out.report = "no skeleton " + err; return false; }
     NifFile nif;
     NifParseOptions po;
-    po.collision = true;
+    po.collision = po.node_worlds = true; // (what a node hangs on: a claw turns with the lock it is in)
     if (!bsa.extract(model, nd, &err) || !nif_parse(nd.data(), nd.size(), po, nif, err)) { out.report = err; return false; }
     // each event: what it plays of which clip, and how it stands when that is over (the graph has gone on by itself)
     struct Play { std::string name, clip; int how, step; f32 at; std::string then; f32 then_at; };
@@ -572,6 +572,12 @@ bool prop_parts(const BsaSet &bsa, const std::string &model, const std::string &
     for (const Play &p : plays)
         for (const std::string &c : {p.clip, p.then})
             if (!c.empty() && !clips.count(c) && !clip_of(bsa, c, sks[0], clips[c], err)) { out.report = c + ": " + err; return false; }
+    // the model's own root node stays where it is placed; one below it goes its way (a keyhole's "DownRoot" sinks with the door)
+    for (size_t b = 0; sks[0].bones.size() > 1 && b < sks[0].bones.size(); b++) {
+        const auto up = nif.node_parent_by_name.find(sks[0].bones[b]);
+        if (sks[0].parents[b] < 0 && (up == nif.node_parent_by_name.end() || up->second.empty()))
+            for (auto &c : clips) c.second.nodes.erase(sks[0].bones[b]);
+    }
     std::set<std::string> slots; // the nodes that are not always seen
     for (const std::string &f : sks[0].float_slots)
         if (!f.compare(0, 6, "hkVis:")) {

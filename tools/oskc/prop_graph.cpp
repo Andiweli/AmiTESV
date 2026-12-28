@@ -30,8 +30,8 @@ struct Graph {
     std::vector<PropGraphState> &out;
     std::vector<std::string> events;
     const char *plays_what = "BGSGamebryoSequenceGenerator";
-    std::map<u32, u32> node; // state object -> its place in out
-    std::vector<u32> gen;    // the generators whose clips are in out
+    std::map<u32, u32> node{}; // state object -> its place in out
+    std::vector<u32> gen{};    // the generators whose clips are in out
     struct To { std::string event; s32 state; u32 flags; };
 
     bool is(u32 o, const char *cls) const { const char *c = pk.class_of(o); return c && !std::strcmp(c, cls); }
