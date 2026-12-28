@@ -160,7 +160,7 @@ def spell(label, form, stream=False, pitch=10, at=None):
 def raised(s):
     """a dead one gets up, and is ashes when it dies again"""
     s.bring("heimskrref", 220, 16), s.con("prid %x" % s.f["heimskrref"], "kill"), s.wait(3), s.shot("body")
-    s.add("spell", s.form("RaiseZombie")), s.wait(1.2), s.held(True), s.wait(1.6), s.held(False), s.wait(1), s.shot("raised 1"), s.wait(3), s.shot("raised 2")
+    s.add("spell", s.form("RaiseZombie")), s.wait(1.2), s.held(True), s.wait(1.6), s.held(False), s.wait(1), s.shot("raised 1"), s.wait(6), s.shot("raised 2")
     s.con("killall"), s.wait(1.2), s.shot("ashes 1"), s.wait(3), s.shot("ashes 2")
 
 
@@ -169,6 +169,7 @@ raised.label = "raised"
 
 def dressed(s):
     """a follower as she comes, in what she is given, and in her own again; a rich man robbed when dead"""
+    s.turn += 1  # (a steep rock)
     s.bring("housecarlwhiterunref", 170), s.wait(1.5), s.shot("lydia")
     lydia, nazeem = ("prid %x" % s.f[x] for x in ("housecarlwhiterunref", "nazeemref"))
     gear = [s.form(x) for x in ("ArmorDaedricCuirass", "ArmorDaedricHelmet", "ArmorDaedricBoots", "ArmorDaedricGauntlets", "DaedricGreatsword")]
@@ -194,7 +195,7 @@ PARTS = {
                 creature("wispmother", "EncWispMother"), creature("dragonpriest", "EncDragonPriest"), creature("vampire", "EncVampire00NordF"), creature("warlock", "EncWarlock01TemplateFire"),
                 creature("shaman", "EncFalmer01Shaman"), creature("dremoramage", "EncDremoraWarlock01"), creature("archer", "EncDremoraMissile01")],
     "summons": [summon("familiar", "ConjureFamiliar"), summon("flame", "ConjureFlameAtronach"), summon("frost", "ConjureFrostAtronach"), summon("storm", "ConjureStormAtronach"),
-                summon("dremora", "ConjureDremoraLord"), dressed, raised],
+                dressed, raised, summon("dremora", "ConjureDremoraLord")],
     "spells": [spell("firebolt", "Firebolt"), spell("fireball", "Fireball"), spell("icespike", "IceSpike"), spell("icestorm", "IceStorm", pitch=2), spell("lightning", "LightningBolt"),
                spell("chain", "ChainLightning", at="elrindirref"), spell("paralyze", "Paralyze", at="anoriathref"),
                spell("soultrap", "SoulTrap", at="belethorref"), spell("fury", "Fury", at="arcadiaref"),
