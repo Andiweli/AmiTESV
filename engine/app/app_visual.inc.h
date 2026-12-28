@@ -13,7 +13,7 @@ typedef struct Visual {
     f32 left;      /* seconds, < 0 until stopped */
     u8 asked;
 } Visual;
-static struct { Visual e[VISUAL_MAX]; u32 live; f32 look_in; OskRecLookup arto; u8 arto_open; } s_visual;
+static struct { Visual e[VISUAL_MAX]; u32 live; f32 look_in; OskRecLookup arto; } s_visual;
 
 static void visual_free(Visual *v) {
     if (v->art) osk_art_stop(v->art);
@@ -26,7 +26,7 @@ static void visual_reset(void) {
 }
 static u64 visual_model(u32 arto) {
     OskRecArto a;
-    if (!s_visual.arto_open) s_visual.arto_open = 1, osk_rec_lookup_open(&s_visual.arto, OSK_FOURCC('A', 'R', 'T', 'O'));
+    osk_rec_lookup_need(&s_visual.arto, OSK_FOURCC('A', 'R', 'T', 'O'));
     return arto && osk_rec_lookup_row(&s_visual.arto, arto, &a, sizeof a) ? a.model_key : 0;
 }
 /* The middle of somebody (or of a thing): what an effect turns to. */

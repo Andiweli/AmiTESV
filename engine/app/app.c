@@ -9951,22 +9951,26 @@ static void ride_leave(void) {
     OSK_LOGI("quest: the player is let go at (%.0f %.0f %.0f)", (double)p[0], (double)p[1], (double)p[2]);
 }
 /* What the player sees in an animation of his own (fpcam.osk): eye p and its right, ahead and up, in the clip's place. */
-typedef struct CamTracks { const OskFpcamHeader *h; int tried; } CamTracks;
+typedef struct CamTracks { const OskFpcamHeader *h; int bad; } CamTracks;
 static CamTracks FP;
 static void cam_tracks_load(CamTracks *c, const char *path) {
     OskPak *pak;
-    const OskPakEntry *e = c->tried ? NULL : osk_assets_find(osk_path_key(path), &pak);
-    c->tried = 1;
+    const OskPakEntry *e = c->h || c->bad ? NULL : osk_assets_find(osk_path_key(path), &pak);
     void *b = e && e->size >= sizeof(OskFpcamHeader) ? malloc(e->size) : NULL;
     if (!b) return;
     const OskFpcamHeader *h = (const OskFpcamHeader *)b;
-    if (osk_pak_read_sync(pak, e, 0, b, e->size) == (s64)e->size && h->magic == OSK_FPCAM_MAGIC && h->version == OSK_FPCAM_VERSION &&
+    if (osk_pak_read_sync(pak, e, 0, b, e->size) != (s64)e->size) { /* (asked for again the next time) */
+        free(b);
+        return;
+    }
+    if (h->magic == OSK_FPCAM_MAGIC && h->version == OSK_FPCAM_VERSION &&
         sizeof *h + (u64)h->track_count * sizeof(OskFpcamTrack) + (u64)h->key_count * 28u <= e->size) {
         c->h = h;
         osk_mem_track(OSK_MEM_WORLD, (ptrdiff_t)e->size);
     } else {
         OSK_LOGW("app: camera tracks %s invalid", path);
         free(b);
+        c->bad = 1;
     }
 }
 static int cam_tracks_at(CamTracks *c, const char *path, u64 clip, f32 t, f32 p[3], f32 m[9]) {
