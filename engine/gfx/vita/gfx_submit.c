@@ -130,7 +130,7 @@ static u16 s_idx[2][GFX_MAX_DRAWS];
 /* Cache-line-packed per-draw-list-item prep state (replaces 31 separate static arrays to avoid 4-way L1 set thrashing
  * and cross-core false sharing across par_a / par_b / prep_finish / draw loop; 64 B on 32-bit ARM = 2 L1 lines). */
 #define PLV_EFFECT_PX 2          /* PrepItem.plv of an effect lit per pixel (gfx_program_plx) */
-#define EFFECT_PX_RADIUS 64.0f   /* world units around an effect from which its vertices are too far apart to light it by */
+#define EFFECT_PX_EDGE 0.6f      /* an effect whose triangles are longer than this share of its lamps' reach is lit per pixel */
 typedef struct PrepItem {
     /* Line 0 (bytes 0..31 on ARM): hot draw-loop + pass A/B fields */
     GfxMeshObj *mesh_of;
@@ -721,7 +721,7 @@ static struct {
 } s_vdef_m;
 static struct { int prog; u32 off, n; f32 v[4]; } s_fdef = {.prog = -1};
 /* ... and of tinted copies of material blocks: the same block and tint give the same copy all through a submit */
-static struct { const void *mat, *ub; u32 tint; } s_tint_ub[4];
+static struct { const void *mat, *ub; u32 tint; int unlit; } s_tint_ub[4];
 static u32 s_tint_next;
 /* ... and of a body's look (OskBodyLook): `holes` = the one its depth is drawn with */
 static struct { const void *mat, *ub; const OskBodyLook *look; int holes; } s_look_ub[8];
@@ -1339,7 +1339,7 @@ static void dbg_draw(const OskDrawItem *it, const GfxMeshObj *m, const GfxSubDra
 /* One draw with an E-ABI program: frame block (buffer 0), material block (buffer 1), per-draw uModel
  * (camera-relative 3x4 world) [+ uBones palette] in the vertex default uniform buffer. State, program,
  * texture and uniform-buffer binds are filtered against the cache (the sort groups them). */
-static GfxProgram *abi_bind(const GfxSubDraw *d, int prog, const OskShFrame *frame_ub, const u8 *tint) {
+static GfxProgram *abi_bind(const GfxSubDraw *d, int prog, const OskShFrame *frame_ub, const u8 *tint, int unlit) {
     SceGxmContext *ctx = g_gfx.ctx;
     GfxProgram *p = gfx_program(prog);
     if (prog != g_gfx.cur_program || !s_frame_bound) {
@@ -1372,7 +1372,7 @@ static GfxProgram *abi_bind(const GfxSubDraw *d, int prog, const OskShFrame *fra
     if (tint && tint[3]) { /* external emittance (osk/emittance.h): a frame copy of the material block, EMIT rgb tinted */
         u32 tv, ti = 0;
         memcpy(&tv, tint, sizeof tv);
-        while (ti < 4u && !(s_tint_ub[ti].ub && s_tint_ub[ti].mat == mat_ub && s_tint_ub[ti].tint == tv)) ti++;
+        while (ti < 4u && !(s_tint_ub[ti].ub && s_tint_ub[ti].mat == mat_ub && s_tint_ub[ti].tint == tv && s_tint_ub[ti].unlit == unlit)) ti++;
         OskShMaterial *t = ti < 4u ? NULL : (OskShMaterial *)gfx_frame_alloc(sizeof(OskShMaterial), 16);
         if (ti < 4u) {
             mat_ub = s_tint_ub[ti].ub;
@@ -1382,8 +1382,9 @@ static GfxProgram *abi_bind(const GfxSubDraw *d, int prog, const OskShFrame *fra
             memcpy(&tmp, mat_ub == d->mat_ub ? gfx_matblock_cpu(d->mat_slot, mat_ub) : mat_ub, sizeof tmp);
             for (int c = 0; c < 3; c++) tmp.v[OSK_M_EMIT][c] *= (f32)tint[c] * (1.0f / 255.0f);
             tmp.v[OSK_M_EMIT][3] *= (f32)tint[3] * (1.0f / 255.0f); /* issue #4: weapon blood fades (emittance: 255) */
+            if (unlit) tmp.v[OSK_M_PARAMS][2] = 0.0f; /* Effect_Lighting influence */
             memcpy(t, &tmp, sizeof tmp);
-            s_tint_ub[s_tint_next].mat = mat_ub, s_tint_ub[s_tint_next].ub = t, s_tint_ub[s_tint_next].tint = tv;
+            s_tint_ub[s_tint_next].mat = mat_ub, s_tint_ub[s_tint_next].ub = t, s_tint_ub[s_tint_next].tint = tv, s_tint_ub[s_tint_next].unlit = unlit;
             s_tint_next = (s_tint_next + 1u) & 3u;
             mat_ub = t;
         }
@@ -1492,7 +1493,7 @@ static void abi_draw(const OskDrawItem *it, const GfxMeshObj *m, const GfxSubDra
     if (!s_draw_lset && gfx_program(prog)->is_pl1 && s_draw_pl_mask > 1u)
         frame_ub = pl1_frame(frame_ub, s_draw_pl_mask, shade); /* T-NEON2 (Plan #5) */
     s_draw_lset_eff = (ls_ub && ls_ub != orig_ub) ? s_draw_lset : 0u;
-    GfxProgram *p = abi_bind(d, prog, frame_ub, it->tint);
+    GfxProgram *p = abi_bind(d, prog, frame_ub, d->eff_plain && osk_draw_emittance(it) ? NULL : it->tint, d->eff_lit && osk_draw_emittance(it));
     if (p->bones.param || is_skinned_item(it, m)) g_gfx_extra_building.skinned_draws++;
     write_vertex_default(it, m, d, p, view, blk);
     if (p->fade.param) { /* IGN cross-fade (positive = incoming fade-in, negative = complementary outgoing LOD fade-out) */
@@ -2470,7 +2471,7 @@ static int inst_draw(const OskDrawList *list, const u16 *ord, u32 r, int prog, c
     else if (it->sun_shade) frame_ub = shaded_frame(frame_ub, it->sun_shade);
     if (!s_pi[i0].lset && gfx_program(tw)->is_pl1 && s_pi[i0].pl > 1u)
         frame_ub = pl1_frame(frame_ub, s_pi[i0].pl, it->sun_shade);
-    abi_bind(d, tw, frame_ub, NULL); /* tinted draws are never instanced */
+    abi_bind(d, tw, frame_ub, NULL, 0); /* tinted draws are never instanced */
     set_vb(0, d->vb);
     set_vb(1, buf);
     sceGxmDrawInstanced(ctx, GFX_TRIS, SCE_GXM_INDEX_FORMAT_U16, ib, ic * r, ic);
@@ -2761,7 +2762,7 @@ static int prep_a_item(const PrepCtx *c, u32 i, int lazy, int guess, PrepWorldCa
      * Never switch daytime shadowed shrubs/grass (is_shv) to shadowless program_pl near street braziers! */
     const int skip_day_shv_pl = c->sh_active && d->program >= 0 && gfx_program(d->program)->is_shv;
     if (c->ls && d->eff_lit && d->program >= 0) { /* Effect_Lighting: the light set, per vertex (osk_effect_light) */
-        if (c->ls->n) {
+        if (c->ls->n && !osk_draw_emittance(it)) {
             f32 ec[3], er;
             if (it->particles) { /* T-PARTICLES: the world sphere around the batch's particles (fx/particles.c) */
                 memcpy(ec, it->particles->sphere, sizeof ec);
@@ -2778,7 +2779,7 @@ static int prep_a_item(const PrepCtx *c, u32 i, int lazy, int guess, PrepWorldCa
                 }
                 if (pv >= 0) {
                     s_pi[i].lkey = key;
-                    s_pi[i].plv = !it->particles && !d->bone_count && er > EFFECT_PX_RADIUS ? PLV_EFFECT_PX : 1;
+                    s_pi[i].plv = !it->particles && !d->bone_count && d->eff_edge * prep_wc_s0(wc, it->world) > EFFECT_PX_EDGE * osk_lset_reach(c->ls, key) ? PLV_EFFECT_PX : 1;
                     s_pi[i].pl = (u8)((1u << osk_lset_count(key)) - 1u);
                 }
             }

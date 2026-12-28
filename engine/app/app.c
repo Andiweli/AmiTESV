@@ -168,7 +168,7 @@ static struct {
     OskEnv env;
     f32 actor_lod_px; /* T-ACTORLOD (actor_lod.txt), 0 = off */
     OskEnvState env_state;
-    void *env_payload;
+    void *env_payload, *cloud_payload;
     int env_ok;
     int audio_ok;
     u64 sky_key[2];
@@ -2596,6 +2596,10 @@ static void particles_init_from_pak(void) {
 }
 
 static void emit_frame(void) {
+    if (A.env_ok) {
+        const OskEnvState *s = &A.env_state;
+        osk_world_clouds_update(g_osk_app_leave_out & OSK_LEAVE_CLOUDS ? 0u : s->weather_form_id, g_osk_app_leave_out & OSK_LEAVE_CLOUDS ? 0u : s->previous_weather_form_id, s->previous_weather_form_id ? s->transition : 1.f, s->colors[OSK_WC_SKY_STATICS]);
+    }
     if (!osk_world_emit_count()) return;
     f32 w[OSK_TOD_COUNT] = {0, 1, 0, 0};
     if (A.env_ok) osk_env_tod_weights(osk_env_current_climate(&A.env), A.env_state.hour, w);
@@ -2631,6 +2635,12 @@ static void env_init_from_pak(void) {
             osk_mem_track(OSK_MEM_WORLD, (ptrdiff_t)e->size);
             OSK_LOGI("app: %u rooms with lighting of their own", (unsigned)A.env.room_table_count);
         }
+    }
+    e = osk_assets_find(osk_path_key(OSK_ENV_CLOUDS_KEY_PATH), &pak);
+    if (e && (A.cloud_payload = malloc(e->size))) {
+        const int n = osk_pak_read_sync(pak, e, 0, A.cloud_payload, e->size) == (s64)e->size ? osk_world_clouds_set(A.cloud_payload, e->size) : -1;
+        if (n < 0) OSK_LOGW("app: weather clouds invalid");
+        else osk_mem_track(OSK_MEM_WORLD, (ptrdiff_t)e->size), OSK_LOGI("app: %d cloud banks", n);
     }
     {   /* T-LIGHT A/B (docs/env/LIGHTING.md): "<data_root>light_off" (host: OSK_LIGHT_OFF=1) = pre-T-LIGHT lighting */
         char path[512];

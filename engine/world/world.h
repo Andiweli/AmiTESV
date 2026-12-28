@@ -239,6 +239,7 @@ typedef struct OskWorldStats {
     u32 cells_ring_hidden;    /* T-W3: ready cells kept only by hysteresis, not drawn (last build_draws) */
     u32 refs_tested, refs_visible, refs_culled_frustum, refs_culled_size, refs_pending;
     u32 draws, draws_overflow, draws_terrain, draws_lod;
+    u32 draws_cloud;          /* the weather's cloud banks (last build_draws) */
     u32 draws_emit;           /* draws tinted by external emittance (last build_draws) */
     u32 billboards;           /* issue #4: billboard submeshes turned to the camera (last build_draws) */
     u32 refs_shaded;          /* refs drawn out of the sun (sunshade.osk) */
@@ -549,6 +550,18 @@ void osk_world_emit_update(const f32 tod_weight[4]);
 const u8 *osk_world_emit_lookup(u32 ref_form_id);
 s32 osk_world_emit_curve_index(u32 ref_form_id); /* -1 = not listed; O(1) lookup via osk_world_emit_curve_color */
 const u8 *osk_world_emit_curve_color(u32 curve);
+/* Weather clouds (osk/env.h OSK_ENV_CLOUDS_KEY_PATH, world_clouds.c): the cloud banks around the mountains, there at any
+ * distance, each while the weather lists it. `payload` must outlive the world, NULL clears; returns their number, -1 =
+ * invalid. _update, once a frame: the weather, the one before, how far it has come (0..1) and its sky statics colour. */
+int osk_world_clouds_set(const void *payload, u32 size);
+void osk_world_clouds_update(u32 weather, u32 previous, f32 share, const f32 rgb[3]);
+u32 osk_world_cloud_count(void);
+/* A placed reference: its kind (_color: what tints it now, [3] = 0: not drawn), -1 = no cloud. Those drawn by the layer
+ * itself get a kind that is never drawn. */
+s32 osk_world_cloud_kind(u32 base_form_id, u16 ref_flags);
+const u8 *osk_world_cloud_color(u32 kind);
+#define OSK_WORLD_CLOUD_CURVES 0x4000u /* + the kind: the curve of such a reference */
+s32 osk_world_emit_ref_curve(u32 ref_form_id, u32 base_form_id, u16 ref_flags); /* its cloud's, else its emittance's, else -1 */
 const u8 *osk_world_emit_light(u32 ref_form_id); /* a placed light whose colour follows an XEMI target, else NULL */
 
 /* T-SNOW projected snow (osk/snow.h, world_snow.c): `payload` (OSK_SNOW_KEY_PATH entry) must outlive the world; NULL = none.

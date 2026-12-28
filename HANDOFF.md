@@ -2230,7 +2230,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   (docs/env/LIGHTING.md section 3). An opaque program must write `OSK_LIGHT` as its alpha, and no blend may write alpha.
 - **Flicker**: script word `flicker T` watches 32 x 18 blocks of the picture for light that goes up and down again; the original has 0 to 0.04 blocks a
   frame and no blinks standing still. A tour of arrival spots at night found it steady everywhere but where people or cameras move.
-- **Lit beams and mist** take their lamps' light per pixel (`*_px_*`, `gfx_program_plx`, radius over 64 units), as the original: a beam has no vertex for a
+- **Lit beams and mist** take their lamps' light per pixel (`*_px_*`, `gfx_program_plx`) where their triangles are
+  longer than 0.6 of a lamp's reach (`EFFECT_PX_EDGE`), else per vertex: beside a waterfall in Blackreach the pixels took 21 ms. A beam has no vertex for a
   thousand units, so a window's lamp at its top lit all of it (Dragonsreach seen from below was three times too bright).
 - **Menus as bare text** after hours of play: what a menu could not load is asked for again (`UiSwf`), so are tables, water, shadows and camera tracks
   (`osk_rec_lookup_need`).
@@ -2240,6 +2241,12 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   numbers gave Shor's Hall Skyrim's snow clouds; every walled town, Blackreach and Skuldafn have regions of their own.
 - **Mountains, cliffs and big buildings stay**: what has a distant version never goes out of range (TESV.exe 0xc6c980), and the range counts from Skyrim's five
   cells, not from the three drawn here (`osk_fade_range`). 5,650 pieces went out about 4250 units from their middle with their distant ones hidden; Shor's Hall was gone.
+- **Distant objects belong to a cell, not to a place** (lodblk format 4): a .bto keeps its triangles in 16 parts, one per cell the *object* belongs to
+  (BSSegmentedTriShape). They were sorted by where each triangle lies: 28 % (724,000 of 2.54 million) were hidden or shown with the wrong cell, e.g. the
+  walls of High Hrothgar's courtyard. meshes_lodblk.osk and lodsnow.osk are made again.
+- **Effects with a light source of their own** (XEMI: window beams, fog, waterfalls; 4,446 placements) take its colour and no lamps or room light at all
+  (TESV.exe 0xc75700 clears Effect_Lighting; `osk_draw_emittance`). Effects without one are lit as before.
+- **Clouds around the mountains** (env 4, `env/clouds.bin`, world_clouds.c): each weather's cloud banks, drawn at any distance. docs/env/WEATHER_NOTES.md.
 - **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
 - Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
 - `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.

@@ -19,6 +19,7 @@
 #include "core/log.h"
 #include "core/profile.h"
 #include "world/synth_mesh.h"
+#include "world/world.h"
 
 typedef struct Particle { /* 48 B */
     f32 p[3], v[3];
@@ -87,6 +88,7 @@ typedef struct Slot {
     u32 ninst, nseen, births, deaths; /* ninst = drawn instances, nseen = before the fill budget's thinning */
     u32 serial;
     f32 est_px, band_px; /* band_px: a strip's ribbons, only for the log */
+    u16 glow;          /* 1 + the curve of its placement's external emittance (osk/emittance.h), 0 = none */
     u8 visible, additive;
     u8 stopped;        /* issue #4: no more births (a stopped gameplay effect) */
     f32 last;          /* ... but for so much of this frame its time still ran (one of 0.1 s may be over in a single slow one) */
@@ -697,6 +699,8 @@ static void activate(u32 ci, u32 rng_seed) {
             if (P.force[i].kind == OSK_PSYS_BALL) s->ball = P.force[i].fade;
         clip_follow(s, 1);
         emitter_place(s);
+        const s32 glow = k->fx ? -1 : osk_world_emit_curve_index(k->form_id);
+        s->glow = (u16)(glow + 1);
         s->rng = (rng_seed ^ (k->form_id * 0x9E3779B1u) ^ (j * 0x85EBCA6Bu)) | 1u;
         /* density cap: steady state rate x life <= 90 % of the slab (fewer, not missing, particles) */
         f32 need = k->fx ? swarm(s, e) : e->birth_rate * lifetime_mean(e);
@@ -1495,6 +1499,7 @@ typedef struct Batch {
     f32 dist_min, dist_sum, est_px;
     f32 share; /* fx, when they fill too much: how much of est_px it may (fx_shares) */
     u8 additive, fx;
+    u16 glow; /* Slot.glow */
     u8 whole; /* ribbons: pieces that join, so never made smaller */
 } Batch;
 /* issue #4: what gameplay effects (dragon breath, impacts, blood) may fill, past the ambient budget: they last seconds and the
@@ -1512,6 +1517,7 @@ static int slot_key_cmp(const void *a, const void *b) {
     if (mx != my) return mx < my ? -1 : 1;
     u32 bx = (u32)(x->dist * (1.f / 1024.f)), by = (u32)(y->dist * (1.f / 1024.f));
     if (bx != by) return bx < by ? -1 : 1;
+    if (x->glow != y->glow) return x->glow < y->glow ? -1 : 1;
     return 0;
 }
 /* Fill budget, one decision per material and smoothed over time (a decision per frame and batch made flames and smoke jump
@@ -2023,6 +2029,7 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
         b->dist_min = 1e30f;
         b->additive = s0->additive;
         b->fx = s0->fx;
+        b->glow = s0->glow;
         for (u32 k = i; k < j; k++) {
             const Slot *s = &P.slot[list[k]];
             b->ninst += s->ninst;
@@ -2191,6 +2198,8 @@ u32 osk_particles_frame(f32 dt, const OskFrameView *v, OskDrawList *out) {
             if (w) memset(w, 0, 12 * sizeof(f32)), w[0] = fminf(1.f / b->share, 4.f), w[5] = w[10] = 1.f, it->world = w;
         }
         it->particles = pd;
+        const u8 *glow = b->glow ? osk_world_emit_curve_color(b->glow - 1u) : NULL;
+        if (glow) memcpy(it->tint, glow, 4);
         added++;
         px += b->est_px;
         P.st.drawn += m;

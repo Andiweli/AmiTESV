@@ -457,6 +457,9 @@ typedef struct GfxSubDraw {
     u8 no_soft_light;        /* T-NEON2 (Plan #5): 1 when material soft-light wrap == 0 (foliage_nosoft_v exact) */
     u8 max_weights;          /* skinned: max non-zero bone weights per vertex in this submesh (1, 2, or 4) */
     u8 nm_tilt;              /* 1 = the normal map leans on average (mat_ub EXTRA1.xy): the far twin keeps that lean */
+    u8 eff_plain;            /* effect without Effect_Lighting, so without External_Emittance (the two always come together in Skyrim's
+                              * models): a placement's emittance colour is not for it */
+    f32 eff_edge;            /* eff_lit: how far apart its vertices are (the mean longest edge of a triangle, the mesh's own units) */
     u8 eff_lit;              /* effect (or particle) with SLSF2 Effect_Lighting and a lighting influence: lit by its light set
                                 through the _pl_v twin of its program (gfx_program_plv, osk_effect_light) */
     u8 at_two;               /* armour and weapons with holes: program_solid is their normal-mapped program; on a body they draw in two

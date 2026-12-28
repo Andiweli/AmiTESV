@@ -146,7 +146,7 @@ OPTIONAL_STAGES = ["pvs"]
 #   moving part goes with it, as the handles of levers and the strings of bow traps).
 #   wardrobe: a new stage (wardrobe.osk, wardrobe_tex.osk, 63 MB: the clothes and armour none of the game's people has on, and
 #   sleeves and gauntlets as they are seen in first person: worn by the player they were not there, or bare arms).
-STAGE_FORMAT = {"env": 3, "records": 24, "scripts": 3, "doors": 13, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 24, "scripts": 3, "doors": 13, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 10, "collision": 5, "effects": 15, "ui": 8, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 

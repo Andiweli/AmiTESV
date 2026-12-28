@@ -167,6 +167,7 @@ extern u32 g_osk_app_leave_out; /* tests: what is not drawn */
 #define OSK_LEAVE_PARTICLES 4u /* every other particle */
 #define OSK_LEAVE_ART 8u       /* models of effects */
 #define OSK_LEAVE_IMOD 16u     /* what scripts do to the whole picture */
+#define OSK_LEAVE_CLOUDS 32u   /* the cloud banks around the mountains (world_clouds) */
 void osk_app_eye_settle(void); /* the eye is adapted to the next pictures at once, as after a load (benchmark routes) */
 /* Fixed free camera at an eye position (capture mode, W2): yaw/pitch in radians, osk-view convention. */
 void osk_app_set_camera(const f32 pos[3], f32 yaw, f32 pitch);

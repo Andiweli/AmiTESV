@@ -968,6 +968,29 @@ static GfxSubDraw *subs_alloc(u32 count, u32 *node, u32 extra) {
     return (GfxSubDraw *)(s_cpu_arena + off);
 }
 
+/* The mean longest edge of a submesh's triangles, in the mesh's units. */
+static f32 mesh_edge(const OskMeshHeader *h, const u8 *base, const OskSubmesh *sm) {
+    const u16 *ix = (const u16 *)(base + h->index_offset) + sm->index_first;
+    const u8 *vb = base + h->vertex_offset + (size_t)sm->vertex_first * h->vertex_stride;
+    f32 sum = 0.0f;
+    const u32 tris = sm->index_count / 3u;
+    for (u32 t = 0; t < tris; t++) {
+        f32 p[3][3], most = 0.0f;
+        for (int k = 0; k < 3; k++) {
+            if (ix[t * 3u + (u32)k] >= sm->vertex_count) return 0.0f;
+            const s16 *q = (const s16 *)(vb + (size_t)ix[t * 3u + (u32)k] * h->vertex_stride);
+            for (int a = 0; a < 3; a++) p[k][a] = (f32)q[a] * h->pos_scale[a];
+        }
+        for (int k = 0; k < 3; k++) {
+            const f32 *u = p[k], *v = p[(k + 1) % 3];
+            const f32 l = (u[0] - v[0]) * (u[0] - v[0]) + (u[1] - v[1]) * (u[1] - v[1]) + (u[2] - v[2]) * (u[2] - v[2]);
+            if (l > most) most = l;
+        }
+        sum += sqrtf(most);
+    }
+    return tris ? sum / (f32)tris : 0.0f;
+}
+
 /* Takes the detail levels' lists that reach to the mesh's open edges (asset/mesh_brim.h). The payload's own come last in it,
  * with tables that are read by now: they go, so the mesh needs hardly more memory than before. */
 static void take_levels(GfxMeshObj *m, const OskMeshHeader *h, const OskMeshLevels *l) {
@@ -1362,6 +1385,8 @@ static OskGpuMesh api_mesh_create(void *user, void *cookie, const OskMaterialTex
         if (material_skipped(mt)) { d->program = d->program_pl = d->program_pal = -1, d->program_sum = 0; g_gfx_skipped_submeshes++; }
         d->eff_lit = h->material_count && (mt->flags & OSK_MAT_EFFECT_LIT) && mt->effect_lighting &&
                      ((mt->flags & OSK_MAT_EFFECT) || mt->shader_class == OSK_SHADER_EFFECT || osk_synth_kind(h) == OSK_SYNTH_PARTICLE);
+        d->eff_edge = d->eff_lit && h->vertex_format != OSK_VF_SKINNED ? mesh_edge(h, base, &sm[i]) : 0.0f;
+        d->eff_plain = h->material_count && !(mt->flags & OSK_MAT_EFFECT_LIT) && ((mt->flags & OSK_MAT_EFFECT) || mt->shader_class == OSK_SHADER_EFFECT || osk_synth_kind(h) == OSK_SYNTH_PARTICLE);
         d->program_solid = d->program_solid_pl = 0;
         d->at_two = 0;
         if (d->program >= 0 && d->program_pal < 0 && h->material_count && !osk_synth_kind(h) && at_two_step(mt, h->vertex_format)) {

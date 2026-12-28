@@ -278,13 +278,20 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             static const u32 leave[7] = {0, 0, OSK_LEAVE_EMIT, OSK_LEAVE_MEMBRANES, OSK_LEAVE_PARTICLES, OSK_LEAVE_ART, OSK_LEAVE_IMOD};
             static double submit[7], total[7];
             static u32 cnt[7], turn, on, shines;
-            if (SC.waited <= 0.f) memset(submit, 0, sizeof submit), memset(total, 0, sizeof total), memset(cnt, 0, sizeof cnt), turn = on = shines = 0;
+            static double us[6];
+            if (SC.waited <= 0.f) memset(submit, 0, sizeof submit), memset(total, 0, sizeof total), memset(cnt, 0, sizeof cnt), memset(us, 0, sizeof us), turn = on = shines = 0;
+            if (turn % 20u >= 4u && !on) {
+                const OskGfxExtraStats *x = osk_gfx_extra_stats();
+                us[0] += x->prep_us, us[1] += x->sort_us - x->prep_us, us[2] += x->draw_us, us[3] += x->cpu_skin_us, us[4] += x->shadow_us, us[5] += x->wait_begin_us;
+            }
             if (turn % 20u >= 4u) submit[on] += (double)osk_gfx_stats()->cpu_submit_ms, total[on] += (double)osk_prof_last_cpu_ms(), cnt[on]++;
             if (osk_gfx_extra_stats()->shine_draws > shines) shines = osk_gfx_extra_stats()->shine_draws;
             if (++turn % 20u == 0u) on = (on + 1u) % 7u, g_osk_app_leave_out = leave[on], osk_gfx_set_shine(on != 1u);
             if (SC.waited < (f32)atof(a)) return 0;
             static const char *const what[7] = {"all", "no mirrors", "no given-off", "no body layers", "no particles", "no effect models", "no screen effects"};
             for (u32 i = 0; i < 7u; i++) printf("script: CPU %-18s submit %.2f ms, whole %.2f ms (%u)\n", what[i], submit[i] / (cnt[i] ? cnt[i] : 1u), total[i] / (cnt[i] ? cnt[i] : 1u), (unsigned)cnt[i]);
+            const double k = 0.001 / (cnt[0] ? cnt[0] : 1u);
+            printf("script: CPU of the submit: keys %.2f, sort %.2f, draws %.2f; people's skin %.2f, shadows %.2f, wait %.2f ms; %u draws\n", us[0] * k, us[1] * k, us[2] * k, us[3] * k, us[4] * k, us[5] * k, (unsigned)osk_gfx_stats()->draw_calls);
             printf("script: CPU %u mirror draws\n", (unsigned)shines);
             g_osk_app_leave_out = 0, osk_gfx_set_shine(1);
         } else if (!strcmp(cmd, "models")) { /* every model of the data through the renderer: what does not fit goes to the log (scripts/vita_models.py) */
@@ -334,23 +341,25 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
         } else if (!strcmp(cmd, "leave")) { /* OSK_LEAVE_* bits: what is not drawn from now on (0 = nothing) */
             g_osk_app_leave_out = (u32)strtoul(a, NULL, 0);
         } else if (!strcmp(cmd, "cost")) { /* for T seconds, a line a second: what each kind of effect takes of the graphics chip's time */
-            static const u32 leave[6] = {0, OSK_LEAVE_EMIT, OSK_LEAVE_MEMBRANES, OSK_LEAVE_PARTICLES, OSK_LEAVE_ART, OSK_LEAVE_IMOD};
-            static double sum[6];
-            static u32 cnt[6], on;
+            static const u32 leave[7] = {0, OSK_LEAVE_EMIT, OSK_LEAVE_MEMBRANES, OSK_LEAVE_PARTICLES, OSK_LEAVE_ART, OSK_LEAVE_IMOD, OSK_LEAVE_CLOUDS};
+            static double sum[7];
+            static u32 cnt[7], on;
             static f32 from;
             if (SC.waited <= 0.f) memset(sum, 0, sizeof sum), memset(cnt, 0, sizeof cnt), on = 0, from = 0.f, osk_gfx_set_gpu_timing(4);
             const f32 ms = osk_gfx_stats()->gpu_frame_ms;
-            if (ms > 0.f) sum[on] += (double)ms, cnt[on]++, on = (on + 1u) % 6u, g_osk_app_leave_out = leave[on];
+            if (ms > 0.f) sum[on] += (double)ms, cnt[on]++, on = (on + 1u) % 7u, g_osk_app_leave_out = leave[on];
             const int over = SC.waited >= (f32)atof(a);
             if (SC.waited - from >= 1.f || over) {
-                double v[6];
-                for (u32 i = 0; i < 6; i++) v[i] = cnt[i] ? sum[i] / cnt[i] : 0.;
-                printf("script: COST %4.1f s: all %.2f ms; without given-off %.2f, body layers %.2f, particles %.2f, effect models %.2f, screen effects %.2f; room %.2f\n",
-                       (double)SC.waited, v[0], v[1], v[2], v[3], v[4], v[5], (double)osk_body_emit_room());
+                double v[7];
+                for (u32 i = 0; i < 7; i++) v[i] = cnt[i] ? sum[i] / cnt[i] : 0.;
+                printf("script: COST %4.1f s: all %.2f ms; without given-off %.2f, body layers %.2f, particles %.2f, effect models %.2f, screen effects %.2f, cloud banks %.2f; room %.2f\n",
+                       (double)SC.waited, v[0], v[1], v[2], v[3], v[4], v[5], v[6], (double)osk_body_emit_room());
                 memset(sum, 0, sizeof sum), memset(cnt, 0, sizeof cnt), from = SC.waited;
             }
             if (!over) return 0;
             g_osk_app_leave_out = 0, osk_gfx_set_gpu_timing(0);
+        } else if (!strcmp(cmd, "debug")) { /* OSK_GFX_DBG_* bits from now on (0 = none) */
+            osk_gfx_set_debug((u32)strtoul(a, NULL, 0));
         } else if (!strcmp(cmd, "parts")) { /* for T seconds: what each kind of thing drawn takes of the graphics chip's time, left out by turns */
             static const struct { u32 flag; const char *what; } part[] = {
                 {0, "all"}, {OSK_GFX_DBG_SKIP_TERRAIN, "terrain"}, {OSK_GFX_DBG_SKIP_STATIC, "models"}, {OSK_GFX_DBG_SKIP_ACTORS, "people"},
