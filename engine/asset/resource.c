@@ -26,6 +26,7 @@
 #include "gfx/gfx_meshlod.h"
 #include "world/idle_motion.h"
 #include "asset/cart_wheels.h"
+#include "asset/claw_door.h"
 
 #define IDX_BITS 20u
 #define IDX_MASK ((1u << IDX_BITS) - 1u)
@@ -1956,6 +1957,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
     u8 *pl = (u8 *)cached_data;
     osk_cart_wheels_split(src_key(s), pl, size);
     if (size >= sizeof(OskMeshHeader)) {
+        osk_claw_door_split(s->key, pl, size);
         const OskMeshHeader *h = (const OskMeshHeader *)pl;
         if (h->magic == OSK_MESH_MAGIC && h->version == OSK_MESH_VERSION && h->submesh_count &&
             h->material_count <= MESH_MAX_MATERIALS &&
@@ -2829,6 +2831,7 @@ static int issue(u32 idx, u32 *evictions_left) {
     OskPak *pak;
     const OskPakEntry *e = osk_assets_find(src_key(s), &pak);
     static const u16 want_type[OSK_RES_TYPE_COUNT] = {OSK_ASSET_MESH, OSK_ASSET_TEXTURE, OSK_ASSET_TERRAIN};
+    if (!e && s->type == OSK_RES_MESH) e = osk_assets_find(osk_claw_source(s->key), &pak); /* (a claw door's claw is a part of its keyhole) */
     if (!e || e->type != want_type[s->type]) {
         pending_remove(idx);
         mark_failed(idx, e ? "wrong asset type" : "not found in any pak");
