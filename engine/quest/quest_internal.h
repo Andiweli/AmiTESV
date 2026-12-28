@@ -107,7 +107,8 @@ enum { KV_AV = 1, KV_FACTION, KV_REL, KV_REACTION, KV_LOCKW, KV_ITEM, KV_GLOBAL_
        KV_SHADERAT /* (ref, EFSH) = f32 fx_clock second it began: a loaded one goes on where it was */,
        KV_VISUAL /* (ref, RFCT) = f32 fx_clock second it ends, < 0 until stopped (VisualEffect.Play) */,
        KV_VISUALTO /* (ref, RFCT) = whom it is turned to */,
-       KV_ABILITY /* (MGEF, n) = the actor an ability or disease keeps the effect's scripts n running on (osk_q_fx_object) */ };
+       KV_ABILITY /* (MGEF, n) = the actor an ability or disease keeps the effect's scripts n running on (osk_q_fx_object) */,
+       KV_ASHES /* (pile, 0) = whom it is what is left of (Actor.AttachAshPile) */ };
 enum { OSK_QX_FLAGS = 0 /* OSK_QAS_* */, OSK_QX_SCALE, OSK_QX_LANDING, OSK_QX_EXPR /* 1 + mood | strength << 8 */, OSK_QX_EYES,
        OSK_QX_VOICE_RECOVERY /* f32 fx_clock second */, OSK_QX_DEATH_MINUTE /* game minute + 1 */, OSK_QX_FAVOR_POINTS,
        OSK_QX_CAUSE /* SetActorCause */, OSK_QX_SPEECH_DAY /* game day + 1 the bribe / threat was given */,
@@ -668,6 +669,7 @@ void osk_q_scripts_anew(OskQuestSys *qs, u32 ref);
 void osk_q_visual(OskQuestSys *qs, u32 rfct, u32 ref, u32 target, f32 seconds); /* VisualEffect.Play (< 0 until stopped), 0 Stop */
 void osk_q_faction_set(OskQuestSys *qs, u32 actor, u32 faction, s32 rank); /* -1: out of it */
 void osk_q_player_enemy(OskQuestSys *qs, u32 faction, int on);         /* Faction.SetPlayerEnemy */
+void osk_q_ashes_gone(OskQuestSys *qs, u32 actor); /* he lives again */
 void osk_q_kv_remove(OskQuestSys *qs, u32 kind, u32 a, u32 b); /* frees the slot (and a version 1 slot of the key) */
 /* T-QUEST3 form lists ('FLST' table + FormList.AddForm): `form` (or a reference's base) is in `list`, nested lists
  * followed (4 levels). osk_q_flst_entries: the static entries (NULL when `list` is no FLST). */

@@ -777,7 +777,9 @@ enum { /* osk_quest_actor_state bits */
     OSK_QAS_PC_DIALOGUE_OFF = 1u << 12, OSK_QAS_PC_DIALOGUE_ON = 1u << 13, OSK_QAS_BLEEDOUT_DIALOGUE = 1u << 14, OSK_QAS_RESISTING_ARREST = 1u << 15,
     OSK_QAS_NO_FAST_TRAVEL = 1u << 16, OSK_QAS_ASH_PILE = 1u << 17, OSK_QAS_DEFERRED_DEAD = 1u << 18, OSK_QAS_EATEN = 1u << 19,
     OSK_QAS_NO_PLAYER_CONTROLS = 1u << 20, OSK_QAS_SNEAK = 1u << 21, OSK_QAS_WEAPON_DRAWN = 1u << 22, OSK_QAS_WEAPON_SHEATHED = 1u << 23,
-    OSK_QAS_FIGHT_STOPPED = 1u << 24 /* StopCombat, StopCombatAlarm: until its next fight */
+    OSK_QAS_FIGHT_STOPPED = 1u << 24, /* StopCombat, StopCombatAlarm: until its next fight */
+    OSK_QAS_RAISED = 1u << 25,        /* a spell has it up again: it dies when that is over */
+    OSK_QAS_THRALL = 1u << 26         /* ... which it never is */
 };
 u32 osk_quest_actor_state(const OskQuestSys *qs, u32 ref);
 void osk_quest_set_actor_state(OskQuestSys *qs, u32 ref, u32 bits, int on);
@@ -1388,7 +1390,11 @@ void osk_quest_set_teammate(OskQuestSys *qs, u32 actor, int on, int favors);
 int osk_quest_takes_orders(const OskQuestSys *qs, u32 actor); /* ... of one who does favours (its second argument) */
 int osk_quest_player_rank(OskQuestSys *qs, u32 actor);        /* relationship rank with the player, -4 archnemesis .. 4 lover */
 int osk_quest_reaction(OskQuestSys *qs, u32 a, u32 b);        /* of their factions: 0 neutral 1 enemy 2 ally 3 friend */
-u32 osk_quest_release_commanded(OskQuestSys *qs, u32 commander);
+u32 osk_quest_release_commanded(OskQuestSys *qs, u32 commander); /* (but for the raised dead) */
+/* What is left of `actor`, a pile of `base` where it lies (one, however often it is asked for). It goes when he lives again. */
+u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3], f32 heading);
+u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile's base (ACTI), 0: none */
+u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap); /* the dead that a spell of the player's has up again (OSK_QAS_RAISED) */
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
 /* What it is doing has the Ignore Combat flag: it fights nobody meanwhile (Alduin on his rounds over Helgen's keep). */

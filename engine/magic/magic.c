@@ -1123,6 +1123,11 @@ int osk_magic_would_kill(OskMagic *m, const OskMagicSpell *s, int dual, u32 id) 
     return sum * osk_difficulty_dealt >= ti.av->cur[OSK_AV_HEALTH] && sum > 0.f;
 }
 
+static int for_the_dead(const OskMagicSpell *s) {
+    for (u32 k = 0; k < s->effect_count; k++)
+        if (s->effects[k].archetype == OSK_MGEF_ARCH_REANIMATE || s->effects[k].archetype == OSK_MGEF_ARCH_WEREWOLF_FEED) return 1;
+    return 0;
+}
 static u32 apply_ex(OskMagic *m, const OskMagicSpell *s, u32 caster_id, u32 id, f32 base, int dual, u32 only,
                     const f32 pos[3], const f32 dir[3], int first) {
     if (!s || !m->hooks.target) return 0;
@@ -1141,8 +1146,7 @@ static u32 apply_ex(OskMagic *m, const OskMagicSpell *s, u32 caster_id, u32 id, 
     for (u32 k = 0; k < s->effect_count; k++) {
         const OskMagicEffect *e = &s->effects[k];
         if (!(only & (1u << k))) continue;
-        const int corpse = e->archetype == OSK_MGEF_ARCH_REANIMATE || e->archetype == OSK_MGEF_ARCH_WEREWOLF_FEED;
-        if (ti.dead && !corpse) continue;
+        if (ti.dead && !for_the_dead(s)) continue; /* (what a raising spell has besides is for the one it raised) */
         if (e->skipped) { m->st.effects_skipped++; continue; }
         if (!effect_holds(m, e, caster_id, id, &ti)) { m->st.effects_skipped++; continue; }
         go |= 1u << k;
@@ -1438,7 +1442,7 @@ static u32 apply_ex(OskMagic *m, const OskMagicSpell *s, u32 caster_id, u32 id, 
         case OSK_MGEF_ARCH_SUMMON:
         case OSK_MGEF_ARCH_REANIMATE:
         case OSK_MGEF_ARCH_BOUND_WEAPON: {
-            if (e->archetype == OSK_MGEF_ARCH_REANIMATE && (!ti.dead || (e->magnitude > 0.f && ti.level > mag))) { ev.resisted = 1; break; }
+            if (e->archetype == OSK_MGEF_ARCH_REANIMATE && (!ti.dead || (e->magnitude > 0.f && ti.level > mag))) { ev.resisted = 1, go = 0; break; } /* (nobody for the rest of it) */
             f32 final_dur = (e->duration > 0.f ? e->duration : 60.f) * durk;
             if (by_name && e->archetype == OSK_MGEF_ARCH_SUMMON && has_perk(m, OSK_PERK_ATROMANCY)) final_dur *= 2.f;
             OskMagicActive *a = start_active(m, s, e, caster_id, id, OSK_MAGIC_ACT_STATUS, -1, mag, NULL);
@@ -1763,11 +1767,6 @@ int osk_magic_beam(const OskMagic *m, int hand, OskMagicBeam *out) {
 }
 
 /* ------------------------------------------------------------------ targeting */
-static int for_the_dead(const OskMagicSpell *s) {
-    for (u32 k = 0; k < s->effect_count; k++)
-        if (s->effects[k].archetype == OSK_MGEF_ARCH_REANIMATE || s->effects[k].archetype == OSK_MGEF_ARCH_WEREWOLF_FEED) return 1;
-    return 0;
-}
 /* Nearest capsule touched by the segment origin + dir * [0, range] with radius r; static world occludes. 1: an actor
  * (*id), -2: the world, -1: nothing. `caster` is never struck, nor are the dead, but by spells
  * made for them. */

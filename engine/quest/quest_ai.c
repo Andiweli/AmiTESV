@@ -7475,10 +7475,36 @@ u32 osk_quest_release_commanded(OskQuestSys *qs, u32 commander) {
     u32 n = 0;
     for (u32 i = 0; qs && i < qs->kv_cap;) {
         const KvSlot *s = &qs->kv[i];
-        if (s->kind != KV_COMMANDER || s->val != commander) { i++; continue; }
+        if (s->kind != KV_COMMANDER || s->val != commander || osk_quest_actor_state(qs, s->a) & OSK_QAS_RAISED) { i++; continue; }
         osk_q_kv_remove(qs, KV_COMMANDER, s->a, 0); /* another slot may move in here: looked at again */
         n++;
     }
+    return n;
+}
+static u32 ashes_of(const OskQuestSys *qs, u32 actor) {
+    for (u32 i = 0; i < qs->kv_cap; i++) if (qs->kv[i].kind == KV_ASHES && qs->kv[i].val == actor) return qs->kv[i].a;
+    return 0;
+}
+u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3], f32 heading) {
+    u32 pile = qs && actor ? ashes_of(qs, actor) : 0;
+    if (pile || !qs || !actor) return pile;
+    pile = osk_quest_spawn(qs, base ? base : 0x1Bu /* DefaultAshPile1 */, pos, heading, 0);
+    u32 *k = pile ? osk_q_kv(qs, KV_ASHES, pile, 0, 1) : NULL;
+    if (k) *k = actor;
+    return pile;
+}
+u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor) {
+    return qs && osk_quest_actor_state(qs, actor) & OSK_QAS_ASH_PILE ? osk_quest_dynamic_base(qs, ashes_of(qs, actor)) : 0;
+}
+void osk_q_ashes_gone(OskQuestSys *qs, u32 actor) {
+    const u32 pile = ashes_of(qs, actor);
+    if (pile) osk_quest_ref_set_disabled(qs, pile, 1), osk_q_kv_remove(qs, KV_ASHES, pile, 0);
+    osk_quest_set_actor_state(qs, actor, OSK_QAS_ASH_PILE, 0);
+}
+u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap) {
+    u32 n = 0;
+    for (u32 i = 0; i < qs->kv_cap && n < cap; i++)
+        if (qs->kv[i].kind == KV_COMMANDER && qs->kv[i].val == OSK_PLAYER_REF && osk_quest_actor_state(qs, qs->kv[i].a) & OSK_QAS_RAISED) ref[n++] = qs->kv[i].a;
     return n;
 }
 /* Whose side `actor` is on: the living commander at the end of the chain, the player for a teammate nobody has turned

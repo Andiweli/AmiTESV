@@ -4054,14 +4054,59 @@ static void summon_fade(AppSummon *m) {
     m->fade_out_t = SUMMON_FADE_OUT_S;
     osk_actors_set_presence(m->ref, 0.f, SUMMON_FADE_OUT_S);
 }
+/* The dead somebody's spell has up again (Raise Zombie .. Dead Thrall, the Ritual Stone): they obey like what is conjured and
+ * count with it, and die when the time is up, one of them more is raised, or whoever raised them is dead. What is left of them then
+ * is the affair of the spell's scripts (a pile of ash). */
+#define RAISE_FOR_GOOD_S 86400.f /* Dead Thrall lasts 999 days */
+static struct { u32 ref, owner, spell, serial; f32 left; } s_raised[SUMMON_MAX];
+static void raised_over(u32 i, int dies) {
+    const u32 ref = s_raised[i].ref;
+    OskQuestSys *qs = osk_quest_app_sys();
+    memset(&s_raised[i], 0, sizeof s_raised[i]);
+    osk_actors_follower_cmd(ref, OSK_FOLLOW_CMD_DISMISS);
+    if (dies && !osk_quest_ref_dead(qs, ref)) {
+        OskCombatant *c = osk_combatant_get(ref);
+        if (c) c->flags |= OSK_CBT_F_DEAD;
+        osk_actors_command(ref, OSK_ACTOR_CMD_DIE);
+        quest_on_kill(ref, 0);
+    }
+    if (qs) osk_quest_set_commander(qs, ref, 0), osk_quest_set_actor_state(qs, ref, OSK_QAS_RAISED | OSK_QAS_THRALL, 0);
+}
+static u32 raised_slot(u32 ref) {
+    u32 i = 0;
+    while (i < SUMMON_MAX && s_raised[i].ref != ref) i++;
+    return i;
+}
+static void raised_tick(f32 dt) {
+    for (u32 i = 0; i < SUMMON_MAX; i++) {
+        if (!s_raised[i].ref) continue;
+        OskCombatant *c = osk_combatant_get(s_raised[i].ref);
+        const OskCombatant *o = s_raised[i].owner == 0x14u ? NULL : osk_combatant_get(s_raised[i].owner);
+        if (osk_quest_ref_dead(osk_quest_app_sys(), s_raised[i].ref)) raised_over(i, 0);
+        else if ((s_raised[i].left -= dt) <= 0.f || (s_raised[i].owner != 0x14u && (!o || o->flags & OSK_CBT_F_DEAD))) raised_over(i, 1);
+        else if (o && c) {
+            c->flags |= o->flags & (u32)(OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT);
+            if (o->foe && !c->foe) c->foe = o->foe;
+        }
+    }
+}
 static void summon_reset(void) { /* a new game, a loaded save */
+    OskQuestSys *qs = osk_quest_app_sys();
     for (u32 i = 0; i < SUMMON_MAX; i++)
         if (s_summon.e[i].ref) summon_drop(&s_summon.e[i]), summon_free(&s_summon.e[i]);
-    if (osk_quest_app_sys()) osk_quest_release_commanded(osk_quest_app_sys(), 0x14u);
+    memset(s_raised, 0, sizeof s_raised);
+    if (qs) osk_quest_release_commanded(qs, 0x14u);
+    u32 up[SUMMON_MAX];
+    for (u32 i = 0, n = qs ? osk_quest_raised(qs, up, SUMMON_MAX) : 0; i < n; i++) { /* (how long they had left is not saved) */
+        s_raised[i].ref = up[i], s_raised[i].owner = 0x14u, s_raised[i].serial = ++s_summon.serial;
+        s_raised[i].left = osk_quest_actor_state(qs, up[i]) & OSK_QAS_THRALL ? 1e9f : 60.f;
+        osk_actors_follower_cmd(up[i], OSK_FOLLOW_CMD_FOLLOW);
+    }
     looks_reset();
 }
 static void summon_tick(f32 dt) {
     if (dt <= 0.f) return;
+    raised_tick(dt);
     for (u32 i = 0; i < SUMMON_MAX; i++) {
         AppSummon *m = &s_summon.e[i];
         if (!m->ref) continue;
@@ -4097,25 +4142,54 @@ static u32 summon_limit(u32 spell) {
     const f32 n = qcb_perk_entry(NULL, 0x14u, OSK_EP_MODIFY_COMMANDED_ACTOR_LIMIT, spell, 1.f);
     return n < 1.f ? 1u : n > (f32)(SUMMON_MAX - 2) ? (u32)(SUMMON_MAX - 2) : (u32)(n + 0.5f);
 }
-static void summon_conjure(const OskMagicSpecialEvent *e) {
-    OskQuestSys *qs = osk_quest_app_sys();
-    if (!e->assoc) { OSK_LOGW("app: spell %08x conjures nobody (its effect names no actor)", (unsigned)e->spell); return; }
-    const u32 owner = e->caster ? e->caster : 0x14u;
-    f32 opos[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2]}, ohead = A.player.heading;
-    if (owner != 0x14u && !osk_actors_position(owner, opos, &ohead)) return;
-    const u32 limit = owner == 0x14u ? summon_limit(e->spell) : 1u; /* an NPC: one (no Twin Souls) */
-    for (;;) { /* the oldest makes room */
+/* One more is to obey `owner`: the oldest make room (an NPC has one, no Twin Souls). */
+static void summon_make_room(u32 owner, u32 spell) {
+    const u32 limit = owner == 0x14u ? summon_limit(spell) : 1u;
+    for (;;) {
         AppSummon *old = NULL;
-        u32 n = 0;
+        u32 n = 0, up = SUMMON_MAX;
         for (u32 i = 0; i < SUMMON_MAX; i++) {
             AppSummon *m = &s_summon.e[i];
             if (!m->ref || m->fading || m->owner != owner) continue;
             n++;
             if (!old || (s32)(m->serial - old->serial) < 0) old = m;
         }
-        if (n < limit) break;
-        summon_fade(old);
+        for (u32 i = 0; i < SUMMON_MAX; i++) {
+            if (!s_raised[i].ref || s_raised[i].owner != owner) continue;
+            n++;
+            if (up == SUMMON_MAX || (s32)(s_raised[i].serial - s_raised[up].serial) < 0) up = i;
+        }
+        if (n < limit) return;
+        if (up < SUMMON_MAX && (!old || (s32)(s_raised[up].serial - old->serial) < 0)) raised_over(up, 1);
+        else summon_fade(old);
     }
+}
+static int app_stand_up(u32 ref, int gets_up);
+static void cb_calm(u32 ref);
+static void summon_raise(u32 ref, const OskMagicSpecialEvent *e) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    const u32 owner = e->caster ? e->caster : 0x14u;
+    if (!qs || !osk_quest_ref_dead(qs, ref) || (osk_quest_actor_state(qs, ref) & OSK_QAS_ASH_PILE)) return;
+    summon_make_room(owner, e->spell);
+    u32 i = raised_slot(0);
+    if (i == SUMMON_MAX) return;
+    if (!osk_quest_ref_resurrect(qs, ref)) return;
+    app_stand_up(ref, 1);
+    s_raised[i].ref = ref, s_raised[i].owner = owner, s_raised[i].spell = e->spell, s_raised[i].serial = ++s_summon.serial;
+    s_raised[i].left = e->duration > 0.f ? e->duration : 60.f;
+    osk_quest_set_commander(qs, ref, owner);
+    osk_quest_set_actor_state(qs, ref, OSK_QAS_RAISED | (s_raised[i].left > RAISE_FOR_GOOD_S ? OSK_QAS_THRALL : 0u), 1);
+    if (owner == 0x14u) osk_actors_follower_cmd(ref, OSK_FOLLOW_CMD_FOLLOW);
+    cb_calm(ref);
+    OSK_LOGI("app: %08x raises %08x (spell %08x, %.0f s)", (unsigned)owner, (unsigned)ref, (unsigned)e->spell, (double)s_raised[i].left);
+}
+static void summon_conjure(const OskMagicSpecialEvent *e) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    if (!e->assoc) { OSK_LOGW("app: spell %08x conjures nobody (its effect names no actor)", (unsigned)e->spell); return; }
+    const u32 owner = e->caster ? e->caster : 0x14u;
+    f32 opos[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2]}, ohead = A.player.heading;
+    if (owner != 0x14u && !osk_actors_position(owner, opos, &ohead)) return;
+    summon_make_room(owner, e->spell);
     AppSummon *m = NULL;
     for (u32 i = 0; i < SUMMON_MAX && !m; i++)
         if (!s_summon.e[i].ref) m = &s_summon.e[i];
@@ -4287,6 +4361,9 @@ static void app_magic_special(u32 target_ref, const OskMagicSpecialEvent *e) {
         if (qs) osk_quest_set_actor_state(qs, target_ref, OSK_QAS_ASH_PILE, 1);
     } else if (e->kind == OSK_MSPEC_SPAWN_REF && e->active && e->assoc) {
         if (qs) osk_quest_spawn(qs, e->assoc, e->pos, A.player.heading, e->caster ? e->caster : 0x14u);
+    } else if (e->kind == OSK_MSPEC_REANIMATE && target_ref) {
+        if (e->active) summon_raise(target_ref, e);
+        else if (raised_slot(target_ref) < SUMMON_MAX) raised_over(raised_slot(target_ref), 1);
     } else if (e->kind == OSK_MSPEC_SUMMON) {
         const u32 owner = e->caster ? e->caster : 0x14u;
         if (e->active) summon_conjure(e);
@@ -12173,7 +12250,7 @@ static int script_do_world(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         return 1;
     case OSK_QDO_RESPAWN: { /* its cell was reset, or itself (Reset): whole again, with what it had */
         OskCombatant *c = osk_combatant_get(ref);
-        app_stand_up(ref);
+        app_stand_up(ref, 0);
         if (c) {
             c->flags &= ~(u32)(OSK_CBT_F_DEAD | OSK_CBT_F_IN_COMBAT);
             memcpy(c->av.cur, c->av.base, sizeof c->av.cur);
@@ -12238,6 +12315,17 @@ static int qcb_action(void *user, int what, u32 ref, u32 a, u32 b, const f32 *f,
         if (pc) s_looks.player = nf ? f[0] : 1.f;
         else osk_actors_set_alpha(ref, nf ? f[0] : 1.f, a ? 1.f : 0.f);
         return 1;
+    case OSK_QDO_ASH_PILE: { /* Actor.AttachAshPile(a) */
+        OskActorState as;
+        if (pc || !osk_actors_get(ref, &as)) return 0;
+        f32 at[3] = {as.pos[0], as.pos[1], as.pos[2] + 64.f};
+        const f32 down[3] = {0.f, 0.f, -1.f};
+        OskRayHit h;
+        at[2] = A.col && osk_collision_raycast(A.col, at, down, 256.f, &h) ? h.point[2] : as.pos[2];
+        const u32 pile = osk_quest_make_ashes(osk_quest_app_sys(), ref, a, at, as.heading);
+        OSK_LOGI("app: %08x is ashes (%08x, a %08x)", (unsigned)ref, (unsigned)pile, (unsigned)a);
+        return pile != 0;
+    }
     case OSK_QDO_GOD_MODE: s_god_mode = (a != 0); return 1;
     case OSK_QDO_TOGGLE_AI: s_ai_disabled = !s_ai_disabled; return 1;
     case OSK_QDO_TOGGLE_COLLISIONS: s_no_clip = !s_no_clip; return 1;
@@ -12780,6 +12868,7 @@ static struct {
     int ok;
     OskWorldItemTarget target;
     u32 corpse_ref, corpse_npc;
+    u32 ashes;                 /* the target is one who is a pile of this (ACTI), 0: not */
     char prompt[OSK_PROMPT_LEN], notice[OSK_PROMPT_LEN];
     u32 use_req;
     u8 last_bed_owned, unlist;
@@ -13672,7 +13761,7 @@ static void spl_pick(const f32 eye[3], const f32 dir[3], f32 reach, f32 wall, Os
 static f32 s_aim_eye[3]; /* where the crosshair's line passes him (third person: beside his head); the test player aims from it */
 static void items_target(const OskFrameView *v) {
     memset(&IT.target, 0, sizeof IT.target);
-    IT.corpse_ref = IT.corpse_npc = 0;
+    IT.corpse_ref = IT.corpse_npc = IT.ashes = 0;
     if (DR.target || DR.phase != OSK_APP_TRANSITION_NONE || A.camera.mode == OSK_CAMERA_FREE || osk_dialogue_active() ||
         (CB.ok && CB.pc.dead))
         return;
@@ -13697,6 +13786,7 @@ static void items_target(const OskFrameView *v) {
         IT.target.base = pk.npc_id;
         IT.target.dist = pk.dist;
         memcpy(IT.target.pos, pk.pos, sizeof IT.target.pos);
+        IT.ashes = osk_quest_ashes_of(osk_quest_app_sys(), ref);
     }
     OskArrowPick ap;
     if (osk_arrows_pick(eye, fwd, reach, occluder, &ap) && (IT.target.type == OSK_WTARGET_NONE || ap.dist < IT.target.dist)) {
@@ -13714,6 +13804,7 @@ static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap) {
     if (out[0]) return;
     if (t->type == OSK_WTARGET_CONTAINER) osk_items_container_info(t->base, out, cap, NULL);
     else if (t->type == OSK_WTARGET_USE) form_name(t->base, out, cap);
+    else if (t->type == OSK_WTARGET_CORPSE && IT.ashes) form_name(IT.ashes, out, cap);
     else if (t->type == OSK_WTARGET_CORPSE) {
         if (!app_person_name(t->ref, t->base, out, cap)) snprintf(out, cap, "Body");
     } else {
@@ -19594,15 +19685,9 @@ static int con_kill(void *u, u32 ref) { /* u: by the player's hand */
     quest_on_kill(ref, u ? 0x14u : 0u); /* (OnDeath, as in the game) */
     return 1;
 }
-/* A dead actor gets up, whole (the quest system has it alive again). 0 = it was not lying here. */
-static int app_stand_up(u32 ref) {
-    OskActorState as[64];
-    if (!osk_actors_is_dead(ref)) return 0;
-    /* the actors get up together or not at all: the other bodies here lie down again at once, and who lies elsewhere the
-     * quest system remembers (osk_actors_set_dead_fn) */
-    const u32 n = osk_actors_list(as, 64);
-    osk_actors_revive_all();
-    for (u32 i = 0; i < n; i++) if (as[i].dead && as[i].ref_id != ref) osk_actors_command(as[i].ref_id, OSK_ACTOR_CMD_DIE);
+/* A dead actor lives again, whole (the quest system has it alive already): gets_up from where it lies, or stands there. 0 = it was not dead. */
+static int app_stand_up(u32 ref, int gets_up) {
+    if (!osk_actors_revive(ref, gets_up)) return 0;
     OskCombatant *c = osk_combatant_get(ref);
     if (c) {
         c->flags &= ~(u32)(OSK_CBT_F_DEAD | OSK_CBT_F_IN_COMBAT);
@@ -19616,7 +19701,7 @@ static int con_resurrect(void *u, u32 ref) {
     if (!con_is_player(ref)) {
         OskQuestSys *qs = osk_quest_app_sys();
         if (!qs || !osk_actors_is_dead(ref) || !osk_quest_ref_resurrect(qs, ref)) return 0;
-        app_stand_up(ref);
+        app_stand_up(ref, 0);
         return 1;
     }
     memcpy(CB.pc.av.cur, CB.pc.av.base, sizeof CB.pc.av.cur);

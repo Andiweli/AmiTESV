@@ -1157,6 +1157,7 @@ int osk_quest_ref_resurrect(OskQuestSys *qs, u32 f) {
                 osk_q_av_mod(qs, f, avs[k], full - cur);
         }
         osk_q_kv_remove(qs, KV_BLEED, f, 0);
+        if (osk_quest_actor_state(qs, f) & OSK_QAS_ASH_PILE) osk_q_ashes_gone(qs, f);
         osk_q_combat_over(qs, f);
         osk_quest_ai_evaluate(qs, f);
         osk_q_bump_enable_gen(qs);

@@ -5516,6 +5516,7 @@ static int kd_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         const OskAnimClip *c = &S->up[a->up_clip - 1].clip;
         if (!S->up[a->up_clip - 1].ok || a->up_t >= c->duration) {
             a->up_clip = 0;
+            if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "GetUpEnd", a->pos);
         } else {
             f32 d[3], yaw;
             const f32 s = sinf(a->heading) * a->scale, k = cosf(a->heading) * a->scale;
@@ -10034,6 +10035,25 @@ void osk_actors_forget_dead(u32 ref) {
     }
     Actor *a = G.ok ? find_actor(ref) : NULL;
     if (a && a->combat_dead && !a->visible) actor_release(a); /* an unseen body: it spawns alive the next time */
+}
+
+int osk_actors_revive(u32 ref, int gets_up) {
+    const int k = dead_index(ref);
+    if (k >= 0) {
+        G.dead_refs[k] = 0, G.dead_hours[k] = 0.f, G.dead_flags[k] = 0;
+        dead_reindex();
+    }
+    Actor *a = G.ok ? find_actor(ref) : NULL;
+    if (!a || !a->combat_dead) return k >= 0;
+    a->combat = a->combat_dead = a->collapse = 0, a->combat_t = a->combat_reach = 0.f;
+    if (a->arm_dropped && a->weapon) a->arm_dropped = 0, cev(a, OSK_ACTOR_CEV_PICKUP_WEAPON, a->weapon, a->pos);
+    if (gets_up && (a->rag == RAG_LIES || a->rag == RAG_LANDED) && !(G.sets[a->set].set_flags & OSK_ASET_DRAGON)) {
+        rag_drop(a);
+        gets_up = rag_begin_ex(a, 1);
+    } else gets_up = gets_up && a->rag_slot;
+    if (gets_up) a->knocked_down = 1, a->kd_hold = 0.f, a->kd_delay = 0.5f;
+    else rag_drop(a), a->rag = RAG_NONE;
+    return 1;
 }
 
 void osk_actors_set_game_hours(f32 hours) {

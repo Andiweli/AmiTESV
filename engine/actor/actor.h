@@ -409,6 +409,8 @@ typedef int (*OskActorDragonLandFn)(void *user, u32 ref_id, f32 out[3]);
 void osk_actors_set_dragon_landing_fn(OskActorDragonLandFn fn, void *user);
 /* Forgets killed actors and clears combat state (debug / new game). */
 void osk_actors_revive_all(void);
+/* This one alone: it lives again, with its weapon back; gets_up: from where it lies, else it stands at once. 0: it was not dead. */
+int osk_actors_revive(u32 ref_id, int gets_up);
 
 /* ---- NPC combat AI: combat styles (CSTY), blocking, strafing / flanking, retreat, healing, spellcasting, searching.
  * Loaded actors only (call again after an actor spawns); combat maths stays in engine/combat: the actor decides and
