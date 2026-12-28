@@ -848,6 +848,18 @@ static void gift_tick(f32 dt) {
 const SwfMenu swf_menu_gift = {gift_open, gift_request, inv_start, gift_tick, gift_close, NULL};
 
 /* ---- the four-way menu -------------------------------------------------------------------------------------------- */
+/* A word longer than its place ("ПРЕДМЕТЫ", where "ITEMS" stood) gives up the wide gaps between its letters before their size. */
+static void tween_label(const char *path) {
+    const SwfVal f = swf_path(W.p, path);
+    if (f.t != SWF_OBJ) return;
+    swfm_sets(f, "textAutoSize", "none");
+    for (int gap = 5; gap >= 0 && swf_tonum(W.p, swf_get(W.p, f, "textWidth")) > swf_tonum(W.p, swf_get(W.p, f, "_width")) - 3.0; gap--) {
+        SwfVal fmt = swf_object(W.p);
+        swfm_setn(fmt, "letterSpacing", gap);
+        swf_method(W.p, f, "setTextFormat", 1, &fmt);
+    }
+    swfm_sets(f, "textAutoSize", "shrink");
+}
 static void tween_open(void) {
     ui_swf_sound("UIMenuActive");
     char date[96];
@@ -859,6 +871,10 @@ static void tween_open(void) {
         a[3] = swf_num(100.0 * (double)osk_skills_level_progress(sk));
     }
     swf_delegate(W.p, "StartOpenMenuAnim", 4, a);
+    tween_label("TweenMenu_mc.Selections_mc.SkillsText_mc.textField");
+    tween_label("TweenMenu_mc.Selections_mc.MagicText.MagicTextInstance");
+    tween_label("TweenMenu_mc.Selections_mc.InventoryText.ItemsTextInstance");
+    tween_label("TweenMenu_mc.Selections_mc.MapText.MapTextInstance");
 }
 static void tween_request(const char *n, SwfVal id, int argc, const SwfVal *argv) {
     (void)id;
