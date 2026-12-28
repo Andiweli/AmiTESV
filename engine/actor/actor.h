@@ -338,7 +338,9 @@ void osk_actors_fists(u32 ref_id, int on); /* a brawl: it leaves its weapon alon
 typedef struct OskActorHeard {
     u32 race, weapon;
     f32 dist;
-    u8 armed, shod, running, pad;
+    u8 armed, shod, running;
+    u8 ready;    /* it is out to fight: weapon in hand, or claws and teeth shown */
+    u8 attacks, staggers, torch, pad;
 } OskActorHeard;
 int osk_actors_heard(u32 ref_id, OskActorHeard *out);
 /* M1 magic: knockback slide of a loaded actor (alive or dead) on the ground: horizontal velocity (units/s) decaying

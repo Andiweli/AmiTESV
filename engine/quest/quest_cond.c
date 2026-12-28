@@ -1431,14 +1431,7 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
         if (!subj) return 0;
         int av = (int)p1, base = c->func == OSK_CF_GET_BASE_ACTOR_VALUE;
         if (av == OSK_Q_AV_WARD && !base && osk_quest_ward_up(qs, subj)) { *v = 40.f; return 1; } /* T-QUEST8 */
-        if (qs->avf.get && qs->avf.get(qs->avf.user, subj, av, base, v)) return 1;
-        if (av < 0 || av >= OSK_AV_NAMED_COUNT) return 0;
-        u32 h = osk_rec_edid_hash(osk_av_names[av]);
-        u32 *k = base ? osk_q_kv(qs, KV_AVBASE, subj, h, 0) : osk_q_kv(qs, KV_AV, subj, h, 0);
-        if (!k && !base) k = osk_q_kv(qs, KV_AVBASE, subj, h, 0);
-        if (k) { memcpy(v, k, 4); return 1; }
-        osk_q_av_of_record(qs, subj, av, v);
-        return 1;
+        return osk_quest_actor_value(qs, subj, av, base, v);
     }
     case OSK_CF_IS_IN_DIALOGUE_WITH_PLAYER: *v = (f32)(ctx && subj && subj == ctx->dialogue_actor); return 1;
     case OSK_CF_IS_SCENE_PLAYING: *v = (f32)osk_quest_scene_playing(qs, p1); return 1;

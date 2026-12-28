@@ -40,14 +40,26 @@ static int who(u32 ref, u32 npc, int met, OskQuestPerson *p) {
 #define BEAST_RACE 0x000CDD84u /* WerewolfBeastRace */
 #define BEAST_NPC 0x00023ABCu  /* EncWerewolf01: nothing on it but the race's own skin */
 /* What the lists give somebody (p; b: whose body, may be NULL), with a bow in hand if it has one or not. */
+#define GIVEN 48
+/* What was handed to somebody: what lies marked among its things, and what scripts put there before anybody looked. */
+static u32 given(u32 ref, u32 *form) {
+    u32 item[32], n = osk_loot_given(ref, form, GIVEN);
+    s32 count[32];
+    const u32 k = osk_quest_held_items(osk_quest_app_sys(), ref, item, count, 32);
+    for (u32 i = 0; i < k && n < GIVEN; i++)
+        if (count[i] > 0 && osk_loot_has(ref, item[i]) && !osk_loot_laid(ref, item[i])) form[n++] = item[i];
+    return n;
+}
 static void dress(u32 ref, const OskQuestPerson *p, const OskRecNpcLook *b, int bow, int left, OskDress *d) {
     OskRecNpc st, inv;
     memset(&st, 0, sizeof st);
     npc_row(p->stats, &st);
     const u32 own = st.acbs_flags & 0x80u || st.level < 1 ? 1u : (u32)st.level;
     const u32 things = npc_row(p->inventory, &inv) && !(inv.acbs_flags & 0x80u) && inv.level > (s16)own ? (u32)inv.level : own;
+    u32 gift[GIVEN];
+    const u32 gifts = given(ref, gift);
     const OskDressWho w = {ref, p->inventory, (u32)p->level, things, b ? b->race : 0u, b ? b->pad0 : 0u, b ? b->weight : 100.f,
-                           b && (b->flags & OSK_LOOK_F_FEMALE), (u8)(bow < 0 ? likes_bows(p->ai, &st) : bow), (u8)left};
+                           b && (b->flags & OSK_LOOK_F_FEMALE), (u8)(bow < 0 ? likes_bows(p->ai, &st) : bow), (u8)left, gift, gifts};
     osk_loot_dress(&w, d);
 }
 int app_person_arm(u32 ref, u32 npc, int bow, u32 (*held)[4], u32 *n, u32 *weapon, u32 *ammo) {
@@ -73,11 +85,12 @@ int app_person_dress(u32 ref, u32 npc, int met, OskActorPerson *out) {
     memset(&p, 0, sizeof p);
     /* one who is always the same is asked about only when something was taken from it: from a body (by whomever), or by the player */
     const int open = who(ref, npc, met, &p), robbed = osk_loot_robbed(ref), left = robbed == 2 || (robbed && osk_quest_ref_dead(osk_quest_app_sys(), ref));
-    if (!open && (!left || !P.on || !p.base)) return 0;
+    u32 gift[GIVEN];
+    if (!open && ((!left && !given(ref, gift)) || !P.on || !p.base)) return 0;
     const OskRecNpcLook *b = osk_actors_body(p.traits);
     if (!b) return 0;
     dress(ref, &p, b, -1, left, &d);
-    if (!open && !d.missing) return 0;
+    if (!open && !d.missing && !d.gained) return 0;
     memset(out, 0, sizeof *out);
     out->npc = p.entry && p.traits != p.base ? p.entry : p.base;
     out->traits = p.traits;
@@ -93,6 +106,21 @@ int app_person_dress(u32 ref, u32 npc, int met, OskActorPerson *out) {
                  (unsigned)d.worn_n, (unsigned)d.covered, (unsigned)d.weapon, (unsigned)d.shield, (unsigned)d.ammo);
     }
     return 1;
+}
+
+/* What somebody wears and holds, as scripts and conditions ask: ARMO, WEAP and AMMO forms. */
+u32 app_person_wears(u32 ref, u32 npc, u32 *form, u32 cap, OskDress *out) {
+    OskQuestPerson p;
+    static OskDress d; /* (big; the game's thread) */
+    memset(&p, 0, sizeof p);
+    who(ref, npc, 1, &p);
+    if (!P.on || !p.base) return 0;
+    const int robbed = osk_loot_robbed(ref);
+    dress(ref, &p, osk_actors_body(p.traits), -1, robbed == 2 || (robbed && osk_quest_ref_dead(osk_quest_app_sys(), ref)), &d);
+    u32 n = 0;
+    for (u32 i = 0; i < d.wears_n && n < cap; i++) form[n++] = d.wears[i];
+    if (out) *out = d;
+    return n;
 }
 
 static int person_fn(void *user, u32 ref, u32 npc, OskActorPerson *out) {

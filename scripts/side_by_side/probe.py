@@ -7,7 +7,7 @@ WATCHERS = 24
 # animation events a graph gives off when it does the thing (the scripts' RegisterForAnimationEvent)
 EVENTS = ("weaponSwing weaponLeftSwing HitFrame BeginCastRight BeginCastLeft MRh_SpellFire_Event MLh_SpellFire_Event staggerStop "
           "bowDrawn arrowRelease weaponDraw weaponSheathe GetUpEnd Voice_SpellFire_Event").split()
-GRAPH = "IsAttacking IsStaggering IsRecoiling bAnimationDriven".split()  # (every creature's graph has these)
+GRAPH = "IsAttacking IsStaggering IsRecoiling".split()  # (every creature's graph has these)
 
 
 def watcher(n):
@@ -169,6 +169,15 @@ class Scene:
         self.f.call(self.form(spell, "Spell"), "Cast", self.who[source], self.who[target])
         self.f.give_back(n)
 
+    def hurl(self, spell, target):
+        """the player's spell, let go two steps before the target and at it (the player's own casts go where the player looks)"""
+        f = self.f
+        n = len(f.taken)
+        m = f.call(self.who[target], "PlaceAtMe", self.form("XMarker"), 1, False, False)
+        f.call(m, "MoveTo", self.who[target], 0.0, -160.0, 90.0, False)
+        f.call(self.form(spell, "Spell"), "RemoteCast", m, self.player, self.who[target])
+        f.give_back(n)
+
     def ask(self, label, fn, *a, name=""):
         """writes down what it answers"""
         n = len(self.f.taken)
@@ -188,19 +197,17 @@ class Def:
 
     def keys(self):
         """for the original: from the main menu to the place, then the scene (~/.opensk/original/gen.py)"""
-        cell, x, y, z, yaw = self.place
-        go = f"coc {cell}" if x is None else f"cow tamriel {x // 4096} {y // 4096}"
+        go, _, x, y, z, yaw = self.place
         out = ["typ('`'); t+=30", f"typ({go!r}+'\\n'); wait(24)"]
         cmds = ["tgm", "player.setlevel 30", "set gamehour to 12", "fw 81a"]
-        if x is not None:
-            cmds += [f"player.setpos x {x}", f"player.setpos y {y}", f"player.setpos z {z}", f"player.setangle z {yaw}"]
+        cmds += [f"player.setpos x {x}", f"player.setpos y {y}", f"player.setpos z {z}", f"player.setangle z {yaw}"]
         return "\n".join(out + [f"cons({cmds!r}); wait(3)", f"cons([{'startquest OSKScene' + self.name!r}])", "wait(400)"]) + "\n"
 
     def steps(self, limit):
         """for ours (engine/app/app_script.c)"""
-        cell, x, y, z, yaw = self.place
-        go = f"console coc {cell}" if x is None else f"go 3c {x} {y} {z} {yaw * 0.01745329:.3f}"
-        return "\n".join(["limit 60", "wait 2", go, "wait 5", *("console " + c for c in ("tgm", "player.setlevel 30", "set gamehour to 12", "fw 81a")),
+        _, world, x, y, z, yaw = self.place
+        go = f"go {world:x} {x} {y} {z} {yaw * 0.01745329:.3f}"
+        return "\n".join(["limit 60", "wait 2", "console tgm", go, "wait 5", *("console " + c for c in ("player.setlevel 30", "set gamehour to 12", "fw 81a")),
                           "wait 3", "console startquest OSKScene" + self.name, f"wait {limit - 20}", "quit"]) + "\n"
 
 

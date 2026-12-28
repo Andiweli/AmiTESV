@@ -109,8 +109,8 @@ def same(key, a, b):
         return moved(a[1]) == moved(b[1]) or "a little" in (moved(a[1]), moved(b[1]))
     x, y = number(a[0]), number(b[0])
     if x is not None and y is not None:
-        if key == "hp":
-            return abs(x - y) <= 15
+        if key == "hp":  # (below 0: a blow that was more than enough)
+            return abs(max(x, 0) - max(y, 0)) <= 15
         if key.startswith("ask"):
             return abs(x - y) <= max(0.02 * max(abs(x), abs(y)), 0.51 if abs(x) > 20 else 0.011)
     return a[0] == b[0]

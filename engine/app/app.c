@@ -3276,6 +3276,8 @@ static void cb_dragon(void *user, u32 ref, u32 ev, const f32 pos[3], const f32 d
 static void cb_skill_notify(const char *text, const OskSkillEvent *e); /* T-SKILLS: HUD skill increase */
 static int live_av_get(u32 actor, int av, int base, f32 *out);
 static int live_av_set(u32 actor, int av, int op, f32 amount);
+static f32 live_av_extra(u32 actor, int av, int base);
+static f32 player_carry_cap(void);
 static void soul_gained(void);
 static void cb_apply_skills(void);
 static const char *items_prompt(void);                              /* I1 (items section) */
@@ -3299,6 +3301,10 @@ static int app_unlock_shout(u32 shout_form, const u32 words[3]);
 static void app_magic_special(u32 target_ref, const OskMagicSpecialEvent *e);
 static void app_disarm(u32 ref);
 static int cb_cap(u32 ref);
+static void dress_later(u32 ref); /* (items section) */
+static void dress_step(void);
+static const OskDress *worn_by(u32 ref);
+static int is_gear(u32 form);
 static int cb_npc_begins(void *user, u32 ref, OskActorSwing *s);
 static void app_disarm_player(void);
 static f32 s_fall_m[OSK_WITEMS_DROPPED_MAX][12]; /* a weapon that fell: as it was in the hand */
@@ -3642,7 +3648,7 @@ static void combat_init(void) {
     { /* T-SKILLS: the player's skills (engine/game/skills.h): 15 + the race's RACE skill boosts, progression, saves */
         app_skills_init(CB_FORM_NORD_RACE, cb_skill_notify);
         if (init_look && init_look->race) app_skills_set_race(init_look->race);
-        app_skills_live_av((AppLiveAvFns){live_av_get, live_av_set, soul_gained});
+        app_skills_live_av((AppLiveAvFns){live_av_get, live_av_set, live_av_extra, soul_gained});
         app_skills_quest_hook(osk_quest_app_sys());
         CB.weapon_skill_av = OSK_AV_ONE_HANDED;
         CB.armor_skill_av = OSK_AV_HEAVY_ARMOR; /* the iron set */
@@ -4488,6 +4494,14 @@ static int app_jail_go(OskHold hold) {
     qg_player_moved(NULL, s_jail.pos, 0.f, s_jail.world, s_jail.cell);
     return 1;
 }
+static void app_jail_leave(void) { /* to the jail's door, outside (s_jail) */
+    if (!s_jail.has_out) return;
+    Travel od;
+    memset(&od, 0, sizeof od);
+    od.world = s_jail.out_world ? s_jail.out_world : DR.cur_world;
+    od.interior_cell = s_jail.out_cell;
+    if (door_dest_exists(&od)) qg_player_moved(NULL, s_jail.out_pos, 0.f, s_jail.out_world, s_jail.out_cell);
+}
 static void app_jail_serve(void) {
     OskHold hold = OSK_HOLD_WHITERUN;
     OskQuestSys *qs = osk_quest_app_sys();
@@ -4513,13 +4527,7 @@ static void app_jail_serve(void) {
         osk_quest_story_served_time(qs, osk_quest_player_location(qs), cfact, (s32)bounty, (s32)days);
     }
     app_crime_calm_guards();
-    if (s_jail.has_out) {
-        Travel od;
-        memset(&od, 0, sizeof od);
-        od.world = s_jail.out_world ? s_jail.out_world : DR.cur_world;
-        od.interior_cell = s_jail.out_cell;
-        if (door_dest_exists(&od)) qg_player_moved(NULL, s_jail.out_pos, 0.f, s_jail.out_world, s_jail.out_cell);
-    }
+    app_jail_leave();
     char msg[96];
     snprintf(msg, sizeof msg, "Served %u day%s in %s jail.", (unsigned)days, days == 1 ? "" : "s", osk_crime_hold_name(hold));
     osk_ui_notice(msg);
@@ -4603,7 +4611,7 @@ static struct {
     u32 guard;          /* the guard of the arrest conversation (0: none) */
     u32 alarm_frame;    /* CB.frame its alarm was raised last */
     OskHold hold;
-    u8 jail;            /* SendPlayerToJail came: done outside of the VM, with the conversation over */
+    u8 jail;            /* SendPlayerToJail came (2: the fine is paid, only to its door): done outside of the VM, with the conversation over */
     u8 jail_hold;
 } s_arrest;
 static struct { u32 quiet[OSK_HOLD_COUNT], violent[OSK_HOLD_COUNT]; u8 valid; } s_law_mirror; /* the bounties the quests know */
@@ -4659,15 +4667,17 @@ static void app_law_mirror(void) {
     s_law_mirror.valid = 1;
 }
 
-/* "Pay fine": the whole bounty, what was stolen goes to the evidence chest (remove_stolen), the guards calm down. */
-static int app_crime_pay(OskHold hold, int remove_stolen) {
+/* "Pay fine": the whole bounty, what was stolen goes to the evidence chest (remove_stolen), the guards calm down. short_too:
+ * who has not enough gives what there is and is quit of it all the same (a script's word, TESV.exe 0x7443b0). */
+static int app_crime_pay(OskHold hold, int remove_stolen, int short_too) {
     OskQuestSys *qs = osk_quest_app_sys();
     const u32 cfact = osk_crime_hold_faction(hold);
     OskInventory *inv = osk_inv_player();
     const s32 gold = osk_inv_count(inv, OSK_FORM_GOLD);
     u32 paid = 0;
     int confiscate = 0;
-    if (!osk_crime_pay_fine(&s_crime, hold, (u32)(gold > 0 ? gold : 0), &paid, &confiscate)) return 0;
+    if (!osk_crime_pay_fine(&s_crime, hold, short_too ? ~0u : (u32)(gold > 0 ? gold : 0), &paid, &confiscate)) return 0;
+    if ((s32)paid > gold) paid = gold > 0 ? (u32)gold : 0u;
     if (paid > 0) osk_inv_remove(inv, OSK_FORM_GOLD, (s32)paid);
     if (confiscate && remove_stolen) app_crime_take(hold, 0);
     app_law_mirror();
@@ -4701,7 +4711,7 @@ static void app_crime_resist(OskHold hold) {
 static void app_crime_arrest_choice(void *user, int btn) {
     const OskHold hold = (OskHold)(uintptr_t)user;
     if (btn == 0) {
-        if (!app_crime_pay(hold, 1)) osk_ui_notice("You don't have enough gold.");
+        if (!app_crime_pay(hold, 1, 0)) osk_ui_notice("You don't have enough gold.");
     } else if (btn == 1) {
         app_crime_jail(hold);
     } else {
@@ -4760,9 +4770,11 @@ static void app_law_frame(void) {
     app_law_mirror();
     if (s_arrest.jail) {
         const OskHold hold = (OskHold)s_arrest.jail_hold;
+        const int paid = s_arrest.jail == 2;
         s_arrest.jail = 0;
         if (osk_dialogue_active()) osk_dialogue_end();
-        app_crime_jail(hold);
+        if (!paid) app_crime_jail(hold);
+        else if (app_jail_find(hold)) app_jail_leave();
         s_arrest.guard = 0;
     }
     if (!s_arrest.guard) return;
@@ -4798,10 +4810,10 @@ static int law_native(OskScriptCall *c, void *user) {
     if (k >= LAW_FNS) return OSK_SCRIPT_DONE;
     const int hold = k <= LAW_MOD_GOLD ? osk_crime_hold_from_faction(self) : -1;
     switch (k) {
-    case LAW_PAY: /* (abRemoveStolenItems = true, abGoToJail = true): who cannot pay goes to jail */
+    case LAW_PAY: /* (abRemoveStolenItems = true, abGoToJail = true): with that he is led to the jail and let go at its door */
         if (hold < 0) return law_chain(k, c);
-        if (!app_crime_pay((OskHold)hold, law_arg_b(c, 0, 1)) && law_arg_b(c, 1, 1) && s_crime.holds[hold].bounty)
-            s_arrest.jail = 1, s_arrest.jail_hold = (u8)hold;
+        app_crime_pay((OskHold)hold, law_arg_b(c, 0, 1), 1);
+        if (law_arg_b(c, 1, 1)) s_arrest.jail = 2, s_arrest.jail_hold = (u8)hold;
         return OSK_SCRIPT_DONE;
     case LAW_JAIL:
         if (hold < 0) return law_chain(k, c);
@@ -4904,6 +4916,7 @@ static void cb_player_regen(const OskInvEnchBonuses *eb, const OskBlessingBonuse
 }
 
 static f32 items_unarmed_damage(void);
+static f32 armor_perks(void *perks, u32 form, f32 rating) { return osk_cperk_armor_rating((const OskPerkOwner *)perks, form, rating); }
 static void cb_apply_skills(void) {
     const OskPlayerSkills *sk = app_skills();
     if (!sk) return;
@@ -4955,7 +4968,7 @@ static void cb_apply_skills(void) {
         const int have_a = CB.armo.ok && osk_rec_lookup_row(&CB.armo, osk_item_base(es.worn[i]), &a, sizeof a);
         const f32 ar = (have_it && it.armor_rating > 0.f) ? it.armor_rating : (have_a ? osk_armo_rating(&a) : 0.f);
         if (ar <= 0.f) continue;
-        pcs[pn].base_ar = osk_cperk_armor_rating(perks, osk_item_base(es.worn[i]), ar);
+        pcs[pn].base_ar = ar, pcs[pn].form = osk_item_base(es.worn[i]);
         pcs[pn].is_heavy = (u8)(have_a ? (a.armor_type == 1) : (have_it && it.armor_type == 1));
         pcs[pn].is_shield = (u8)((have_a ? a.biped_flags : (have_it ? it.biped : 0u)) & (1u << 9) ? 1 : 0);
         pcs[pn].is_gauntlet = (u8)((have_a ? a.biped_flags : (have_it ? it.biped : 0u)) & (1u << 3) ? 1 : 0);
@@ -4968,7 +4981,7 @@ static void cb_apply_skills(void) {
         const int have_it = osk_items_get(es.shield, &sit);
         OskRecArmo sa;
         const int have_a = CB.armo.ok && osk_rec_lookup_row(&CB.armo, osk_item_base(es.shield), &sa, sizeof sa);
-        pcs[pn].base_ar = osk_cperk_armor_rating(perks, osk_item_base(es.shield), CB.pc.def.shield_base_ar);
+        pcs[pn].base_ar = CB.pc.def.shield_base_ar, pcs[pn].form = osk_item_base(es.shield);
         pcs[pn].is_heavy = (u8)(have_a ? (sa.armor_type == 1) : (have_it && sit.armor_type == 1));
         pcs[pn].is_shield = 1;
         pcs[pn].is_gauntlet = 0;
@@ -4978,6 +4991,7 @@ static void cb_apply_skills(void) {
     OskArmorCalcIn aci;
     memset(&aci, 0, sizeof aci);
     aci.gmst = &CB.gmst;
+    aci.perk = armor_perks, aci.perk_user = (void *)perks;
     aci.heavy_skill = app_skill_value(OSK_AV_HEAVY_ARMOR);
     aci.light_skill = app_skill_value(OSK_AV_LIGHT_ARMOR);
     /* (Juggernaut, Agile Defender, Well Fitted and the matching sets: "Modify Armor Rating" of each piece, above; Tower of
@@ -5594,6 +5608,7 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
 #ifdef OSK_HOST
     if (getenv("OSK_EVENT_TRACE")) OSK_LOGI("event: %08x %s", (unsigned)ref, e);
 #endif
+    if (osk_quest_app_sys() && osk_quest_anim_of_fight(e)) osk_quest_anim_event(osk_quest_app_sys(), ref, e);
     if (!strcmp(e, "BloodDecap")) { /* issue #4: the neck of a beheaded actor (pos = the neck); once a session, not again
                                      * when the body is loaded again */
         static u32 s_done[16], s_n;
@@ -5664,6 +5679,7 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
 static void cb_player_event(void *user, const OskAnimEvent *ev, const char *e) {
     (void)user, (void)ev;
     const char *snd = e ? event_sound(e) : NULL;
+    if (e && osk_quest_app_sys() && osk_quest_anim_of_fight(e) && strcmp(e, "weaponDraw") && strcmp(e, "weaponSheathe")) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, e);
     if (snd) clip_sound(0x14u, snd, NULL, 0);
     else if (e && clip_sound_stop(0x14u, e)) return;
     else if (e && (!strcmp(e, "weaponSwing") || !strcmp(e, "weaponLeftSwing"))) {
@@ -5680,6 +5696,7 @@ static void cb_player_sounds(void) {
     const OskCsndWeapon *w = osk_strike_weapon(osk_item_base(CB.weapon_form));
     const u8 out = (u8)osk_pcombat_in_hand(&CB.pc); /* (weaponDraw, weaponSheathe) */
     if (w && out != CB.snd_out && a == (out ? OSK_BODY_ACT_EQUIP : OSK_BODY_ACT_UNEQUIP)) osk_strike_play(out ? w->draw : w->sheathe, NULL, 1.f);
+    if (out != CB.snd_out && osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, out ? "weaponDraw" : "weaponSheathe");
     CB.snd_out = out;
     osk_body_action_events(a, begun ? 0.f : CB.snd_t, t, cb_player_event, NULL);
     CB.snd_action = a, CB.snd_t = t;
@@ -6744,6 +6761,13 @@ static void cb_angers(OskCombatant *c) {
     osk_detection_struck(&s_detect, c->ref_id);
     if (!was) quest_on_combat(c->ref_id, 1);
 }
+/* The law's side of it when the player harms somebody, by hand or by magic: assault or murder of one who was no enemy, in
+ * view of witnesses (not in a brawl). */
+static void crime_of_blow(const OskCombatant *c, u32 npc, int dragon, int killed, int was_hostile) {
+    if (was_hostile || c->brawls || osk_combat_brawl_with(&s_brawl, c->ref_id) || app_classify_kill(c->ref_id, npc, dragon) != OSK_STAT_KILL_PERSON) return;
+    app_crime_report_witnessed(app_current_hold(), killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, killed ? 0u : c->ref_id);
+    if (!killed && osk_quest_app_sys()) osk_quest_story_assault(osk_quest_app_sys(), c->ref_id, 0x14u, 1);
+}
 /* A blow of the player's (or an arrow) lands on the one of that capsule. Returns 1 if it did. */
 static u32 s_bot_struck; /* whom the player hit last (for the test player) */
 static int cb_player_strikes(u32 i, OskHit h, int power) {
@@ -6849,15 +6873,7 @@ static int cb_player_strikes(u32 i, OskHit h, int power) {
     c->hits_taken++;
     const int forgives = cb_forgives(c);
     if (!forgives) cb_angers(c); /* attacked: fights back */
-    /* Crime reporting: assaulting or murdering a non-hostile person in view of witnesses (skip during brawls). */
-    if (!was_hostile && !forgives && !c->brawls && !osk_combat_brawl_with(&s_brawl, c->ref_id) &&
-        app_classify_kill(CB.cap_ref[i], CB.caps[i].id, CB.cap_dragon[i]) == OSK_STAT_KILL_PERSON) {
-        const OskHold hold = app_current_hold();
-        const OskCrimeKind ct = r.killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT;
-        app_crime_report_witnessed(hold, ct, 0, r.killed ? 0u : c->ref_id);
-        OskQuestSys *qs = osk_quest_app_sys();
-        if (qs && ct == OSK_CRIME_ASSAULT) osk_quest_story_assault(qs, c->ref_id, 0x14u, 1);
-    }
+    if (!forgives) crime_of_blow(c, CB.caps[i].id, CB.cap_dragon[i], r.killed, was_hostile);
     c->last_hit_t = 0.f;
     { /* T-QUEST: OnHit on the ref and its alias scripts */
         const int bash = h.kind == OSK_HIT_BASH;
@@ -7337,12 +7353,21 @@ static void cb_magic_hit(u32 ref, u32 npc_id, const OskMagicHitEvent *e) {
         osk_combat_brawl_check(&s_brawl, 0x14u, ref, OSK_BRAWL_HIT_SPELL, &c->av, NULL);
         osk_combat_brawl_end(&s_brawl, &CB.pc.av, &c->av);
     }
-    if (e->hostile && !cb_forgives(c)) cb_angers(c), c->last_hit_t = 0.f;
+    if (e->hostile && !cb_forgives(c)) {
+        const int was_hostile = (c->flags & OSK_CBT_F_HOSTILE) != 0, k = cb_cap(ref);
+        cb_angers(c), c->last_hit_t = 0.f;
+        crime_of_blow(c, npc_id, k >= 0 && CB.cap_dragon[k], e->killed, was_hostile);
+    }
     if (e->first) CB.npc_hits++, quest_hit(ref, 0x14u, e->spell, 0, 0);
     if (e->killed) {
         c->flags |= OSK_CBT_F_DEAD;
+        osk_dialogue_bark(ref, OSK_FOURCC('D', 'E', 'T', 'H'), 1);
         osk_actors_command(ref, OSK_ACTOR_CMD_DIE);
         CB.kills++;
+        const int k = cb_cap(ref);
+        osk_stat_record_kill(app_classify_kill(ref, npc_id, k >= 0 && CB.cap_dragon[k]));
+        char wmsg[96];
+        if (osk_crime_witness_killed(&s_crime, ref, wmsg, sizeof wmsg) > 0 && wmsg[0]) osk_ui_notice(wmsg);
         quest_on_kill(ref, 0x14u);
     } else if (e->archetype == OSK_MGEF_ARCH_STAGGER) {
         osk_actors_command(ref, OSK_ACTOR_CMD_STAGGER);
@@ -7940,6 +7965,18 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             for (int k = 0; k < OSK_SKILL_COUNT; k++) worn[k] = eb.av_mod[OSK_AV_FIRST_SKILL + k] + app_magic_av_bonus_own(OSK_AV_FIRST_SKILL + k);
             if (app_skills()) osk_skills_set_item_mod(app_skills(), worn);
             cb_player_regen(&eb, &frame_bbon);
+            /* a draught, a spell or a blessing began or ended that cb_apply_skills counts in: health .. stamina, claws, armour and resistances */
+            static const u8 counts[] = {24, 25, 26, 35, 39, 41, 42, 43, 44, OSK_AV_DISEASE_RESIST};
+            static f32 had[OSK_ARRAY_COUNT(counts)];
+            int new_sum = 0;
+            for (u32 k = 0; k < OSK_ARRAY_COUNT(counts); k++) {
+                const f32 v = eb.av_mod[counts[k]] + app_magic_av_bonus_own(counts[k]);
+                if (fabsf(v - had[k]) > 1e-3f) had[k] = v, new_sum = 1;
+            }
+            const f32 bless = frame_bbon.armor_rating_bonus + frame_bbon.magic_resist_pct * 7.f + frame_bbon.fire_resist_pct * 11.f + frame_bbon.frost_resist_pct * 13.f +
+                              frame_bbon.health_bonus * 17.f + frame_bbon.magicka_bonus * 19.f + frame_bbon.stamina_bonus * 23.f;
+            static f32 blessed;
+            if (new_sum || bless != blessed) blessed = bless, cb_apply_skills();
         }
         { /* ShoutRecoveryMult: 1, or what the console says, less the shrine's, the amulet's and any spell's share */
             const f32 all = CB.con_shout_rec + (frame_bbon.shout_cooldown_mult - 1.f) - (86 < OSK_AV_NAMED_COUNT ? eb.av_mod[86] : 0.f) - app_magic_av_bonus_own(86);
@@ -9288,6 +9325,7 @@ static int vendor_open(u32 ref) {
     }
     return 0;
 }
+static f32 swings_now(u32 ref) { OskActorHeard h; return osk_actors_heard(ref, &h) && h.attacks ? 2.f : 0.f; }
 /* Conditions about how things stand (OskQuestWorldFns.condition). */
 static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
     (void)user, (void)p2;
@@ -9307,7 +9345,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
     case OSK_CF_GET_IS_CURRENT_WEATHER: *v = (f32)(A.env_ok && A.env_state.weather_form_id == p1); return 1;
     case OSK_CF_IS_WEAPON_OUT: case OSK_CF_IS_WEAPON_MAGIC_OUT: {
         OskActorHeard h;
-        *v = pc ? (f32)(CB.pc.weapon_drawn != 0) : (f32)(osk_actors_heard(ref, &h) && h.armed);
+        *v = pc ? (f32)(CB.pc.weapon_drawn != 0) : (f32)(osk_actors_heard(ref, &h) && h.ready);
         return 1;
     }
     case OSK_CF_GET_HEALTH_PERCENTAGE: case OSK_CF_GET_ACTOR_VALUE_PERCENT: {
@@ -9349,7 +9387,13 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
         *v = pc ? (f32)(A.player.swimming != 0) : osk_actors_get_loaded(ref, &as) ? (f32)as.swimming : 0.f;
         return 1;
     }
-    case 287: *v = (f32)(pc && !A.player.sneaking && (A.player.vel[0] * A.player.vel[0] + A.player.vel[1] * A.player.vel[1] > 10000.f)); return 1; /* IsRunning */
+    case 287: { /* IsRunning */
+        OskActorHeard h;
+        OskActorState as;
+        *v = pc ? (f32)(!A.player.sneaking && (A.player.vel[0] * A.player.vel[0] + A.player.vel[1] * A.player.vel[1] > 10000.f))
+                : (f32)(osk_actors_heard(ref, &h) && h.running && osk_actors_get_loaded(ref, &as) && as.moving);
+        return 1;
+    }
     case 491: { /* GetMapMarkerVisible: 0 hidden, 1 seen, 2 discovered (fast travel). Run on the marker itself (an alias,
                  * MQ105's objective 10) or given it as the parameter. A discovered marker counts as 2: MQ105 points at
                  * High Hrothgar once Ivarstead's marker reads 2, and never did while it read 1. */
@@ -9364,7 +9408,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
     }
     case 568: *v = (f32)(pc && (A.player.sprinting || (s_blow_kind && osk_pcombat_power_mode(&CB.pc) == OSK_PATK_SPRINT))); return 1; /* IsSprinting: also as the blow of it lands */
     case 569: *v = pc ? (f32)(CB.pc.def.blocking != 0) : (f32)osk_actors_is_blocking(ref); return 1;/* IsBlocking */
-    case 574: *v = pc ? (f32)(CB.pc.action == OSK_BODY_ACT_ATTACK_R || CB.pc.action == OSK_BODY_ACT_ATTACK_L || CB.pc.action == OSK_BODY_ACT_POWER ? 2.f : 0.f) : 0.f; return 1; /* GetAttackState */
+    case 574: *v = pc ? (f32)(CB.pc.action == OSK_BODY_ACT_ATTACK_R || CB.pc.action == OSK_BODY_ACT_ATTACK_L || CB.pc.action == OSK_BODY_ACT_POWER ? 2.f : 0.f) : swings_now(ref); return 1; /* GetAttackState */
     case 711: {                                                                                 /* GetLightLevel */
         *v = DT.light;
         return 1;
@@ -9883,6 +9927,8 @@ static const OskInput *quest_filter_input(const OskInput *in, OskInput *tmp, f32
                                OSK_BTN_EXT_L2 | OSK_BTN_EXT_L3);
         A.player.sneaking = 0;
     }
+    if (QG.controls & OSK_QCTL_SNEAKING) tmp->buttons &= ~(u32)A.settings.btn_sneak, A.player.sneaking = 0; /* he stands up */
+    if (QG.controls & OSK_QCTL_FIGHTING && CB.ok && !CB.pc.dead && !beast_on()) osk_pcombat_put_away(&CB.pc); /* what he holds goes away */
     if ((QG.controls & OSK_QCTL_FIGHTING) || QG.ai_driven || QG.riding || QG.on_block || sit_busy())
         tmp->buttons &= ~(u32)(OSK_BTN_R | OSK_BTN_L | OSK_BTN_SQUARE |
                                A.settings.btn_attack | A.settings.btn_block | A.settings.btn_ready | A.settings.btn_shout |
@@ -11762,7 +11808,7 @@ static int script_cast_from(u32 from, u32 caster, u32 spell, u32 target) {
         const int cap = target == 0x14u ? -1 : cb_cap(target);
         if (target == 0x14u) memcpy(to, A.player.pos, 12), to[2] += 72.f, at_person = 1;
         else if (cap >= 0) memcpy(to, CB.caps[cap].feet, 12), to[2] += CB.caps[cap].height * 0.6f, at_person = 1;
-        else if (osk_actors_position(target, to, NULL)) to[2] += 60.f, at_person = 1;
+        else if (osk_actors_position(target, to, NULL)) to[2] += osk_actors_is_dead(target) ? 15.f : 60.f, at_person = 1; /* (a body lies) */
         else if (thing_matrix(target, m)) to[0] = m[3], to[1] = m[7], to[2] = m[11];
         else return 0;
         for (int k = 0; k < 3; k++) to[k] -= o[k];
@@ -11875,12 +11921,17 @@ static int script_do_actor(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         return 1;
     case OSK_QDO_ASSAULT_ALARM: /* ref: the victim, or the faction */
         script_crime_alarm(OSK_CRIME_ASSAULT, osk_actors_get(ref, &as) ? ref : 0, 0);
+        { /* who was wronged does not leave it at that */
+            OskCombatant *w = osk_combatant_get(ref);
+            if (w && !(w->flags & OSK_CBT_F_DEAD)) cb_angers(w);
+        }
         return 1;
     case OSK_QDO_STEAL_ALARM: { /* ref: the thing */
         OskItemInfo it;
         u32 base = 0;
         if (a != 0x14u || !qs) return 0;
         base = osk_quest_dynamic_base(qs, ref);
+        if (base && osk_quest_ref_is_actor(qs, ref)) return 1; /* (nobody steals a person) */
         script_crime_alarm(OSK_CRIME_THEFT, 0, base && osk_items_get(base, &it) && it.value > 0 ? (u32)it.value : 1u);
         return 1;
     }
@@ -12264,13 +12315,14 @@ static int script_ask(int what, u32 ref, u32 a, f32 *v) {
     default: return 0;
     }
 }
+static int worn_in_slot(u32 ref, u32 slot, f32 *v);
 static int qcb_query(void *user, int what, u32 ref, u32 a, u32 b, const char *s, f32 *v) {
     (void)user;
     const int pc = (ref == 0 || ref == 0x14u);
     if (what == OSK_QASK_FRAME_RATE) a = b; /* average, lowest, highest come in b */
     switch (what) {
     case OSK_QASK_WORN_IN_SLOT: {
-        if (!pc) return 0;
+        if (!pc) return worn_in_slot(ref, a, v);
         OskInvEquipStats es;
         osk_inv_equip_stats(&es);
         const u32 bit = (a >= 30u && a < 62u) ? (1u << (a - 30u)) : 0u;
@@ -12286,7 +12338,7 @@ static int qcb_query(void *user, int what, u32 ref, u32 a, u32 b, const char *s,
         return 1;
     }
     case OSK_QASK_SHIELD: {
-        if (!pc) return 0;
+        if (!pc) return worn_in_slot(ref, 39u, v);
         OskInvEquipStats es;
         osk_inv_equip_stats(&es);
         const u32 sh = es.shield ? osk_item_base(es.shield) : 0u;
@@ -12341,17 +12393,6 @@ static s32 qcb_weather_class(void *user, u32 weather) {
 static u32 qcb_find_weather(void *user, s32 kind) {
     (void)user;
     return A.env_ok && kind >= 0 ? osk_env_weather_of(&A.env, (u32)kind) : 0;
-}
-static s32 qcb_equipped_type(void *user, u32 actor, int hand) {
-    (void)user;
-    if (actor == 0 || actor == 0x14u) {
-        if (hand == 1) return (s32)CB.weapon_anim;
-        if (hand == 0) return CB.pc.dual_wield ? 1 : (CB.pc.def.shield_base_ar > 0.f ? 10 : 0);
-        return 0;
-    }
-    OskActorHeard h;
-    if (osk_actors_heard(actor, &h)) return h.armed ? 1 : 0;
-    return -1;
 }
 static u32 s_default_act;
 static void qcb_default_activate(void *user, u32 ref, u32 actor) {
@@ -12526,7 +12567,6 @@ static void quest_step(f32 dt, const OskInput *in) {
             qcb.query = qcb_query;
             qcb.active_effect = qcb_active_effect;
             qcb.weather_class = qcb_weather_class;
-            qcb.equipped_type = qcb_equipped_type;
             qcb.save_request = qcb_save_request;
             qcb.default_activate = qcb_default_activate;
             qcb.player_idle = qcb_player_idle;
@@ -12572,6 +12612,7 @@ static void quest_step(f32 dt, const OskInput *in) {
     if (osk_quest_app_sys())
         osk_quest_sys_set_start_slice(osk_quest_app_sys(), DR.phase != OSK_APP_TRANSITION_NONE || s_save_hurry ? 4000u : 200u);
     osk_quest_update(dt, A.player.pos, DR.phase != OSK_APP_TRANSITION_NONE ? 1500u : 800u);
+    dress_step();
     if (s_door_held_t > 0.f) s_door_held_t -= dt;
     if (s_default_act && s_door_held_t > 0.f && s_default_act == s_door_held.ref_form_id && DR.phase == OSK_APP_TRANSITION_NONE) {
         const OskDoorLink l = s_door_held; /* the door's scripts let the player through: Activate(player, true) */
@@ -12819,6 +12860,17 @@ static s32 items_q_count(void *u, u32 container, u32 item) {
     OskInventory *c = things_of(container, 0);
     return c ? osk_inv_count(c, item) : -1;
 }
+static int worn_in_slot(u32 ref, u32 slot, f32 *v) {
+    const OskDress *d = worn_by(ref);
+    const u32 bit = slot >= 30u && slot < 62u ? 1u << (slot - 30u) : 0u;
+    OskItemInfo it;
+    u32 found = 0;
+    if (!d) return 0;
+    for (u32 i = 0; i < d->wears_n && !found; i++) if (osk_items_get(d->wears[i], &it) && it.biped & bit) found = d->wears[i];
+    if (!found && slot == 39u) found = d->shield;
+    memcpy(v, &found, sizeof found);
+    return 1;
+}
 /* What a script gives may be a list: a form list is everything in it, a levelled list one roll (Lucan's reward and most
  * others are LvlQuestReward lists). The things themselves go to `out`. */
 static void items_unlist(u32 form, s32 n, u32 *seed, OskInventory *out, int depth) {
@@ -12831,11 +12883,15 @@ static void items_unlist(u32 form, s32 n, u32 *seed, OskInventory *out, int dept
 }
 static s32 items_q_add(void *u, u32 container, u32 item, s32 n) {
     if (container != OSK_FORM_PLAYER) {
-        OskInventory *c = things_of(container, 0);
+        const int gear = is_gear(item), body = gear && n > 0 && osk_actors_is_dead(container);
+        OskInventory *c = things_of(container, body);
         u32 seed = osk_loot_seed(container) ^ item;
         if (c && n > 0) items_unlist(item, n, &seed, c, 0);
         else if (c) osk_inv_remove(c, item, -n);
         if (c) osk_loot_touch(container);
+        if (c && body) osk_loot_give(container, item, 1);
+        if (c && gear && n < 0) osk_loot_rob(container);
+        if (gear) dress_later(container);
         return -1; /* (the quests' own notes too: what is made later is made with them, loot_extra) */
     }
     const OskQuestSys *qs = osk_quest_app_sys();
@@ -12877,6 +12933,52 @@ static int items_q_roll(void *u, u32 list, s32 count, u32 *form, s32 *n, u32 cap
 }
 /* T-INTROVIS: Actor.EquipItem / UnequipItem and RemoveAllItems on the player (MQ101: prisoner rags) */
 static u32 app_item_target_ref(void) { return IT.target.ref; }
+/* Whoever was given or lost something to wear or fight with: dressed anew and with the best weapon in hand, once the menu is
+ * closed (engine/inventory/dress.c says what is best). */
+static struct { u32 ref; u8 rearms; } s_dress[8];
+static void dress_later(u32 ref) {
+    u32 at = OSK_ARRAY_COUNT(s_dress);
+    for (u32 i = OSK_ARRAY_COUNT(s_dress); i-- > 0;) if (!s_dress[i].ref || s_dress[i].ref == ref) at = i;
+    if (at < OSK_ARRAY_COUNT(s_dress) && ref && ref != OSK_FORM_PLAYER) s_dress[at].ref = ref, s_dress[at].rearms = 0;
+}
+static int is_gear(u32 form) { const u32 k = osk_items_kind(form); return k == OSK_ITEM_ARMOR || k == OSK_ITEM_WEAPON || k == OSK_ITEM_AMMO; }
+static void dress_step(void) {
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_dress) && osk_ui_screen() == OSK_UI_NONE; i++) {
+        const u32 ref = s_dress[i].ref;
+        OskActorState as;
+        if (!ref) continue;
+        if (!osk_actors_get_loaded(ref, &as)) { s_dress[i].ref = 0; continue; } /* (dressed as it comes into sight) */
+        if (!s_dress[i].rearms) {
+            const OskActorPerson *p;
+            u32 had[OSK_ACTOR_HELD][4], n = 0, same = 1;
+            const u32 *h = osk_actors_held(ref, as.npc_id, &n);
+            n = h ? (n < OSK_ACTOR_HELD ? n : OSK_ACTOR_HELD) : 0;
+            if (n) memcpy(had, h, n * sizeof had[0]);
+            osk_actors_redress(ref);
+            if (as.dead || !osk_actors_person(ref, &p) || !p->held_n) { s_dress[i].ref = 0; continue; }
+            same = p->held_n == n;
+            for (u32 k = 0; same && k < n; k++) same = had[k][3] == p->held[k][3];
+            if (same || !osk_actors_rearm(ref, p->held, p->held_n)) { s_dress[i].ref = 0; continue; }
+            s_dress[i].rearms = 1;
+        } else if (osk_actors_arm(ref) || as.dead) { /* the old weapon is away, the new one at its side */
+            OskCombatant *c = osk_combatant_get(ref);
+            if (c && !as.dead) c->def.shield = 0, c->def.shield_base_ar = 0.f, cb_arm(c, 1), c->arms = 0, c->sees = 0;
+            s_dress[i].ref = 0;
+        }
+    }
+}
+/* What somebody wears and holds, for scripts and conditions: worked out once a frame at most. NULL: a creature, or not known. */
+static const OskDress *worn_by(u32 ref) {
+    static OskDress d;
+    static u32 at, whose, n;
+    if (whose != ref || at != A.frame_index || !n) {
+        OskActorState as;
+        whose = ref, at = A.frame_index, n = 1;
+        memset(&d, 0, sizeof d);
+        if (osk_actors_get(ref, &as) && as.npc_id) app_person_wears(ref, as.npc_id, NULL, 0, &d);
+    }
+    return d.wears_n || d.weapon ? &d : NULL;
+}
 static int items_q_equip(void *u, u32 actor, u32 item, int on) {
     (void)u;
     if (actor != OSK_FORM_PLAYER) return 0;
@@ -12886,25 +12988,46 @@ static int items_q_equip(void *u, u32 actor, u32 item, int on) {
         return 1;
     }
     if (on && osk_inv_count(osk_inv_player(), item) <= 0) osk_inv_add(osk_inv_player(), item, 1, 0);
-    OskResult r = osk_inv_equip(item, on);
+    const u32 kind = osk_items_kind(item);
+    const int eats = kind == OSK_ITEM_POTION || kind == OSK_ITEM_FOOD || kind == OSK_ITEM_INGREDIENT; /* (as in the game: down it goes) */
+    if (eats && !on) return 1;
+    const OskResult r = eats ? osk_inv_use(item) : osk_inv_equip(item, on);
     OSK_LOGI("items: script %s %08x -> player (%d)", on ? "EquipItem" : "UnequipItem", (unsigned)item, (int)r);
     return 1;
 }
 static int items_q_equipped(void *u, u32 actor, u32 item) {
     (void)u;
-    return actor == OSK_FORM_PLAYER ? osk_inv_is_equipped(item) : -1;
+    if (actor == OSK_FORM_PLAYER) return osk_inv_is_equipped(item);
+    const OskDress *d = is_gear(item) ? worn_by(actor) : NULL;
+    if (!d) return -1;
+    for (u32 i = 0; i < d->wears_n; i++) if (d->wears[i] == item) return 1;
+    return item == d->weapon || item == d->shield || item == d->ammo;
 }
 /* GetEquippedItemType codes: 0 fists, 1 sword, 2 dagger, 3 war axe, 4 mace, 5 greatsword, 6 battleaxe / warhammer,
  * 7 bow, 8 staff, 9 spell, 10 shield, 11 torch, 12 crossbow (WEAP DNAM animation type 9 = crossbow -> 12) */
 static int items_q_equipped_type(void *u, u32 actor, int hand) {
     (void)u;
-    if (actor != OSK_FORM_PLAYER) return -1;
+    u32 weapon;
+    if (actor != OSK_FORM_PLAYER) { /* (it need not be drawn; a weapon for both hands or a bow is in both) */
+        const OskDress *d = hand == 0 || hand == 1 ? worn_by(actor) : NULL;
+        OskActorHeard h;
+        OskItemInfo it;
+        if (!d) return -1;
+        if (osk_actors_heard(actor, &h) && !osk_actors_is_dead(actor)) { /* what it has taken up: its bow, or its blade */
+            weapon = h.weapon;
+            if (hand == 0 && h.torch) return 11;
+        } else weapon = d->weapon;
+        const int type = weapon && osk_items_get(osk_item_base(weapon), &it) ? (int)it.anim_type : 0;
+        if (hand == 1 || type == 5 || type == 6 || type == 7 || type == 9) return type == 9 ? 12 : type;
+        for (u32 i = 0; i < d->wears_n; i++) if (osk_items_get(d->wears[i], &it) && it.biped & 1u << 9) return 10;
+        return d->shield ? 10 : 0;
+    }
     OskInvEquipStats es;
     osk_inv_equip_stats(&es);
     if (app_magic_hand_spell(hand == 0 ? 0 : 1)) return 9;
     if (hand == 0 && es.torch) return 11;
     if (hand == 0 && es.shield) return 10;
-    const u32 weapon = hand == 0 ? es.offhand_weapon : es.weapon;
+    weapon = hand == 0 ? es.offhand_weapon : es.weapon;
     if (!weapon || !CB.weap.ok) return 0;
     OskRecWeap w;
     if (!osk_rec_lookup_row(&CB.weap, osk_item_base(weapon), &w, sizeof w)) return 0;
@@ -12926,8 +13049,8 @@ static int items_q_remove_all(void *u, u32 container, u32 transfer_to, int remov
             const s32 moved = osk_inv_transfer(c, i, n, into, 0);
             if (moved > 0 && transfer_to == OSK_FORM_PLAYER) osk_app_item_acquired(form, moved, container, 0);
         }
-        if (c) osk_loot_touch(container);
-        if (into && transfer_to != OSK_FORM_PLAYER) osk_loot_touch(transfer_to);
+        if (c) osk_loot_touch(container), osk_loot_rob(container), dress_later(container);
+        if (into && transfer_to != OSK_FORM_PLAYER) osk_loot_touch(transfer_to), dress_later(transfer_to);
         return 0;
     }
     OskInventory *inv = osk_inv_player();
@@ -12956,7 +13079,10 @@ static int items_candidate(void *u, const OskCellRef *r) { (void)u; return osk_w
  * intro's AddItem / RemoveAllItems / EquipItem on the player never reached the inventory. */
 static u32 items_q_equipped_weapon(void *u, u32 actor, int left_hand) {
     (void)u;
-    if (actor != OSK_FORM_PLAYER) return 0;
+    if (actor != OSK_FORM_PLAYER) {
+        const OskDress *d = left_hand ? NULL : worn_by(actor);
+        return d ? d->weapon : 0;
+    }
     OskInvEquipStats es;
     osk_inv_equip_stats(&es);
     return left_hand ? es.offhand_weapon : es.weapon;
@@ -13775,6 +13901,7 @@ int osk_app_take_loot_request(OskAppLootRequest *out) {
 
 void osk_app_item_stored(u32 form, s32 count, u32 container_ref) {
     if (osk_quest_app_sys()) osk_quest_item_stored(osk_quest_app_sys(), osk_item_base(form), count, container_ref);
+    if (is_gear(form) && osk_quest_app_sys() && osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref)) osk_loot_give(container_ref, form, osk_actors_is_dead(container_ref)), dress_later(container_ref);
     OSK_LOGI("items: %08x x%d put into %08x", (unsigned)form, (int)count, (unsigned)container_ref);
 }
 static u8 s_item_bought; /* (the test player's trade) */
@@ -13799,7 +13926,7 @@ void osk_app_item_acquired(u32 form, s32 count, u32 container_ref, int stolen) {
     if (it.kind == OSK_ITEM_GOLD) osk_stat_add("Gold Found", count);
     if (container_ref && (it.kind == OSK_ITEM_ARMOR || it.kind == OSK_ITEM_WEAPON) && osk_quest_app_sys() &&
         osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref) && !osk_loot_has(container_ref, osk_item_base(form)))
-        osk_loot_rob(container_ref), osk_actors_redress(container_ref); /* it was on the body */
+        osk_loot_rob(container_ref), osk_actors_redress(container_ref), dress_later(container_ref); /* it was on the body */
     u32 started = 0;
     if (osk_quest_app_sys()) {
         const s32 way = item_way(container_ref, stolen);
@@ -18683,20 +18810,62 @@ int osk_app_is_paused(void) { return SV.paused; }
 u64 osk_app_playtime_ms(void) { return SV.play_us / 1000u; }
 
 u32 osk_app_dragon_souls(void) { return app_skills() ? app_skills()->dragon_souls : 0u; }
-int osk_app_overencumbered(void) {
-    if (!IT.ok || bot_carries_all()) return 0;
+/* What the player can carry, and carries. */
+static f32 player_carry_cap(void) {
     const OskPlayerSkills *sk = app_skills();
     OskInvEnchBonuses eb;
     osk_inv_total_bonuses(&eb);
     world_sys_ensure();
     OskBlessingBonuses bbon;
     osk_blessings_compute(&s_bless, 0, &bbon);
-    const f32 cap = 300.f + 5.f * (f32)(sk ? sk->attribute_ups[2] : 0) +
-                    (osk_app_has_perk(OSK_PERK_EXTRA_POCKETS) ? 100.f : 0.f) + eb.av_mod[32] + bbon.carry_weight_bonus +
-                    app_magic_av_bonus_own(32); /* (potions) */
-    const int wl_heavy = osk_app_has_perk(OSK_PERK_CONDITIONING) || bbon.weightless_equipped_armor;
-    const int wl_light = osk_app_has_perk(OSK_PERK_UNHINDERED) || bbon.weightless_equipped_armor;
-    return osk_inv_carry_weight(osk_inv_player(), wl_heavy, wl_light) > cap;
+    return 300.f + 5.f * (f32)(sk ? sk->attribute_ups[2] : 0) + (osk_app_has_perk(OSK_PERK_EXTRA_POCKETS) ? 100.f : 0.f) + eb.av_mod[32] +
+           bbon.carry_weight_bonus + app_magic_av_bonus_own(32); /* (potions) */
+}
+static f32 player_carries(void) {
+    world_sys_ensure();
+    OskBlessingBonuses bbon;
+    osk_blessings_compute(&s_bless, 0, &bbon);
+    return osk_inv_carry_weight(osk_inv_player(), osk_app_has_perk(OSK_PERK_CONDITIONING) || bbon.weightless_equipped_armor,
+                                osk_app_has_perk(OSK_PERK_UNHINDERED) || bbon.weightless_equipped_armor);
+}
+int osk_app_overencumbered(void) { return IT.ok && !bot_carries_all() && player_carries() > player_carry_cap(); }
+/* What is worn, drunk, blessed and suffered, for scripts and conditions (OskQuestAvFns.extra). */
+static f32 live_av_extra(u32 actor, int av, int base) {
+    if (!CB.ok || av < 0 || av >= OSK_AV_NAMED_COUNT) return 0.f;
+    const int pc = actor == 0x14u;
+    const OskCombatant *c = pc ? NULL : osk_combatant_get(actor);
+    if (!pc && !c) return 0.f;
+    const OskActorValues *a = pc ? &CB.pc.av : &c->av;
+    const OskDefense *def = pc ? &CB.pc.def : &c->def;
+    const int rate = av >= OSK_AV_HEAL_RATE && av <= OSK_AV_STAMINA_RATE ? av - OSK_AV_HEAL_RATE : -1;
+    const int mult = av >= OSK_AV_HEAL_RATE_MULT && av <= OSK_AV_STAMINA_RATE_MULT ? av - OSK_AV_HEAL_RATE_MULT : -1;
+    if (rate >= 0) return base && pc ? CB.base_regen[rate] : a->rate[rate];
+    if (base) return 0.f;
+    if (mult >= 0) return a->rate_mult_add[mult];
+    switch (av) { /* (on top of osk_quest_av_born) */
+    case OSK_AV_DAMAGE_RESIST: return def->armor_rating;
+    case OSK_AV_FIRE_RESIST: return def->fire_resist;
+    case OSK_AV_ELECTRIC_RESIST: return def->shock_resist;
+    case OSK_AV_FROST_RESIST: return def->frost_resist;
+    case OSK_AV_MAGIC_RESIST: return def->magic_resist;
+    case OSK_AV_INVENTORY_WEIGHT: return pc && IT.ok ? player_carries() : 0.f;
+    case OSK_AV_CARRY_WEIGHT: return pc && IT.ok ? player_carry_cap() - 300.f : app_magic_av_bonus(actor, av);
+    case OSK_AV_SPEED_MULT: return pc ? CB.speed_mod + app_magic_av_bonus(0, av) : c->speed_mult - 100.f + app_magic_av_bonus(actor, av);
+    case OSK_AV_INVISIBILITY: case OSK_AV_WATER_BREATHING: {
+        OskInvEnchBonuses eb;
+        if (!pc) return (f32)(av == OSK_AV_INVISIBILITY && app_magic_has_status(actor, OSK_MGEF_ARCH_INVISIBILITY));
+        osk_inv_total_bonuses(&eb);
+        return (f32)(av == OSK_AV_INVISIBILITY ? eb.invisibility || app_magic_has_status(0, OSK_MGEF_ARCH_INVISIBILITY) : eb.waterbreathing || app_player_av_bonus(av) > 0.f);
+    }
+    case OSK_AV_SHOUT_RECOVERY_MULT: return pc ? CB.shout_rec - 1.f : 0.f;
+    case OSK_AV_MOVEMENT_NOISE_MULT: { /* (Muffle takes it away) */
+        OskInvEnchBonuses eb;
+        if (!pc) return 0.f;
+        osk_inv_total_bonuses(&eb);
+        return -fminf(1.f, eb.muffle + app_player_av_bonus(av));
+    }
+    default: return pc ? app_player_av_bonus(av) : app_magic_av_bonus(actor, av);
+    }
 }
 u32 osk_app_player_race(void) {
     const OskCgLook *look = osk_app_player_look();

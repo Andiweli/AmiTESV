@@ -185,6 +185,8 @@ enum {
     OSK_INVF_STOLEN = 1u << 2, /* taken from an owned container / ref */
     OSK_INVF_EQUIP_R = 1u << 3,/* equipped in right hand (weapons / scrolls) */
     OSK_INVF_EQUIP_L = 1u << 4,/* equipped in left hand (offhand weapon / shield / torch / scroll) */
+    OSK_INVF_GIVEN = 1u << 5,  /* on somebody: handed over by the player or a script, not from its lists (osk_loot_give) */
+    OSK_INVF_LAID = 1u << 6,   /* the same on one who was dead by then: nobody puts it on */
     OSK_INVF_EXTRA_MASK = 0xF000u /* with `pad`: the stack's extra data (osk_inv_stack_extra); not for callers */
 };
 
@@ -463,6 +465,8 @@ typedef struct OskDressWho {
     f32 weight;          /* 0..100: which build of a piece */
     u8 female, bow;      /* fights with a bow if it has one */
     u8 left;             /* only what is still on it (osk_loot_has): it was robbed */
+    const u32 *given;    /* what the player and scripts gave it besides: worn and taken up where it is better (osk_loot_given) */
+    u32 given_n;
 } OskDressWho;
 #define OSK_DRESS_WORN 24
 #define OSK_DRESS_HELD 3
@@ -472,6 +476,8 @@ typedef struct OskDress {
     u32 worn_n, held_n, covered;
     u32 weapon, shield, ammo, staff;
     u32 missing; /* (left) so many things were taken from it */
+    u32 wears[OSK_DRESS_WORN], wears_n; /* the pieces themselves (ARMO), a shield in hand is not among them */
+    u32 gained;  /* so many of the things it was given are on it or in its hands */
 } OskDress;
 /* Is there a weapon or something to wear among its levelled items? */
 int osk_items_levelled_gear(u32 npc);
@@ -521,6 +527,11 @@ void osk_loot_refill(u32 ref);  /* a container that fills up again does */
 void osk_loot_forget(u32 ref);
 /* Marks the container as changed by the player (kept + saved). */
 void osk_loot_touch(u32 ref);
+/* `form` was put on somebody whose things are known: kept with the stack, so that it is worn where it is better. given: those
+ * still there. dead: laid on a body, which puts nothing on (osk_loot_laid says so). */
+void osk_loot_give(u32 ref, u32 form, int dead);
+u32 osk_loot_given(u32 ref, u32 *form, u32 cap);
+int osk_loot_laid(u32 ref, u32 form);
 /* Somebody was robbed of something worn or held: what is gone is not on the body any more, now and after a load. */
 void osk_loot_rob(u32 ref);
 int osk_loot_robbed(u32 ref);         /* 2 = that was said, 1 = it has not all it had perhaps (it was gone through), 0 no */

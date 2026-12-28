@@ -7,6 +7,7 @@ A scene (scripts/side_by_side/scenes.py) is made into a Papyrus script; both gam
 down what each actor and thing does. Logs and the differences land in build/side_by_side/. exit 1: a difference that is not in
 scripts/side_by_side/known.txt."""
 import argparse
+import hashlib
 import os
 import pickle
 import re
@@ -64,6 +65,21 @@ def make(scenes, out, natives):
     ids = editor_ids(out)
     pex = probe.build(natives, scenes, ids, out + "/probe")
     return pex
+
+
+def key_of(name, out):
+    """what a run plays: the original's log is of use while this is the same"""
+    h = hashlib.sha1()
+    for n in ("OSKWatch", "OSKScene_" + name):
+        h.update(open(f"{out}/probe/scripts/{n}.pex", "rb").read())
+    return h.hexdigest()
+
+
+def is_fresh(name, out):
+    try:
+        return os.path.isfile(f"{out}/{name}.original.log") and open(f"{out}/{name}.original.key").read() == key_of(name, out)
+    except FileNotFoundError:
+        return False
 
 
 def link(src, dst, own=()):
@@ -126,6 +142,7 @@ def play_original(scene, out, limit):
                 p.kill()
     text = open(log, errors="replace").read() if os.path.exists(log) else ""
     open(f"{out}/{scene.name}.original.log", "w").write(text)
+    open(f"{out}/{scene.name}.original.key", "w").write(key_of(scene.name, out))
     return "ended" if f" end {scene.name}" in text else "DID NOT END", time.time() - t0
 
 
@@ -168,7 +185,7 @@ def main():
     a.add_argument("--data", default=os.environ.get("OSK_DATA", ROOT + "/data"))
     a.add_argument("--save", default=OUT + "/start.sav", help="our game begins from it (any save after the opening)")
     a.add_argument("--scenes", default="")
-    a.add_argument("--again", choices=("original", "ours", "both"), default="ours", help="which game plays: the original's logs are kept")
+    a.add_argument("--again", choices=("original", "ours", "both"), default="ours", help="which game plays: the original's logs are kept while its scene is the same")
     a.add_argument("--all", action="store_true", help="also show the differences that are known")
     a.add_argument("--limit", type=int, default=170)
     a.add_argument("--compare", action="store_true", help="only compare the logs that are there")
@@ -180,10 +197,10 @@ def main():
     if not o.compare:
         natives = papyrus.Natives(ROOT + "/build/host/tools/oskc/osk-script", GAME)
         pex = make([probe.Def(n, *v) for n, v in table.SCENES.items()], OUT, natives)
-        if o.again != "ours" or any(not os.path.isfile(f"{OUT}/{s.name}.original.log") for s in scenes):
+        if o.again != "ours" or not all(is_fresh(s.name, OUT) for s in scenes):
             original_ready(OUT, pex)
             for s in scenes:
-                if o.again != "ours" or not os.path.isfile(f"{OUT}/{s.name}.original.log"):
+                if o.again != "ours" or not is_fresh(s.name, OUT):
                     print("original", s.name, "%s, %.0f s" % play_original(s, OUT, o.limit), flush=True)
         if o.again != "original":
             data = ours_ready(OUT, o.data, pex)

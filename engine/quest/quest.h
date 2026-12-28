@@ -619,7 +619,11 @@ typedef struct OskQuestAvFns {
     int (*skill)(void *user, int av, int op, f32 amount);
     s32 (*level)(void *user, u32 actor);
     void *user;
+    /* what the game itself adds to a value get() does not hold: what is worn, drunk and suffered, and with `base` only what
+     * one always has beyond osk_quest_av_born. What scripts set and change counts besides. */
+    f32 (*extra)(void *user, u32 actor, int av, int base);
 } OskQuestAvFns;
+f32 osk_quest_av_born(int av);
 void osk_quest_sys_set_av_fns(OskQuestSys *qs, const OskQuestAvFns *fns);
 /* T-SKILLS: an actor value as scripts and conditions see it (hooks first, then the module's store and the record
  * defaults: NPC_ health/magicka/stamina + 50, AI data, DNAM skill values). Returns 0 for an index the module cannot
@@ -1426,6 +1430,8 @@ void osk_quest_people_seed(OskQuestSys *qs);
  * of PlayAnimationAndWait waits for, and what scripts listen for on it as real OnAnimationEvents. Returns the receivers. */
 u32 osk_quest_prop_anim_end(OskQuestSys *qs, u32 ref, const char *event);
 u32 osk_quest_anim_event(OskQuestSys *qs, u32 sender, const char *name);
+/* An event that comes of fighting: it is sent as the animation gets there (osk_quest_anim_event), and never made up. */
+int osk_quest_anim_of_fight(const char *name);
 typedef struct OskQuestAiStats {
     u32 tracked, tracked_peak, packages_started, packages_completed, package_changes, fragments_run;
     u32 evals, cond_evals, moves_logical, moves_live, door_hops;

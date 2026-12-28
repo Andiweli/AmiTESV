@@ -37,6 +37,7 @@
 #include "core/math.h"
 #include "core/mem.h"
 #include "core/profile.h"
+#include "combat/combat.h"
 #include "game/bow_rig.h"
 #include "game/collision.h"
 #include "game/tails.h"
@@ -392,6 +393,7 @@ typedef struct Actor {
     f32 combat_cool;               /* G1: seconds until the next attack */
     /* the weapon: what it is (AK_*), its attachment, in hand, being drawn (1) / in hand (2) / being put away (3) */
     u8 arm_kind, arm_out, arm_st, atk_clip, combat_soft, q_drawn, arm_dropped;
+    u8 claws;                   /* it has no weapon and is out to fight */
     u8 shield;                  /* it has one to block with */
     u8 shield_up;               /* ... of its inventory (attachment shield_att - 1): on the arm, only while it fights */
     u8 shield_att;              /* 0: an outfit's, always worn */
@@ -8870,7 +8872,15 @@ static Actor *find_actor(u32 ref) {
 #define ARM_REST_S 4.f
 /* The weapon comes out for a fight and goes back when it has been over for a while. */
 static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
-    if (!a->arm_kind || a->combat_dead) return;
+    if (a->combat_dead) return;
+    if (!a->arm_kind) { /* (the same two events, for its scripts: they come of creatures too) */
+        const int on = a->combat_reach > 0.f && !a->combat_soft && !a->flees;
+        if (on || a->claws) a->arm_rest = on ? 0.f : a->arm_rest + dt;
+        if (on == a->claws || (!on && a->arm_rest <= ARM_REST_S)) return;
+        a->claws = (u8)on;
+        if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, on ? "weaponDraw" : "weaponSheathe", a->pos);
+        return;
+    }
     const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing) */
     const f32 dur = S->have[ARM_CLIP(a->arm_kind, AC_EQUIP)] ? S->clip[ARM_CLIP(a->arm_kind, AC_EQUIP)].duration : 0.f;
     if (want) a->arm_rest = 0.f;
@@ -10199,6 +10209,8 @@ int osk_actors_heard(u32 ref, OskActorHeard *o) {
     if (!a) return 0;
     o->race = a->race, o->weapon = a->weapon, o->dist = a->dist;
     o->armed = a->arm_kind && a->arm_out, o->shod = a->shod, o->running = a->run_w > 0.5f;
+    o->ready = !a->combat_dead && (a->arm_kind && !a->by_hand ? a->arm_out : a->arm_out || a->claws);
+    o->attacks = a->combat == 3 && !a->warn_clip, o->staggers = a->combat == 1, o->torch = a->torch_out;
     return 1;
 }
 int osk_actors_has_bow(u32 ref) {
@@ -10212,8 +10224,9 @@ int osk_actors_arm(u32 ref) {
 }
 int osk_actors_rearm(u32 ref, const u32 (*held)[4], u32 n) {
     Actor *a = find_actor(ref);
-    if (!osk_actors_arm(ref) || !G.persons || !n || n > OSK_ACTOR_HELD || a->swimming || a->km_on) return 0;
-    const AnimSet *S = &G.sets[a->set];
+    const AnimSet *S = a ? &G.sets[a->set] : NULL;
+    const int none = a && !a->arm_kind && !a->combat_dead && !a->disarmed && !a->arm_next_n && !bare(a) && S->armed && !S->arm_built_in; /* it had no weapon */
+    if ((!none && !osk_actors_arm(ref)) || !G.persons || !n || n > OSK_ACTOR_HELD || a->swimming || a->km_on) return 0;
     int kind = 0;
     for (u32 i = 0; i < n && !kind; i++)
         if ((kind = arm_kind_of(held[i][2])) != 0 && (!S->have[ARM_CLIP(kind, AC_IDLE)] || !osk_assets_find((u64)held[i][0] | ((u64)held[i][1] << 32), NULL))) return 0;
@@ -10221,6 +10234,7 @@ int osk_actors_rearm(u32 ref, const u32 (*held)[4], u32 n) {
     memset(a->arm_next, 0, sizeof a->arm_next);
     memcpy(a->arm_next, held, n * sizeof held[0]);
     a->arm_next_n = (u8)n;
+    if (none) rearm(a, S);
     return 1;
 }
 void osk_actors_fists(u32 ref, int on) {
@@ -11958,7 +11972,7 @@ int osk_actors_armor_skilled(u32 ref, f32 light, f32 heavy, f32 *rating, u32 *pi
         if (ns < 16) seen[ns++] = src;
         f32 ar;
         memcpy(&ar, &e[1], 4);
-        if (ar > 0.f) { sum += ar * (e[1] & 1u ? heavy : light); np++; }
+        if (ar > 0.f) { sum += osk_combat_armor_piece(ar, e[1] & 1u ? heavy : light); np++; }
         if (shield && is_shield(ml[i * 4 + 2])) *shield = ar;
     }
     if (rating) *rating = sum;

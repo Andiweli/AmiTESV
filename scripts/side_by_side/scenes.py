@@ -1,9 +1,12 @@
 """The scenes both games play. A run of the table is one start of each game and should stay under about 90 seconds of play.
 
 What a scene is built with: probe.py, class Scene. Prefer a row in a table here to a new scene."""
-# flat grass, nobody near: cell to start in (None: Tamriel), position, heading
-PLAIN = (None, -8000, -14000, -3500, 0)
-TOWN = ("whiterunorigin", None, None, None, 0)
+import os
+import re
+
+# where a run plays: the original's console command, our world, position, heading. PLAIN: flat grass, nobody near
+PLAIN = ("cow tamriel -2 -4", 0x3C, -8000, -14000, -5740, 0)
+TOWN = ("coc whiterunorigin", 0x1A26F, 19486, -7458, -3600, 0)
 
 MELEE = [
     [("wolf", "EncWolf"), ("bear", "EncBear"), ("sabrecat", "EncSabreCat"), ("skeever", "EncSkeever"), ("spider", "EncFrostbiteSpider"),
@@ -30,7 +33,7 @@ def fight(who, radius, name):
         s.wait(12)
         s.step("staggered")
         for x in n:
-            s.cast("VoiceUnrelentingForce1", "player", x)
+            s.hurl("VoiceUnrelentingForce1", x)
         s.wait(3)
         s.step("killed")
         for x in n:
@@ -45,7 +48,7 @@ def timid(s):
     s.step("calm"), s.ring(TIMID, 500), s.wait(3)
     s.step("hurt")
     for x in n:
-        s.cast("Firebolt", "player", x)
+        s.hurl("Firebolt", x)
     s.wait(8), s.step("after", 4)
 
 
@@ -54,7 +57,9 @@ def follower(s):
     s.watch("player"), s.ref("lydia", "HousecarlWhiterunRef")
     s.do("lydia", "Enable", False), s.do("lydia", "MoveTo", "@player", 0.0, 200.0, 0.0, False)
     s.who["quest"] = s.f.cast(s.form("DialogueFollower"), "DialogueFollowerScript")
+    s.f.stat("Game", "DisablePlayerControls", False, True, False, False, False, False, False, False, 0)  # (the weapon away)
     s.do("quest", "SetFollower", "@lydia"), s.wait(3)
+    s.f.stat("Game", "EnablePlayerControls", True, True, True, True, True, True, True, True, 0)
     s.step("sneaks"), s.do("player", "StartSneaking"), s.wait(4)
     s.step("stands")
     s.f.stat("Game", "DisablePlayerControls", False, False, False, False, True, False, False, False, 0), s.wait(1)
@@ -94,7 +99,7 @@ def spells(names, name):
         s.ring([(x, "EncBandit01Melee1HTankNordM") for x in names], 900, tame=True), s.wait(2)
         s.step("cast")
         for x in names:
-            s.cast(x, "player", x)
+            s.hurl(x, x)
         s.wait(6), s.step("later")
         for x in names:
             s.ask(x, "GetActorValue", "Confidence"), s.ask(x, "GetActorValue", "Aggression"), s.ask(x, "IsHostileToActor", "@player")
@@ -130,9 +135,26 @@ def expiry(s):
     """a minute later the familiar is gone and the one raised is ashes"""
     s.step("made")
     s.spawn("zombie", "EncBandit01Melee1HTankNordM", 200, 300, tame=True), s.wait(1), s.do("zombie", "Kill", None), s.wait(3)
-    s.cast("RaiseZombie", "player", "zombie"), s.wait(1)
+    s.hurl("RaiseZombie", "zombie"), s.wait(1)
     conjure(s, "ConjureFamiliar", "EncSummonFamiliar", "familiar")
     s.wait(46), s.step("nearly over", 5), s.step("over", 14)
+
+
+def essential(s):
+    """those who cannot die, and what the player's side does with one"""
+    s.step("calm")
+    s.ring([("essential", "Brynjolf"), ("bandit", "EncBandit01Melee1HTankNordM")], 400, tame=True), s.wait(2)
+    s.step("down"), s.do("essential", "DamageActorValue", "Health", 5000.0), s.wait(10)
+    s.step("up again"), s.do("essential", "RestoreActorValue", "Health", 5000.0), s.wait(6)
+    s.step("asleep"), s.do("bandit", "SetUnconscious", True), s.wait(4), s.step("awake"), s.do("bandit", "SetUnconscious", False), s.wait(4)
+    s.step("held"), s.do("bandit", "SetRestrained", True), s.wait(2), s.do("bandit", "SetRestrained", False)
+    s.step("risen"), s.do("bandit", "Kill", None), s.wait(3), s.do("bandit", "Resurrect"), s.wait(4)
+
+
+def dragon(s):
+    s.step("comes"), s.spawn("dragon", "EncDragon01Fire", 0, 3000, 1200, tame=True), s.wait(6)
+    s.step("fight"), s.do("dragon", "StartCombat", "@player"), s.wait(45)
+    s.step("killed"), s.do("dragon", "Kill", "@player"), s.wait(12)
 
 
 def raised(s):
@@ -142,7 +164,7 @@ def raised(s):
     for x in n:
         s.do(x, "Kill", "@player")
     s.wait(4), s.step("raised")
-    s.cast("RaiseZombie", "player", "zombie")
+    s.hurl("RaiseZombie", "zombie")
     s.wait(8), s.step("dies again"), s.do("zombie", "Kill", None), s.wait(5)
     s.ask("zombie", "IsCommandedActor")
 
@@ -200,8 +222,8 @@ DOSES = [("FortifyHealth01", "Health"), ("FortifyMagicka01", "Magicka"), ("Forti
          ("ResistFrost25", "FrostResist"), ("ResistShock25", "ElectricResist"), ("ResistMagic25", "MagicResist"), ("FortifyHealRate01", "HealRateMult"),
          ("FortifyMagickaRate01", "MagickaRateMult"), ("FortifyStaminaRate01", "StaminaRateMult"), ("FortifySkillOneHanded01", "OneHandedMod"),
          ("FortifySkillSneak01", "SneakingMod"), ("FortifySkillLockpicking01", "LockpickingMod"), ("FortifySkillDestruction01", "DestructionMod"),
-         ("WeaknessFire01", "FireResist"), ("WeaknessMagic01", "MagicResist"), ("DamageHealth01", "Health"), ("DamageMagicka01", "Magicka"), ("Skooma", "Stamina"),
-         ("Ale", "StaminaRate"), ("FoodVenisonStew", "HealRate"), ("Waterbreathing01", "WaterBreathing"), ("Invisibility01", "Invisibility"), ("FrostbiteVenom", "Health")]
+         ("Skooma", "Stamina"), ("Ale", "StaminaRate"), ("FoodVenisonStew", "HealRate"), ("Waterbreathing01", "WaterBreathing"),
+         ("Invisibility01", "Invisibility")]  # (no poison: the game stops to ask whether it goes on the weapon)
 WORN = [("ArmorIronCuirass", "DamageResist"), ("ArmorIronShield", "DamageResist"), ("EnchArmorIronCuirassAlteration03", "AlterationMod"),
         ("EnchRingResistMagic01", "MagicResist"), ("ArmorDaedricCuirass", "SpeedMult")]
 SELF = [("Oakflesh", "DamageResist"), ("Ebonyflesh", "DamageResist"), ("PowerHighElfMagickaRegen", "MagickaRateMult"), ("PowerRedguardStaminaRegen", "StaminaRateMult"),
@@ -209,6 +231,16 @@ SELF = [("Oakflesh", "DamageResist"), ("Ebonyflesh", "DamageResist"), ("PowerHig
         ("AltarArkaySpell", "Health"), ("AltarMaraSpell", "RestorationMod"), ("AltarStendarrSpell", "BlockMod"), ("AltarZenitharSpell", "SpeechcraftMod"),
         ("doomWarriorAbility", "OneHanded"), ("DiseaseAtaxia", "LockpickingMod"), ("DiseaseBrainRot", "Magicka"), ("DiseaseRattles", "StaminaRate"),
         ("DiseaseWitbane", "MagickaRate"), ("VoiceBecomeEthereal3", "DamageResist"), ("AbVampire01", "FrostResist"), ("PowerArgonianHistskin", "HealRate")]
+
+
+def numbers(s):
+    """every actor value there is"""
+    s.step("all"), s.spawn("bandit", "EncBandit01Melee1HTankNordM", 0, 400, tame=True), s.wait(1)
+    head = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../shared/include/osk/actor_values.h")
+    names = re.findall(r'"(\w+)"', open(head).read().split("osk_av_names", 1)[1].split("};", 1)[0])
+    for who in ("player", "bandit"):
+        for av in names:
+            s.ask(who, "GetActorValue", av)
 
 
 def doses(s):
@@ -270,9 +302,23 @@ def crime(s):
     s.step("theft"), s.do("ysolda", "SendStealAlarm", "@player"), s.wait(2), s.ask("hold", "GetCrimeGold")
     s.step("assault"), s.do("nazeem", "SendAssaultAlarm"), s.wait(3), s.ask("hold", "GetCrimeGold")
     s.step("trespass"), s.do("hulda", "SendTrespassAlarm", "@player"), s.wait(3), s.ask("hold", "GetCrimeGold")
-    s.step("hit"), s.cast("Firebolt", "player", "ysolda"), s.wait(6), s.ask("hold", "GetCrimeGold")
+    s.step("hit"), s.hurl("Firebolt", "ysolda"), s.wait(6), s.ask("hold", "GetCrimeGold")
     s.step("paid"), s.do("hold", "PlayerPayCrimeGold", False, False), s.wait(3), s.ask("hold", "GetCrimeGold")
     s.ask("ysolda", "GetRelationshipRank", "@player")
+    s.step("fined"), s.do("player", "AddItem", "form:Gold001", 1000, True), s.do("hold", "SetCrimeGold", 100), s.wait(1)
+    s.do("hold", "PlayerPayCrimeGold", True, True), s.wait(12), s.ask("hold", "GetCrimeGold"), s.ask("player", "GetItemCount", "form:Gold001")
+
+
+def murder(s):
+    """what the law makes of blow after blow, of a single one, and of a spell that burns on"""
+    s.step("before")
+    s.who["hold"] = s.form("CrimeFactionWhiterun", "Faction")
+    for i, (label, ref) in enumerate((("nazeem", "NazeemREF"), ("hulda", "HuldaREF"), ("carlotta", "CarlottaValentinaREF"), ("witness", "YsoldaREF"))):
+        s.ref(label, ref), s.do(label, "MoveTo", "@player", (i - 1.5) * 170.0, 300.0, 0.0, False)
+    s.wait(3), s.do("nazeem", "SetActorValue", "Health", 45.0), s.do("hulda", "SetActorValue", "Health", 10.0)
+    for n, who, spell in (("first blow", "nazeem", "Firebolt"), ("second blow", "nazeem", "Firebolt"), ("third blow", "nazeem", "IceSpike"),
+                          ("one blow", "hulda", "Firebolt"), ("shouted at", "carlotta", "VoiceUnrelentingForce1")):
+        s.step(n), s.hurl(spell, who), s.wait(3), s.ask("hold", "GetCrimeGold"), s.ask("hold", "GetCrimeGoldViolent"), s.ask(who, "IsDead")
 
 
 def things(s):
@@ -287,7 +333,6 @@ def things(s):
     s.wait(3)
     s.step("used again"), s.do("door", "Activate", "@player", False), s.wait(3)
     s.step("locked"), s.do("door", "SetLockLevel", 50), s.do("door", "Lock", True, False), s.wait(1), s.ask("door", "GetLockLevel")
-    s.do("door", "Activate", "@player", False), s.wait(2)
     s.step("chest"), s.do("chest", "AddItem", "form:GemRuby", 5, True), s.do("chest", "RemoveItem", "form:GemRuby", 2, True, "@player"), s.wait(1)
     s.ask("chest", "GetItemCount", "form:GemRuby"), s.ask("player", "GetItemCount", "form:GemRuby")
     s.do("chest", "RemoveAllItems", "@player", False, False), s.wait(1), s.ask("chest", "GetItemCount", "form:GemRuby"), s.ask("player", "GetItemCount", "form:GemRuby")
@@ -299,8 +344,10 @@ SCENES = {
     "people": (PLAIN, follower, timid),
     "spells": (PLAIN, spells(TARGETS[:12], "spells1"), spells(TARGETS[12:], "spells2")),
     "things": (PLAIN, things, looted, raised, seats),
-    "values": (PLAIN, doses, worn, powers, regen),
+    "values": (PLAIN, numbers, doses, worn, powers, regen),
     "crime": (TOWN, crime),
+    "murder": (TOWN, murder),
     "summons": (PLAIN, summons),
     "expiry": (PLAIN, expiry),
+    "odd": (PLAIN, essential, dragon),
 }

@@ -4461,11 +4461,16 @@ static int anim_lands(OskQuestSys *qs, u32 sender, const char *name) {
     if (lands) return a->fly == OSK_QAI_FLY_LANDS || a->fly == OSK_QAI_FLY_SITS;
     return a->fly == OSK_QAI_FLY_SITS;
 }
-/* What a dragon does in a fight, heard by its own script (shakes, blows): only when it does. */
-static int anim_of_fight(const char *name) {
+/* What somebody does in a fight, heard by scripts (a dragon's shakes and blows, Skybreaker drawn, a ghost that lights up as it
+ * strikes): only when it does. The last three are asked for and in no animation of the game: they never come. */
+int osk_quest_anim_of_fight(const char *name) {
+    static const char *const kFight[] = {"DragonKnockbackEvent", "flightCrashLandStart", "weaponSwing", "weaponLeftSwing", "HitFrame", "preHitFrame",
+        "weaponDraw", "weaponSheathe", "bowDraw", "bowDrawn", "bowDrawStart", "arrowRelease", "staggerStop", "GetUpEnd", "BeginCastRight", "BeginCastLeft",
+        "BeginCastVoice", "MRh_SpellFire_Event", "MLh_SpellFire_Event", "Voice_SpellFire_Event", "giantStompEffect", "FrostShootSpell", "FrostImpactBurst"};
     const size_t n = strlen(name);
-    return (!strncmp(name, "Dragon", 6) && n > 12 && !strcmp(name + n - 6, "Effect")) || !strcmp(name, "DragonKnockbackEvent") ||
-           !strcmp(name, "flightCrashLandStart") || !strcmp(name, "giantStompEffect");
+    if (!strncmp(name, "Dragon", 6) && n > 12 && !strcmp(name + n - 6, "Effect")) return 1;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(kFight); i++) if (!strcasecmp(name, kFight[i])) return 1;
+    return 0;
 }
 /* Taken up to the sky (Septimus Signus, the two ghosts of the Book of Love): their scenes ask to hear of it when they begin, and
  * it comes at their end: of the idle that has them rise (anim_rise), or where the package that does is reached. Nothing else
@@ -4508,7 +4513,7 @@ static void anim_update(OskQuestSys *qs, f32 dt) {
         if (!came && g->age < ANIM_LANDS) { g->age += dt; continue; } /* on the wing still */
         if (came > 0 && g->left <= 0.f && g->age < ANIM_LANDS) g->left = 0.01f, g->age = ANIM_LANDS;
         g->age += dt;
-        if (anim_of_fight(qs->anim_names[i])) { if (g->left > 0.f && (g->left -= dt) <= 0.f) g->left = 0.f; continue; } /* no one plays it */
+        if (osk_quest_anim_of_fight(qs->anim_names[i])) { if (g->left > 0.f && (g->left -= dt) <= 0.f) g->left = 0.f; continue; } /* no one plays it */
         if (g->sender == OSK_PLAYER_REF && qs->player_plays) continue; /* he plays the clip: its events come */
         if (anim_rises(qs->anim_names[i]) && g->left <= 0.f && g->age < ANIM_FALLBACK) {
             g->age = 0.f; /* not before he does, however long that takes */
@@ -4538,7 +4543,7 @@ u32 osk_quest_anim_event(OskQuestSys *qs, u32 sender, const char *name) {
     if (qs->n_onanimationevent == OSK_SCR_NONE) return 0;
     for (u32 i = 0; i < OSK_Q_ANIM_REGS; i++) {
         AiAnimReg *g = &qs->anim[i];
-        if (!g->name || g->sender != sender || strcmp(qs->anim_names[i], name)) continue;
+        if (!g->name || g->sender != sender || strcasecmp(qs->anim_names[i], name)) continue;
         OskScriptValue args[2] = {osk_script_obj(sender, 0), osk_script_string(qs->vm, name)};
         osk_script_send_event(qs->vm, g->recv, qs->n_onanimationevent, args, 2);
         g->age = ANIM_FALLBACK + 1.f; /* real event: no emulated fallback for this registration */
