@@ -2307,6 +2307,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   dust, mist, embers, drips. Now the game's own particle models in the camera's frame (y ahead, z up; TESV.exe 0x665d00), app_visual.inc.h. The big
   fogs are a hundred sheets each: more than `VEIL_ROOM` pixels, and fewer are drawn, each as thick as those it stands for (`osk_particles_fx_veil`). The room
   shrinks while frames come late (`osk_particles_veil_late`).
+- **OnUnload when a thing is switched off** (`osk_q_ref_off`): the original sends it wherever a model goes (0x4e6850). Windhelm's barricades left the
+  streets with the siege, the marks that close the ways there (L_NAVCUT) stayed, and nobody found a way to the gate.
 - Checked against the original and right as they were: an ash pile glares white; Lydia walks off when put on the tundra.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)

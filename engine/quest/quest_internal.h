@@ -671,6 +671,7 @@ u32 osk_q_ref_base(const OskQuestSys *qs, u32 form);
 u32 osk_q_unique_ref(const OskQuestSys *qs, u32 npc); /* placed reference of a unique actor base (LCTN LCUN/ACUN), 0 none */
 int osk_q_ref_loc(const OskQuestSys *qs, u32 form, f32 pos[3], f32 rot[3], u32 *world, u32 *cell);
 int osk_q_ref_loaded(const OskQuestSys *qs, u32 form);
+int osk_q_ref_off(OskQuestSys *qs, u32 ref); /* a loaded one was disabled: OnUnload */
 int osk_q_ref_load(OskQuestSys *qs, u32 ref); /* its scripts begin, or hear that it loaded, unless they have been told; 1: something was sent */
 void osk_q_ref_told(OskQuestSys *qs, u32 ref, int loaded); /* its scripts have the load events (1) or those of its going (0) */
 int osk_q_ref_has_3d(const OskQuestSys *qs, u32 form);

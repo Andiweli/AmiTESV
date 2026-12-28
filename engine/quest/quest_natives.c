@@ -444,6 +444,7 @@ static int set_disabled(OskQuestSys *qs, u32 ref, int dis) {
         else osk_script_send_event(qs->vm, osk_script_obj(ref, 0), qs->n_onload, NULL, 0), osk_q_ref_told(qs, ref, 1);
     }
     if (!dis && was) osk_q_ai_on_ref_enabled(qs, ref);
+    if (dis && !was) osk_q_ref_off(qs, ref);
     return 1;
 }
 static int r_enable(OskScriptCall *c, void *u) { set_disabled(QS(u), sref(QS(u), c), 0); return done(c); }

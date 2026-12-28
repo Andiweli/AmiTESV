@@ -5395,6 +5395,16 @@ int osk_q_ref_load(OskQuestSys *qs, u32 ref) {
     osk_q_ref_told(qs, ref, 1);
     return 1;
 }
+/* Switched off while it was there: its model goes, and that is what OnUnload tells (TESV.exe 0x4e6850: the one place both events
+ * come from). Windhelm's barricades leave the streets with the siege and open the way for everybody by it. */
+int osk_q_ref_off(OskQuestSys *qs, u32 ref) {
+    RefState *r = osk_q_ref(qs, ref, 0);
+    if (!r || (r->flags & (RS_LOADED | RS_LOADED_OFF | 1u << 31)) != (RS_LOADED | 1u << 31) || ref == OSK_PLAYER_REF || qs->n_onunload == OSK_SCR_NONE) return 0;
+    osk_script_send_event_handled(qs->vm, osk_script_obj(ref, 0), qs->n_onunload, NULL, 0);
+    r->flags |= RS_LOADED_OFF;
+    if (quest_trace_on()) OSK_LOGI("TRACE off %08X", ref);
+    return 1;
+}
 /* What a script did when its thing loaded it undoes when the player is gone from there: OnUnload, OnCellDetach. The dust in
  * the caves, spears, spell traps and catapults loop until then, and every visit left one more thread of each behind until
  * none was free; some quests go on only once their place is out of sight (Valtheim Towers). Things in the cell the player
@@ -5647,6 +5657,7 @@ static void unload_step(OskQuestSys *qs, int all) {
         if (!ref || !(r->flags & (RS_LOADED | RS_UNLOADED)) || ref == OSK_PLAYER_REF || (r->flags & RS_DELETED)) continue;
         if (r->flags & RS_LOADED) {
             if (ref_near(qs, ref, 3)) {
+                if (!(r->flags & RS_LOADED_OFF) && osk_quest_ref_disabled(qs, ref) && osk_q_ref_off(qs, ref)) { sent++; continue; } /* (by its parent) */
                 if (!(r->flags & RS_LOADED_OFF) || !osk_q_ref_loaded(qs, ref) || !osk_q_ref_load(qs, ref)) continue;
                 sent++;
                 continue;
