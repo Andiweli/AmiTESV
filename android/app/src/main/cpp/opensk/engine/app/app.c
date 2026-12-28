@@ -8215,7 +8215,13 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             F->fp_count = F->draws.count - n0;
         }
         const f32 p[3] = {bf.pos[0], bf.pos[1], bf.pos[2] + 100.f};
-        const u8 shade = (F->view.interior || !s_legacy_sunshade) ? 0 : sun_probe_at(0x14u, p);
+        u8 shade = (F->view.interior || !s_legacy_sunshade) ? 0 : sun_probe_at(0x14u, p);
+#ifdef OSK_ANDROID
+        static f32 dark; /* (steps between sun and shade in a third of a second) */
+        const f32 to = F->view.interior ? 0.f : 1.f - osk_gfx_sun_at(p), most = 3.f * dt;
+        dark += to - dark > most ? most : to - dark < -most ? -most : to - dark;
+        shade = (u8)(dark * 255.f + 0.5f);
+#endif
         for (u32 k = n0; k < F->draws.count; k++) {
             F->draws.items[k].sun_shade = shade;
             if (F->draws.shadow_casters && A.camera.mode == OSK_CAMERA_THIRD &&
@@ -18134,6 +18140,7 @@ static int s_pending_load_ev;
  * the answer stays what it was, and a new one has to hold for a while: the tops of trees and houses pass below a flight.
  * The lead ahead of the camera is held while the view spins round (gfx_shadow_math.h): a camera turned round on the cart
  * rebuilt the whole map every ~36 degrees. */
+#ifndef OSK_ANDROID
 static void shadow_view(OskFrameView *v) {
     static struct { int high; u32 turn, held; f32 up[3], last[3], vel[3], far; OskShadowLead lead; } H = {.far = OSK_SHADOW_RADIUS - OSK_SHADOW_MARGIN};
     f32 d[3];
@@ -18176,6 +18183,7 @@ static void shadow_view(OskFrameView *v) {
     v->shadow_center[1] = v->cam_pos[1] + ahead[1] + H.vel[1] * lead;
     v->shadow_center[2] = v->cam_pos[2] + H.vel[2] * lead;
 }
+#endif
 
 /* Cell.SetFogPlanes / SetFogPower / SetFogColor of the cell the player is in */
 /* Under water one sees by the water's own fog and imagespace. 1 = the eye is. */
@@ -18711,7 +18719,11 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
     F->draws.membrane_count = 0;
     F->draws.shadow_dynamic_near = (u8)(QG.riding != 0);
     F->draws.shadow_has_static = 0;
+#ifdef OSK_ANDROID
+    osk_gfx_shadow_area(&F->view);
+#else
     shadow_view(&F->view);
+#endif
     u32 wsh = 0u;
     if (!F->view.interior && !F->view.world_map && F->view.sun_dir[2] > 0.05f) {
 #ifdef OSK_DEVICE
@@ -18732,7 +18744,9 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
     swing_frame(dt);
     moved_props_frame(); /* T-INTROVIS: quest-moved carts / props drawn where they are */
     phys_frame(dt);      /* loose things: shoved, thrown, fallen */
+#ifndef OSK_ANDROID /* (nobody looks at it there) */
     osk_sunmap_update(F->view.cam_pos, F->view.sun_dir, F->view.interior); /* update BEFORE build_draws so draws read current sunmap */
+#endif
     if (!s_undrawn) osk_world_build_draws(&F->view, &F->draws);
     else osk_world_unseen();
     if (F->draws.shadow_casters && !s_undrawn) osk_world_build_shadow_casters_ex(&F->view, F->view.shadow_radius, &F->draws, wsh);

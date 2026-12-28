@@ -8,14 +8,15 @@ This is the real game. What is in it depends on the folder "Data":
     and an invisible border around it.
 
 New in 1.3.0a
-  - Coming from 1.3.0, replace the program AmiTESV and the folder libs.
-    The folder shaders, the game data and your saved games stay.
+  - Coming from 1.3.0, replace the program AmiTESV and the folders libs
+    and shaders. The game data and your saved games stay.
   - Left and right are no longer the wrong way round with AHI's modes for
     Paula. If they are with your sound card, there is a switch: Esc,
-    System > Settings > Audio > Swap Left/Right.
+    System > Settings > Amiga > Swap Audio L/R.
   - Wind and crickets no longer play behind the title menu and the
-    loading screens. If quiet sounds still rustle or crackle, look at
-    "Sound" below: an 8-bit mode of AHI does that.
+    loading screens, and Paula plays quiet sounds with less hiss. If you
+    still hear a constant hiss, look at "Sound" below: an 8-bit mode of
+    AHI does that.
   - The map works with the mouse: move the pointer to the edges to scroll,
     click a place to travel there or to set the marker, click on free
     ground to set the marker there. The wheel, or + and - on the numeric
@@ -25,8 +26,16 @@ New in 1.3.0a
   - System > Controls takes more keys: the one below Esc (tilde), Del,
     Help, and * and / on the numeric keypad. The key for the third
     person view is there as well.
-  - Shadows, Clouds and Far View have their own page: Esc, System >
-    Settings > Performance. It is in the language of your game data.
+  - What belongs to the Amiga only has its own page at the top: Esc,
+    System > Settings > Amiga. FPS Counter, Far View, Clouds and the
+    shadows are there, in the language of your game data.
+  - The shadows of people and animals cost less, and they stay when the
+    one who throws them is outside the picture.
+  - New: Object Shadows. Houses, trees, rocks and other things around you
+    throw shadows on the ground. Off at first.
+  - People in the distance keep their shield, weapon, head and hair.
+  - Grass, bushes, trees and small things fade in softly when you come
+    closer. They no longer appear all at once.
   - ogles3.library 1.3 (release 1.1 of ogles3). It fixes a fault that
     could overwrite another program's graphics memory, and many drawing
     calls take less time in it.
@@ -42,7 +51,7 @@ New in 1.3.0
     could freeze the game. Shaders for them were missing.
   - Learning a word at a word wall: the streams of light between the
     wall and you were often missing. Spells had the same fault.
-  - Two new switches (since 1.3.0a under Settings > Performance):
+  - Two new switches (since 1.3.0a under Settings > Amiga):
     Clouds: the banks of clouds around the mountains *. Off at first,
     they cost frame rate.
     Far View: on at first. Off, small things and people in the distance
@@ -61,8 +70,8 @@ New in 1.3.0
 New in 1.2.0a
   - Nobody starts to talk any more while the loading screen is still up.
   - The crosshair no longer shows while a place is loading.
-  - FPS counter: Esc, System > Settings > Display > FPS Counter, or the
-    tooltype FPS.
+  - FPS counter: Esc, System > Settings > Display > FPS Counter (since
+    1.3.0a under Settings > Amiga), or the tooltype FPS.
   - System > Controls shows the real keys, and you can change them. It
     also has the keys for the view (first / third person) and for
     waiting. The help texts name the real keys, too.
@@ -129,6 +138,7 @@ Coming from 0.9.0
 
 What you need
   - a PiStorm with a CM4 or Pi 4, Emu68, Picasso96 with 32-bit colour
+  - for the sound: AHI 4.18, set to 14 bits (see "Sound" below)
   - about 400 MB of free Fast RAM
   - about 6.5 GB of disk space (Riverwood only: 0.8 GB)
   - the folder "Data", made from your own Skyrim on a PC
@@ -189,20 +199,25 @@ Settings.txt (change it with a text editor)
                  Autovector" as changed: that is the measurement.
 
 Sound
-  The game plays through unit 0 of AHI. Choose a mode with 14 bits (or 16
-  with a sound card) for it in AHI's preferences, for example "Paula: Fast
-  14 bit stereo++ calibrated". In a mode with 8 bits quiet sounds turn into
-  a rustle, and the clicks of the menus crackle. Saves/log.txt names the
-  mode in use in a line that starts with "audio: mode".
+  IMPORTANT: set AHI to 14 bits, or you will hear a constant hiss.
+  The game plays through unit 0 of AHI. In a mode with 8 bits Paula turns
+  everything quiet into hiss and crackle, from the title menu on. Open
+  AHI's preferences, select unit 0 and choose
+    Paula: Fast 14 bit stereo++ calibrated
+  The hiss is almost gone then. With a sound card, choose one of its modes
+  with 16 bits. Saves/log.txt names the mode in use in a line that starts
+  with "audio: mode".
+  If left and right are the wrong way round with your sound card: Esc,
+  System > Settings > Amiga > Swap Audio L/R.
 
 More frame rate
-  Esc, System > Settings > Performance: Shadows and Clouds are off at
-  first. With Far View off, small things and people in the distance
-  vanish sooner.
+  Esc, System > Settings > Amiga: Clouds, Character Shadows and Object
+  Shadows are off at first, because they cost frame rate. With Far View
+  off, small things and people in the distance vanish sooner.
 
 FPS counter
   It shows the pictures per second in the top right corner: green, or red
-  below 10. In the game: Esc, System > Settings > Display > FPS Counter.
+  below 10. In the game: Esc, System > Settings > Amiga > FPS Counter.
   Or with a tooltype in the icon AmiTESV:
   FPS            is on from the start
   (FPS)          leaves it to the switch in the game. The icon comes like

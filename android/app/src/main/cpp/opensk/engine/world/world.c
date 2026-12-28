@@ -2847,6 +2847,7 @@ static void appear_attribute(CellSlot *s, u32 i, u32 mi, u32 wf, u32 lat, int fa
 }
 
 /* T-S1 fade-in: 4x4 Bayer screen-door dither opacity (0 = opaque, 1..254 = dithered fade-in at 1:1 scale, zero zoom-in!). */
+#define SOFT_PX 32.f /* half as high as this, of 544 lines */
 static u8 fade_alpha(CellSlot *s, u32 i, u32 mi) {
     u32 *rf = &s->mesh_ready_frame[mi];
     if (!*rf) {
@@ -2860,6 +2861,12 @@ static u8 fade_alpha(CellSlot *s, u32 i, u32 mi) {
             else W.stats.fade_skipped_unseen++;
         }
         if (!pop && !W.cfg.fade_unseen) fade = 0;
+#ifdef OSK_AMIGA /* a draw of its own for all that fades, and with a new cell that is all it has: what is small there may just be there */
+        if (fade) {
+            const f32 q[3] = {s->sx[i] - W.cam[0], s->sy[i] - W.cam[1], s->sz[i] - W.cam[2]}, r = s->sr[i] * W.proj_scale * (1.f / SOFT_PX);
+            if (r * r < q[0] * q[0] + q[1] * q[1] + q[2] * q[2]) fade = 0;
+        }
+#endif
         *rf = fade ? W.frame + 1u : 1u;
         if (wf) {
             u32 lat = W.frame + 1u - wf;
@@ -3791,6 +3798,11 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
     cp.cam[1] = v->cam_pos[1];
     cp.cam[2] = v->cam_pos[2];
     cp.size_k = kpx * kpx;
+#ifdef OSK_AMIGA /* 10 pixels and more: what got too small was gone from one frame to the next. It fades there as at the end of its range
+                  * (below), so the test up here lets it live a little longer. */
+    const int soft_size = W.cfg.fade_range > 0.0f && W.mode == MODE_EXTERIOR && !v->local_map && W.cfg.range_fade_frames && kpx > 0.f;
+    if (soft_size) cp.size_k *= 0.55f;
+#endif
 
     int rooms_on = !v->local_map && rooms_update(v->cam_pos, v->view_proj);
     {
@@ -3978,9 +3990,19 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                         int lt_out = 0;
                         if (fr_on && !big) { /* T-FADERANGE: Skyrim's per-object fade range (dither cross-fade) */
                             /* Visible-When-Distant / Is-Full-LOD refs never go out of range (osk_fade_range) */
-                            const OskFadeRange frg = osk_fade_range(
+#ifndef OSK_AMIGA
+                            const
+#endif
+                            OskFadeRange frg = osk_fade_range(
                                 s->sr[i], fr_grid, (ref->flags & OSK_REFF_VISIBLE_DISTANT) != 0,
                                 cat && cat[src_i] == 2u ? fr_k_item : fr_k, fr_hyst);
+#ifdef OSK_AMIGA
+                            if (soft_size) {
+                                const f32 far = s->sr[i] / kpx;
+                                if (frg.exit > far) frg.exit = far;
+                                if (frg.enter > far * 0.92f) frg.enter = far * 0.92f;
+                            }
+#endif
                             const f32 thr = frg.exit, r = s->sr[i];
                             u32 *ri = &s->range_in[i];
                             lt_enter = frg.enter, lt_out = *ri == RANGE_OUT;

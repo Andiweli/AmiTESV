@@ -74,8 +74,9 @@
     {"FPS Counter", "=FPS-Anzeige"},
     {"Far View", "=Sichtweite"},
 #ifdef OSK_AMIGA
-    {"Performance", "=Performance"},
-    {"Swap Left/Right", "=Links/Rechts tauschen"},
+    {"Character Shadows", "=Personenschatten"},
+    {"Object Shadows", "=Objektschatten"},
+    {"Swap Audio L/R", "=Audio L/R tauschen"},
 #endif
     {"HUD Size", "=HUD-Größe"},
     {"Subtitle Size", "=Untertitelgröße"},

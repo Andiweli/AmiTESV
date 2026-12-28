@@ -77,6 +77,7 @@
 #include "ui/ui_swf.h"
 #include "ui/ui_console.h"
 #include "world/world.h"
+#include "actor/actor.h"
 #include "world/world_sunmap.h"
 
 #include <math.h>
@@ -732,6 +733,9 @@ static void apply_settings(void) {
 #ifdef OSK_AMIGA
     far_view(!st->near_view);
     osk_am_swap_sides = st->swap_sides != 0;
+    const int shade = st->thing_shadows || file_present("ux0:data/opensk/thing_shadows.txt");
+    osk_gfx_set_thing_shadows(shade);
+    osk_actors_set_sun_at(shade ? osk_gfx_sun_at : NULL);
 #endif
 }
 

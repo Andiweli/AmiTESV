@@ -113,6 +113,49 @@ static const struct { u32 key; const char *at, *text; } k_lit_more[] = {
      "vec3 ev=normalize(uEye.xyz-p);float ep=mPA.y-1.0;vec2 ef=vec2(clamp((nl+mPA.z)/(1.0+mPA.z),0.0,1.0),s);ef=ef*ef*(3.0-2.0*ef);"
      "float er=ep>0.0?pow(1.0001-clamp(dot(n,ev),0.0,1.0),ep)*clamp(-dot(ev,uD[4].xyz),0.0,1.0):0.0;"
      "sun+=SUNC*(uEd[0].rgb*(clamp(ef.x-ef.y,0.0,1.0)+er)+uEd[1].rgb*clamp(-nl,0.0,1.0));\n"}};
+/* PF_SHADE: the same with the shadows of things (gles_shade.c). uQ turns a place into where its ray of the sun is in the plan, and
+ * how high it is there; it is in the shade where the plan has something higher. Four rays, for a soft edge. Changed here and not
+ * above, so that the texts of all the others (and the names of their programs on the Amiga) stay as they are. */
+typedef struct TextEdit { const char *at, *with; } TextEdit;
+#define SHADE_VS "varying highp vec4 vQ;varying vec3 vSs;uniform vec4 uQ[3];\n#ifdef SNOW\nvarying vec3 vSf;\n#endif\nvoid main()"
+#define SHADE_AT "vec4 qv=vec4(p+n*20.0,1.0);vQ=vec4(dot(uQ[0],qv),dot(uQ[1],qv),dot(uQ[2],qv),clamp((3400.0-gl_Position.w)*0.0016,0.0,1.0));"
+#define SHADE_FS "varying highp vec4 vQ;varying vec3 vSs;uniform sampler2D uT5;uniform highp vec4 uQp;\n#ifdef SNOW\nvarying vec3 vSf;\n#endif\n" \
+    "highp float hz(highp vec2 q){mediump vec4 t=texture2D(uT5,q*uQp.xy);return floor(t.r*255.0+0.5)*256.0+floor(t.a*255.0+0.5);}\n" \
+    "float sunny(){highp vec2 b=floor(vQ.xy-0.5)+0.5;vec2 f=vQ.xy-b;\n" \
+    "vec4 o=step(vQ.z,vec4(hz(b),hz(b+vec2(1.0,0.0)),hz(b+vec2(0.0,1.0)),hz(b+vec2(1.0,1.0))));\n" \
+    "o.xy=mix(o.xz,o.yw,f.x);return 1.0-mix(o.x,o.y,f.y)*vQ.w*uQp.z;}\nvoid main()"
+static const TextEdit k_shade_vs[] = { /* the land */
+    {"void main()", SHADE_VS},
+    {"vec3 li=ambv(n)+SUN*", SHADE_AT "\nvec3 li=ambv(n);vec3 ss=SUN*"},
+    {"vL=li*aCol.rgb*fg.a;", "vL=li*aCol.rgb*fg.a;vSs=ss*aCol.rgb*fg.a;"}};
+static const TextEdit k_shade_fs[] = {
+    {"void main()", SHADE_FS},
+    {"c*vL+vFg", "c*(vL+vSs*sunny())+vFg"}};
+static const TextEdit k_shade_lit_vs[] = { /* things */
+    {"void main()", SHADE_VS},
+    {"vec3 li=am+sun;", "vec3 li=am;" SHADE_AT},
+    {"vFg+=li*vec3(0.445", "vSf=sun*vec3(0.445,0.483,0.525)*kk*sw;vFg+=li*vec3(0.445"},
+    {"vL=vec4(li*kk,al);", "vL=vec4(li*kk,al);vSs=sun*kk;"}};
+static const TextEdit k_shade_lit_fs[] = {
+    {"void main()", SHADE_FS},
+    {"vec3 c=t.rgb*vL.rgb+vFg;", "float su=sunny();vec3 c=t.rgb*(vL.rgb+vSs*su)+vFg;\n#ifdef SNOW\nc+=vSf*su;\n#endif"}};
+/* PF_THIN, grass: each plant has a distance of its own (engine/grass/grass.c, THIN_NEAR), and what fades there is blended. */
+static const TextEdit k_thin_vs[] = {{"clamp(uMt[6].x-length(w)*uMt[6].y", "clamp(uMt[6].x*(1.0-aNrm.w)-length(w)*uMt[6].y"}};
+static const TextEdit k_thin_fs[] = {
+    {"float a=t.a*vL.a;\n#ifdef AT\nif(a<=vRef)discard;", "float a=t.a;\n#ifdef AT\nif(a<=vRef||vL.a<0.02)discard;"},
+    {"gl_FragColor=vec4(grd(c),a)", "gl_FragColor=vec4(grd(c),vL.a)"}};
+static const char *edited(char *out, size_t cap, const char *in, const TextEdit *e, u32 n) {
+    if (in != out) snprintf(out, cap, "%s", in);
+    for (u32 i = 0; i < n; i++) {
+        char *const at = strstr(out, e[i].at);
+        const size_t was = strlen(e[i].at), now = strlen(e[i].with);
+        if (!at || strlen(out) + now >= cap) continue;
+        memmove(at + now, at + was, strlen(at + was) + 1);
+        memcpy(at, e[i].with, now);
+    }
+    return out;
+}
+
 static const char k_cut_fs[] =
     "#ifdef CUT\nvarying vec2 vCell;varying vec4 vRows;\n"
     "void cut(){vec2 q=clamp(floor(vCell),0.0,3.0);float r=q.y<1.0?vRows.x:q.y<2.0?vRows.y:q.y<3.0?vRows.z:vRows.w;"
@@ -436,8 +479,8 @@ static u32 nearest_there(u32 key) {
     if (!s_there_n || there(key)) return key;
     static const struct { u32 from, to; } k_less[] = {{PF_HOLES, 0}, {PF_PL4, PF_PL2}, {PF_PL2, 0}, {PF_BONE8, PF_BONE24}, {PF_BONE24, 0}, {PF_DETAIL, 0},
         {PF_SNOW, 0}, {PF_TREE, 0}, {PF_TINT, 0}, {PF_HAIR, 0}, {PF_FACE, 0}, {PF_FALLOFF, 0}, {PF_LODSNOW, 0}, {PF_PALA, 0}, {PF_PALC, 0}, {PF_FAR, 0}, {PF_GLOW, 0}};
-    u32 k = key;
-    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_less); i++)
+    u32 k = (key & 15u) == K_LIT || (key & 15u) == K_TERRAIN || (key & 15u) == K_GRASS ? key & ~PF_SHADE : key;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_less) && !there(k); i++)
         if (k & k_less[i].from && there(k = (k & ~k_less[i].from) | k_less[i].to)) break;
     OSK_LOGW("gles: program 0x%x is not in shaders/, %s 0x%x", (unsigned)key, there(k) ? "taking" : "nor is anything like it:", (unsigned)(there(k) ? k : key));
     return there(k) ? k : key;
@@ -473,7 +516,7 @@ GlProg *gl_prog(u32 key) {
     snprintf(def + n, sizeof def - (size_t)n, "#define LAYERS %u\n", (unsigned)(key >> 23 & 7));
     const u32 k = key & 15;
     const int ui = k == K_UI || k == K_BLOOD, lichen = k == K_EFFECT && (key & PF_LICHEN);
-    static char text[sizeof k_lit_vs + 1024];
+    static char text[sizeof k_lit_vs + 2048];
     const char *vs = lichen ? k_lichen_vs : k_src[k].vs, *const sn = "uniform vec4 uSn;\n";
     if (k == K_LIT && (key & (PF_SNOW | PF_BATCH)) == (PF_SNOW | PF_BATCH)) { /* it has the amount of snow in its vertices (part_write), and no uniform for it */
         const char *const at = strstr(vs, sn);
@@ -490,8 +533,20 @@ GlProg *gl_prog(u32 key) {
         }
         vs = text;
     }
+    const char *fs = lichen ? k_lichen_fs : k_src[k].fs;
+    static char ftext[sizeof k_lit_fs + 1600];
+    if (k == K_TERRAIN && (key & PF_SHADE)) {
+        vs = edited(text, sizeof text, vs, k_shade_vs, OSK_ARRAY_COUNT(k_shade_vs));
+        fs = edited(ftext, sizeof ftext, fs, k_shade_fs, OSK_ARRAY_COUNT(k_shade_fs));
+    } else if (k == K_LIT && (key & PF_SHADE)) {
+        vs = edited(text, sizeof text, vs, k_shade_lit_vs, OSK_ARRAY_COUNT(k_shade_lit_vs));
+        fs = edited(ftext, sizeof ftext, fs, k_shade_lit_fs, OSK_ARRAY_COUNT(k_shade_lit_fs));
+    } else if (k == K_GRASS && (key & PF_THIN)) {
+        vs = edited(text, sizeof text, vs, k_thin_vs, OSK_ARRAY_COUNT(k_thin_vs));
+        fs = edited(ftext, sizeof ftext, fs, k_thin_fs, OSK_ARRAY_COUNT(k_thin_fs));
+    }
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
-    const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, lichen ? k_lichen_fs : k_src[k].fs, key);
+    const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, fs, key);
 #ifdef OSK_AMIGA /* without its file in shaders/ the library starts a compiler of 19 MB here and waits for it: the picture stands still */
     OSK_LOGI("gles: program 0x%x wanted", (unsigned)key);
 #endif
@@ -514,7 +569,7 @@ GlProg *gl_prog(u32 key) {
         if (glGetAttribLocation(p->id, k_at[i]) >= 0) p->attribs |= (u8)(1u << i);
     glUseProgram(p->id);
     g_gl.prog = p;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         char s[4] = {'u', 'T', (char)('0' + i), 0};
         const GLint l = glGetUniformLocation(p->id, s);
         if (l >= 0) glUniform1i(l, i);
@@ -522,7 +577,7 @@ GlProg *gl_prog(u32 key) {
 #define U(m, name) p->m = glGetUniformLocation(p->id, name)
     U(uD, "uD"); U(uMt, "uMt"); U(uF, "uF"); U(uL, "uL"); U(uB, "uB"); U(uW, "uW"); U(uEye, "uEye"); U(uV, "uV"); U(uTint, "uTint");
     U(uCut, "uCut"); U(uSn, "uSn"); U(uUp, "uUp"); U(uRows, "uRows"); U(uRef, "uRef"); U(uSun, "uSun"); U(uDisc, "uDisc"); U(uX, "uX");
-    U(uOff, "uOff"); U(uEd, "uEd");
+    U(uOff, "uOff"); U(uEd, "uEd"); U(uQ, "uQ"); U(uQp, "uQp");
 #undef U
     p->frame = g_gl.block_gen - 1;
     g_gl.ex.programs_created++;

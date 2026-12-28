@@ -23,8 +23,11 @@ static struct AHIRequest *s_io[2], *s_prev, *s_first;
 static s16 *s_buf[2];
 static u32 s_grain, s_fill, s_cur, s_late, s_sent, s_lost;
 static int s_on, s_failed;
-int osk_am_swap_sides;    /* the player's switch "Swap Left/Right" */
+int osk_am_swap_sides;    /* the player's switch "Swap Audio L/R" */
 static int s_sides;       /* 1 = the driver has left and right the other way round */
+static int s_half;        /* half a step of what the driver can play: 128 with 8 bits, 2 with 14 */
+static u32 s_volume = 0x10000, s_again;
+static s32 s_low, s_high; /* the lowest and the highest sample since the last line in the log */
 
 /* The mode AHI's preferences give unit 0, which is ours; 0 = they don't say. */
 static u32 unit_mode(void) {
@@ -54,7 +57,13 @@ static void sides(void *ahi) {
     }
     const u32 ask[] = {AHIDB_BufferLen, sizeof name, AHIDB_Name, (u32)name, AHIDB_Bits, (u32)&bits, TAG_DONE};
     ahi_attrs(ahi, mode, (struct TagItem *)(void *)ask);
-    s_sides = mode >> 16 == 2u && !(GetVar((CONST_STRPTR)"AHIpaulaSwapChannels", (STRPTR)env, sizeof env, 0) > 0 && atoi(env));
+    const int paula = mode >> 16 == 2u;
+    s_sides = paula && !(GetVar((CONST_STRPTR)"AHIpaulaSwapChannels", (STRPTR)env, sizeof env, 0) > 0 && atoi(env));
+    /* Paula's few bits. AHI pans a sound in the middle with half its volume to each side, so one bit of them stays unused; twice the
+     * volume gives every side what we send and no more. And the driver cuts the lower bits off instead of rounding: the
+     * quietest sound around zero then jumps between 0 and -1 all the time, which is a rustle louder than the sound itself. */
+    s_half = paula && bits > 1 && bits < 16 ? 1 << (15 - bits) : 0;
+    s_volume = paula && mode != 0x00020018u ? 0x20000 : 0x10000; /* 18: Paula plays the sound without any mixing */
     OSK_LOGI("audio: mode %08x \"%s\", %d bits%s%s", (unsigned)mode, name, (int)bits, s_sides ? ", left and right changed" : "",
              bits > 0 && bits < 14 ? " (quiet sounds rustle and crackle: choose a mode with 14 or more for unit 0 in AHI's preferences)" : "");
 }
@@ -101,11 +110,13 @@ static int ended(struct AHIRequest *r) {
 }
 int osk_audio_device_write(const s16 *buf) {
     if (!s_on) { osk_thread_sleep_us(s_grain * 1000u / KHZ); return 0; }
-    if (s_sides == osk_am_swap_sides) memcpy(s_buf[s_cur] + s_fill * 2, buf, s_grain * 4);
-    else {
-        u32 *to = (u32 *)(void *)(s_buf[s_cur] + s_fill * 2);
-        const u32 *from = (const u32 *)(const void *)buf;
-        for (u32 i = 0; i < s_grain; i++) to[i] = from[i] << 16 | from[i] >> 16;
+    s16 *to = s_buf[s_cur] + s_fill * 2;
+    const u32 other = s_sides != osk_am_swap_sides;
+    for (u32 i = 0; i < s_grain * 2; i++) {
+        const s32 v = buf[i ^ other];
+        if (v < s_low) s_low = v;
+        if (v > s_high) s_high = v;
+        to[i] = (s16)(v > 32767 - s_half ? 32767 : v + s_half);
     }
     if ((s_fill += s_grain) + s_grain <= FRAMES) return 0;
     struct AHIRequest *r = s_io[s_cur];
@@ -117,13 +128,16 @@ int osk_audio_device_write(const s16 *buf) {
     r->ahir_Std.io_Offset = 0;
     r->ahir_Type = AHIST_S16S;
     r->ahir_Frequency = OSK_AUDIO_RATE;
-    r->ahir_Volume = 0x10000;
+    r->ahir_Volume = s_volume;
     r->ahir_Position = 0x8000;
     r->ahir_Link = late ? NULL : s_prev;
     SendIO((struct IORequest *)r);
     s_late += late;
     if (late) osk_thread_sleep_us(2000); /* no wait below: the game must get on too */
-    if (++s_sent % 256u == 0) OSK_LOGI("audio: %u buffers, %u late, %u lost", (unsigned)s_sent, (unsigned)s_late, (unsigned)s_lost);
+    if (++s_sent % 256u == 0) {
+        OSK_LOGI("audio: %u buffers, %u late, %u lost, samples from %d to %d", (unsigned)s_sent, (unsigned)s_late, (unsigned)s_lost, (int)s_low, (int)s_high);
+        s_low = s_high = 0;
+    }
     if (s_prev && !ended(s_prev)) {
         /* it stays with AHI: new ones take its place */
         OSK_LOGW("audio: ahi.device keeps a buffer, starting anew");
@@ -132,6 +146,8 @@ int osk_audio_device_write(const s16 *buf) {
     }
     const BYTE failed = s_prev ? WaitIO((struct IORequest *)s_prev) : 0;
     s_prev = r, s_cur ^= 1, s_fill = 0;
+    if (failed && s_volume > 0x10000u) s_volume = 0x10000, s_again = 2; /* more than full is beyond the manual: then without it */
+    if (failed && s_again) { s_again--; return 0; }
     if (failed) { /* AHI refuses at once: without this the thread would never wait again and nothing else would run */
         OSK_LOGW("audio: ahi.device error %d, silent from here on", (int)failed);
         osk_audio_device_close();

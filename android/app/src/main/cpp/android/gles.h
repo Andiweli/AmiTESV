@@ -57,12 +57,14 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 #define PF_EDGE PF_PALC      /* K_LIT, bodies: soft, rim and back light (shaders/inc_common.cg osk_edge_light) */
 #define PF_LICHEN PF_GLOW    /* K_EFFECT: lichen_v.cg / lichen_f.cg */
 #define PF_VEIL PF_LODSNOW   /* K_EFFECT: the clouds around the mountains, with a formula for their palette */
+#define PF_SHADE PF_ADD      /* K_TERRAIN, K_LIT: the shadows of things lie on it (gles_shade.c) */
+#define PF_THIN PF_ADD       /* K_GRASS: every plant fades in at a distance of its own */
 #define PF_LAYERS(n) ((u32)(n) << 23) /* terrain, 1..5 */
 
 typedef struct GlProg {
     u32 key;
     GLuint id;
-    GLint uD, uMt, uF, uL, uB, uW, uEye, uV, uTint, uCut, uSn, uUp, uRows, uRef, uSun, uDisc, uX, uOff, uEd;
+    GLint uD, uMt, uF, uL, uB, uW, uEye, uV, uTint, uCut, uSn, uUp, uRows, uRef, uSun, uDisc, uX, uOff, uEd, uQ, uQp;
     u32 frame; /* frame block uploaded (g_gl.block_gen) */
     u8 attribs;
     f32 fv[5][4]; u8 fv_set[5];   /* last fragment constants (gl_frag4) */
@@ -176,7 +178,7 @@ void gl_tex_free(OskGpuTexture h);
 int gl_res_init(void);
 
 void gl_batch_begin(void); /* gles_batch.c */
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now);
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now, int only_ready);
 void gl_batch_flush(void);
 /* The cloud banks around the mountains: over a hundred see-through draws of one look. As they have one colour, their order among
  * themselves makes no difference, so a batch can take them (those behind everything else that is see-through). */
@@ -207,9 +209,18 @@ int gl_ui_init(void);
 void gl_ui_begin(void);
 void gl_ui_flush(void);
 #ifdef OSK_AMIGA
-extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c), or the switch under Display */
+extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c), or the switch under "Amiga" */
 extern u32 osk_am_mark; /* frame << 4 | 0 play, 1 loading, 2 menu */
 void gl_ui_fps(u64 now_us);
+const f32 *gl_land(int gx, int gy); /* a cell's 33 x 33 heights, or NULL */
+void gl_shade_frame(const OskFrameView *v, const OskDrawList *list); /* gles_shade.c */
+int gl_shade_on(void);
+void gl_shade_bind(GlProg *p, const f32 M[12]);
+/* what has a program for it: not leaves (they would only get darker), bodies (osk_gfx_sun_at) or distant mountains */
+static inline int gl_shade_on_it(u32 key) {
+    const u32 k = key & 15u;
+    return k == K_TERRAIN || (k == K_LIT && (key & PF_FOLD) && !(key & (PF_SKIN | PF_TREE | PF_HAIR | PF_TINT | PF_FACE | PF_DETAIL | PF_GLOW | PF_LODSNOW | PF_CUT | PF_EDGE | PF_FAR | PF_FALLOFF | PF_HOLES)));
+}
 #endif
 void gl_fill(const f32 rgba[4]);
 

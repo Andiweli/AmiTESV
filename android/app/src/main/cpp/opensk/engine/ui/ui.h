@@ -129,6 +129,7 @@ typedef struct OskUiSettings {
 #ifdef OSK_AMIGA
     s32 near_view;               /* the switch "Far View" is off: small things and people in the distance go sooner */
     s32 swap_sides;              /* left and right the other way round than amiga/audio_amiga.c finds right */
+    s32 thing_shadows;           /* the switch "Object Shadows": what stands around throws shadows on the ground (0 = off) */
 #endif
 } OskUiSettings;
 #ifdef OSK_AMIGA

@@ -177,7 +177,6 @@ opensk/engine/app/people.c
 opensk/engine/app/quality.c
 opensk/engine/app/route.c
 opensk/engine/app/strike_sounds.c
-opensk/third_party/shadowforge/sf_core.c
 android/gles_batch.c
 android/gles_core.c
 android/gles_draw.c
@@ -185,6 +184,7 @@ android/gles_fx.c
 android/gles_res.c
 android/gles_rt.c
 android/gles_sky.c
+android/gles_shade.c
 android/gles_stub.c
 android/gles_ui.c
 android/main_android.c

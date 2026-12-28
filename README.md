@@ -85,16 +85,21 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
 end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
 
-For more frame rate, look under **System > Settings > Performance** in the game: **Shadows** and **Clouds** (the banks of clouds
-around the mountains) are off at first, and **Far View** can be switched off. Small things and people in the distance vanish
-sooner then.
+The sound goes through unit 0 of AHI. If you hear a constant hiss from the title menu on, it plays with 8 bits: choose a mode
+with 14 bits as described [above](#what-you-need), and the hiss is almost gone. `Saves/log.txt` names the mode in use.
 
-The sound goes through unit 0 of AHI. Choose a mode with 14 bits for it in AHI's preferences, for example `Paula: Fast 14 bit
-stereo++ calibrated`: with 8 bits, quiet sounds rustle and crackle. If left and right are the wrong way round, change
-**System > Settings > Audio > Swap Left/Right**.
+What belongs to the Amiga only has its own page in the game, **System > Settings > Amiga**:
 
-The FPS counter shows the pictures per second in the top right corner: green, or red below 10. Switch it on in the game under
-**System > Settings > Display > FPS Counter**, or with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
+| Switch | What it does | At first |
+|---|---|---|
+| **FPS Counter** | The pictures per second in the top right corner: green, or red below 10 | off |
+| **Far View** | Off, small things and people in the distance vanish sooner. That gives some frame rate | on |
+| **Clouds** | The banks of clouds around the mountains. They cost frame rate | off |
+| **Character Shadows** | People and animals throw shadows. They cost frame rate | off |
+| **Object Shadows** | Houses, trees, rocks and other things around you throw shadows on the ground. They cost frame rate | off |
+| **Swap Audio L/R** | For sound cards that have left and right the wrong way round | off |
+
+The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
 **Icons > Information** and remove the brackets.
 

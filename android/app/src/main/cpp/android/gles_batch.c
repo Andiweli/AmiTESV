@@ -277,7 +277,7 @@ static List *list_for(Batch *b, u32 lights) {
     best->lights |= lights;
     return best;
 }
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now) {
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now, int only_ready) {
     if (s_off || !g->cpu || !it->world || d->index_count > PART_IDX_MAX) return 0;
     const u32 v[3] = {it->mesh, (u32)it->submesh | (u32)it->sun_shade << 16, key & PF_SNOW ? it->snow : 0u};
     u32 id = mix(mix(2166136261u, v, 3), it->world, 12);
@@ -312,6 +312,7 @@ int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key
         b->want += p->nv, b->seen = s_frame;
         return 0;
     }
+    if (only_ready) return 0;
     Batch *b = &s_b[p->batch];
     if (b->key != key || !same_tex(b, d, key)) {
         if (b->key == key) part_drop(p); /* it got other textures */

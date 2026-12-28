@@ -5,7 +5,7 @@
 R=$(cd "$(dirname "$0")/.." && pwd); C=$R/android/app/src/main/cpp; O=$C/opensk; E=$O/engine
 D=$(mkdir -p "$1" && cd "$1" && pwd)
 export D C R CPU="-m68020 -m68881 -mcrt=clib2"
-export F="-std=gnu11 -O2 -fno-strict-aliasing -fno-math-errno -fsigned-char -fomit-frame-pointer -DOSK_ANDROID=1 -DOSK_DEVICE=1 -DOSK_VITA=1 -DOSK_AMIGA=1 -I$R/amiga/include -I$C/android/include -I$C/android -I$E -I$O/shared/include -I$O/third_party/shadowforge -I$OGLES3/include -include $R/amiga/include/osk_android.h -Werror=incompatible-pointer-types -Werror=int-conversion $XF${NULLGL:+ -DOSK_AMIGA_NULLGL}"
+export F="-std=gnu11 -O2 -fno-strict-aliasing -fno-math-errno -fsigned-char -fomit-frame-pointer -DOSK_ANDROID=1 -DOSK_DEVICE=1 -DOSK_VITA=1 -DOSK_AMIGA=1 -I$R/amiga/include -I$C/android/include -I$C/android -I$E -I$O/shared/include -I$OGLES3/include -include $R/amiga/include/osk_android.h -Werror=incompatible-pointer-types -Werror=int-conversion $XF${NULLGL:+ -DOSK_AMIGA_NULLGL}"
 { sed "s#^#$C/#" $R/amiga/sources.txt; ls $R/amiga/*.c; [ -n "$NULLGL" ] && ls $R/amiga/test/*.c; } | grep -E "${2:-.}" > $D/list
 xargs -P4 -I{} sh -c 'o=$D/$(echo {}|sed "s#$R/##;s#.*/cpp/##"|tr / _); rm -f "$o.o"; $R/amiga/cc.sh {} $o.o $CPU $F 2> $o.log || echo FAIL {}' < $D/list | sort | tee $D/fail
 [ -s $D/fail ] && exit 1

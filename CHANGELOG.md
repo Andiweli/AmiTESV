@@ -2,14 +2,21 @@
 
 ## 1.3.0a
 
-Coming from 1.3.0, replace the program and the folder `libs`. The folder `shaders`, the game data and your saved games stay.
+Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay.
 
-- Left and right are no longer the wrong way round with AHI's modes for Paula. For other sound cards there is a switch: System > Settings > Audio > Swap Left/Right
-- Wind, crickets and other sounds of the world no longer play behind the title menu and the loading screens. The log names AHI's mode and says when it has only 8 bits, as quiet sounds rustle and crackle then
+**Set AHI's unit 0 to a mode with 14 bits**, for example `Paula: Fast 14 bit stereo++ calibrated`. With 8 bits there is a constant hiss, from the title menu on; with 14 bits it is almost gone.
+
+- Left and right are no longer the wrong way round with AHI's modes for Paula. For other sound cards there is a switch: System > Settings > Amiga > Swap Audio L/R
+- Wind, crickets and other sounds of the world no longer play behind the title menu and the loading screens. The log names AHI's mode and says when it has only 8 bits
+- Less hiss with Paula: AHI's driver cuts off the bits Paula can't play, which turned the quietest sounds into a rustle, and it used only half of Paula's range. Sounds are rounded now and use all of it, so the game is louder than before
 - The map works with the mouse: the edges of the screen scroll it, a click on a place travels there or sets the marker, a click on free ground sets the marker there. The wheel, or + and - on the numeric keypad, zoom, and with the right button held the mouse turns the view
 - The key that opens the character menu closes it, too, and also the inventory, magic, skills and the map. In the inventory, T charges a weapon
 - System > Controls takes the key below Esc (tilde), Del, Help, and * and / on the numeric keypad
-- Shadows, Clouds and Far View have their own page, System > Settings > Performance, in the language of the game data
+- What belongs to the Amiga only has its own page at the top of the settings, System > Settings > Amiga, in the language of the game data: FPS Counter, Far View, Clouds, Character Shadows, Object Shadows and Swap Audio L/R
+- Object Shadows are new: houses, trees, rocks and other things around you throw shadows on the ground. Off at first, as they cost frame rate
+- The shadows of people and animals are drawn with less work, and they no longer vanish when the one who throws them leaves the picture
+- People in the distance keep their shield, weapon, head and hair. They vanished before the body did
+- Grass, bushes, trees and small things fade in softly, every plant by itself. Whole fields of bushes used to appear at once
 - Yes and No in the game's questions are in the language of the game data
 - [ogles3 1.1](https://github.com/ladislawv/ogles3/releases/tag/v1.1) (library 1.3): a fault that could overwrite another program's graphics memory is fixed, and many drawing calls take less time
 
