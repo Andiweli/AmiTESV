@@ -2200,7 +2200,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
-## 1.3.0 (branch lead/1.2.1, began as 1.2.1; not released: waits for the owner's word)
+## 1.3.0 (2026-12-28; branch lead/1.2.1, began as 1.2.1)
 
 - **People who came back for ever** (Falkreath's priest after the funeral): a script's MoveTo held for good, so whoever walked home stood at the
   old place again. `went_on` (engine/actor/actor.c) tells the quests that he has gone on with his day (`osk_quest_ref_went_on`); never while a save loads.

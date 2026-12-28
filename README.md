@@ -9,7 +9,7 @@ from your own copy of the game.**
 ![Renderer](https://img.shields.io/badge/renderer-SceGxm-5fe3c0)
 ![Resolution](https://img.shields.io/badge/resolution-960%C3%97544-informational)
 ![Target](https://img.shields.io/badge/target-60%20fps-success)
-![Release](https://img.shields.io/badge/release-1.2-brightgreen)
+![Release](https://img.shields.io/badge/release-1.3-brightgreen)
 
 [Where it stands](#where-it-stands) · [What you need](#what-you-need) · [Build](#build) ·
 [Convert the game](#convert-the-game) · [Run](#run) · [Layout](#where-things-are) ·
@@ -31,7 +31,7 @@ from your own copy of the game.**
 
 ## Where it stands
 
-Version 1.2 plays the main quest and the side quests to their ends.
+Version 1.3 plays the main quest and the side quests to their ends.
 
 | Part | Progress | Notes |
 |---|---|---|
