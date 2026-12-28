@@ -762,7 +762,9 @@ static int inv_filter_clear(OskScriptCall *c, void *u) {
     return done(c);
 }
 void osk_quest_item_moves(OskQuestSys *qs, u32 item, s32 count, u32 from, u32 to) {
-    if (qs && item && count > 0 && to) osk_q_item_move(qs, item, count, from, to);
+    if (!qs || !item || count <= 0) return;
+    if (to) osk_q_item_move(qs, item, count, from, to);
+    else if (from) osk_q_item_add(qs, from, item, -count);
 }
 static int r_add_item(OskScriptCall *c, void *u) {
     s32 n = ai(c, 1, 1);
