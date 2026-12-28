@@ -1924,6 +1924,7 @@ static int a_av_percentage(OskScriptCall *c, void *u) {
 static int a_flying_state(OskScriptCall *c, void *u) { /* the quest AI's flight (dragons): 0 not flying .. 5 perched */
     int fly = 0;
     osk_q_ai_cond_state(QS(u), sref(QS(u), c), NULL, NULL, &fly);
+    if (!fly) fly = (int)osk_q_cond_value(QS(u), OSK_CF_GET_FLYING_STATE, sref(QS(u), c), 0, 0); /* (no quest leads it: its own rounds, its fight) */
     return ret_i(c, fly);
 }
 /* An interior cell: placed references name it (exterior placements keep cell 0), or the player is in it. */

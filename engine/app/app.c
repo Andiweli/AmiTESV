@@ -9461,7 +9461,10 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
         else if (func == OSK_CF_IS_MOVING) *v = (f32)(have && s.moving);
         /* (a dragon: patrolling .. landing) */
         else if (func == OSK_CF_GET_IS_FLYING) *v = (f32)(have && s.dragon >= 1 && s.dragon <= 6);
-        else *v = have && s.dragon >= 1 && s.dragon <= 6 ? 2.f : 0.f;
+        else { /* 1 takes off, 2 flies, 3 hovers, 4 lands */
+            static const u8 of[7] = {0, 2, 1, 2, 3, 2, 4}; /* (by OskActorInfo.dragon_state) */
+            *v = have && s.dragon < 7 ? (f32)of[s.dragon] : 0.f;
+        }
         return 1;
     }
     case OSK_CF_GET_DETECTED: /* does it know of p1? Asked about the player */

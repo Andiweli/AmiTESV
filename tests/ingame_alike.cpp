@@ -11,6 +11,7 @@
 #include <cstring>
 
 extern "C" void osk_q_set_restrained(OskQuestSys *qs, u32 ref, int on);
+extern "C" f32 osk_q_cond_value(OskQuestSys *qs, u32 func, u32 ref, u32 p1, u32 p2);
 extern "C" u32 osk_q_worn_item(OskQuestSys *qs, u32 actor, int left_hand, u32 type);
 
 namespace {
@@ -113,6 +114,7 @@ void raised() {
 void gifts() {
     ig_stand(AT, 0.f);
     char t[64];
+    snprintf(t, sizeof t, "%08x.enable", LYDIA), ig_console(t);
     snprintf(t, sizeof t, "%08x.moveto player", LYDIA), ig_console(t);
     OskQuestSys *qs = ig_qs();
     if (!ig_until(600, [&] { OskActorState s; return state(LYDIA, &s) && osk_combatant_get(LYDIA); })) { ig_note("Lydia did not come: her gifts are not looked at"); return; }
@@ -121,6 +123,18 @@ void gifts() {
     IG_CHECK(ig_until(300, [&] { return osk_q_worn_item(qs, LYDIA, 0, OSK_FOURCC('W', 'E', 'A', 'P')) == GREATSWORD; }), "Lydia takes up the greatsword she is given");
     snprintf(t, sizeof t, "%08x.removeitem %x 1", LYDIA, GREATSWORD), ig_console(t);
     IG_CHECK(ig_until(300, [&] { return osk_q_worn_item(qs, LYDIA, 0, OSK_FOURCC('W', 'E', 'A', 'P')) == own; }), "and her own again when it is taken back");
+}
+void dragon() { // MQ301, MQ104's crash: GetFlyingState of one no quest leads
+    ig_stand(AT, 0.f);
+    const IgV3 p = ig_player();
+    const f32 pos[3] = {p.x, p.y + 3000.f, p.z + 1200.f};
+    const u32 d = osk_quest_spawn(ig_qs(), 0x1CA03, pos, 3.14f, 0);
+    u32 seen = 0;
+    ig_console("tgm");
+    ig_until(30 * 90, [&] { seen |= 1u << (int)osk_q_cond_value(ig_qs(), 633, d, 0, 0); return (seen & 0x14u) == 0x14u; });
+    IG_CHECK(seen & 4u, "a dragon that flies says so");
+    ig_note("its states (bits): %x", seen);
+    ig_console("tgm"), ig_console("killall"), ig_idle(60);
 }
 } // namespace
 
@@ -134,5 +148,6 @@ void ig_alike(const std::string &data) { // 33
     bodies();
     healing();
     raised();
+    dragon();
     gifts();
 }

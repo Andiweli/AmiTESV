@@ -2942,7 +2942,10 @@ int app_magic_thing_cast(u32 from, u32 caster, u32 spell, const f32 o[3], const 
     const int conc = s->cast_type == OSK_CAST_CONCENTRATION;
     f32 m[12];
     if (!person && !osk_world_ref_matrix(from, m)) person = 1; /* (a marker: it holds a stream no longer than a person) */
-    return osk_magic_thing_cast(&M.m, s, conc ? from : caster == 0x14u ? 0u : caster ? caster : from, o, dir, person ? SCRIPT_HOLD_S : 1e9f);
+    const u32 by = caster == 0x14u ? 0u : caster ? caster : from;
+    const int cast = osk_magic_thing_cast(&M.m, s, conc ? from : by, o, dir, person ? SCRIPT_HOLD_S : 1e9f);
+    if (cast && conc) osk_magic_thing_blame(&M.m, from, by);
+    return cast;
 }
 void app_magic_ref_hand(u32 ref, f32 out[3]) { npc_hand(ref, OSK_MAGIC_HAND_RIGHT, out); }
 void app_magic_thing_stop(u32 ref) { if (M.ok) osk_magic_npc_stop(&M.m, ref, -1); }

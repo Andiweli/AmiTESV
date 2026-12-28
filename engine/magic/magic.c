@@ -2430,7 +2430,7 @@ static OskMagicNpcCast *npc_hold(OskMagic *m, const OskMagicSpell *s, u32 caster
         memset(c, 0, sizeof *c);
         c->live = 1;
         c->spell = s;
-        c->caster = caster;
+        c->caster = c->by = caster;
         c->hand = (u8)hand;
         c->last_target = (u32)-1; /* 0 is the player */
         c->loop_voice = play(m, s->sounds[OSK_MGEF_SND_CAST_LOOP], origin, 1);
@@ -2474,6 +2474,10 @@ int osk_magic_thing_cast(OskMagic *m, const OskMagicSpell *s, u32 caster, const 
     return c != NULL;
 }
 
+void osk_magic_thing_blame(OskMagic *m, u32 caster, u32 by) {
+    for (u32 i = 0; m && i < OSK_MAGIC_MAX_NPC; i++)
+        if (m->npc[i].live && m->npc[i].caster == caster) m->npc[i].by = by;
+}
 void osk_magic_npc_aim(OskMagic *m, u32 caster, int hand, const f32 origin[3], const f32 dir[3], f32 left) {
     if (!m) return;
     for (u32 i = 0; i < OSK_MAGIC_MAX_NPC; i++) {
@@ -2532,7 +2536,9 @@ static void update_npc_casts(OskMagic *m, f32 dt) {
         if (hit >= 0) {
             f32 hp[3];
             madd(hp, c->origin, c->dir, d);
-            apply_ex(m, s, c->caster, id, dt, 0, ALL_EFFECTS, hp, c->dir, id != c->last_target);
+            const u32 by = id == c->by ? c->caster : c->by;
+            m->event_caster = by;
+            apply_ex(m, s, by, id, dt, 0, ALL_EFFECTS, hp, c->dir, id != c->last_target);
             if (id != c->last_target) flash(m, s, hp);
             c->last_target = id;
         } else {

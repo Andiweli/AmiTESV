@@ -19,7 +19,7 @@ static f32 g_res[3][OSK_MAGIC_RES_COUNT];
 static u32 g_hits[3], g_kills[3], g_first[3];
 static u32 g_sounds, g_loops, g_stops;
 static f32 g_wall = 1e9f; /* static raycast: wall distance along +Y */
-static u32 g_perks[16], g_perk_n, g_staggers[3];
+static u32 g_perks[16], g_perk_n, g_staggers[3], g_by;
 
 static int t_has_perk(void *u, u32 perk) {
     (void)u;
@@ -47,6 +47,7 @@ static void t_hit(void *u, u32 id, const OskMagicHitEvent *e) {
     (void)u;
     int i = idx_of(id);
     if (i < 0) return;
+    g_by = e->caster;
     g_hits[i]++;
     g_kills[i] += e->killed;
     g_first[i] += e->first;
@@ -1202,6 +1203,26 @@ static void test_splash(void) {
         }
     }
 }
+/* A stream from a thing is the doing of whom the script blames (RemoteCast), and burns him as well. */
+static void test_blame(void) {
+    OskMagicSpell s;
+    make_firebolt(&s);
+    s.cast_type = OSK_CAST_CONCENTRATION, s.proj.type = OSK_PROJ_FLAME, s.proj.range = 500.f;
+    for (u32 who = 0; who < 2; who++) {
+        setup();
+        const OskCombatCapsule c = {{0.f, 200.f, 0.f}, 48.f, 136.f, 1};
+        const u32 id = 0x1000;
+        static const f32 from[3] = {0.f, 0.f, 100.f}, dir[3] = {0.f, 1.f, 0.f};
+        osk_magic_set_targets(&g_m, &c, &id, who);
+        osk_magic_set_player_capsule(&g_m, who ? NULL : &c);
+        run(0.05f);
+        CHECK(osk_magic_thing_cast(&g_m, &s, 0x3000, from, dir, 1.f));
+        osk_magic_thing_blame(&g_m, 0x3000, 0);
+        g_by = 77;
+        run(0.3f);
+        CHECK(g_by == (who ? 0u : 0x3000u));
+    }
+}
 /* Who is protected dies of the player's spells only, who is essential of nobody's (Vokun's fireballs killed Anska). */
 static void test_protected(void) {
     for (int kind = 0; kind < 3; kind++)
@@ -1345,6 +1366,7 @@ int main(void) {
     test_runes();
     test_burst();
     test_splash();
+    test_blame();
     test_staff_and_npc_casts();
     test_teaching();
     bench();

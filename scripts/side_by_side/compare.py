@@ -175,14 +175,27 @@ def differences(out, run):
     return rows
 
 
-def report(out, names, known_file, everything):
-    known = []
-    if os.path.isfile(known_file):
-        for line in open(known_file):
-            line = line.split("#")[0].strip()
-            if line:
-                known.append(line.lower())
-    new = 0
+def known_ones(path):
+    lines = (line.split("#")[0].strip().lower() for line in open(path)) if os.path.isfile(path) else ()
+    return [x for x in lines if x]
+
+
+def unknown(out, names, known_file):
+    """{scene run: the differences that are not known}"""
+    known = known_ones(known_file)
+    found = {}
+    for run in names:
+        for (scene, step, who, key), _, _ in differences(out, run) or ():
+            name = f"{scene}/{step}/{who}/{key}".lower()
+            if not any(fnmatch.fnmatchcase(name, p) for p in known):
+                found.setdefault(run, set()).add(name)
+    return found
+
+
+def report(out, names, known_file, everything, before=None):
+    """before: what `unknown` gave for another run of ours; what was not there then is chance"""
+    known = known_ones(known_file)
+    new = chance = 0
     text = []
     for run in names:
         rows = differences(out, run)
@@ -194,6 +207,9 @@ def report(out, names, known_file, everything):
         for (scene, step, who, key), x, y in rows:
             name = f"{scene}/{step}/{who}/{key}".lower()
             is_known = any(fnmatch.fnmatchcase(name, p) for p in known)
+            if not is_known and before is not None and name not in before.get(run, ()):
+                chance += 1
+                continue
             if is_known and not everything:
                 continue
             new += not is_known
@@ -201,7 +217,7 @@ def report(out, names, known_file, everything):
                 text.append(f"\n{scene}, {step}")
                 last = (scene, step)
             text.append(f"  {who:12s} {key:34s} original: {x:24s} ours: {y}{'   (known)' if is_known else ''}")
-    text.append(f"\n{new} differences that are not known")
+    text.append(f"\n{new} differences that are not known" + (f" ({chance} more in one of two runs only)" if chance else ""))
     open(out + "/differences.txt", "w").write("\n".join(text) + "\n")
     print("\n".join(text))
     return 1 if new else 0

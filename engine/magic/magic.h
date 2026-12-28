@@ -569,6 +569,7 @@ f32 osk_magic_spellfire_delay(const OskMagicSpell *s);
 typedef struct OskMagicNpcCast {
     const OskMagicSpell *spell;
     u32 caster;              /* its ref */
+    u32 by;                  /* whose doing it is: the caster's own, or whom a script blames for a thing's (osk_magic_thing_blame) */
     u8 live, ward, hand;     /* hand: OSK_MAGIC_HAND_* it comes from */
     u8 thing;                /* cast by a thing (osk_magic_thing_cast): it has no magicka to run out of */
     f32 skill;               /* the caster's skill in the spell's school (cost) */
@@ -691,6 +692,8 @@ int osk_magic_npc_cast(OskMagic *m, const OskMagicSpell *s, u32 caster, int hand
 /* The same from a thing: a trap, or a point a script casts from (Spell.Cast, RemoteCast). It costs nothing; `caster` is who
  * is held to have cast it (0 the player, who is then not struck), and whom osk_magic_npc_stop ends it for. */
 int osk_magic_thing_cast(OskMagic *m, const OskMagicSpell *s, u32 caster, const f32 origin[3], const f32 dir[3], f32 hold);
+/* What `caster` holds now is `by`'s doing (0 the player): whom it strikes takes it from him, only he himself from the thing. */
+void osk_magic_thing_blame(OskMagic *m, u32 caster, u32 by);
 /* Moves an NPC's held cast (hand < 0: all its hands) with its hand and aim; left >= 0: casts that much longer. */
 void osk_magic_npc_aim(OskMagic *m, u32 caster, int hand, const f32 origin[3], const f32 dir[3], f32 left);
 /* Ends the caster's held casts (all its hands: hand < 0; every NPC's: caster 0). */

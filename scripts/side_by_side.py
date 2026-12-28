@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays the same scripted scenes in the original game and in ours and shows what differs (docs/audit/SIDE_BY_SIDE.md).
 
-  scripts/side_by_side.py [--data DIR] [--scenes a,b] [--only original|ours] [--again original|ours|both] [--all]
+  scripts/side_by_side.py [--data DIR] [--scenes a,b] [--again original|ours|both] [--all]
 
 A scene (scripts/side_by_side/scenes.py) is made into a Papyrus script; both games run that same script, which acts and writes
 down what each actor and thing does. Logs and the differences land in build/side_by_side/. exit 1: a difference that is not in
@@ -198,6 +198,7 @@ def main():
     a.add_argument("--compare", action="store_true", help="only compare the logs that are there")
     o = a.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    known, before = os.path.join(HERE, "side_by_side", "known.txt"), None
     import scenes as table
     want = [x for x in o.scenes.split(",") if x] or list(table.SCENES)
     scenes = [probe.Def(n, *table.SCENES[n]) for n in want]
@@ -211,10 +212,16 @@ def main():
                     print("original", s.name, "%s, %.0f s" % play_original(s, OUT, o.limit), flush=True)
         if o.again != "original":
             data = ours_ready(OUT, o.data, pex)
-            with ThreadPoolExecutor(2) as pool:  # (no more than two at a time: other checkouts use this computer too)
-                for s, r in zip(scenes, pool.map(lambda s: play_ours(s, OUT, data, o.save, o.limit), scenes)):
-                    print("ours    ", s.name, "%s, %.0f s" % r, flush=True)
-    return compare.report(OUT, [s.name for s in scenes], os.path.join(HERE, "side_by_side", "known.txt"), o.all)
+
+            def play(which):
+                with ThreadPoolExecutor(2) as pool:  # (no more than two at a time: other checkouts use this computer too)
+                    for s, r in zip(which, pool.map(lambda s: play_ours(s, OUT, data, o.save, o.limit), which)):
+                        print("ours    ", s.name, "%s, %.0f s" % r, flush=True)
+            play(scenes)
+            before = compare.unknown(OUT, want, known)
+            if before:  # fights and who walks where differ from run to run: only what comes again is told
+                play([s for s in scenes if s.name in before])
+    return compare.report(OUT, want, known, o.all, before)
 
 
 if __name__ == "__main__":
