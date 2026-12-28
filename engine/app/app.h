@@ -124,6 +124,7 @@ u32 osk_app_test_swim(f32 *depth); /* one log line: where the player is in the w
 struct OskMountState;
 const struct OskMountState *osk_app_test_mount(void); /* the horse under him (game/mount.h) */
 void osk_app_test_stance(int *sneaks, int *drawn); /* the player's */
+u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden); /* plays that on it (NULL: nothing); its parts in play now, and how many of them are not to be seen */
 int osk_app_test_gate(u32 ref, int *open, f32 *t, int *solid); /* a gate or door that swings: what the quests say, how far it is, whether it is bumped into; 0: none here */
 void osk_app_test_view(int person); /* 1 = first, 3 = third */
 /* main-quest run (OSK_BOT=mq): 0 off, 1 playing, 2 the main quest is complete; the main quest the player is on (editor id) */

@@ -15333,6 +15333,18 @@ u32 osk_app_test_swim(f32 *depth) {
     return (p->swimming ? 1u : 0u) | (p->underwater ? 2u : 0u);
 }
 void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking != 0, *drawn = CB.pc.weapon_drawn != 0; }
+u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden) {
+    OskWorldPropState st;
+    u32 i = 0, size = 0, n = 0;
+    if (play) prop_anim_play(ref, 0.f, play);
+    const OskWorldCell *c = osk_world_prop_state(ref, &st) ? prop_cell(ref, &i) : NULL;
+    const void *mem = c ? app_prop_clip(NULL, 0, c->refs[i].base_form_id, &size) : NULL;
+    const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
+    const OskPropSeq *q = h ? osk_prop_anim_find(h, st.anim) : NULL;
+    f32 m[12];
+    for (*hidden = 0; q && n < q->track_count; n++) *hidden += osk_prop_anim_sample(h, osk_prop_anim_tracks(h, q) + n, st.time, m) < 0;
+    return n;
+}
 int osk_app_test_gate(u32 ref, int *open, f32 *t, int *solid) {
     for (u32 i = 0; i < SW.n; i++)
         if (SW.d[i].form == ref) return *open = osk_quest_app_sys() && osk_quest_door_open(osk_quest_app_sys(), ref), *t = SW.d[i].t, *solid = !SW.d[i].col, 1;

@@ -31,7 +31,7 @@
  *   pace T           Vita: a line a second for T seconds, how long the frames were and what the graphics chip took
  *   watch 0|1        the camera stays on the nearest dragon, through the steps after it
  *   work REF [ACTOR] the nearest person (or ACTOR) goes to that seat, workstation or marker and stays
- *   prop REF         how a placed thing that moves stands (chest, lever, chain)
+ *   prop REF [EVENT] how a placed thing that moves stands (chest, lever, chain), after EVENT is played on it as a script does
  *   particles        the emitters at work, in the log
  *   equip FORM [0 right|1 left]     spell 0 left|1 right SPELL     hands   prints what they hold
  *   finish NAME|- [CAMERA]      the next finishing move is this one, seen by that camera path (app_killmove.inc.h)
