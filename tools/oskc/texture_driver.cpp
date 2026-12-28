@@ -78,6 +78,16 @@ TexBatchSummary convert_textures(const BsaSet &bsa, std::vector<std::string> pat
                 if (!bsa.extract(part, src, &it.err)) return;
                 it.src = src.size();
                 if (!build_weapon_blood_dds(src.data(), src.size(), d, it.err)) return;
+            } else if (Layered l; layered_parse(it.path, l)) {
+                std::vector<u8> src[3];
+                const std::string *part[3] = {&l.outer, &l.inner, &l.cube};
+                for (int k = 0; k < 3; k++) {
+                    if (k == 2 && !bsa.find(l.cube)) continue;
+                    if (!bsa.find(*part[k])) { it.missing = true; return; }
+                    if (!bsa.extract(*part[k], src[k], &it.err)) return;
+                    it.src += src[k].size();
+                }
+                if (!build_layered_dds(l, src[0], src[1], src[2], d, it.err)) return;
             } else if (bar != std::string::npos) {
                 // T-CHARS2 [v1.8] derived skin texture "<sk>|<s>" (osk/mesh.h "[v1.8] skin subsurface / specular")
                 std::string part[2] = {it.path.substr(0, bar), it.path.substr(bar + 1)};

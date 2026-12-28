@@ -4,6 +4,7 @@
 #include "core/fidelity.h"
 #include "app/imod.h"
 #include "app/arrows.h"
+#include "app/cast_art.h"
 #include "app/fx_art.h"
 #include "app/strike_sounds.h"
 #include "app/mover_shadows.h"
@@ -2446,6 +2447,7 @@ OskGpuTexture osk_app_snow_noise(void) {
     return osk_res_texture_gpu(s_snow_noise);
 }
 static void quest_on_kill(u32 victim, u32 killer);                  /* Q3 (quest section) */
+static void art_says(const char *name, u32 form, const f32 at[3], int own);
 static int app_toggle_str(const char *file, const char *env, char *buf, size_t cap);
 
 static void snow_init_from_pak(void) {
@@ -2569,6 +2571,7 @@ static void particles_reach(void) {
 }
 static void particles_init_from_pak(void) {
     osk_art_cast_init();
+    osk_art_on_event(art_says);
     osk_body_clips_init();
     OskPak *pak = NULL;
     const OskPakEntry *e = osk_assets_find(osk_path_key(OSK_PSYS_KEY_PATH), &pak);
@@ -3460,14 +3463,16 @@ static int cb_fighting_dragon(void) {
  * one takes its place, or the NPC that conjured it dies. */
 #define SUMMON_REF_BASE 0xFF800000u
 #define SUMMON_FADE_OUT_S 1.5f /* fSummonedCreatureFadeOutSeconds */
-#define SUMMON_FADE_IN_S 0.5f  /* [ASSUMED] */
+#define SUMMON_FADE_IN_S 0.3f  /* [ASSUMED] */
+#define SUMMON_LATEST_S 2.f    /* it is seen then, whether its animation has been read or not */
 #define SUMMON_MAX 8           /* those on their way out included */
 typedef struct AppSummon {
     u32 ref, npc, spell, world, cell, serial;
     u32 owner;           /* who conjured it: 0x14 the player, else an NPC */
     f32 pos[3], heading; /* where it was put / last seen */
     f32 left, fade_out_t; /* seconds it stays; seconds of going */
-    u8 place, fading, gone;
+    f32 comes;           /* seconds until its portal lets it out: it is there by then, but not seen */
+    u8 place, fading, gone, inside;
 } AppSummon;
 static struct {
     AppSummon e[SUMMON_MAX]; /* ref 0 = free */
@@ -3988,18 +3993,6 @@ static void looks_reset(void) {
     visual_reset();
     osk_actors_clear_looks();
 }
-/* A solid body wears its shader; a see-through one is dithered, with the shader's colour in it. */
-static void looks_wear(OskQuestSys *qs, u32 ref, u32 shader) {
-    const f32 al = (ref & 0xFFFF0000u) != SUMMON_REF_BASE ? osk_quest_actor_alpha(qs, ref) : 1.f;
-    u8 glow[3] = {0, 0, 0};
-    if (al >= 0.995f) worn_want(ref, shader, OSK_LAYER_BODY, 0.5f, 0.f);
-    else {
-        const OskRecEfsh *e = osk_rec_efsh(shader);
-        worn_want(ref, shader, WORN_VEILED, 0.5f, 0.f);
-        for (int c = 0; e && c < 3; c++) glow[c] = e->d.edge_color[c] > e->d.fill_color[c] ? e->d.edge_color[c] : e->d.fill_color[c];
-    }
-    osk_actors_set_glow(ref, glow);
-}
 static void looks_tick(void) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (!qs || (A.frame_index % 5u) != 0) return;
@@ -4021,7 +4014,7 @@ static void looks_tick(void) {
         while (k < s_looks.n && s_looks.ref[k] != as[i].ref_id) k++;
         if (k < s_looks.n) {
             if (!s_looks.here[k] && as[i].loaded) s_looks.here[k] = 1, osk_quest_actor_here(qs, as[i].ref_id);
-            if (s_looks.shader[k]) looks_wear(qs, as[i].ref_id, s_looks.shader[k]);
+            if (s_looks.shader[k]) worn_want(as[i].ref_id, s_looks.shader[k], OSK_LAYER_BODY, 0.5f, 0.f);
             if (s_looks.weapon[k]) worn_want(as[i].ref_id, s_looks.weapon[k], OSK_LAYER_WEAPON, 0.5f, 0.f);
             continue;
         }
@@ -4035,14 +4028,12 @@ static void looks_tick(void) {
             OskItemInfo w;
             if (osk_items_get(hf[4 * h + 3], &w) && w.kind == OSK_ITEM_WEAPON && w.anim_type != 8) s_looks.weapon[k] = app_magic_enchant_shader(w.enchantment);
         }
-        if ((as[i].ref_id & 0xFFFF0000u) != SUMMON_REF_BASE) { /* (those numbers are used again by another session) */
-            const f32 al = osk_quest_actor_alpha(qs, as[i].ref_id);
-            if (al < 1.f) osk_actors_set_alpha(as[i].ref_id, al, 0.f);
-        }
+        const f32 al = osk_quest_actor_alpha(qs, as[i].ref_id);
+        if (al < 1.f) osk_actors_set_alpha(as[i].ref_id, al, 0.f);
         const u32 sh = osk_quest_actor_visual_abilities(qs, as[i].ref_id, as[i].npc_id);
         if (!sh || !osk_rec_efsh(sh)) continue;
         s_looks.shader[k] = sh;
-        looks_wear(qs, as[i].ref_id, sh);
+        worn_want(as[i].ref_id, sh, OSK_LAYER_BODY, 0.5f, 0.f);
     }
 }
 static void summon_drop(AppSummon *m) { /* out of the world. The actor goes some frames later: until then it is still the player's */
@@ -4061,15 +4052,25 @@ int osk_app_player_summon(u32 i, u32 *spell, f32 *left) {
 }
 static void summon_free(AppSummon *m) {
     osk_quest_conjured(osk_quest_app_sys(), m->ref, 0);
+    osk_actors_forget_dead(m->ref);
     looks_forget(m->ref);
     osk_actors_set_presence(m->ref, 1.f, 0.f);
-    osk_actors_set_glow(m->ref, NULL);
     osk_actors_set_alpha(m->ref, 1.f, 0.f);
     memset(m, 0, sizeof *m);
 }
+/* It goes (TESV.exe 0x66d9b0): it dies with the health it has left, by which its scripts know that nobody killed it and dissolve
+ * it, and fades meanwhile. It does not fall. */
 static void summon_fade(AppSummon *m) {
     if (!m->ref || m->fading) return;
     m->fading = 1;
+    OskCombatant *c = osk_combatant_get(m->ref);
+    if (c && !(c->flags & OSK_CBT_F_DEAD) && !osk_actors_is_dead(m->ref)) {
+        c->flags |= OSK_CBT_F_DEAD;
+        osk_actors_command(m->ref, 0);
+        osk_actors_follower_cmd(m->ref, OSK_FOLLOW_CMD_WAIT);
+        osk_actors_leaves(m->ref);
+        quest_on_kill(m->ref, 0);
+    }
     m->fade_out_t = SUMMON_FADE_OUT_S;
     osk_actors_set_presence(m->ref, 0.f, SUMMON_FADE_OUT_S);
 }
@@ -4152,6 +4153,10 @@ static void summon_tick(f32 dt) {
                 c->flags |= o->flags & (u32)(OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT);
                 if (o->foe && !c->foe) c->foe = o->foe;
             }
+        }
+        if (m->inside && (m->comes -= dt) <= 0.f && here && (osk_actors_arrives(m->ref) || m->comes < -SUMMON_LATEST_S)) {
+            m->inside = 0;
+            osk_actors_set_presence(m->ref, 1.f, SUMMON_FADE_IN_S);
         }
         if (m->fading && (m->fade_out_t -= dt) <= 0.f) summon_drop(m);
     }
@@ -4240,8 +4245,15 @@ static void summon_conjure(const OskMagicSpecialEvent *e) {
     if (!DR.interior && q3_ground(NULL, m->pos[0], m->pos[1], m->pos[2] + 32.f, m->world, 0, &gz)) m->pos[2] = gz;
     m->heading = ohead;
     if (qs) osk_quest_set_commander(qs, ref, owner), osk_quest_conjured(qs, ref, m->npc);
-    osk_actors_set_presence(ref, 0.f, 0.f); /* it takes shape */
-    osk_actors_set_presence(ref, 1.f, SUMMON_FADE_IN_S);
+    osk_actors_set_presence(ref, 0.f, 0.f);
+    m->inside = 1;
+    const u64 portal = app_magic_effect_art(e->mgef);
+    if (portal) { /* the effect's art says when it is let out (0x66df20) */
+        const f32 s = sinf(ohead), k = cosf(ohead), w[12] = {k, s, 0.f, m->pos[0], -s, k, 0.f, m->pos[1], 0.f, 0.f, 1.f, m->pos[2]};
+        const f32 len = osk_art_length(portal);
+        osk_art_start(portal, w, len > 0.f ? len : 3.5f, NULL);
+        m->comes = osk_art_event_time(portal, OSK_CAST_PLACE_ACTOR);
+    }
     app_add_dynamic(ref, m->npc); /* (a hero of Sovngarde has no look of his own: nobody was seen) */
     if (owner == 0x14u) osk_actors_follower_cmd(ref, OSK_FOLLOW_CMD_FOLLOW);
     s_summon.dirty = 1;
@@ -5677,6 +5689,11 @@ static void clip_sounds_frame(void) {
 static const char *event_sound(const char *e) { /* the SNDR a clip's event asks for */
     if (!strncmp(e, "SoundPlay.", 10)) return e + 10;
     return NULL;
+}
+/* What the art of a spell calls out as it plays: runes landing, a ward that drops, bound weapons, Detect Life's flash. */
+static void art_says(const char *name, u32 form, const f32 at[3], int own) {
+    if (!form) (void)cb_named_sound(name, at);
+    else if (own || (fabsf(at[0] - A.player.pos[0]) < 200.f && fabsf(at[1] - A.player.pos[1]) < 200.f)) osk_imod_trigger(form, 1.f, NULL, 0); /* [ASSUMED] the player's */
 }
 /* issue #4: a dragon's bite (NPCDragonAttackBite: its jaws, at the head end of the body). At most one a second: the
  * tower clip's 'Open' and the attack callback can both ask for the same bite. */
@@ -9088,6 +9105,7 @@ static void quest_on_kill(u32 victim, u32 killer) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (qs && victim != 0x14u) osk_quest_magic_effects_died(qs, victim, app_magic_outlasts_death);
     if (qs) osk_quest_actor_killed(qs, victim, killer);
+    if (qs) osk_quest_abilities_died(qs, victim, app_magic_outlasts_death), looks_forget(victim);
 }
 static void quest_hit(u32 victim, u32 by, u32 source, u32 projectile, u32 flags) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -13839,7 +13857,7 @@ static void items_target(const OskFrameView *v) {
         IT.target.owned = (u8)is_owned(IT.target.ref, IT.target.cell);
     OskActorPick pk;
     u32 ref = osk_actors_pick(eye, fwd, reach, OSK_ACTOR_PICK_DEAD, &pk);
-    if (ref && osk_actors_is_dead(ref) && pk.dist <= occluder + 16.f &&
+    if (ref && osk_actors_is_dead(ref) && !(summon_find(ref) && summon_find(ref)->fading) && pk.dist <= occluder + 16.f &&
         (IT.target.type == OSK_WTARGET_NONE || pk.dist < IT.target.dist)) {
         memset(&IT.target, 0, sizeof IT.target);
         IT.target.type = OSK_WTARGET_CORPSE;
@@ -19769,8 +19787,8 @@ static int con_kill(void *u, u32 ref) { /* u: by the player's hand */
     if (con_is_player(ref)) { osk_pcombat_kill(&CB.pc); return 1; }
     OskCombatant *c = osk_combatant_get(ref);
     if (!c) return 0;
-    c->av.cur[0] = 0.f;
-    c->flags |= OSK_CBT_F_DEAD;
+    if (summon_find(ref)) { summon_fade(summon_find(ref)); return 1; }
+    c->flags |= OSK_CBT_F_DEAD; /* (with the health it has left, as in the game: the scripts of atronachs go by it) */
     osk_actors_command(ref, OSK_ACTOR_CMD_DIE);
     quest_on_kill(ref, u ? 0x14u : 0u); /* (OnDeath, as in the game) */
     return 1;

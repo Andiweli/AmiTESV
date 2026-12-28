@@ -414,6 +414,8 @@ typedef struct Actor {
     const OskAnimClip *ev_clip;    /* the clip whose events were last given out, and up to where */
     f32 ev_t, hit_at;              /* ... the moment in the attack at which it lands (the next of its blows) */
     f32 atk_pace, atk_side;        /* how fast the attack runs; degrees off its front it is aimed at */
+    u8 arrives;                  /* warn_clip is the one it steps out of its portal with */
+    u8 leaves;                   /* a conjured one goes: dead to everybody, but it stands while it fades */
     u8 warn_want, warn_clip;      /* a clip to threaten with (index into S->warn + 1): wanted, playing (as an attack that strikes nobody) */
     u8 atk_row, atk_n;             /* the attack it makes (row of S->atk + 1, 0 the plain one); how many it has made */
     f32 fight_think, atk_since;    /* seconds until it thinks again of striking, guarding, bashing; since its last blow */
@@ -1230,6 +1232,7 @@ static FurnClip *up_get(AnimSet *S, int k) {
 static const struct { const char *dir, *clip[3]; u8 pct[3]; } kWarnClips[] = {
     {"bear", {"aggrowarning1", "aggrowarning2"}, {50, 100}},
     {"canine", {"aggrowarning1", "aggrowarning2"}, {100}}, /* (a wolf's, a dog's) */
+    {"atronachflame", {"summon"}, {0}}, {"atronachfrost", {"summon"}, {0}}, {"atronachstorm", {"summon"}, {0}}, /* (not to threaten: osk_actors_arrives) */
     {"chaurus", {"aggrowarning1"}, {100}},
     {"falmer", {"1hm_aggrowarning1"}, {100}},
     {"giant", {"aggrowarning1"}, {100}},
@@ -7795,7 +7798,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
     for (u32 i = 0; i < G.cfg.max_actors; i++) {
         if (!G.actor_refs[i]) continue;
         Actor *a = &G.actors[i];
-        if (!a->combat_dead && ref_dead(a->ref_id)) osk_actors_command(a->ref_id, OSK_ACTOR_CMD_DIE); /* a script's doing */
+        if (!a->combat_dead && !a->leaves && ref_dead(a->ref_id)) osk_actors_command(a->ref_id, OSK_ACTOR_CMD_DIE); /* a script's doing */
         f32 dx = a->pos[0] - cam[0], dy = a->pos[1] - cam[1], dz = a->pos[2] - cam[2];
         a->dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (col && (((a->mode == MODE_IDLE || a->mode == MODE_FACE || a->mode == MODE_TURN) && !a->path_n) ||
@@ -8140,11 +8143,10 @@ static void mat34_mul(const f32 *a, const f32 *b, f32 *o) { /* o = a * b (3x4 af
 
 /* ---- see-through actors (actor.h osk_actors_set_alpha) */
 #define VEILS 48
-#define VEIL_GLOW_COVER 0.35f /* the shader's film shows where the body does not: a ghost of alpha 0.1 is still to be seen */
+#define VEIL_FILM_FROM 0.1f /* an effect shader's layer is as strong on a faint body as on a solid one; below this it goes with it */
 static struct Veil {
     u32 ref, used;
     f32 alpha[3], there[3]; /* now, to, per second */
-    u8 glow[3];
 } s_veil[VEILS];
 static u32 s_veil_n;
 static struct Veil *veil_find(u32 ref, int create) {
@@ -8175,7 +8177,7 @@ static void veils_step(f32 dt) {
     for (u32 i = 0; i < s_veil_n;) {
         struct Veil *v = &s_veil[i];
         veil_step(v->alpha, dt), veil_step(v->there, dt);
-        if (v->alpha[0] >= 1.f && v->alpha[1] >= 1.f && v->there[0] >= 1.f && v->there[1] >= 1.f && !(v->glow[0] | v->glow[1] | v->glow[2]))
+        if (v->alpha[0] >= 1.f && v->alpha[1] >= 1.f && v->there[0] >= 1.f && v->there[1] >= 1.f)
             *v = s_veil[--s_veil_n]; /* as anybody else */
         else i++;
     }
@@ -8188,36 +8190,22 @@ void osk_actors_set_presence(u32 ref, f32 to, f32 fade_s) {
     struct Veil *v = veil_find(ref, to < 1.f);
     if (v) veil_to(v->there, to, fade_s);
 }
-void osk_actors_set_glow(u32 ref, const u8 rgb[3]) {
-    struct Veil *v = veil_find(ref, rgb && (rgb[0] | rgb[1] | rgb[2]));
-    if (v && rgb) memcpy(v->glow, rgb, 3);
-    else if (v) memset(v->glow, 0, 3);
-}
 void osk_actors_clear_looks(void) { s_veil_n = 0; }
-static f32 veil_cover(const struct Veil *v) {
-    const f32 a = v->alpha[0];
-    if (a <= 0.01f) return 0.f; /* SetAlpha(0): not to be seen at all */
-    return v->there[0] * (v->glow[0] | v->glow[1] | v->glow[2] ? a + (1.f - a) * VEIL_GLOW_COVER : a);
-}
-f32 osk_actors_opacity(u32 ref, u8 glow[3]) {
+f32 osk_actors_opacity(u32 ref, f32 *film) {
     const struct Veil *v = veil_find(ref, 0);
-    if (glow) { if (v) memcpy(glow, v->glow, 3); else memset(glow, 0, 3); }
-    return v ? veil_cover(v) : 1.f;
+    const f32 a = v ? v->alpha[0] : 1.f, there = v ? v->there[0] : 1.f;
+    if (film) *film = there * (a < VEIL_FILM_FROM ? a / VEIL_FILM_FROM : 1.f);
+    return a * there;
 }
-static u16 s_emit_fade;   /* the actor being drawn: OskDrawItem.dither_fade, and the tint that goes with it */
-static u8 s_emit_glow[4];
+static u16 s_emit_fade;   /* the actor being drawn: OskDrawItem.dither_fade */
 static int veil_begin(const Actor *a) { /* 0 = nothing of it is drawn */
     struct Veil *v = s_veil_n ? veil_find(a->ref_id, 0) : NULL;
     s_emit_fade = 0;
     if (!v) return 1;
     v->used = G.frame;
-    const f32 c = veil_cover(v);
-    const int glows = (v->glow[0] | v->glow[1] | v->glow[2]) != 0;
-    if (c < 0.02f) return 0;
-    if (c >= 0.995f && !glows) return 1;
-    s_emit_fade = (u16)(c >= 0.995f ? 254.f : c * 254.f + 0.5f);
-    memcpy(s_emit_glow, v->glow, 3);
-    s_emit_glow[3] = glows ? 255 : 0;
+    const f32 c = v->alpha[0] * v->there[0];
+    if (c <= 0.005f) return 0;
+    if (c < 0.995f) s_emit_fade = (u16)(c * 254.f + 0.5f);
     return 1;
 }
 
@@ -8347,7 +8335,7 @@ static int emit(OskDrawList *out, OskGpuMesh g, const OskResSubmeshInfo *sub, u3
     it->lod_cell_mask = 0;
     if (s_emit_fade) {
         if (sub->pass == OSK_PASS_TRANSLUCENT) it->tint[0] = it->tint[1] = it->tint[2] = 255, it->tint[3] = (u8)s_emit_fade;
-        else it->dither_fade = s_emit_fade | OSK_FADE_VEIL, memcpy(it->tint, s_emit_glow, 4);
+        else it->dither_fade = s_emit_fade | OSK_FADE_VEIL;
     }
     it->snow = OSK_DRAW_BODY;
     if (looks > 0) osk_look_push(out, it, &look);
@@ -9911,7 +9899,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         a->speed = 0.f;
         return 1;
     }
-    if (a->combat == 3 && a->warn_clip && a->combat_reach > 0.f && a->combat_soft != SOFT_THREAT) a->combat = 4, a->combat_t = 0.f; /* enough of that */
+    if (a->combat == 3 && a->warn_clip && !a->arrives && a->combat_reach > 0.f && a->combat_soft != SOFT_THREAT) a->combat = 4, a->combat_t = 0.f; /* enough of that */
     if (a->combat == 1 || a->combat == 3) {
         f32 at = 0.f, dur = 0.6f;
         const int draws = a->combat == 3 && a->atk_clip == ARM_CLIP(AK_BOW, AC_ATK1) && !a->atk_row && S->have[a->atk_clip];
@@ -9955,7 +9943,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     if (a->combat_soft == SOFT_THREAT && a->warn_want && fabsf(wrap_pi(atan2f(a->combat_target[0] - a->pos[0], a->combat_target[1] - a->pos[1]) - a->heading)) < 0.5f &&
         lazy_clip((AnimSet *)S, &((AnimSet *)S)->warn[a->warn_want - 1])) { /* (facing him) */
         a->atk_clip = 0, a->atk_row = 0, a->atk_pace = 1.f, a->atk_side = 0.f;
-        a->warn_clip = a->warn_want, a->warn_want = 0;
+        a->warn_clip = a->warn_want, a->warn_want = 0, a->arrives = 0;
         a->combat = 3, a->combat_t = 0.f, a->combat_hit_fired = 1;
         return 1;
     }
@@ -10315,6 +10303,23 @@ void osk_actors_threatens(u32 ref, int now) {
     a->warn_want = 0;
     for (int c = 0, r = (int)(rng_f(&a->rng) * 100.f); c < 3 && !a->warn_want; c++)
         if (S->warn[c].key && r < S->warn_pct[c]) a->warn_want = (u8)(c + 1), (void)lazy_clip(S, &S->warn[c]);
+}
+void osk_actors_leaves(u32 ref) {
+    Actor *a = find_actor(ref);
+    if (a) a->leaves = 1;
+}
+int osk_actors_arrives(u32 ref) {
+    Actor *a = find_actor(ref);
+    if (!a) return 0;
+    AnimSet *S = &G.sets[a->set];
+    if (!S->desc || !S->have[CLIP_IDLE]) return 0; /* (still being read) */
+    warn_keys(S);
+    if (!S->warn[0].key || S->warn_pct[0] || a->combat_dead) return 1;
+    if (!lazy_clip(S, &S->warn[0])) return 0;
+    a->atk_clip = 0, a->atk_row = 0, a->atk_pace = 1.f, a->atk_side = 0.f;
+    a->warn_clip = 1, a->warn_want = 0, a->arrives = 1;
+    a->combat = 3, a->combat_t = 0.f, a->combat_hit_fired = 1;
+    return 1;
 }
 int osk_actors_heard(u32 ref, OskActorHeard *o) {
     const Actor *a = find_actor(ref);

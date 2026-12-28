@@ -6773,6 +6773,11 @@ void osk_quest_actor_gone(OskQuestSys *qs, u32 ref) {
     for (u32 i = 0; i < ability_list(qs);)
         if (qs->abil[i].actor != ref || !ability_effect(qs, ref, qs->abil[i].mgef, 0)) i++;
 }
+void osk_quest_abilities_died(OskQuestSys *qs, u32 ref, int (*outlasts)(u32 mgef)) {
+    if (!qs || !ref || ref == OSK_PLAYER_REF) return;
+    for (u32 i = 0; i < ability_list(qs);)
+        if (qs->abil[i].actor != ref || outlasts(qs->abil[i].mgef) || !ability_effect(qs, ref, qs->abil[i].mgef, 0)) i++;
+}
 void osk_q_actor_ability(OskQuestSys *qs, u32 actor, u32 spell, int on) {
     OskRecSpel s;
     u32 e[4 * 8];
@@ -7478,6 +7483,9 @@ void osk_quest_conjured(OskQuestSys *qs, u32 ref, u32 base) {
     if (at == OSK_Q_SUMMONS) return;
     qs->conjured[at].ref = base ? ref : 0;
     qs->conjured[at].base = base;
+    osk_q_x_set(qs, ref, OSK_QX_ALPHA, 0u); /* (the number is used again) */
+    RefState *r = osk_q_ref(qs, ref, 0);
+    if (r) r->flags = base ? 0u : (u32)(RS_DYNAMIC | RS_DELETED); /* gone: its row goes back (osk_q_refs_reclaim) */
     for (u32 i = 0; !base && i < qs->ntrig_in;) /* it leaves what it stood in */
         if (qs->trig_in[i].ref == ref) {
             const u32 t = qs->trig_in[i].trig;

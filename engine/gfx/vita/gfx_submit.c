@@ -1987,7 +1987,8 @@ static void draw_decals(const OskFrameView *view, const OskShFrame *frame_ub) {
     s_draw_lset = 0;
 }
 
-/* Effect shaders over bodies (OskMembraneItem), after the solid passes: the body's own triangles with membrane*_v / _f. */
+/* Effect shaders over bodies (OskMembraneItem): the body's own triangles with membrane*_v / _f. Those over solid bodies after
+ * the solid passes, a see-through body's right after itself (`veiled`: the low bits of its sort key, < 0 the solid ones). */
 static int membrane_blend(u8 src, u8 dst) { /* D3DBLEND: 1 ZERO, 2 ONE, 3 SRCCOLOR .. 10 INVDESTCOLOR; what is drawn on has the alpha 1 */
     static const u8 ni[11] = {0, 1, 0, 2, 3, 6, 7, 0, 1, 4, 5};
     const u8 s = src < 11 ? ni[src] : 6u, d = dst < 11 ? ni[dst] : 7u;
@@ -1996,11 +1997,13 @@ static int membrane_blend(u8 src, u8 dst) { /* D3DBLEND: 1 ZERO, 2 ONE, 3 SRCCOL
     if (s == 0u && d == 0u) return GFX_BLEND_ADD;
     return GFX_BLEND_NI(s, d);
 }
-static void draw_membranes(const OskDrawList *list, const OskFrameView *view, const OskShFrame *frame_ub) {
+static void draw_membranes(const OskDrawList *list, const OskFrameView *view, const OskShFrame *frame_ub, s32 veiled) {
     if (!list->membranes || !list->membrane_count || view->local_map || view->world_map) return;
     for (u32 i = 0; i < list->membrane_count; i++) {
         const OskMembraneItem *mi = &list->membranes[i];
         const OskMembrane *k = mi->look;
+        const int veil = (mi->item.dither_fade & OSK_FADE_VEIL) != 0;
+        if (veil ? veiled < 0 || ((u32)mi->item.sort_key & 0xFFFFFFu) != (u32)veiled : veiled >= 0) continue;
         const GfxMeshObj *m = gfx_mesh_fast(mi->item.mesh);
         if (!k || !m || mi->item.submesh >= m->sub_count) continue;
         const GfxSubDraw *b = &m->subs[mi->item.submesh];
@@ -4007,7 +4010,13 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
         OskRunSpan next_span[DRAW_SPANS_MAX];
         u32 apart_to = 0; /* items before it are not drawn instanced (inst_better_apart) */
         u32 veil_a = 0, veil_b = 0, veil_ph = 0; /* a see-through body: its pieces' depth (1), then again their colour (2) */
-        for (u32 k = seg[si].a; veil_ph == 1 && k >= veil_b ? (k = veil_a, veil_ph = 2, 1) : k < seg[si].b; k++) {
+        s32 veil_of = -1; /* that body, while what it wears is still to be drawn */
+        for (u32 k = seg[si].a; veil_ph == 1 && k >= veil_b ? (k = veil_a, veil_ph = 2, 1) : k < seg[si].b || veil_of >= 0; k++) {
+            if (veil_of >= 0 && veil_ph == 2 && k >= veil_b) {
+                if (frame_ub) draw_membranes(list, view, frame_ub, veil_of);
+                veil_of = -1;
+                if (k >= seg[si].b) break;
+            }
             if (k >= chunk_k) {
                 chunk_k = k + 32u;
                 u64 now = gfx_time_us();
@@ -4064,6 +4073,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
             GfxSubDraw holes_d;
             if ((veiled || two) && k >= veil_b) {
                 veil_a = k, veil_ph = 1;
+                veil_of = veiled ? (s32)(skeys[k] & 0xFFFFFFu) : -1;
                 for (veil_b = k + 1; veiled && veil_b < seg[si].b && (s_pi[order[veil_b]].fade & OSK_FADE_VEIL) && !((skeys[veil_b] ^ skeys[k]) & 0xFFFFFFu);) veil_b++;
             }
             if (!m || !d) continue;
@@ -4080,7 +4090,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
                 if (at_solid_on(ii, d)) g_gfx_extra_building.at_solid_draws++;
                 if (s_stencil_on && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY) draw_shadows(shadow);
                 /* decals: after every opaque / alpha-test / terrain draw, before sky, water and translucent (interiors too) */
-                if (!decals_done && frame_ub && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY && at_phase != 1) { draw_shine(list, order, n, view, frame_ub), draw_decals(view, frame_ub), draw_membranes(list, view, frame_ub); decals_done = 1; }
+                if (!decals_done && frame_ub && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY && at_phase != 1) { draw_shine(list, order, n, view, frame_ub), draw_decals(view, frame_ub), draw_membranes(list, view, frame_ub, -1); decals_done = 1; }
                 if (!sky_done && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY) { draw_sky(view, frame_ub); sky_done = 1; }
                 if (s_pi[ii].cskin_job_of && at_phase == 0) { /* T-NEON: pre-skinned vertex stream + static uDraw[8] program */
                     u32 ji = s_pi[ii].cskin_job_of - 1u;
@@ -4528,7 +4538,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
         }
     }
     draw_shadows(shadow);
-    if (!decals_done && frame_ub) draw_shine(list, order, n, view, frame_ub), draw_decals(view, frame_ub), draw_membranes(list, view, frame_ub);
+    if (!decals_done && frame_ub) draw_shine(list, order, n, view, frame_ub), draw_decals(view, frame_ub), draw_membranes(list, view, frame_ub, -1);
     if (!sky_done && frame_ub) draw_sky(view, frame_ub);
     if (frame_ub) draw_weather(view, frame_ub);
     fp_viewport_reset();

@@ -325,6 +325,9 @@ void osk_actors_combat_soft(u32 ref_id);
 /* After the above, for one that warns the target off instead of attacking: it stops, faces it with its weapon out and does nothing
  * more; now: it threatens this moment, with its kind's animation if there is one. */
 void osk_actors_threatens(u32 ref_id, int now);
+/* One that is conjured steps out of its portal: 1 it does (its kind's clip, or it has none), 0 not there yet: ask again. */
+int osk_actors_arrives(u32 ref_id);
+void osk_actors_leaves(u32 ref_id); /* a conjured one goes: whoever asks finds it dead, it stands until it is gone */
 int osk_actors_has_bow(u32 ref_id);
 /* What it has to fight with at hand: a blade or a bow; 0 nothing, its fists, a part of its body, or it is changing now. */
 enum { OSK_ACTOR_ARM_BLADE = 1, OSK_ACTOR_ARM_BOW };
@@ -894,13 +897,11 @@ typedef struct OskActorRagBall { f32 c[3], r, v[3]; } OskActorRagBall;
 u32 osk_actors_ragdoll_balls(OskActorRagBall *out, u32 cap);
 /* See-through actors (Actor.SetAlpha, ghosts, conjured creatures): kept per ref, loaded or not.
  * set_alpha: how solid the body is, 0 gone .. 1 opaque, reached over fade_s seconds (0 = at once).
- * set_glow: the colour its shader (EFSH) lays over it, {0, 0, 0} none.
- * set_presence: it fades into / out of the world altogether, glow and all (1 = there). osk_actors_opacity: how much of it is
- * drawn now. osk_actors_clear_looks: everybody opaque again (another game). */
+ * set_presence: it fades into / out of the world altogether, what it wears and all (1 = there). osk_actors_opacity: how much
+ * of it is drawn now; film: of the effect shaders (EFSH) it wears. osk_actors_clear_looks: everybody opaque again (another game). */
 void osk_actors_set_alpha(u32 ref_id, f32 alpha, f32 fade_s);
-void osk_actors_set_glow(u32 ref_id, const u8 rgb[3]);
 void osk_actors_set_presence(u32 ref_id, f32 to, f32 fade_s);
-f32 osk_actors_opacity(u32 ref_id, u8 glow[3]);
+f32 osk_actors_opacity(u32 ref_id, f32 *film);
 void osk_actors_clear_looks(void);
 /* What scripts have put on a creature and made its model do (a dead dragon's skeleton under the skin, the skin that goes): asked
  * for as it comes into sight and after osk_actors_body_changed. Of what people were given only what goes over the rest is shown,

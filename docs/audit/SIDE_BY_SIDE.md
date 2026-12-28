@@ -70,6 +70,8 @@ What to look for:
 - casters: the hands glow before the spell leaves them, and the spell can be seen on its way
 - `dead`: it lies limp on the ground, does not stand or float; ice wraith, atronachs and wispmother go their own way
 - summons: the portal when they come, whole after 3 s, gone or dissolving at `goes`
+- ghosts: a faint body with a bright bluish rim
+- things: ash piles (they do glare)
 - raised: up on its feet with the blue glow, then a pile of ashes and no body
 - lydia: a follower here: in Daedric armour with the greatsword once it is given, in her own again afterwards; nazeem lies bare when robbed
 - spells: in the hand, in flight, on the ground or the target; streams reach forward from the hand

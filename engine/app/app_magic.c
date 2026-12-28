@@ -547,6 +547,12 @@ int app_magic_cast_sound(u32 spell) { /* the costliest effect's MGEF sound level
     }
     return level;
 }
+u64 app_magic_effect_art(u32 mgef) {
+    OskRecMgef m;
+    OskRecArto a;
+    if (!M.ok || !osk_rec_lookup_row(&M.data.mgef, mgef, &m, sizeof m) || !m.hit_art || !osk_rec_lookup_row(&M.data.arto, m.hit_art, &a, sizeof a)) return 0;
+    return osk_art_has(a.model_key) ? a.model_key : 0;
+}
 u32 app_magic_cast_imod(u32 spell) { /* TESV.exe 0x406c70 */
     u32 imod = 0;
     f32 most = -1.f;

@@ -864,13 +864,14 @@ u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc) {
     if (!n && own) n = osk_q_npc_part(qs, own, OSK_TPL_SPELL_LIST);
     const u32 *sp = n ? osk_q_list(qs->t.npc, n->spells, 1) : NULL;
     const u32 nown = sp ? n->spells.count : 0;
+    const int dead = osk_q_ref_dead(qs, ref);
     u32 shader = 0, added[8], race = osk_q_race_of(qs, ref);
     const u32 nadd = osk_quest_added_spells(qs, ref, added, 8);
     if (!race) {
         const OskRecNpc *t = osk_q_npc_part(qs, npc ? npc : own, OSK_TPL_TRAITS);
         race = t ? t->race : 0;
     }
-    const OskRecRace *r = race && qs->t.race && !osk_q_ref_dead(qs, ref) ? (const OskRecRace *)osk_rec_find(qs->t.race, race) : NULL;
+    const OskRecRace *r = race && qs->t.race && !dead ? (const OskRecRace *)osk_rec_find(qs->t.race, race) : NULL;
     const u32 *rs = r ? osk_q_list(qs->t.race, r->spells, 1) : NULL;
     const u32 nrace = rs ? r->spells.count : 0;
     for (u32 i = 0; i < nown + nadd + nrace; i++) {
@@ -882,7 +883,7 @@ u32 osk_quest_actor_visual_abilities(OskQuestSys *qs, u32 ref, u32 npc) {
         for (u32 k = 0; k < ne; k++) {
             OskRecMgef m;
             if (s.cond_mask >> k & 1u || !qs->cb.form_row(qs->cb.user, OSK_FOURCC('M', 'G', 'E', 'F'), e[4 * k], &m, sizeof m) ||
-                m.conditions)
+                m.conditions || (dead && !(m.flags & OSK_MGEF_F_NO_DEATH_DISPEL)))
                 continue;
             if (!shader && i < nown + nadd) shader = m.hit_shader;
             osk_q_ability_start(qs, ref, e[4 * k]); /* (unless AddSpell or a save has them running) */

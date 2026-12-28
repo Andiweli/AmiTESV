@@ -149,8 +149,11 @@ OPTIONAL_STAGES = ["pvs"]
 #   records v25 (BODY: also those who are always dressed alike: Lydia given armour, a named one lying robbed) and actors v11 (the wispmother's body is no shield: she was not to be seen).
 #   records v26 and actors v12 (what scripts put on creatures: mist, smoke, a burnt-out flame atronach) and effects v16 (the art of
 #   VisualEffects that hangs on several bones, part by part: the steam of Dwarven machines, ice wraiths, spriggans, eyes that glow).
-STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 12, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 10, "collision": 5, "effects": 16, "ui": 9, "audio": 5, "voices": 4,
+#   anims v11 (how atronachs step out of their portal) and effects v17 (what the art of spells calls out as it plays: its sounds, and
+#   when the portal lets the conjured one out).
+#   actors v13 (the frost atronach's ice: both layers of its material in one texture, tools/oskc/subspec.h).
+STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 11, "collision": 5, "effects": 17, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 
 

@@ -31,4 +31,15 @@ constexpr f32 kBloodRefX = 0.f, kBloodRefY = 0.2f, kBloodRefZ = 0.5f, kBloodUnde
 inline const char *weapon_blood_suffix() { return "|blood"; }
 bool build_weapon_blood_dds(const u8 *src, size_t size, std::vector<u8> &dds, std::string &err);
 
+// Multi-layer parallax on somebody who moves (shader type 11: the frost atronach): Skyrim looks through the outer layer,
+// colour = mix(outer, inner at uv * scale, facing * (1 - outer.a)), and adds the environment. Our skinned shader draws
+// one layer, so both go into one texture, "<outer>|layers|<inner>|<scale u> <scale v> <env scale>|<cube>": the facing at its
+// mean over a round body (kLayerFacing), the environment as the cube's mean colour.
+constexpr f32 kLayerFacing = 2.f / 3.f;
+struct Layered { std::string outer, inner, cube; f32 su = 1.f, sv = 1.f, env = 0.f; };
+std::string layered_path(const Layered &l);
+bool layered_parse(const std::string &path, Layered &l);
+bool build_layered_dds(const Layered &l, const std::vector<u8> &outer, const std::vector<u8> &inner, const std::vector<u8> &cube,
+                       std::vector<u8> &dds, std::string &err);
+
 }  // namespace oska

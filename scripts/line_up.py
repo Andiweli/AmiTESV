@@ -181,6 +181,14 @@ def dressed(s):
 
 dressed.label = "dressed"
 
+def thing(label, base, far=200):
+    """lies there"""
+    def f(s):
+        s.place(s.form(base), far, 14), s.wait(1), s.shot(label), s.wait(4), s.shot(label + " later")
+    f.label = label
+    return f
+
+
 PARTS = {
     "animals": [creature("chicken", "EncChicken", 220), creature("cow", "EncCow"), creature("deer", "EncDeer"), creature("elk", "EncElk"), creature("fox", "EncFox", 250),
                 creature("goat", "EncGoatWild"), creature("hare", "EncHare", 220), creature("horse", "EncHorseBrown"), creature("dog", "EncDog", 300), creature("mammoth", "EncMammothWild", 750),
@@ -196,6 +204,9 @@ PARTS = {
                 creature("shaman", "EncFalmer01Shaman"), creature("dremoramage", "EncDremoraWarlock01"), creature("archer", "EncDremoraMissile01")],
     "summons": [summon("familiar", "ConjureFamiliar"), summon("flame", "ConjureFlameAtronach"), summon("frost", "ConjureFrostAtronach"), summon("storm", "ConjureStormAtronach"),
                 dressed, raised, summon("dremora", "ConjureDremoraLord")],
+    "things": [thing("ashes", "DefaultAshPile1"), thing("ghostashes", "DefaultAshPileGhost"), thing("darkashes", "DefaultAshPileDarkGhost"), thing("blackashes", "DefaultAshPileGhostBlack")],
+    "ghosts": [creature("ghost", "encGhost01Magic", 250), creature("sovngarde", "DunYsgramorsTomb_LvlGhostMelee2HMale", 250), creature("stag", "DA05QuestingBeastGhost", 300),
+               creature("kilkreath", "dunKilkreathGhostMelee", 250)],
     "spells": [spell("firebolt", "Firebolt"), spell("fireball", "Fireball"), spell("icespike", "IceSpike"), spell("icestorm", "IceStorm", pitch=2), spell("lightning", "LightningBolt"),
                spell("chain", "ChainLightning", at="elrindirref"), spell("paralyze", "Paralyze", at="anoriathref"),
                spell("soultrap", "SoulTrap", at="belethorref"), spell("fury", "Fury", at="arcadiaref"),

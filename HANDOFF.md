@@ -2266,6 +2266,28 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
 - Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
 - `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.
+- **Conjured creatures as in the original** (line-up part `summons`, both games side by side):
+  - The art of a spell calls things out as it plays (text keys `SoundPlay.`, `Imod.`, `PlaceActor` in its nif): `osk-castart`
+    writes them (castart.h v2, `OskCastEvent`), `fx_art.c` tells `art_says` (app.c). So the portal has its sounds and its flash,
+    and lets the creature out at `PlaceActor` (0.33 s), not at once. The same keys sound for bound weapons, wards, runes,
+    invisibility's end, illusion and the frost barrier.
+  - Atronachs step out with their own clip (`osk_actors_arrives`, `anims_turn.txt`: `summon.hkx`).
+  - One that goes (time up, killed, banished) is dead to everybody (quests, foes, followers) but keeps standing while it
+    dissolves (`summon_fade`, `osk_actors_leaves`), and nobody can search it. The console's `kill` leaves the health as it was.
+  - What an ability shows on somebody ends when he dies unless its effect says no (MGEF flag `No Death Dispel`,
+    `osk_quest_abilities_died`): draugr eyes, mist, a ghost's shader.
+- **See-through bodies wear the game's own effect shader** (they had a flat tint instead, the `glow` of `osk_actors_set_glow`,
+  gone now): `draw_membranes` draws it right after each see-through body, so every ghost has the bright rim and the faint body
+  its record gives it. `osk_actors_opacity(ref, &film)`: the film fades with the body only below an alpha of 0.1.
+- **The frost atronach's ice** (shader type 11, two layers): its skinned shader draws one, so both are blended into one texture at
+  conversion (`subspec.h`, `layered_path`), BC1, half the bytes of the outer layer alone. It is the only creature with it;
+  ice caves keep the outer layer (measured on hardware before).
+- **Tints of screen effects** (IMAD) are mixed as TESV.exe does it (0xc9fb50, 0xc9fe30, 0xc9fbd0): one mean colour of the weather's tint
+  and all effects', each by its amount, as strong as the strongest; the fade colour the same way; values one effect after the
+  other. Up to 1.2 the effect's tint came out a third too weak and the picture too bright. Conjuring shows it best: its
+  spells have the screen effect `MAGBanishImod` (3 s; the picture gets a fifth brighter, darker, brighter again). That is the
+  original's and has nothing to do with eye adaptation. MEASURED against a recording of the original, frame by frame.
+- Checked against the original and right as they were: an ash pile glares white; Lydia walks off when put on the tundra.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)
 

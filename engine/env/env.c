@@ -740,11 +740,11 @@ void osk_env_evaluate(const OskEnv *env, OskEnvState *s)
             *v[i] = *v[i] * im->mult[i] + im->add[i];
             if (*v[i] < 0.0f) *v[i] = 0.0f;
         }
-        /* the modifier's tint over the weather's: all four values by its amount (so alone it shows with the square of it) */
-        const f32 ta = im->tint[3] > 1.0f ? 1.0f : im->tint[3];
-        if (ta > 0.0f) {
-            for (int i = 0; i < 3; i++) p->tint[i] += (im->tint[i] - p->tint[i]) * ta;
-            p->tint_amount += (ta - p->tint_amount) * ta;
+        /* the weather's tint and theirs: the mean, each by its amount, as strong as the strongest (TESV.exe 0xc9fb50, 0xc9fbd0) */
+        const f32 sum = p->tint_amount + im->tint_sum;
+        if (im->tint_sum > 0.0f && sum > 0.0f) {
+            for (int i = 0; i < 3; i++) p->tint[i] = (p->tint[i] * p->tint_amount + im->tint[i]) / sum;
+            p->tint_amount = fmaxf(p->tint_amount, im->tint[3]);
         }
     }
     finish_light(s, env->legacy_lighting);
