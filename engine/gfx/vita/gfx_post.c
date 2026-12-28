@@ -111,6 +111,7 @@ static struct {
     struct { u32 frame; f32 range; } of[LIGHT_N];
     f32 scene, shown;                /* measured last */
     u32 px[OSK_LIGHT_POINTS], px_frame; /* ... from this */
+    u32 asked;                       /* the frame in which somebody looked at the points, 0 = nobody */
 } L = {.prog = -1, .scene = -1.0f, .shown = -1.0f};
 #define LIGHT_BYTES OSK_ALIGN_UP(OSK_LIGHT_POINTS * 4u, 256u)
 
@@ -163,7 +164,8 @@ void gfx_light_pass(void) {
     SceGxmTexture t;
     static u32 turn;
     const u32 i = turn % LIGHT_N;
-    if (L.prog < 0 || !L.frame || L.frame != g_gfx.frame || (g_gfx.frame % LIGHT_EVERY && g_gfx.fade <= 0.0f && L.scene >= 0.0f) || !finished(&t)) return;
+    const int now = g_gfx.frame % LIGHT_EVERY == 0 || g_gfx.fade > 0.0f || L.scene < 0.0f || (L.asked && g_gfx.frame - L.asked < 8u);
+    if (L.prog < 0 || !L.frame || L.frame != g_gfx.frame || !now || !finished(&t)) return;
     turn++, L.of[i].frame = 0;
     osk_light_cover(&L.note, g_gfx.overlay, g_gfx.fade);
     if (sceGxmBeginScene(ctx, 0, L.rt, NULL, NULL, NULL, &L.surf[i], NULL) < 0) return;
@@ -207,7 +209,8 @@ f32 osk_gfx_scene_luma(f32 *shown) {
     if (shown) *shown = L.shown;
     return L.scene;
 }
-u32 osk_gfx_luma_points(u8 luma[32 * 18]) {
+u32 osk_gfx_luma_points(u8 luma[32 * 18]) { /* (script step flicker: it sees each frame) */
+    L.asked = g_gfx.frame;
     for (u32 i = 0; i < OSK_LIGHT_POINTS; i++) luma[i] = (u8)(L.px[i] >> 8);
     return L.px_frame;
 }

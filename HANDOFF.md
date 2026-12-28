@@ -2307,6 +2307,9 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   dust, mist, embers, drips. Now the game's own particle models in the camera's frame (y ahead, z up; TESV.exe 0x665d00), app_visual.inc.h. The big
   fogs are a hundred sheets each: more than `VEIL_ROOM` pixels, and fewer are drawn, each as thick as those it stands for (`osk_particles_fx_veil`). The room
   shrinks while frames come late (`osk_particles_veil_late`).
+- **What the exact eye cost**: the pass that measures the light is a GPU scene of its own and held everything up 0.8 ms a frame: now one frame in
+  eight (`LIGHT_EVERY`; each while a picture fades in). The light a solid pixel writes goes into the grade's own instruction (`osk_grade`).
+  Vita, 1.2.0 / with both / before: Whiterun 58 / 57 / 54 fps, Dragonsreach 58 / 58 / 55, Windhelm 59 / 57 / 51.
 - **OnUnload when a thing is switched off** (`osk_q_ref_off`): the original sends it wherever a model goes (0x4e6850). Windhelm's barricades left the
   streets with the siege, the marks that close the ways there (L_NAVCUT) stayed, and nobody found a way to the gate.
 - Checked against the original and right as they were: an ash pile glares white; Lydia walks off when put on the tundra.
