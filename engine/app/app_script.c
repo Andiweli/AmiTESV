@@ -527,6 +527,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                        (double)it.weight, osk_items_is_list(inv->s[i].form) ? " A LIST" : "");
             }
         } else if (!strcmp(cmd, "press")) SC.press = buttons(a);
+        else if (!strcmp(cmd, "close")) osk_ui_open(OSK_UI_NONE); /* every menu */
         else if (!strcmp(cmd, "stick")) {
             sscanf(a, "%f %f %f", &v[0], &v[1], &v[2]);
             const int on = SC.waited < v[2];
@@ -569,7 +570,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (!r) return 0;
             if (r < 0) printf("script: NO such step: %s\n", SC.line);
         }
-        printf("script: [%.1f s] %s | player %.0f %.0f %.0f\n", (double)SC.waited, SC.line, (double)F->player_pos[0], (double)F->player_pos[1], (double)F->player_pos[2]);
+        printf("script: [%.1f s] %s | player %.0f %.0f %.0f%s\n", (double)SC.waited, SC.line, (double)F->player_pos[0], (double)F->player_pos[1], (double)F->player_pos[2], osk_ui_active() ? " | A MENU IS OPEN" : "");
         SC.have = 0;
     }
     return 0;
