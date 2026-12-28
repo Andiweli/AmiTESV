@@ -1,0 +1,183 @@
+"""Reads the logs of both games and says what differs.
+
+A log line of the probe is "OSK S time what" (a step, an answer), "OSK F time who key=value ..." (what one is like, written when it
+changed) or "OSK E time who event" (its animation says so); of ours alone "OSK P time ref words" (engine/app/host/facts.h). For each
+step and each actor the values seen are put together; two games differ where they do not end alike or one shows what the other
+never does. Several runs of a game (NAME.original.2.log) count as one: what any of them did is what the game does."""
+import collections
+import fnmatch
+import glob
+import os
+import re
+
+LINE = re.compile(r"OSK ([SFEP]) (-?[\d.]+) (.*?)\s*$")
+NUMBERS = {"hp": 15, "moved": 0, "height": 0}
+SKIP = ("x", "y", "z", "ref")
+
+
+def number(v):
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def read(path):
+    """{(scene, step, who, key): (last value, all values)}"""
+    out, scene, step, now, began = {}, "", "", {}, {}
+    steps = []
+    lines = []
+    last, who_is = 0.0, {}
+    for raw in open(path, errors="replace"):
+        m = LINE.search(raw)
+        if not m:
+            continue
+        if m[1] == "P":  # by the simulator's clock and with its number: where it stands in the log says when
+            ref, words = m[3].split(" ", 1)
+            lines.append((last, "P", (str(int(ref, 16)), words)))
+            continue
+        last = float(m[2])
+        lines.append((last, m[1], m[3]))
+        if m[1] == "F":
+            r = re.search(r" ref=(-?\d+)", m[3])
+            if r:
+                who_is[str(int(r[1]) & 0xFFFFFFFF)] = m[3].split(" ", 1)[0].lower()
+    # threads write a little out of order: a step begins at its time
+    order = {"S": 0, "F": 1, "E": 1, "P": 1}
+    lines.sort(key=lambda x: (x[0], order[x[1]]))
+
+    def put(who, key, v):
+        k = (scene, step, who, key)
+        if k in out:
+            out[k][1].append(v)
+            out[k][0] = v
+        else:
+            out[k] = [v, [v]]
+
+    for t, kind, text in lines:
+        if kind == "S":
+            w = text.split(" ", 1)
+            if w[0] == "scene":
+                scene, step, now, began = w[1], "", {}, {}
+            elif w[0] == "step":
+                step = w[1]
+                steps.append((scene, step))
+                began = {who: dict(f) for who, f in now.items()}
+                for who, f in now.items():
+                    for k, v in f.items():
+                        if k not in SKIP:
+                            put(who, k, v)
+                    put(who, "moved", 0)
+            elif w[0] == "ask":
+                who, _, rest = w[1].partition(".")
+                key, _, v = rest.partition("=")
+                put(who.lower(), "ask " + key, v.strip().lower())
+        elif kind == "E":
+            who, ev = text.split(" ", 1)
+            put(who.lower(), "event " + ev.lower(), "yes")
+        elif kind == "F":
+            who, *facts = text.split()
+            who = who.lower()
+            f = {k.lower(): v.lower() for k, _, v in (x.partition("=") for x in facts)}
+            for k, v in f.items():
+                if k not in SKIP and now.get(who, {}).get(k) != v or k not in SKIP and (scene, step, who, k) not in out:
+                    put(who, k, v)
+            now[who] = f
+            b = began.setdefault(who, f)
+            try:
+                put(who, "moved", max(abs(float(f["x"]) - float(b["x"])), abs(float(f["y"]) - float(b["y"]))))
+            except (KeyError, ValueError):
+                pass
+        elif kind == "P":
+            if text[0] in who_is:  # (the others are not of the scene)
+                put(who_is[text[0]], "fault: " + text[1], "yes")
+    return out, steps
+
+
+def runs(out, scene, game):
+    return [read(p) for p in sorted(glob.glob(f"{out}/{scene}.{game}*.log")) if re.search(rf"\.{game}(\.\d+)?\.log$", p)]
+
+
+def moved(v):
+    v = max(number(x) or 0 for x in v)
+    return "stays" if v < 40 else "a little" if v < 160 else "goes"
+
+
+def same(key, a, b):
+    """a, b: (last, all) of one run each"""
+    if key == "moved":
+        return moved(a[1]) == moved(b[1]) or "a little" in (moved(a[1]), moved(b[1]))
+    x, y = number(a[0]), number(b[0])
+    if x is not None and y is not None:
+        if key == "hp":
+            return abs(x - y) <= 15
+        if key.startswith("ask"):
+            return abs(x - y) <= max(0.02 * max(abs(x), abs(y)), 0.51 if abs(x) > 20 else 0.011)
+    return a[0] == b[0]
+
+
+def show(key, v):
+    if key == "moved":
+        return moved(v[1])
+    s = [x for i, x in enumerate(v[1]) if i == 0 or x != v[1][i - 1]]
+    return " ".join(map(str, s[:6])) + (" ..." if len(s) > 6 else "")
+
+
+def differences(out, run):
+    a, b = runs(out, run, "original"), runs(out, run, "ours")
+    if not a or not b:
+        return None
+    rows = []
+    keys = collections.OrderedDict()
+    for facts, _ in a + b:
+        for k in facts:
+            keys[k] = 1
+    for k in keys:
+        x, y = [f[k] for f, _ in a if k in f], [f[k] for f, _ in b if k in f]
+        name = k[3]
+        if name.startswith("fault"):
+            rows.append((k, "no", "yes"))
+        elif name.startswith("event"):
+            if bool(x) != bool(y) and max(len(x), len(y)) >= max(len(a) if x else len(b), 1):
+                rows.append((k, "yes" if x else "no", "yes" if y else "no"))
+        elif not x or not y:
+            rows.append((k, show(name, x[0]) if x else "(nothing)", show(name, y[0]) if y else "(nothing)"))
+        elif not any(same(name, p, q) for p in x for q in y):
+            rows.append((k, show(name, x[0]), show(name, y[0])))
+        elif not number(x[0][0]) and name not in ("moved",) and not name.startswith("ask"):
+            seen, ours = {v for p in x for v in p[1]}, {v for p in y for v in p[1]}
+            if seen.isdisjoint(ours) or (len(seen) > 1) != (len(ours) > 1) and seen != ours and number(next(iter(seen))) is None:
+                rows.append((k, show(name, x[0]), show(name, y[0])))
+    return rows
+
+
+def report(out, names, known_file, everything):
+    known = []
+    if os.path.isfile(known_file):
+        for line in open(known_file):
+            line = line.split("#")[0].strip()
+            if line:
+                known.append(line.lower())
+    new = 0
+    text = []
+    for run in names:
+        rows = differences(out, run)
+        if rows is None:
+            text.append(f"{run}: no logs of both games")
+            new += 1
+            continue
+        last = None
+        for (scene, step, who, key), x, y in rows:
+            name = f"{scene}/{step}/{who}/{key}".lower()
+            is_known = any(fnmatch.fnmatchcase(name, p) for p in known)
+            if is_known and not everything:
+                continue
+            new += not is_known
+            if (scene, step) != last:
+                text.append(f"\n{scene}, {step}")
+                last = (scene, step)
+            text.append(f"  {who:12s} {key:34s} original: {x:24s} ours: {y}{'   (known)' if is_known else ''}")
+    text.append(f"\n{new} differences that are not known")
+    open(out + "/differences.txt", "w").write("\n".join(text) + "\n")
+    print("\n".join(text))
+    return 1 if new else 0

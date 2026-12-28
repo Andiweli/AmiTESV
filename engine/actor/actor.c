@@ -8725,6 +8725,26 @@ u32 osk_actors_build_shadow_casters(const OskFrameView *v, f32 radius, OskDrawLi
 
 const OskActorStats *osk_actors_stats(void) { return &G.stats; }
 
+f32 osk_actors_pose_distance(u32 i, u32 *sum) {
+    static OskAnimPose pose; /* own scratch, as osk_actors_debug_info: the main thread's */
+    static OskAnimMat34 bind[OSK_ANIM_MAX_BONES];
+    if (!G.ok || i >= G.cfg.max_actors || !G.actors[i].active || !G.actors[i].model_valid) return -1.f;
+    const Actor *a = &G.actors[i];
+    const OskAnimSkeleton *S = &G.sets[a->set].skel;
+    osk_anim_pose_bind(S, &pose);
+    osk_anim_model_matrices(S, &pose, bind);
+    f32 far = 0.f;
+    u32 h = 2166136261u;
+    for (u32 b = 0; b < S->bone_count; b++)
+        for (u32 k = 0; k < 12u; k++) {
+            if (k % 4u == 3u) continue;
+            const f32 v = a->model[b][k];
+            far += fabsf(v - bind[b][k]);
+            h = (h ^ (u32)(s32)(v * 2000.f)) * 16777619u;
+        }
+    if (sum) *sum = h;
+    return S->bone_count ? far / (f32)S->bone_count : -1.f;
+}
 int osk_actors_debug_info(u32 i, OskActorInfo *o) {
     if (!G.ok || i >= G.cfg.max_actors || !G.actors[i].active) return 0;
     const Actor *a = &G.actors[i];

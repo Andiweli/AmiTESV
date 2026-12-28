@@ -263,6 +263,9 @@ typedef struct OskActorInfo {
     u32 talking;
 } OskActorInfo;
 int osk_actors_debug_info(u32 i, OskActorInfo *out);
+/* How far the pose it has now is from the one its skeleton was built in (0: a T-pose; a clip gives 0.2 and more), -1: no pose. sum:
+ * changes with the pose. For the side-by-side check (host/facts.h), not for the frame. */
+f32 osk_actors_pose_distance(u32 i, u32 *sum);
 
 /* Schedule state of a scheduled actor (loaded or not). Returns 0 when ref has no schedule. */
 typedef struct OskActorSimInfo {
