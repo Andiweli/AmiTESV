@@ -2200,7 +2200,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
-## 1.2.1 (branch lead/1.2.1; not released: waits for the owner's word)
+## 1.3.0 (branch lead/1.2.1, began as 1.2.1; not released: waits for the owner's word)
 
 - **People who came back for ever** (Falkreath's priest after the funeral): a script's MoveTo held for good, so whoever walked home stood at the
   old place again. `went_on` (engine/actor/actor.c) tells the quests that he has gone on with his day (`osk_quest_ref_went_on`); never while a save loads.
@@ -2208,10 +2208,25 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   within 2500 units of the player a body has its width (`body_slide`). Quest walks still get there when there is no other way.
   Check: `scripts/npc_moves.py SCRIPT...`.
 - **Scales and fur** (issue #178): a mesh can be had in a race's own skin (`osk_res_mesh_acquire_as`, `osk_res_set_skin_look`); the skins come from
-  the ARMA's NAM0/NAM1 ('ASKN'), or from chargen.osk with data from before 1.2.1. **STAGE_FORMAT is the same on purpose**: only the Afflicted's and
-  Astrid's own skins need a new conversion.
+  the ARMA's NAM0/NAM1 ('ASKN'), or from chargen.osk with data from before 1.3.0.
+- **Data**: records 24, actors 10, anims 10, ui 8: the converter runs these stages again and nothing else.
 - **The player's height** (issue #178): `OskBodyFrame.scale`, his race's height, on foot and in the saddle.
 - Console: `player.setrace KhajiitRace`.
+- **Followers** (#183) sneak, draw and sheathe with the player. **Looted bodies** (#179) lose what was worn or held, for good (`osk_loot_rob`, `OskDressWho.left`).
+- **Casters** (#180): creatures cast with their own clips. The T-pose itself was the renderer: effect materials on a skinned mesh (32 models: flame atronach,
+  spriggans, wisp mother, storm atronach's lightning, Shadowmere, ghosts, Daedric armour ...) had vertex programs that know no bones; `effect*_skin*_v`.
+- **Glow maps with an alpha test**: the program without the test reads a glow map that was not bound (spriggans, flame atronachs: yellow all over); plants and
+  tested statics had no program for one (45 models, Blackreach's mushrooms among them): `glow_mapped_vl`, `lit_glow_at*_f`.
+  Blended materials too (16 models: Boethiah's shrine, fireflies, wisps): `glow_mapped`.
+- **People who fade** (ghosts, bodies that go, people far off) keep their hair and skin colour, face paint and glow maps: `dither_own` and
+  `gfx_program_veil` (gfx_program.c), `litnm_dither_*_f`, `litnm_veil_*_f`. They turned into the plain material before.
+- Script words `use @` (nearest person, dead too) and `hire @` (nearest living one).
+- **Every model on the Vita**: script word `models` puts each mesh of the data through the renderer and names what does not fit (bones, maps that are read and
+  not bound, stand-in programs); `scripts/vita_models.py` reads the log. Run it before a release: neither the Mac nor the tests see such faults.
+- **Gaps between pieces** (PR #186): a level of detail gets the strip it lacks along the mesh's open edges as it is loaded (asset/mesh_brim.c).
+- **Lockpicking** (PR #185): the pick turns about the keyhole.
+- **Rain** is as often as in the original; its streaks are as wide on 960 pixels as the original's on 1920 (`precip_width`). They were half a pixel.
+- **Saarthal** (#184): its spikes stay down. **Map**: travel to a place a quest marked needs that place found, as in the original.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)
 

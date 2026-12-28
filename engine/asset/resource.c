@@ -20,11 +20,13 @@
 #include <osk/textail.h>
 #include <osk/world.h>
 #include "asset/fx_trim.h"
+#include "asset/mesh_brim.h"
 #include "asset/mesh_runs.h"
 #include "asset/skin_view.h"
 #include "gfx/gfx_meshlod.h"
 #include "world/idle_motion.h"
 #include "asset/cart_wheels.h"
+#include "asset/claw_door.h"
 
 #define IDX_BITS 20u
 #define IDX_MASK ((1u << IDX_BITS) - 1u)
@@ -132,6 +134,7 @@ typedef struct ResSlot {
     u32 io_skin_vb_bytes;
     OskSkinView *io_skv;  /* spheres around a body's pieces (claimed by mesh_create) */
     OskFxTrim *io_fx;     /* what is needed to leave out the transparent parts of haze (claimed by mesh_create) */
+    OskMeshLevels *io_levels; /* the detail levels with what they lack at the open edges */
     OskMeshRuns *io_runs; /* index lists cut into runs that a draw can leave out (claimed by mesh_create) */
     u32 io_ls_verts;   /* IO-thread lod_snow_patch vertex count (flushed to R.stats on main thread) */
     u16 io_at_mats;    /* IO-thread at_solid_patch material count */
@@ -1066,6 +1069,8 @@ static void slot_free_io(ResSlot *s) {
     if (s->io_btr_cells) { oskshim_free(s->io_btr_cells); s->io_btr_cells = NULL; }
     if (s->io_skin_mw) { oskshim_free(s->io_skin_mw); s->io_skin_mw = NULL; }
     if (s->io_skin_vb) { free(s->io_skin_vb); s->io_skin_vb = NULL; }
+    free(s->io_levels);
+    s->io_levels = NULL;
     free(s->io_runs);
     s->io_runs = NULL;
     free(s->io_fx);
@@ -1092,13 +1097,14 @@ static void create_with_deps(u32 idx) {
     u32 gpu;
     if (s->type == OSK_RES_MESH) {
         build_mesh_textures(s->meta);
-        if (s->io_btr_cells || s->io_skin_mw || s->io_skin_vb || s->io_runs || s->io_fx || s->io_skv) {
+        if (s->io_btr_cells || s->io_skin_mw || s->io_skin_vb || s->io_levels || s->io_runs || s->io_fx || s->io_skv) {
             R.cur_io_hint.btr_cells = s->io_btr_cells;
             R.cur_io_hint.btr_cell_count = s->io_btr_count;
             R.cur_io_hint.skin_mw = s->io_skin_mw;
             R.cur_io_hint.skin_mw_count = s->io_skin_mw_count;
             R.cur_io_hint.skin_vb_ptr = &s->io_skin_vb;
             R.cur_io_hint.skin_vb_bytes = s->io_skin_vb_bytes;
+            R.cur_io_hint.levels = s->io_levels;
             R.cur_io_hint.runs_ptr = &s->io_runs;
             R.cur_io_hint.fx_ptr = &s->io_fx;
             R.cur_io_hint.skv_ptr = &s->io_skv;
@@ -1109,6 +1115,8 @@ static void create_with_deps(u32 idx) {
         if (s->io_btr_cells) { oskshim_free(s->io_btr_cells); s->io_btr_cells = NULL; s->io_btr_count = 0; }
         if (s->io_skin_mw) { oskshim_free(s->io_skin_mw); s->io_skin_mw = NULL; s->io_skin_mw_count = 0; }
         if (s->io_skin_vb) { free(s->io_skin_vb); s->io_skin_vb = NULL; s->io_skin_vb_bytes = 0; }
+        free(s->io_levels);
+        s->io_levels = NULL;
         free(s->io_runs);
         s->io_runs = NULL;
         free(s->io_fx);
@@ -1949,6 +1957,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
     u8 *pl = (u8 *)cached_data;
     osk_cart_wheels_split(src_key(s), pl, size);
     if (size >= sizeof(OskMeshHeader)) {
+        osk_claw_door_split(s->key, pl, size);
         const OskMeshHeader *h = (const OskMeshHeader *)pl;
         if (h->magic == OSK_MESH_MAGIC && h->version == OSK_MESH_VERSION && h->submesh_count &&
             h->material_count <= MESH_MAX_MATERIALS &&
@@ -2156,7 +2165,8 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
                 }
             }
 #endif
-            s->io_runs = osk_mesh_runs_build(pl, size); /* (after the cells of a distant block's ground are in order) */
+            s->io_levels = osk_mesh_levels_build(pl, size);
+            s->io_runs = osk_mesh_runs_build(pl, size, s->io_levels); /* (after the cells of a distant block's ground are in order) */
             s->io_fx = osk_fx_trim_build(pl, size);
             s->io_skv = osk_skin_view_build(pl, size);
         }
@@ -2821,6 +2831,7 @@ static int issue(u32 idx, u32 *evictions_left) {
     OskPak *pak;
     const OskPakEntry *e = osk_assets_find(src_key(s), &pak);
     static const u16 want_type[OSK_RES_TYPE_COUNT] = {OSK_ASSET_MESH, OSK_ASSET_TEXTURE, OSK_ASSET_TERRAIN};
+    if (!e && s->type == OSK_RES_MESH) e = osk_assets_find(osk_claw_source(s->key), &pak); /* (a claw door's claw is a part of its keyhole) */
     if (!e || e->type != want_type[s->type]) {
         pending_remove(idx);
         mark_failed(idx, e ? "wrong asset type" : "not found in any pak");
@@ -2920,6 +2931,7 @@ static int issue(u32 idx, u32 *evictions_left) {
     s->io_skin_mw_count = 0;
     s->io_skin_vb = NULL;
     s->io_skin_vb_bytes = 0;
+    s->io_levels = NULL;
     s->io_runs = NULL;
     s->io_fx = NULL;
     s->io_skv = NULL;

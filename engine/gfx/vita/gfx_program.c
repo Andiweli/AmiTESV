@@ -810,11 +810,31 @@ static const char *dither_skin_vs(const GfxProgram *p, int shadowed) {
     return shadowed ? k_sh[k] : k_ns[k];
 }
 
+/* A person's own colours (face tint, skin, hair) and glow maps are in the per-pixel lit programs only: such a one fades as
+ * itself, on its own vertex program. 0 = nothing of the kind, or no such program. */
+static int dither_own(const GfxProgram *p, char *fs, size_t cap) {
+    if (p->layout != GFX_VL_SKINNED) return 0; /* (the one-bone programs have uModel, no uBones) */
+    if (!strncmp(p->vname, "lit_skin_hair", 13)) return snprintf(fs, cap, "%s", p->discard ? "lit_at_dither_f" : "lit_dither_f") > 0;
+    if (strncmp(p->vname, "litnm_skin", 10) || strstr(p->vname, "_eye")) return 0;
+    const char *own = p->sampler_facetint >= 0 ? "facegen_" : p->sampler_glow >= 0 ? "glow_" : strstr(p->fname, "_tint_") ? "tint_" : "";
+    if (!*own && !strstr(p->vname, "_hair")) return 0;
+    snprintf(fs, cap, "litnm_dither_%s%s%s%sf", own, strstr(p->fname, "_ss_") ? "ss_" : "nosh_", strstr(p->fname, "_at_") ? "at_" : "",
+             strstr(p->fname, "_pl1_") ? "pl1_" : strstr(p->fname, "_pl2_") ? "pl2_" : "");
+    return osk_shader_blob(fs, NULL) != NULL;
+}
+
 int gfx_program_dither(int idx) {
     GfxProgram *p = gfx_program(idx);
     if (!p || !p->used) return -1;
     if (!s_dither[idx]) {
         int t = -1;
+        char own[sizeof p->fname];
+        if (p->abi && !p->fade.param && dither_own(p, own, sizeof own)) {
+            char vs[sizeof p->vname];
+            memcpy(vs, p->vname, sizeof vs);
+            t = twin_get(vs, own, p->layout, p->blend);
+            if (t >= 0 && !gfx_program(t)->fade.param) t = -1;
+        } else
         if (p->abi && !p->cut.param && p->layout != GFX_VL_TERRAIN && p->layout != GFX_VL_PARTICLE &&
             !p->fade.param /* already a dither twin */) {
             const char *vs = NULL;
@@ -852,6 +872,9 @@ int gfx_program_dither(int idx) {
                 const int is_at = p->discard || !strncmp(p->fname, "lit_decal_at_", 13) || !strncmp(p->fname, "lit_blend_at_", 13);
                 const char *fs = shadowed && frag_sh ? (is_at ? "lit_at_dither_sh_f" : "lit_dither_sh_f")
                                           : (is_at ? "lit_at_dither_f" : "lit_dither_f");
+                if (p->sampler_glow >= 0 && !strstr(p->fname, "_mlp_"))
+                    fs = shadowed && frag_sh ? (is_at ? "lit_glow_at_dither_sh_f" : "lit_glow_dither_sh_f")
+                                             : (is_at ? "lit_glow_at_dither_f" : "lit_glow_dither_f");
                 t = twin_get(vs, fs, p->layout, p->blend);
                 if (t >= 0 && !gfx_program(t)->fade.param) t = -1;
                 /* the twin must keep the mesh's skinning: a palette program only for a palette program */
@@ -890,8 +913,14 @@ int gfx_program_veil(int idx, int *depth, int *colour) {
         memcpy(vs, p->vname, sizeof vs);
         vs[sizeof vs - 1] = 0;
         const int layout = p->layout, bones = p->bones.param != NULL;
-        const char *df = !strncmp(p->fname, "lit_at_", 7) ? "at_depth_f" : "veil_depth_f";
-        int d = twin_get(vs, df, layout, GFX_BLEND_DEPTH_ONLY), c = d >= 0 ? twin_get(vs, "lit_veil_f", layout, GFX_BLEND_ALPHA) : -1;
+        const char *df = strstr(p->fname, "_at_") ? "at_depth_f" : "veil_depth_f";
+        char cf[sizeof p->fname + 1]; /* litnm_dither_tint_ss_at_pl2_f -> litnm_veil_tint_ss_pl2_f (the depth has the holes) */
+        if (!strncmp(p->fname, "litnm_dither_", 13)) {
+            const char *rest = p->fname + 13, *at = strstr(rest, "at_");
+            if (at) snprintf(cf, sizeof cf, "litnm_veil_%.*s%s", (int)(at - rest), rest, at + 3);
+            else snprintf(cf, sizeof cf, "litnm_veil_%s", rest);
+        } else snprintf(cf, sizeof cf, "%s", p->sampler_glow >= 0 ? "lit_glow_veil_f" : "lit_veil_f");
+        int d = twin_get(vs, df, layout, GFX_BLEND_DEPTH_ONLY), c = d >= 0 ? twin_get(vs, cf, layout, GFX_BLEND_ALPHA) : -1;
         if (c >= 0 && (!gfx_program(c)->fade.param || (gfx_program(c)->bones.param != NULL) != bones)) c = -1;
         s_veil_depth[idx] = (s16)(c >= 0 ? d + 1 : -1);
         s_veil_colour[idx] = (s16)(c >= 0 ? c + 1 : -1);

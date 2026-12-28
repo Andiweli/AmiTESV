@@ -18,6 +18,7 @@
 #include <osk/skin.h>
 #include <osk/world.h>
 
+#include "asset/mesh_brim.h"
 #include "asset/resource.h"
 #include "gfx/gfx_actorshade.h"
 #include "gfx/gfx_lightset.h"
@@ -343,7 +344,7 @@ static int glow_mapped(const OskMaterial *m, int layout) {
      * only the plain LIT / LIT_NM classes (FACEGEN / SKIN / HAIR reuse their extra texture slots) */
     return (layout == OSK_VF_STATIC || layout == OSK_VF_STATIC_NM || layout == OSK_VF_SKINNED) &&
            (m->flags & OSK_MAT_GLOW) && m->glow_key &&
-           !(m->flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_ALPHA_BLEND | OSK_MAT_EFFECT | OSK_MAT_WATER | OSK_MAT_SKY |
+           !(m->flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_EFFECT | OSK_MAT_WATER | OSK_MAT_SKY |
                          OSK_MAT_TREE_ANIM | OSK_MAT_LAYER_PARALLAX)) &&
            (m->shader_class == OSK_SHADER_LIT || m->shader_class == OSK_SHADER_LIT_NM) &&
            !(g_gfx.cfg.flags & OSK_GFX_F_BRINGUP_SHADERS) && !s_glowmap_off;
@@ -967,6 +968,29 @@ static GfxSubDraw *subs_alloc(u32 count, u32 *node, u32 extra) {
     return (GfxSubDraw *)(s_cpu_arena + off);
 }
 
+/* Takes the detail levels' lists that reach to the mesh's open edges (asset/mesh_brim.h). The payload's own come last in it,
+ * with tables that are read by now: they go, so the mesh needs hardly more memory than before. */
+static void take_levels(GfxMeshObj *m, const OskMeshHeader *h, const OskMeshLevels *l) {
+    if (!m->subs || m->lod_cells || l->submeshes != m->sub_count || l->levels != m->lod_levels ||
+        gfx_mem_alloc(l->index_count * 2u, 16, GFX_POOL_CDRAM, &m->lod_mem) < 0) {
+        free(m->runs); /* their boxes are for those lists */
+        m->runs = NULL;
+        return;
+    }
+    OskMeshLodRange *rg = (OskMeshLodRange *)(m->subs + m->sub_count); /* (the cached copy of the payload's) */
+    const u32 n = (u32)l->levels * l->submeshes;
+    u32 own = ~0u;
+    for (u32 k = 0; k < n; k++)
+        if (rg[k].index_count && rg[k].index_first < own) own = rg[k].index_first;
+    memcpy(rg, osk_mesh_levels_ranges(l), n * sizeof *rg);
+    memcpy(m->lod_mem.ptr, osk_mesh_levels_indices(l), l->index_count * 2u);
+    m->lod_ranges = m->lod_ranges_gpu = rg;
+    m->lod_ib = (const u16 *)m->lod_mem.ptr;
+    const u32 end = h->index_offset + h->index_count * 2u;
+    if (own >= h->index_count && own != ~0u && h->submesh_offset < end && h->material_offset < end && h->vertex_offset < end)
+        gfx_mem_trim(&m->mem, h->index_offset + own * 2u);
+}
+
 GfxMeshTable g_gfx_mesh_tab;
 GfxTexTable g_gfx_tex_tab;
 
@@ -1424,6 +1448,7 @@ static OskGpuMesh api_mesh_create(void *user, void *cookie, const OskMaterialTex
                  (mt->shader_class == OSK_SHADER_FOLIAGE || (mt->flags & OSK_MAT_TREE_ANIM));
     }
     m->plant = (u8)plant;
+    if (io_hint && io_hint->levels) take_levels(m, h, io_hint->levels);
     free(sm_heap);
     free(mat_heap);
     p->kind = PEND_FREE; /* memory ownership moves to the mesh */
@@ -1481,6 +1506,7 @@ static void api_mesh_destroy(void *user, OskGpuMesh mesh) { osk_gfx_rt_sync();
         g_gfx.cskin_bind_bytes -= m->cpu_skin_vb_bytes;
     }
     gfx_mem_free_deferred(&m->mem);
+    gfx_mem_free_deferred(&m->lod_mem);
     if (m->mat_mem.node != GFX_NONE) gfx_mem_free_deferred(&m->mat_mem);
     memset(m, 0, sizeof *m);
     gfx_handles_free(&s_mesh_h, mesh);
@@ -2168,7 +2194,7 @@ void gfx_resource_audit(OskGfxAudit *a, int log_details) {
     for (u32 i = 0; i < GFX_MAX_MESHES; i++) {
         const GfxMeshObj *m = &s_mesh[i];
         if (!m->subs || !m->mem.ptr || m->mem.node == GFX_NONE) continue; /* raw meshes (sky dome, bench) are not owned */
-        u32 kb = mem_kb(&m->mem) + mem_kb(&m->mat_mem);
+        u32 kb = mem_kb(&m->mem) + mem_kb(&m->mat_mem) + mem_kb(&m->lod_mem);
         int main = m->mem.pool == GFX_POOL_MAIN;
         if (m->is_terrain) {
             a->terrains++;

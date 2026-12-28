@@ -3106,6 +3106,7 @@ static void actors_frame(OskAppFrame *F, f32 dt) {
     if (app_skills()) osk_actors_set_player_level((u32)app_skills()->level);
     const f32 *about = A.camera.mode == OSK_CAMERA_FREE ? A.camera.pos : A.player.pos;
     osk_actors_set_solid(solid_about(about) ? about : NULL);
+    osk_actors_set_curtain(DR.phase == OSK_APP_TRANSITION_LOADING);
     osk_actors_update(&F->view, A.camera.mode == OSK_CAMERA_FREE ? NULL : A.player.pos, A.col, dt);
     { /* capture aid: kill.txt / OSK_KILL = seconds into the game at which everyone about falls dead */
         static f32 t;
@@ -15333,7 +15334,7 @@ u32 osk_app_test_swim(f32 *depth) {
     return (p->swimming ? 1u : 0u) | (p->underwater ? 2u : 0u);
 }
 void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking != 0, *drawn = CB.pc.weapon_drawn != 0; }
-u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden) {
+u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden, f32 (*m)[12]) {
     OskWorldPropState st;
     u32 i = 0, size = 0, n = 0;
     if (play) prop_anim_play(ref, 0.f, play);
@@ -15341,8 +15342,8 @@ u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden) {
     const void *mem = c ? app_prop_clip(NULL, 0, c->refs[i].base_form_id, &size) : NULL;
     const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
     const OskPropSeq *q = h ? osk_prop_anim_find(h, st.anim) : NULL;
-    f32 m[12];
-    for (*hidden = 0; q && n < q->track_count; n++) *hidden += osk_prop_anim_sample(h, osk_prop_anim_tracks(h, q) + n, st.time, m) < 0;
+    f32 one[12];
+    for (*hidden = 0; q && n < q->track_count; n++) *hidden += osk_prop_anim_sample(h, osk_prop_anim_tracks(h, q) + n, st.time, m ? m[n] : one) < 0;
     return n;
 }
 int osk_app_test_gate(u32 ref, int *open, f32 *t, int *solid) {

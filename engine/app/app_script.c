@@ -428,12 +428,14 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             int hand = 1;
             sscanf(a, "%d %x", &hand, &q);
             printf("script: spell %08x into hand %d: %d\n", q, hand, app_magic_hold(q, hand, q != 0));
-        } else if (!strcmp(cmd, "use")) {
-            sscanf(a, "%x", &q);
+        } else if (!strcmp(cmd, "use")) { /* REF, or @: the nearest person, alive or dead */
+            static u32 body;
+            if (SC.waited <= 0.f) body = a[0] == '@' ? nearest_body(F->player_pos).ref_id : 0u;
+            if (sscanf(a, "%x", &q) != 1) q = body;
             if (!use_step(q, dt) && SC.waited < SC.limit) return 0;
             printf("script: %s %08x after %.1f s\n", SC.waited < SC.limit ? "uses" : "NEVER offered:", q, (double)SC.waited);
         } else if (!strcmp(cmd, "hire")) { /* REF: he comes along, as after "Follow me, I need your help." */
-            sscanf(a, "%x", &q);
+            if (sscanf(a, "%x", &q) != 1) q = living_body(F->player_pos).ref_id;
             OskScriptVM *vm = osk_quest_app_vm();
             const OskScriptValue who = osk_script_obj(q, 0);
             const OskScriptInst dlg = osk_script_instance_find(vm, 0x750BAu, 0, osk_script_name(vm, "dialoguefollowerscript"));
@@ -457,7 +459,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             u32 sets = 0, gone = 0;
             char play[40] = "";
             sscanf(a, "%x %39s", &q, play);
-            const u32 parts = osk_app_test_prop(q, play[0] ? play : NULL, &gone);
+            const u32 parts = osk_app_test_prop(q, play[0] ? play : NULL, &gone, NULL);
             printf("script: PROP %08x %s%s: %u parts, %u of them not to be seen\n", q, play[0] ? "plays " : "stands", play, parts, gone);
             if (osk_world_prop_state(q, &st)) printf("script: PROP %08x \"%s\" %s, value %.3f, %.2f s, source %d, moved %d, part sets %u of %u\n", q, st.anim, st.animating ? "moving" : "still", (double)st.value, (double)st.duration, st.source, st.moved, osk_world_prop_part_sets(&sets), sets);
             else printf("script: PROP %08x as it was placed\n", q);

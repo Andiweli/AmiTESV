@@ -2473,7 +2473,7 @@ static int inst_draw(const OskDrawList *list, const u16 *ord, u32 r, int prog, c
     if (gfx_program(tw)->is_fol_nosoft) ex->foliage_nosoft_draws += r;
     if (lod) {
         ex->mesh_lod_draws[lod - 1] += r;
-        ex->mesh_lod_tris_saved += (d->index_count - ic) / 3 * r;
+        ex->mesh_lod_tris_saved += (u32)(((s32)d->index_count - (s32)ic) / 3 * (s32)r);
         for (u32 j = 0; j < r; j++)
             if (list->items[ord[j]].lod) {
                 ex->lodblk_lod_draws++;
@@ -4306,7 +4306,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
                                     if (lj) {
                                         const GfxSubDraw *dj = s_pi[ij].sub_of;
                                         g_gfx_extra_building.mesh_lod_draws[lj - 1]++;
-                                        g_gfx_extra_building.mesh_lod_tris_saved += (dj->index_count - ics[j]) / 3;
+                                        g_gfx_extra_building.mesh_lod_tris_saved += (u32)(((s32)dj->index_count - (s32)ics[j]) / 3);
                                         if (list->items[ij].lod) {
                                             g_gfx_extra_building.lodblk_lod_draws++;
                                             g_gfx_extra_building.lodblk_tris_saved += (dj->index_count - ics[j]) / 3;
