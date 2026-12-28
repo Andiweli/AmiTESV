@@ -585,6 +585,7 @@ struct OskQuestSys {
     u32 player_seat; f32 player_seat_pos[3]; /* furniture the player uses, where they were then (T-QUEST8) */
     char anim_names[OSK_Q_ANIM_REGS][32];
     u32 player_controls;
+    u32 player_foe;         /* osk_quest_player_fights */
     u8 player_ai_driven, race_menu_open, camera, game_fights; /* (osk_quest_game_fights) */
     u32 fights_real;         /* saved: who has KV_COMBAT = the player noticed him or was sent by a script (osk_q_ai_after_load) */
     u32 n_onpackagestart, n_onpackageend, n_onpackagechange, n_ontriggerenter, n_ontriggerleave, n_ontrigger, n_onanimationevent;
@@ -869,6 +870,7 @@ int osk_q_ai_quest_travelling(const OskQuestSys *qs, u32 quest);
 void osk_q_ai_anim_sent(OskQuestSys *qs, u32 sender); /* PlayIdle / PlayAnimation / SendAnimationEvent on sender */
 void osk_q_stop_combat_alarm(OskQuestSys *qs, u32 actor);
 void osk_q_combat_over(OskQuestSys *qs, u32 actor);
+u32 osk_q_fights(OskQuestSys *qs, u32 ref); /* whom, 0 nobody (nor when either is dead) */
 void osk_q_ai_player_left(OskQuestSys *qs, u32 world, u32 cell); /* the player has gone from there: those who go with him as well */
 void osk_q_set_disabled(OskQuestSys *qs, u32 ref, int dis); /* ObjectReference.Disable / Enable */
 void osk_q_set_restrained(OskQuestSys *qs, u32 ref, int on); /* Actor.SetRestrained / EnableAI(false) */

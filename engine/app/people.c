@@ -85,12 +85,13 @@ int app_person_dress(u32 ref, u32 npc, int met, OskActorPerson *out) {
     memset(&p, 0, sizeof p);
     /* one who is always the same is asked about only when something was taken from it: from a body (by whomever), or by the player */
     const int open = who(ref, npc, met, &p), robbed = osk_loot_robbed(ref), left = robbed == 2 || (robbed && osk_quest_ref_dead(osk_quest_app_sys(), ref));
+    const int other = osk_actors_dressed(ref); /* (in what it does not have any more, maybe) */
     u32 gift[GIVEN];
-    if (!open && ((!left && !given(ref, gift)) || !P.on || !p.base)) return 0;
+    if (!open && ((!left && !other && !given(ref, gift)) || !P.on || !p.base)) return 0;
     const OskRecNpcLook *b = osk_actors_body(p.traits);
     if (!b) return 0;
     dress(ref, &p, b, -1, left, &d);
-    if (!open && !d.missing && !d.gained) return 0;
+    if (!open && !other && !d.missing && !d.gained) return 0;
     memset(out, 0, sizeof *out);
     out->npc = p.entry && p.traits != p.base ? p.entry : p.base;
     out->traits = p.traits;

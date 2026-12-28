@@ -3162,6 +3162,10 @@ void osk_actors_redress(u32 ref_id) {
     G.persons[a - G.actors] = who, a->dressed = 1;
     OSK_LOGI("actor: %08x is dressed anew: %u meshes (%u before), covered %x", (unsigned)ref_id, a->mesh_count, had, (unsigned)a->covered);
 }
+int osk_actors_dressed(u32 ref) {
+    const Actor *a = find_actor(ref);
+    return a && a->dressed;
+}
 /* Its old weapon is away: the new one in its place. A shield goes with a one-handed weapon only. */
 static void rearm(Actor *a, const AnimSet *S) {
     OskActorPerson *p = &G.persons[a - G.actors];
@@ -9847,7 +9851,11 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         if (a->combat == 3) atk_moves(a, S, col, dt);
         a->combat_t += dt * pace;
         a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
-        if (a->combat_t >= dur) { a->combat = a->combat_reach > 0.f ? 4 : 0; a->combat_t = 0.f; }
+        if (a->combat_t >= dur) {
+            if (a->combat == 1 && G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "staggerStop", a->pos);
+            a->combat = a->combat_reach > 0.f ? 4 : 0;
+            a->combat_t = 0.f;
+        }
         if (a->combat_reach > 0.f && !(a->combat == 3 && fabsf(a->atk_side) >= 45.f)) { /* keep facing the target (but for a blow to the side) */
             f32 dh = wrap_pi(atan2f(a->combat_target[0] - a->pos[0], a->combat_target[1] - a->pos[1]) - a->heading), turn = 4.f * dt;
             a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));

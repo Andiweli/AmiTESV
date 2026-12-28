@@ -378,6 +378,7 @@ void osk_inv_total_bonuses(OskInvEnchBonuses *out);      /* worn armor enchantme
 void osk_inv_consume_cures(u32 *cured_disease, u32 *cured_poison);
 /* Breaks active consumable Invisibility (e.g. on attack/activate). */
 void osk_inv_break_invisibility(void);
+u32 osk_inv_end_effects(void); /* all that was eaten and drunk; how many there were */
 
 /* Charge and poison belong to one weapon, not to its form: these find it by form, the one in the hand first. */
 /* Active weapon poison queries & consumption (default: the active equipped weapon). */

@@ -7644,6 +7644,12 @@ u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor) {
     const u32 *ct = qs ? osk_q_kv(qs, KV_COMBAT, actor, 0, 0) : NULL;
     return ct ? *ct : 0;
 }
+void osk_quest_player_fights(OskQuestSys *qs, u32 whom) { if (qs) qs->player_foe = whom; }
+u32 osk_q_fights(OskQuestSys *qs, u32 ref) {
+    const u32 *k = ref ? osk_q_kv(qs, KV_COMBAT, ref, 0, 0) : NULL;
+    const u32 whom = k && *k ? *k : ref == OSK_PLAYER_REF ? qs->player_foe : 0;
+    return whom && !osk_q_ref_dead(qs, ref) && !osk_q_ref_dead(qs, whom) ? whom : 0;
+}
 int osk_quest_brawls(OskQuestSys *qs, u32 actor) {
     if (!qs || !actor || !qs->t.fact) return 0;
     for (u32 k = 0, held = alias_factions(qs); k < held; k++) {

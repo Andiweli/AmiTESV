@@ -8234,7 +8234,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     app_detect_frame(&F->view, frozen ? 0.f : dt, free_cam);
     /* hostile NPCs: chase + attack back while the player is alive and near */
     u32 nm = 0;
-    u32 engaged_count = 0;
+    u32 engaged_count = 0, engaged = 0;
     for (u32 i = 0; i < CB.cap_n; i++) {
         OskCombatant *c = CB.cap_cbt[i];
         if (!c || c->ref_id != CB.cap_ref[i]) c = osk_combatant_get(CB.cap_ref[i]);
@@ -8252,7 +8252,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (alive && osk_combatant_paralyzed(c)) osk_actors_paralyze(c->ref_id, c->paralyze_t); /* (down again after loading) */
         if (alive && (osk_combatant_paralyzed(c) || osk_actors_is_getting_up(c->ref_id))) {
             if (c->target) { osk_actors_set_combat_target(c->ref_id, NULL, 0.f); c->target = 0; }
-            if (c->flags & OSK_CBT_F_IN_COMBAT) engaged_count++;
+            if (c->flags & OSK_CBT_F_IN_COMBAT) engaged_count++, engaged = c->ref_id;
             continue;
         }
         const u32 against = CB.cap_dragon[i] ? osk_quest_combat_target(osk_quest_app_sys(), c->ref_id) : 0; /* (Alduin, set on others) */
@@ -8320,7 +8320,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (able && fights) { /* it fights on while it knows where the player is; then it searches, and at last lets it be */
             const int now = dragon ? (d < keep ? OSK_LOST_FIGHTS : OSK_LOST_SEARCHES) : osk_combat_lost(c, notices, d, A.player.pos, frozen ? 0.f : dt);
             engage = now == OSK_LOST_FIGHTS;
-            if (now == OSK_LOST_SEARCHES) engaged_count++;
+            if (now == OSK_LOST_SEARCHES) engaged_count++, engaged = c->ref_id;
             if (!dragon && c->searches != (now == OSK_LOST_SEARCHES)) {
                 c->searches = now == OSK_LOST_SEARCHES;
                 osk_actors_set_search(c->ref_id, c->searches ? c->last_seen : NULL, c->searches ? OSK_LOST_SEARCH_S : 0.f);
@@ -8333,7 +8333,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             }
         }
         if (engage) {
-            engaged_count++;
+            engaged_count++, engaged = c->ref_id;
             if (!(c->flags & OSK_CBT_F_IN_COMBAT)) {
                 quest_on_combat(c->ref_id, 1); /* OnCombatStateChanged(player, 1) */
                 OSK_LOGI("combat: %08x reach %.0f radius %.0f dist %.0f dmg %.1f hp %.0f: %s", (unsigned)c->ref_id, (double)c->reach,
@@ -8412,6 +8412,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             CB.markers[nm].bearing = atan2f(dx, dy), CB.markers[nm++].kind = OSK_HUD_MARK_ENEMY;
     }
     CB.pc.hostiles_engaged = engaged_count;
+    osk_quest_player_fights(osk_quest_app_sys(), engaged);
     /* Crime: weapon-sheathe yield and periodic nearby guard arrest check. */
     if (CB.guard_cd > 0.f) CB.guard_cd = fmaxf(0.f, CB.guard_cd - dt);
     if (!frozen && !free_cam && !CB.pc.dead && !osk_dialogue_active() && !osk_ui_active()) {
@@ -11912,7 +11913,7 @@ static int script_do_actor(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
     case OSK_QDO_VOICE_RECOVERY: if (pc && nf) app_magic_set_voice_recovery(f[0]); return pc;
     case OSK_QDO_INTERRUPT_CAST: if (pc) app_magic_interrupt(); else app_magic_thing_stop(ref); return 1;
     case OSK_QDO_DISPEL_SPELL: return a ? app_magic_dispel(ref, a) != 0 : 0;
-    case OSK_QDO_DISPEL_ALL: return app_magic_dispel(ref, 0) != 0;
+    case OSK_QDO_DISPEL_ALL: return (int)(app_magic_dispel(ref, 0) + (ref == 0x14u ? osk_inv_end_effects() : 0u)) != 0; /* (what was drunk as well) */
     case OSK_QDO_COMBAT_SPELL:
     case OSK_QDO_REMOTE_CAST: { /* 1 = it is on its way and will tell the scripts itself; else they are told by the caller */
         u32 who = ref;
@@ -18933,6 +18934,16 @@ static f32 live_av_extra(u32 actor, int av, int base) {
     if (rate >= 0) return base && pc ? CB.base_regen[rate] : a->rate[rate];
     if (base) return 0.f;
     if (mult >= 0) return a->rate_mult_add[mult];
+    if ((av == OSK_AV_AGGRESSION || av == OSK_AV_CONFIDENCE) && !pc) { /* what a spell makes of its temper */
+        static int asks;
+        const f32 is = av == OSK_AV_CONFIDENCE ? 0.f : c->mood & OSK_MOOD_FRENZY ? 3.f : -1.f;
+        f32 was = 0.f;
+        if (asks || !(c->mood & (av == OSK_AV_CONFIDENCE ? OSK_MOOD_FEAR : OSK_MOOD_FRENZY | OSK_MOOD_CALM))) return 0.f;
+        asks = 1;
+        osk_quest_actor_value(osk_quest_app_sys(), actor, av, 0, &was);
+        asks = 0;
+        return is - was;
+    }
     switch (av) { /* (on top of osk_quest_av_born) */
     case OSK_AV_DAMAGE_RESIST: return def->armor_rating;
     case OSK_AV_FIRE_RESIST: return def->fire_resist;

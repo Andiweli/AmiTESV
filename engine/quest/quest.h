@@ -1397,6 +1397,8 @@ u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile's base (AC
 u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap); /* the dead that a spell of the player's has up again (OSK_QAS_RAISED) */
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
+/* One of those who fight the player just now, 0 nobody: he is in combat as long as anybody is with him (every frame). */
+void osk_quest_player_fights(OskQuestSys *qs, u32 whom);
 /* What it is doing has the Ignore Combat flag: it fights nobody meanwhile (Alduin on his rounds over Helgen's keep). */
 int osk_quest_ignores_combat(OskQuestSys *qs, u32 actor);
 /* 1 when Actor.SetRestrained(true) or Actor.EnableAI(false) holds the actor still. */
