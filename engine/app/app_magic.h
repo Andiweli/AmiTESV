@@ -189,6 +189,7 @@ f32 app_magic_av_bonus(u32 target, s32 skyrim_av);
 #define APP_MAGIC_REGEN_AVS 10
 void app_magic_npc_added(u32 ref); /* a script gave him a spell: what it does to his resistances */
 int app_magic_npc_regen(u32 ref, f32 out[APP_MAGIC_REGEN_AVS]);
+f32 app_magic_npc_resists(u32 ref, int av); /* what its race and its own abilities have it resist, percent (AV 40..45); 0 until they are known */
 /* The player's own abilities and magic effects on one of those AVs (stones and blessings come through OskBlessings). */
 f32 app_magic_player_regen_av(s32 skyrim_av);
 /* Player only: app_magic_av_bonus without what stones, shrines, the base diseases and vampire / werewolf abilities give:

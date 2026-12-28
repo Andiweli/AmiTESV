@@ -1106,12 +1106,12 @@ static int glide_native(OskScriptCall *c, void *user) {
     c->args = args;
     return r;
 }
-static int app_stand_up(u32 ref); /* ... a dead actor gets up (con_resurrect, below) */
+static int app_stand_up(u32 ref, int gets_up); /* ... a dead actor gets up (con_resurrect, below) */
 static int resurrect_native(OskScriptCall *c, void *user) {
     (void)user;
     const u32 ref = osk_quest_app_sys() ? script_ref(c, c->self) : 0;
     const int r = s_resurrect_fn.fn(c, s_resurrect_fn.user);
-    if (ref) app_stand_up(ref);
+    if (ref) app_stand_up(ref, 0);
     return r;
 }
 static int trig_count_native(OskScriptCall *c, void *user) { /* a volume of the quests' or a pad */

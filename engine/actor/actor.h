@@ -242,7 +242,7 @@ typedef struct OskActorInfo {
     u8 combat;               /* G1: 0 none, 1 stagger, 2 dead, 3 attacking, 4 chasing */
     u8 dead;                 /* G1: killed (death clip, stays on the ground) */
     u8 sun_hits;             /* T-CHARS3: blocked sun rays of the last probe (0..2) */
-    u8 pad_g1;
+    u8 drawn;                /* in sight, near enough and not behind a wall: only such a one is posed every time */
     f32 sun_vis;             /* T-CHARS3: eased sun visibility 0..1 (1 = sunlit; interiors 1) */
     f32 look_yaw, look_pitch, look_w; /* T-CHARS3: current head-tracking angles (rad, body-relative) and weight */
     u32 look_target;         /* T-CHARS3: head-tracking target ref (0x14 = player, 0 = none / a point) */
@@ -264,6 +264,9 @@ typedef struct OskActorInfo {
     u32 talking;
 } OskActorInfo;
 int osk_actors_debug_info(u32 i, OskActorInfo *out);
+/* How far the pose it has now is from the one its skeleton was built in (0: a T-pose; a clip gives 0.2 and more), -1: no pose. sum:
+ * changes with the pose. For the side-by-side check (host/facts.h), not for the frame. */
+f32 osk_actors_pose_distance(u32 i, u32 *sum);
 
 /* Schedule state of a scheduled actor (loaded or not). Returns 0 when ref has no schedule. */
 typedef struct OskActorSimInfo {
@@ -294,6 +297,7 @@ typedef struct OskActorPerson {
     u32 npc;                 /* whom it goes by (OskActorState.npc_id) */
     u32 traits, covered, worn_n, held_n;
     u32 worn[OSK_ACTOR_WORN][4], held[OSK_ACTOR_HELD][4];
+    u8 gifts;                /* it goes, or went, with the player: what it was given it wears */
 } OskActorPerson;
 /* npc: ACHR.npc. Returns 0 for one who is always the same: as the converter has it. */
 typedef int (*OskActorPersonFn)(void *user, u32 ref, u32 npc, OskActorPerson *out);
@@ -336,7 +340,9 @@ void osk_actors_fists(u32 ref_id, int on); /* a brawl: it leaves its weapon alon
 typedef struct OskActorHeard {
     u32 race, weapon;
     f32 dist;
-    u8 armed, shod, running, pad;
+    u8 armed, shod, running;
+    u8 ready;    /* it is out to fight: weapon in hand, or claws and teeth shown */
+    u8 attacks, staggers, torch, pad;
 } OskActorHeard;
 int osk_actors_heard(u32 ref_id, OskActorHeard *out);
 /* M1 magic: knockback slide of a loaded actor (alive or dead) on the ground: horizontal velocity (units/s) decaying
@@ -405,6 +411,8 @@ typedef int (*OskActorDragonLandFn)(void *user, u32 ref_id, f32 out[3]);
 void osk_actors_set_dragon_landing_fn(OskActorDragonLandFn fn, void *user);
 /* Forgets killed actors and clears combat state (debug / new game). */
 void osk_actors_revive_all(void);
+/* This one alone: it lives again, with its weapon back; gets_up: from where it lies, else it stands at once. 0: it was not dead. */
+int osk_actors_revive(u32 ref_id, int gets_up);
 
 /* ---- NPC combat AI: combat styles (CSTY), blocking, strafing / flanking, retreat, healing, spellcasting, searching.
  * Loaded actors only (call again after an actor spawns); combat maths stays in engine/combat: the actor decides and
@@ -912,6 +920,7 @@ void osk_actors_set_body_fn(OskActorBodyFn fn, void *user);
 void osk_actors_body_changed(u32 ref_id);
 /* Something it wore or held was taken from it: he is asked about again (OskActorPersonFn) and is dressed anew where he stands or lies. */
 void osk_actors_redress(u32 ref_id);
+int osk_actors_dressed(u32 ref); /* it was, and is not as its look has it */
 /* A script gave him another race: he is asked about again (OskActorPersonFn) and stands there in that body as soon as its clips are
  * read. 1 = he is loaded. */
 int osk_actors_new_body(u32 ref_id);

@@ -1102,6 +1102,15 @@ static void test_levelled_hostility(Env &e) {
     as(0x5113);
     CHECK(osk_quest_actor_shies(e.qs, ref, 0x5113) == 0.f);
     CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5113) == 0 && osk_quest_actor_aggro_range(e.qs, ref, 0x5113, 1024.f) == 0.f);
+    { // a script gives a deer courage and takes it (WIThief, DA02, the spriggans' animals); its record says nothing then
+        const u32 deer = 0xF0007A;
+        if (RefState *r = osk_q_ref(e.qs, deer, 1)) r->flags |= RS_DYNAMIC, r->base = 0x5111;
+        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) < 2);
+        osk_quest_actor_value_set(e.qs, deer, "Confidence", OSK_QAV_SET, 3.f);
+        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 3 && osk_quest_actor_shies(e.qs, deer, 0x5111) == 0.f);
+        osk_quest_actor_value_set(e.qs, deer, "Confidence", OSK_QAV_SET, 0.f);
+        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 0 && osk_quest_actor_shies(e.qs, deer, 0x5111) == 1500.f);
+    }
     // a script set it on the player: from as far as it sees
     as(0x5101);
     osk_quest_actor_combat_state(e.qs, ref, OSK_PLAYER_REF, 1);

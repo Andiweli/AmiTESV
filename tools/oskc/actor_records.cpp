@@ -849,6 +849,11 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
         };
         std::set<std::pair<u32, u32>> pairs;  // (traits, inventory)
         std::set<u32> who(look_done.begin(), look_done.end()), bodies;
+        std::set<u32> dressed_alike;  // always in the same clothes, until they are given others or lie there robbed
+        auto wears_clothes = [&](const Npc &n) {
+            auto rc = db.race.find(n.race);
+            return !n.head_parts.empty() || (rc != db.race.end() && !rc->second.head_parts[(n.flags & 1) ? 1 : 0].empty());
+        };
         who.insert(placed_bases.begin(), placed_bases.end());  // (a creature's look is the one its list gave the converter)
         for (u32 f : who) {
             std::set<u32> bases, seen;
@@ -874,6 +879,7 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                     for (u32 x : o->second) levelled = levelled || db.lvli.count(x);
                 // (a list placed as it is may give a stronger kind later on: the spriggan matron, a storm atronach)
                 if (levelled || b != f) pairs.insert({t->form, i->form});
+                else if (wears_clothes(*t)) dressed_alike.insert(t->form);
             }
         }
         std::function<void(u32, std::set<u32> &, std::set<u32> &)> items = [&](u32 f, std::set<u32> &seen, std::set<u32> &to) {
@@ -900,11 +906,12 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                     const Arma &am = db.arma.at(ad);
                     const std::string m = db.arma_model(am, sex, t.weight);
                     if (m.empty()) continue;
-                    const bool shield = (am.biped & 0x200u) && !(am.biped & 0x4u);  // a static NIF on the arm
+                    const bool shield = osk_look_is_shield(am.biped);  // a static NIF on the arm
                     if (!db.has(m)) { S.mesh_paths_missing++; continue; }
                     (shield ? out.worn_static : meshes_needed).insert(m);
                 }
         }
+        for (u32 t : dressed_alike) if (bodies.insert(t).second) build_look(db.npc.at(t), t, true);
         appendf(rep, "people the game picks itself: %zu traits and inventories together, %zu inventories, %d bodies, %zu outfits\n",
                 pairs.size(), out.gear.size(), S.bodies, worn.size());
     }
@@ -1029,14 +1036,14 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             for (const auto &a : db.armo)
                 for (u32 ad : db.addons_for(a.first, rc.first)) {
                     const Arma &am = db.arma.at(ad);
-                    const bool shield = (am.biped & 0x200u) && !(am.biped & 0x4u); // (a static model)
+                    const bool shield = osk_look_is_shield(am.biped); // (a static model)
                     for (int s = 0; s < 2; s++) if (!shield) both(am.model[s]), both(am.first[s]);
                 }
         }
         out.wardrobe.assign(wardrobe.begin(), wardrobe.end());
     }
     for (const auto &am : db.armo) {
-        if (!(am.second.biped & 0x200u) || (am.second.biped & 0x4u)) continue;
+        if (!osk_look_is_shield(am.second.biped)) continue;
         for (u32 ad : am.second.addons) {
             auto ai = db.arma.find(ad);
             if (ai == db.arma.end() || ai->second.model[0].empty()) continue;

@@ -567,30 +567,17 @@ static int m_or(OskScriptCall *c, void *u) { (void)u; return ret_i(c, (s32)(au(c
 static int m_xor(OskScriptCall *c, void *u) { (void)u; return ret_i(c, (s32)(au(c, 0) ^ au(c, 1))); }
 static int m_not(OskScriptCall *c, void *u) { (void)u; return ret_i(c, (s32)~au(c, 0)); }
 
-/* ---- animation graph variables: what scripts set is what they read back (the graph itself is the game's) ---- */
+/* ---- animation graph variables: what scripts set is what they read back, else what the game says of the actor ---- */
+static const char *anim_name(OskScriptCall *c) { return c->argc ? osk_script_string_get(c->vm, c->args[0]) : ""; }
 static u32 *anim_var(OskQuestSys *qs, OskScriptCall *c, int create) {
     const u32 ref = self_of(qs, c);
-    const char *name = c->argc ? osk_script_string_get(c->vm, c->args[0]) : "";
+    const char *name = anim_name(c);
     return ref && name[0] ? osk_q_kv(qs, KV_ANIMVAR, ref, osk_rec_edid_hash(name), create) : NULL;
 }
-static int r_anim_get_f(OskScriptCall *c, void *u) {
-    const u32 *k = anim_var(QS(u), c, 0);
-    f32 f = 0.f;
-    if (k) memcpy(&f, k, 4);
-    return ret_f(c, f);
-}
-static int r_anim_get_i(OskScriptCall *c, void *u) {
-    const u32 *k = anim_var(QS(u), c, 0);
-    f32 f = 0.f;
-    if (k) memcpy(&f, k, 4);
-    return ret_i(c, (s32)f);
-}
-static int r_anim_get_b(OskScriptCall *c, void *u) {
-    const u32 *k = anim_var(QS(u), c, 0);
-    f32 f = 0.f;
-    if (k) memcpy(&f, k, 4);
-    return ret_b(c, f != 0.f);
-}
+static f32 anim_get(OskScriptCall *c, void *u, int kind) { return osk_q_graph_variable(QS(u), self_of(QS(u), c), anim_name(c), kind); }
+static int r_anim_get_f(OskScriptCall *c, void *u) { return ret_f(c, anim_get(c, u, 0)); }
+static int r_anim_get_i(OskScriptCall *c, void *u) { return ret_i(c, (s32)anim_get(c, u, 1)); }
+static int r_anim_get_b(OskScriptCall *c, void *u) { return ret_b(c, anim_get(c, u, 2) != 0.f); }
 static int r_anim_set(OskScriptCall *c, void *u) {
     u32 *k = anim_var(QS(u), c, 1);
     if (k) {
@@ -1192,23 +1179,32 @@ int osk_q_relation(const OskQuestSys *qs, u32 ref_a, u32 ref_b, u32 i, OskQuestR
     return a && (b || !ref_b) && qs->cb.relationship(qs->cb.user, a, b, i, out);
 }
 u32 osk_q_worn_item(OskQuestSys *qs, u32 actor, int left_hand, u32 type) { return equipped_of_type(qs, actor, type, left_hand); }
-static u32 worn_in_slot(OskQuestSys *qs, u32 actor, u32 slot) {
-    f32 v = 0.f;
-    return qs->cb.query && qs->cb.query(qs->cb.user, OSK_QASK_WORN_IN_SLOT, actor, slot, 0, NULL, &v) ? f_bits(v) : 0;
-}
 static int armor_row(const OskQuestSys *qs, u32 form, OskRecArmo *r) {
     return form && qs->cb.form_row && osk_q_fdir(qs, form) == FCC4('A', 'R', 'M', 'O') && qs->cb.form_row(qs->cb.user, FCC4('A', 'R', 'M', 'O'), form, r, sizeof *r);
 }
 /* The items an NPC is dressed in: its outfit's, and what scripts put on (KV_EQUIP) and took off it. */
 static u32 worn_list(OskQuestSys *qs, u32 actor, u32 *out, u32 cap) {
     u32 n = 0, slots = 0;
+    int known = 0; /* who has a look of its own wears what that has on, or nothing (robbed): its outfit says no more */
     for (u32 s = 30; qs->cb.query && s < 62 && n < cap; s++) {
-        const u32 a = worn_in_slot(qs, actor, s);
+        f32 v = 0.f;
+        const int got = qs->cb.query(qs->cb.user, OSK_QASK_WORN_IN_SLOT, actor, s, 0, NULL, &v);
+        const u32 a = got ? f_bits(v) : 0;
+        known |= got;
         u32 k = 0;
         while (a && k < n && out[k] != a) k++;
-        if (a && k == n) out[n++] = a, slots++;
+        const u32 *off = a ? osk_q_kv(qs, KV_EQUIP, actor, a, 0) : NULL;
+        if (a && k == n && (actor == OSK_PLAYER_REF || !off || *off)) out[n++] = a;
+        slots += a != 0;
     }
-    if (!slots) {
+    if ((slots || known) && actor != OSK_PLAYER_REF) /* and what scripts put on it besides */
+        for (u32 i = 0; i < qs->kv_cap && n < cap; i++) {
+            u32 item = 0, k = 0;
+            if (!qs->kv[i].kind || !osk_q_kv_slot_ab(&qs->kv[i], KV_EQUIP, actor, &item) || !item || !qs->kv[i].val) continue;
+            while (k < n && out[k] != item) k++;
+            if (k == n && (slots || osk_q_is_equipped(qs, actor, item))) out[n++] = item;
+        }
+    if (!slots && !known) {
         for (u32 i = 0; i < qs->kv_cap && n < cap; i++) {
             u32 item = 0;
             if (qs->kv[i].kind && osk_q_kv_slot_ab(&qs->kv[i], KV_EQUIP, actor, &item) && item && qs->kv[i].val && osk_q_is_equipped(qs, actor, item))
@@ -1262,10 +1258,11 @@ static u32 equipped_shield(OskQuestSys *qs, u32 actor) {
  * 10 shield, 11 torch, 12 crossbow. hand 0 left, 1 right, 2 voice, 3 instant. */
 s32 osk_q_equipped_type(OskQuestSys *qs, u32 actor, int hand) {
     if (!actor) return 0;
+    const u32 *sp = osk_q_kv(qs, KV_EQSPELL, actor, (u32)hand + 1u, 0);
+    if (sp && *sp && actor != OSK_PLAYER_REF) return 9; /* (what scripts gave it to cast) */
     s32 t = qs->cb.equipped_type ? qs->cb.equipped_type(qs->cb.user, actor, hand) : -1;
     if (t < 0 && (hand == 0 || hand == 1) && qs->itf.equipped_type) t = qs->itf.equipped_type(qs->itf.user, actor, hand);
     if (t >= 0) return t;
-    const u32 *sp = osk_q_kv(qs, KV_EQSPELL, actor, (u32)hand + 1u, 0);
     if (sp && *sp) return 9;
     if (hand != 0 && hand != 1) return 0;
     OskRecWeap w;
