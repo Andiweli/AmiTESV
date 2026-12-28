@@ -56,6 +56,7 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 #define PF_HOLES (1u << 31)  /* a second texture eats holes into it (OskBodyLook.holes) */
 #define PF_EDGE PF_PALC      /* K_LIT, bodies: soft, rim and back light (shaders/inc_common.cg osk_edge_light) */
 #define PF_LICHEN PF_GLOW    /* K_EFFECT: lichen_v.cg / lichen_f.cg */
+#define PF_VEIL PF_LODSNOW   /* K_EFFECT: the clouds around the mountains, with a formula for their palette */
 #define PF_LAYERS(n) ((u32)(n) << 23) /* terrain, 1..5 */
 
 typedef struct GlProg {
@@ -175,8 +176,14 @@ void gl_tex_free(OskGpuTexture h);
 int gl_res_init(void);
 
 void gl_batch_begin(void); /* gles_batch.c */
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r);
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now);
 void gl_batch_flush(void);
+/* The cloud banks around the mountains: over a hundred see-through draws of one look. As they have one colour, their order among
+ * themselves makes no difference, so a batch can take them (those behind everything else that is see-through). */
+static inline int gl_veil_kind(const GlSub *d, u32 key) {
+    return key == (K_EFFECT | PF_FALLOFF | PF_VEIL) && d->blend && d->bsrc == 6 && d->bdst == 7 && !d->no_test && !d->decal && !d->soft;
+}
+void gl_batch_draw_veil(const GlSub *d, u32 key, const f32 (*mb)[4], const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi);
 void gl_batch_draw(const GlSub *d, u32 key, u32 lights, const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi, f32 d0, f32 d1);
 #ifdef OSK_AMIGA
 #define LIT_BATCHES /* batches also where lamps are: the processor is late there, never the GPU */
