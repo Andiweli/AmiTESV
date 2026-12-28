@@ -26,7 +26,10 @@ def fight(who, radius, name):
     def f(s):
         n = [w[0] for w in who]
         s.step("calm")
-        s.ring(who, radius, tame=True), s.wait(3)
+        s.ring(who, radius, tame=True)
+        for x in n:  # and friends, or who fights whom is another story each time
+            s.do(x, "AddToFaction", "form:MQ306TemporaryFriendsFaction")
+        s.wait(3)
         s.step("fight")
         for x in n:
             s.do(x, "StartCombat", "@player")
@@ -305,7 +308,7 @@ def crime(s):
     s.step("hit"), s.hurl("Firebolt", "ysolda"), s.wait(6), s.ask("hold", "GetCrimeGold")
     s.step("paid"), s.do("hold", "PlayerPayCrimeGold", False, False), s.wait(3), s.ask("hold", "GetCrimeGold")
     s.ask("ysolda", "GetRelationshipRank", "@player")
-    s.step("fined"), s.do("player", "AddItem", "form:Gold001", 1000, True), s.do("hold", "SetCrimeGold", 100), s.wait(1)
+    s.step("fined"), s.do("player", "RemoveItem", "form:Gold001", 100000, True, None), s.do("player", "AddItem", "form:Gold001", 1000, True), s.do("hold", "SetCrimeGold", 100), s.wait(1)
     s.do("hold", "PlayerPayCrimeGold", True, True), s.wait(12), s.ask("hold", "GetCrimeGold"), s.ask("player", "GetItemCount", "form:Gold001")
 
 
@@ -315,10 +318,10 @@ def murder(s):
     s.who["hold"] = s.form("CrimeFactionWhiterun", "Faction")
     for i, (label, ref) in enumerate((("nazeem", "NazeemREF"), ("hulda", "HuldaREF"), ("carlotta", "CarlottaValentinaREF"), ("witness", "YsoldaREF"))):
         s.ref(label, ref), s.do(label, "MoveTo", "@player", (i - 1.5) * 170.0, 300.0, 0.0, False)
-    s.wait(3), s.do("nazeem", "SetActorValue", "Health", 45.0), s.do("hulda", "SetActorValue", "Health", 10.0)
-    for n, who, spell in (("first blow", "nazeem", "Firebolt"), ("second blow", "nazeem", "Firebolt"), ("third blow", "nazeem", "IceSpike"),
-                          ("one blow", "hulda", "Firebolt"), ("shouted at", "carlotta", "VoiceUnrelentingForce1")):
-        s.step(n), s.hurl(spell, who), s.wait(3), s.ask("hold", "GetCrimeGold"), s.ask("hold", "GetCrimeGoldViolent"), s.ask(who, "IsDead")
+    s.wait(3)
+    for n, who, spell, health in (("first blow", "nazeem", "Firebolt", 400.0), ("second blow", "nazeem", "Firebolt", 400.0), ("last blow", "nazeem", "IceSpike", 1.0),
+                                  ("one blow", "hulda", "Firebolt", 1.0), ("shouted at", "carlotta", "VoiceUnrelentingForce1", 400.0)):
+        s.step(n), s.do(who, "ForceActorValue", "Health", health), s.hurl(spell, who), s.wait(3), s.ask("hold", "GetCrimeGold"), s.ask("hold", "GetCrimeGoldViolent"), s.ask(who, "IsDead")
 
 
 def things(s):

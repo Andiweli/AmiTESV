@@ -466,6 +466,7 @@ typedef struct OskCombatant {
     f32 mood_t;              /* seconds of an enchantment's fear left (a spell's ends with its effect) */
     f32 slips[OSK_SLIPS_MAX]; /* when the player struck it by mistake lately (osk_combat_slip) */
     u8 slip_n;
+    u8 wronged;              /* the player struck it without a cause: killing it is murder, whether it fights back or not */
     u8 threatens, threats;   /* it warns the player off (osk_combat_threat); how often it did with the player in the middle ring */
     u16 ring[3];             /* how near the player may come: it threatens, attacks after a while, attacks at once (0 0 0: it does not ask) */
     f32 threat_t;            /* since it last threatened */

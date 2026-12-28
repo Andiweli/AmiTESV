@@ -19,8 +19,8 @@ int app_person_dress(u32 ref, u32 npc, int met, struct OskActorPerson *out);
 /* Of what it carries: its best blade with its shield (bow 0), or its best bow with its arrows, as rows for osk_actors_rearm (3).
  * 0 = it has none. */
 int app_person_arm(u32 ref, u32 npc, int bow, u32 (*held)[4], u32 *n, u32 *weapon, u32 *ammo);
-/* The pieces (ARMO) somebody has on, as scripts and conditions ask for them, and all of it in *out (weapon, shield, arrows). */
-u32 app_person_wears(u32 ref, u32 npc, u32 *form, u32 cap, struct OskDress *out);
+/* What somebody has on and holds, as scripts and conditions ask for it; 0: nobody knows. */
+int app_person_wears(u32 ref, u32 npc, struct OskDress *out);
 /* The name of somebody; npc: the NPC_ the actor module knows it by. 0 = nameless. */
 int app_person_name(u32 ref, u32 npc, char *out, u32 cap);
 /* The records of what somebody is (race, sex), of its spells, and its level; unchanged when they are its own. */

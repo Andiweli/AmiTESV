@@ -4,9 +4,9 @@ import math
 from papyrus import Id, Script, plugin
 
 WATCHERS = 24
-# animation events a graph gives off when it does the thing (the scripts' RegisterForAnimationEvent)
-EVENTS = ("weaponSwing weaponLeftSwing HitFrame BeginCastRight BeginCastLeft MRh_SpellFire_Event MLh_SpellFire_Event staggerStop "
-          "bowDrawn arrowRelease weaponDraw weaponSheathe GetUpEnd Voice_SpellFire_Event").split()
+# animation events a graph gives off when it does the thing (the scripts' RegisterForAnimationEvent); what a fact shows as well (drawn,
+# staggering) is not among them: our table holds 96, six for each of sixteen actors
+EVENTS = "weaponSwing HitFrame staggerStop bowDrawn arrowRelease GetUpEnd".split()
 GRAPH = "IsAttacking IsStaggering IsRecoiling".split()  # (every creature's graph has these)
 
 
@@ -25,6 +25,8 @@ def watcher(n):
     f.call(quest, "RegisterForSingleUpdate", 0.05)
     f = s.fn("Finish")
     f.set(on, False)
+    for e in EVENTS:
+        f.call(quest, "UnregisterForAnimationEvent", ref, e)
     f = s.fn("OnAnimationEvent", [("ObjectReference", "src"), ("String", "ev")])
     f.stat("Debug", "Trace", f.cat("OSK E ", f.op("fsub", f.stat("Utility", "GetCurrentRealTime"), zero, "Float"), " ", label, " ", f.params[1]), 0)
     f = s.fn("OnUpdate")

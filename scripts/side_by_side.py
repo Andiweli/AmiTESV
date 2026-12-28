@@ -108,7 +108,7 @@ def original_ready(out, pex):
     return root, user
 
 
-def play_original(scene, out, limit):
+def play_original(scene, out, limit, again=True):
     root, user = out + "/original/root", out + "/original/user"
     while subprocess.run(["pgrep", "-f", ORIGINAL_PROCESS], capture_output=True).returncode == 0:
         print("  the original is running already: waiting")
@@ -141,9 +141,13 @@ def play_original(scene, out, limit):
             except subprocess.TimeoutExpired:
                 p.kill()
     text = open(log, errors="replace").read() if os.path.exists(log) else ""
+    ended = f" end {scene.name}" in text
+    if not ended and " step " not in text and again:  # it can crash while it starts
+        return play_original(scene, out, limit, False)
     open(f"{out}/{scene.name}.original.log", "w").write(text)
-    open(f"{out}/{scene.name}.original.key", "w").write(key_of(scene.name, out))
-    return "ended" if f" end {scene.name}" in text else "DID NOT END", time.time() - t0
+    if ended:
+        open(f"{out}/{scene.name}.original.key", "w").write(key_of(scene.name, out))
+    return "ended" if ended else "DID NOT END", time.time() - t0
 
 
 def ours_ready(out, data, pex):

@@ -9796,7 +9796,7 @@ static int combat_strikes(Actor *a, AnimSet *S, f32 d, f32 dx, f32 dy) {
 static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     const AnimSet *S = &G.sets[a->set];
     if (S->set_flags & OSK_ASET_DRAGON) return 0; /* dragons use dragon_behave, never human stagger/chase */
-    if (a->arm_kind) arm_step(a, S, dt);
+    arm_step(a, S, dt);
     staff_step(a, dt);
     guard_step(a, dt);
     if (a->drop_v > 0.f) { /* off a ledge */

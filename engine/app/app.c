@@ -3725,10 +3725,6 @@ static void cb_skill_notify(const char *text, const OskSkillEvent *e) {
 
 /* T-SKILLS: combat reads the player's skills (weapon skill of the equipped weapon, Block). Called when the skills
  * revision or the equipment changes (no per-frame work beyond one compare). */
-static int cb_has_perk(void *u, u32 perk) {
-    (void)u;
-    return osk_app_has_perk(perk);
-}
 static int app_unlock_shout(u32 shout_form, const u32 words[3]) {
     (void)shout_form;
     OskQuestSys *qs = osk_quest_app_sys();
@@ -6431,7 +6427,7 @@ static void cb_find_foe(u32 i) {
     if (best > 2900.f) best = 2900.f; /* (one more than 3000 away is let go) */
     best *= best;
     u32 foe = 0, tried = 0;
-    int hunts = 0;
+    int hunts = 0, minds = 0;
     const int shy = osk_quest_confidence(qs, c->ref_id, CB.caps[i].id) < 2; /* (who comes near a deer makes it run) */
     for (u32 k = 0; k < CB.cap_n && tried < 8; k++) {
         const u32 j = (CB.frame + k) % CB.cap_n;
@@ -6450,7 +6446,7 @@ static void cb_find_foe(u32 i) {
             if (!(r > 0.f) || d2 > r * r) continue; /* (0: never, not even two on one spot) */
         }
         if (!app_notices(c, t->ref_id)) continue;
-        best = d2, foe = t->ref_id, hunts = !hates && !shy;
+        best = d2, foe = t->ref_id, hunts = !hates && !shy, minds = hates || !shy;
     }
     if (!foe) return;
     c->foe = foe;
@@ -6459,7 +6455,7 @@ static void cb_find_foe(u32 i) {
         if (t && !t->foe && !(t->flags & OSK_CBT_F_IN_COMBAT) && app_notices(t, c->ref_id)) t->foe = c->ref_id, quest_npc_combat(t->ref_id, c->ref_id, 1);
     }
     OSK_LOGI("combat: %08x %s %08x", (unsigned)c->ref_id, shy ? "runs from" : "fights", (unsigned)foe);
-    quest_npc_combat(c->ref_id, foe, 1);
+    if (minds) quest_npc_combat(c->ref_id, foe, 1); /* (a hare that keeps away is in no fight: whom it runs from would strike back) */
 }
 /* An animal runs from a fight as its record's confidence says: a cowardly one always, a cautious one from more than itself (a
  * horse kicks at one wolf and runs from three). */
@@ -6763,9 +6759,11 @@ static void cb_angers(OskCombatant *c) {
 }
 /* The law's side of it when the player harms somebody, by hand or by magic: assault or murder of one who was no enemy, in
  * view of witnesses (not in a brawl). */
-static void crime_of_blow(const OskCombatant *c, u32 npc, int dragon, int killed, int was_hostile) {
-    if (was_hostile || c->brawls || osk_combat_brawl_with(&s_brawl, c->ref_id) || app_classify_kill(c->ref_id, npc, dragon) != OSK_STAT_KILL_PERSON) return;
-    app_crime_report_witnessed(app_current_hold(), killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, killed ? 0u : c->ref_id);
+static void crime_of_blow(OskCombatant *c, u32 npc, int dragon, int killed, int was_hostile) {
+    if ((was_hostile && !(killed && c->wronged)) || c->brawls || osk_combat_brawl_with(&s_brawl, c->ref_id) || app_classify_kill(c->ref_id, npc, dragon) != OSK_STAT_KILL_PERSON) return;
+    const int seen = app_crime_report_witnessed(app_current_hold(), killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, killed ? 0u : c->ref_id) >= 0;
+    OSK_LOGI("crime: %08x is %s by the player, %s", (unsigned)c->ref_id, killed ? "murdered" : "attacked", seen ? "seen" : "unseen");
+    c->wronged = 1;
     if (!killed && osk_quest_app_sys()) osk_quest_story_assault(osk_quest_app_sys(), c->ref_id, 0x14u, 1);
 }
 /* A blow of the player's (or an arrow) lands on the one of that capsule. Returns 1 if it did. */
@@ -7354,7 +7352,8 @@ static void cb_magic_hit(u32 ref, u32 npc_id, const OskMagicHitEvent *e) {
         osk_combat_brawl_end(&s_brawl, &CB.pc.av, &c->av);
     }
     if (e->hostile && !cb_forgives(c)) {
-        const int was_hostile = (c->flags & OSK_CBT_F_HOSTILE) != 0, k = cb_cap(ref);
+        const int same = c->wronged && c->last_hit_t < 1.f; /* (the rest of a spell whose first effect had a guard step in) */
+        const int was_hostile = same || (c->flags & OSK_CBT_F_HOSTILE), k = cb_cap(ref);
         cb_angers(c), c->last_hit_t = 0.f;
         crime_of_blow(c, npc_id, k >= 0 && CB.cap_dragon[k], e->killed, was_hostile);
     }
@@ -11930,8 +11929,8 @@ static int script_do_actor(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         OskItemInfo it;
         u32 base = 0;
         if (a != 0x14u || !qs) return 0;
-        base = osk_quest_dynamic_base(qs, ref);
-        if (base && osk_quest_ref_is_actor(qs, ref)) return 1; /* (nobody steals a person) */
+        if (osk_quest_ref_is_actor(qs, ref)) return 1; /* (nobody steals a person) */
+        base = osk_quest_ref_base(qs, ref);
         script_crime_alarm(OSK_CRIME_THEFT, 0, base && osk_items_get(base, &it) && it.value > 0 ? (u32)it.value : 1u);
         return 1;
     }
@@ -12971,13 +12970,14 @@ static void dress_step(void) {
 static const OskDress *worn_by(u32 ref) {
     static OskDress d;
     static u32 at, whose, n;
+    static int known;
     if (whose != ref || at != A.frame_index || !n) {
         OskActorState as;
         whose = ref, at = A.frame_index, n = 1;
         memset(&d, 0, sizeof d);
-        if (osk_actors_get(ref, &as) && as.npc_id) app_person_wears(ref, as.npc_id, NULL, 0, &d);
+        known = osk_actors_get(ref, &as) && as.npc_id && app_person_wears(ref, as.npc_id, &d);
     }
-    return d.wears_n || d.weapon ? &d : NULL;
+    return known ? &d : NULL; /* (NULL: nobody knows, what its record says goes; a robbed body has nothing on) */
 }
 static int items_q_equip(void *u, u32 actor, u32 item, int on) {
     (void)u;

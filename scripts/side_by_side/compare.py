@@ -10,6 +10,10 @@ import glob
 import os
 import re
 
+from probe import EVENTS as ASKED
+
+EVENTS = {e.lower() for e in ASKED}
+
 LINE = re.compile(r"OSK ([SFEP]) (-?[\d.]+) (.*?)\s*$")
 NUMBERS = {"hp": 15, "moved": 0, "height": 0}
 SKIP = ("x", "y", "z", "ref")
@@ -74,6 +78,8 @@ def read(path):
                 put(who.lower(), "ask " + key, v.strip().lower())
         elif kind == "E":
             who, ev = text.split(" ", 1)
+            if ev.lower() not in EVENTS:
+                continue
             put(who.lower(), "event " + ev.lower(), "yes")
         elif kind == "F":
             who, *facts = text.split()

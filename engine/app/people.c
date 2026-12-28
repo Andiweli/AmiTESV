@@ -109,18 +109,14 @@ int app_person_dress(u32 ref, u32 npc, int met, OskActorPerson *out) {
 }
 
 /* What somebody wears and holds, as scripts and conditions ask: ARMO, WEAP and AMMO forms. */
-u32 app_person_wears(u32 ref, u32 npc, u32 *form, u32 cap, OskDress *out) {
+int app_person_wears(u32 ref, u32 npc, OskDress *d) {
     OskQuestPerson p;
-    static OskDress d; /* (big; the game's thread) */
     memset(&p, 0, sizeof p);
     who(ref, npc, 1, &p);
     if (!P.on || !p.base) return 0;
     const int robbed = osk_loot_robbed(ref);
-    dress(ref, &p, osk_actors_body(p.traits), -1, robbed == 2 || (robbed && osk_quest_ref_dead(osk_quest_app_sys(), ref)), &d);
-    u32 n = 0;
-    for (u32 i = 0; i < d.wears_n && n < cap; i++) form[n++] = d.wears[i];
-    if (out) *out = d;
-    return n;
+    dress(ref, &p, osk_actors_body(p.traits), -1, robbed == 2 || (robbed && osk_quest_ref_dead(osk_quest_app_sys(), ref)), d);
+    return 1;
 }
 
 static int person_fn(void *user, u32 ref, u32 npc, OskActorPerson *out) {
