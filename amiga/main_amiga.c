@@ -12,7 +12,7 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.2.0a (27.12.2026)";
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.2.0a (28.12.2026)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");

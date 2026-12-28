@@ -15,6 +15,8 @@ The game data stays the same. Coming from 1.2.0, only the program has to be repl
 - Picking a lock: the pick stays in the keyhole when you turn it (from ouyaRim)
 - Jarl Balgruuf stays in Dragonsreach until you come back to him. He could turn up beside you in Bleak Falls Barrow. The same goes for others who wait for you in a seat
 - Claw doors: the claw is put into the keyhole, turned and taken out again, as in the original. It stuck in the lock and sank into the ground with the door (from ouyaRim)
+- The dead lie on the ground when you enter a room. Some stood there for a moment and fell over (from ouyaRim)
+- The loading screen waits longer when the drive is slow, so you don't fall through a floor that is still being read (from ouyaRim)
 - The mouse turns the item in the inventory, in chests, at merchants and in the other menus that show one, and the face when you make your character
 
 ## 1.2.0
