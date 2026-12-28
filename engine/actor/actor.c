@@ -590,6 +590,7 @@ typedef struct Actor {
     f32 keep_min;               /* and walks away when nearer than this, 0 never */
     f32 keep_cornered;          /* seconds it does not try to walk away again (it could not) */
     u8 flees;                   /* osk_actors_set_combat_flee */
+    u8 hides;                   /* and it has got away: crouched where the foe does not see it (flee_hides) */
     f32 speed_k;                /* actor value SpeedMult / 100, 0 = 1: osk_actors_set_speed_mult */
     f32 back_dir;               /* the heading it walks away along (kept while it can), 0 none yet */
     f32 restrict_t[OSK_ASPELL_KINDS];
@@ -1326,7 +1327,8 @@ static int sneak_ready(AnimSet *S) { /* the crouched idle and walk are there (th
 static void sneak_step(Actor *a, AnimSet *S, f32 dt) {
     const int told = a->q_dir ? a->q_dir == 1 && a->q_sneak : a->pk_sneak;
     /* (a fight, a fall, a seat: upright, or whatever that is) */
-    const int down = told && !a->combat && !a->combat_dead && a->combat_reach <= 0.f && !a->searching && !a->bl_on && a->bl_st == BS_NONE &&
+    const int down = a->hides ? !a->combat_dead && !a->swimming && sneak_ready(S) :
+                     told && !a->combat && !a->combat_dead && a->combat_reach <= 0.f && !a->searching && !a->bl_on && a->bl_st == BS_NONE &&
                      a->furn_state < FS_ALIGN && !a->swimming && sneak_ready(S);
     if (!down && a->sneak_w <= 0.f) return;
     a->sneak_w += (down ? dt : -dt) / SNEAK_BLEND_S;
@@ -8880,14 +8882,14 @@ static Actor *find_actor(u32 ref) {
 static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
     if (a->combat_dead) return;
     if (!a->arm_kind) { /* (the same two events, for its scripts: they come of creatures too) */
-        const int on = a->combat_reach > 0.f && !a->combat_soft && !a->flees;
+        const int on = a->combat_reach > 0.f && !a->combat_soft && (!a->flees || a->hides);
         if (on || a->claws) a->arm_rest = on ? 0.f : a->arm_rest + dt;
         if (on == a->claws || (!on && a->arm_rest <= ARM_REST_S)) return;
         a->claws = (u8)on;
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, on ? "weaponDraw" : "weaponSheathe", a->pos);
         return;
     }
-    const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing) */
+    const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
     const f32 dur = S->have[ARM_CLIP(a->arm_kind, AC_EQUIP)] ? S->clip[ARM_CLIP(a->arm_kind, AC_EQUIP)].duration : 0.f;
     if (want) a->arm_rest = 0.f;
     else if (a->arm_rest < 100.f) a->arm_rest += dt;
@@ -9190,6 +9192,38 @@ static f32 cs_face(Actor *a, f32 tx, f32 ty, f32 rate, f32 dt) {
     const f32 dh = wrap_pi(atan2f(tx - a->pos[0], ty - a->pos[1]) - a->heading), turn = rate * dt;
     a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));
     return fabsf(dh);
+}
+/* Somebody (not a beast) who runs from a fight stops when he is behind something, or far enough, and crouches there with his
+ * weapon out until the foe has found him: he ran on for good. The numbers are the program's own settings. */
+#define FLEE_COVER_MIN 1024.f       /* fCombatFleeCoverMinDistance: no cover nearer to the foe than this */
+#define FLEE_FAR_OUTSIDE 4096.f     /* fCombatFleeDistanceExterior */
+#define FLEE_FAR_INSIDE 2048.f      /* fCombatFleeDistanceInterior */
+#define HIDE_FOUND 128.f            /* fCombatHideFailedTargetDistance */
+#define HIDE_FOUND_SEEN 384.f       /* fCombatHideFailedTargetLOSDistance */
+static int foe_sees(const Actor *a, const OskCollisionWorld *col) { /* over whatever hides a crouched one */
+    const f32 o[3] = {a->combat_target[0], a->combat_target[1], a->combat_target[2] + 110.f};
+    f32 d[3] = {a->pos[0] - o[0], a->pos[1] - o[1], a->pos[2] + 60.f - o[2]};
+    const f32 l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    OskRayHit hit;
+    if (l < 1.f || !col) return 1;
+    for (int k = 0; k < 3; k++) d[k] /= l;
+    return !osk_collision_raycast(col, o, d, l, &hit);
+}
+static int flee_hides(Actor *a, AnimSet *S, const OskCollisionWorld *col, f32 d, f32 dt) {
+    const int look = (G.frame + (u32)(a - G.actors)) % 15u == 0;
+    if (a->hides) {
+        if (d < HIDE_FOUND || (d < HIDE_FOUND_SEEN && look && foe_sees(a, col))) a->hides = 0;
+    } else if (d >= (G.loc.cell ? FLEE_FAR_INSIDE : FLEE_FAR_OUTSIDE) || (d >= FLEE_COVER_MIN && look && !foe_sees(a, col)))
+        a->hides = (u8)(sneak_ready(S) != 0);
+    if (!a->hides) return 0;
+    cs_face(a, a->combat_target[0], a->combat_target[1], 3.f, dt);
+    a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
+    a->run_w = approach(a->run_w, 0.f, dt * 4.f);
+    a->speed = a->back_dir = 0.f;
+    a->mode = MODE_FACE;
+    a->cpath_n = 0;
+    a->t_idle = osk_anim_time(&S->clip[CLIP_IDLE], a->t_idle + dt, 1);
+    return 1;
 }
 #include "actor/actor_gait.inc.h"
 static int chase_trace(void) { /* OSK_CHASE_TRACE=1: how chases and attacks go (2: every frame) */
@@ -9864,6 +9898,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         return 1;
     }
     if (a->combat_reach <= 0.f) {
+        a->hides = 0;
         if (a->combat == 4) a->combat = 0;
         if (a->blocking) block_end(a);
         return search_behave(a, S, col, dt);
@@ -9889,6 +9924,8 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     const int level = fabsf(a->combat_target[2] - a->pos[2]) <= CHASE_LEVEL || a->hover > 0.f; /* a blow does not reach another floor */
     const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= 300.f && !(a->arm_kind == AK_BOW && !a->by_hand); /* (else: shoots, or just swings) */
     const int casts = a->keep_max > 0.f && style_of(a)->magic > 0.5f; /* its hands are for its spells, as long as it has magicka for them */
+    if (!flees) a->hides = 0;
+    else if (flee_hides(a, (AnimSet *)S, col, d, dt)) return 1;
     if (strikes && !casts && !flees && ready && a->cast_t <= 0.f && S->have[CLIP_ATTACK] && fight_thinks(a, (AnimSet *)S, d, dx, dy, level && !a->chase_wall, dt)) return 1;
     if (!flees && !a->combat_soft && cs_tactics(a, S, col, d, dt)) {
         a->mode = MODE_FACE;
