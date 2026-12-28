@@ -1398,7 +1398,8 @@ int osk_quest_reaction(OskQuestSys *qs, u32 a, u32 b);        /* of their factio
 u32 osk_quest_release_commanded(OskQuestSys *qs, u32 commander); /* (but for the raised dead) */
 /* What is left of `actor`, a pile of `base` where it lies (one, however often it is asked for). It goes when he lives again. */
 u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3], f32 heading);
-u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile's base (ACTI), 0: none */
+u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile (its base is an ACTI), 0: none */
+const char *osk_quest_use_verb(const OskQuestSys *qs, u32 ref); /* an activator's own word for using it ("Search"), or "" */
 u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap); /* the dead that a spell of the player's has up again (OSK_QAS_RAISED) */
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);

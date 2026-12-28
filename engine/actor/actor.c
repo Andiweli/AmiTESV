@@ -8144,6 +8144,7 @@ static void mat34_mul(const f32 *a, const f32 *b, f32 *o) { /* o = a * b (3x4 af
 /* ---- see-through actors (actor.h osk_actors_set_alpha) */
 #define VEILS 48
 #define VEIL_FILM_FROM 0.1f /* an effect shader's layer is as strong on a faint body as on a solid one; below this it goes with it */
+#define VEIL_FILM_LEAVES 3.f /* what a conjured one goes in blazes on until the last third of it */
 static struct Veil {
     u32 ref, used;
     f32 alpha[3], there[3]; /* now, to, per second */
@@ -8194,7 +8195,8 @@ void osk_actors_clear_looks(void) { s_veil_n = 0; }
 f32 osk_actors_opacity(u32 ref, f32 *film) {
     const struct Veil *v = veil_find(ref, 0);
     const f32 a = v ? v->alpha[0] : 1.f, there = v ? v->there[0] : 1.f;
-    if (film) *film = there * (a < VEIL_FILM_FROM ? a / VEIL_FILM_FROM : 1.f);
+    const Actor *who = there < 1.f && film ? find_actor(ref) : NULL;
+    if (film) *film = (who && who->leaves ? fminf(1.f, there * VEIL_FILM_LEAVES) : there) * (a < VEIL_FILM_FROM ? a / VEIL_FILM_FROM : 1.f);
     return a * there;
 }
 static u16 s_emit_fade;   /* the actor being drawn: OskDrawItem.dither_fade */

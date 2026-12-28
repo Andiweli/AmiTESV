@@ -7534,7 +7534,11 @@ u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3],
     return pile;
 }
 u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor) {
-    return qs && osk_quest_actor_state(qs, actor) & OSK_QAS_ASH_PILE ? osk_quest_dynamic_base(qs, ashes_of(qs, actor)) : 0;
+    return qs && osk_quest_actor_state(qs, actor) & OSK_QAS_ASH_PILE ? ashes_of(qs, actor) : 0;
+}
+const char *osk_quest_use_verb(const OskQuestSys *qs, u32 ref) {
+    const OskRecActv *a = osk_q_actv(qs, ref);
+    return a && a->verb ? osk_q_aist(qs, a->verb) : "";
 }
 void osk_q_ashes_gone(OskQuestSys *qs, u32 actor) {
     const u32 pile = ashes_of(qs, actor);

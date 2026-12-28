@@ -2264,7 +2264,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   and end with them. Art that hangs on several bones is cut into its parts, "PATH.nif@k" (`nif_parts.h`, effects format 16), each on its
   bone in place of where the file has it. What scripts put on creatures is converted (records 26, actors 12).
 - **Levers and other props that hide by animation** (hkVis): doors.osk format 13, so players convert this stage again.
-- Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`.
+- Script words: `parts T` (GPU ms per kind of thing), `turn YAW PITCH YAW2 PITCH2 T`, `prop REF EVENT`, `close`. Each step's log line
+  ends with what the crosshair offers ("~ Search Ash Pile").
 - `vita_usb.py collect --tag T` fetches what a finished run left on the card when its Mac side was cut short.
 - **Conjured creatures as in the original** (line-up part `summons`, both games side by side):
   - The art of a spell calls things out as it plays (text keys `SoundPlay.`, `Imod.`, `PlaceActor` in its nif): `osk-castart`
@@ -2273,7 +2274,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     invisibility's end, illusion and the frost barrier.
   - Atronachs step out with their own clip (`osk_actors_arrives`, `anims_turn.txt`: `summon.hkx`).
   - One that goes (time up, killed, banished) is dead to everybody (quests, foes, followers) but keeps standing while it
-    dissolves (`summon_fade`, `osk_actors_leaves`), and nobody can search it. The console's `kill` leaves the health as it was.
+    dissolves (`summon_fade`, `osk_actors_leaves`), and nobody can search it. The lightning it goes in blazes for a second and
+    fades in the last half (`VEIL_FILM_LEAVES`). Ash piles are offered with their own name and word (`osk_quest_use_verb`). The console's `kill` leaves the health as it was.
   - What an ability shows on somebody ends when he dies unless its effect says no (MGEF flag `No Death Dispel`,
     `osk_quest_abilities_died`): draugr eyes, mist, a ghost's shader.
 - **See-through bodies wear the game's own effect shader** (they had a flat tint instead, the `glow` of `osk_actors_set_glow`,

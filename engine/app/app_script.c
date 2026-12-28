@@ -645,7 +645,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (!r) return 0;
             if (r < 0) printf("script: NO such step: %s\n", SC.line);
         }
-        printf("script: [%.1f s] %s | player %.0f %.0f %.0f%s\n", (double)SC.waited, SC.line, (double)F->player_pos[0], (double)F->player_pos[1], (double)F->player_pos[2], osk_ui_active() ? " | A MENU IS OPEN" : "");
+        char offer[OSK_PROMPT_LEN + 4] = "";
+        if (osk_app_prompt()[0]) snprintf(offer, sizeof offer, " | %s", osk_app_prompt());
+        for (char *c = offer; *c; c++) if (*c == '\n') *c = ' ';
+        printf("script: [%.1f s] %s | player %.0f %.0f %.0f%s%s\n", (double)SC.waited, SC.line, (double)F->player_pos[0], (double)F->player_pos[1], (double)F->player_pos[2], offer, osk_ui_active() ? " | A MENU IS OPEN" : "");
         SC.have = 0;
     }
     return 0;

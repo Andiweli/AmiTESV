@@ -12947,7 +12947,7 @@ static struct {
     int ok;
     OskWorldItemTarget target;
     u32 corpse_ref, corpse_npc;
-    u32 ashes;                 /* the target is one who is a pile of this (ACTI), 0: not */
+    u32 ashes;                 /* the target is one who is this pile, 0: not */
     char prompt[OSK_PROMPT_LEN], notice[OSK_PROMPT_LEN];
     u32 use_req;
     u8 last_bed_owned, unlist;
@@ -13883,7 +13883,7 @@ static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap) {
     if (out[0]) return;
     if (t->type == OSK_WTARGET_CONTAINER) osk_items_container_info(t->base, out, cap, NULL);
     else if (t->type == OSK_WTARGET_USE) form_name(t->base, out, cap);
-    else if (t->type == OSK_WTARGET_CORPSE && IT.ashes) form_name(IT.ashes, out, cap);
+    else if (t->type == OSK_WTARGET_CORPSE && IT.ashes) snprintf(out, cap, "%s", osk_quest_ref_name(osk_quest_app_sys(), IT.ashes));
     else if (t->type == OSK_WTARGET_CORPSE) {
         if (!app_person_name(t->ref, t->base, out, cap)) snprintf(out, cap, "Body");
     } else {
@@ -14398,6 +14398,8 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
         const u32 lv = t->type == OSK_WTARGET_CONTAINER ? ref_lock(t->ref) : 0;
         const char *verb = ui_say(lv ? "Unlock" : t->type == OSK_WTARGET_CONTAINER ? (t->owned ? "Steal from" : "Search") : t->type == OSK_WTARGET_CORPSE ? "Search"
                            : t->type == OSK_WTARGET_USE ? (t->kind == OSK_WUSE_BED ? "Sleep" : "Use") : readable(t) ? "Read" : t->owned ? "Steal" : "Take");
+        const char *own = t->type == OSK_WTARGET_CORPSE && IT.ashes ? osk_quest_use_verb(osk_quest_app_sys(), IT.ashes) : "";
+        if (own[0]) verb = own;
         OskRecHarvest h;
         char pick[48];
         snprintf(pick, sizeof pick, "%s", ui_say("Harvest"));
@@ -14465,6 +14467,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
 }
 
 static const char *items_prompt(void) { return IT.ok ? IT.prompt : ""; }
+const char *osk_app_prompt(void) { return CB.prompt; }
 static void items_said_reset(void) { memset(&IT.req, 0, sizeof IT.req), IT.notice[0] = IT.prompt[0] = 0, IT.notice_t = 0.f; }
 
 static int items_prompt_item(f32 *weight, s32 *value) {
