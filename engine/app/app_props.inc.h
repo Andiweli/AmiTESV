@@ -124,9 +124,10 @@ static int prop_graph_src(u32 base, PropGraph *g) {
     return !(prop_clip_src(base, &s) && osk_prop_havok_find(prop_clip_str(&s, s.model->behavior))) && prop_graph_of(base, g);
 }
 /* What a graph moves only a piece of, or a clip bends: 'PHVC' has each part's way. */
-static void *prop_havok_split(void *own, u32 *n, u32 base) {
+static void *prop_havok_split(void *own, u32 *n, u32 base, const char *project) {
     u32 count = 0;
     const u32 *way = own ? prop_list(s_clips.parts, base, 1u, &count) : NULL, size = way ? osk_prop_havok_parts(own, way, count * 4u, NULL, 0) : 0;
+    if (own && !size && project) osk_prop_havok_whole(own, project);
     void *mem = size ? malloc(size) : NULL;
     if (!mem) return own;
     osk_prop_havok_parts(own, way, count * 4u, mem, size);
@@ -165,7 +166,7 @@ static const void *app_prop_clip(void *user, u64 mesh, u32 base, u32 *size) {
         if (n && !mem) return NULL; /* (asked again) */
         if (mem && (havok ? osk_prop_havok_build(project, s.passable, mem, n) : own ? prop_clip_build(&s, mem, n) : osk_prop_anim_from_door(mem, n, &door, s.door_key)) != n) free(mem), mem = NULL, n = 0;
         if (havok) mem = osk_prop_claw(mem, &n, project);
-        if (havok || (own && row)) mem = prop_havok_split(mem, &n, base); /* (own: a skin its clips bend) */
+        if (havok || (own && row)) mem = prop_havok_split(mem, &n, base, havok ? project : NULL); /* (own: a skin its clips bend) */
         const u32 nw = !havok && mem ? osk_prop_words_build(mem, project, NULL, 0) : 0;
         void *words = nw ? malloc(nw) : NULL;
         if (words && osk_prop_words_build(mem, project, words, nw) == nw) free(mem), mem = words, n = nw;

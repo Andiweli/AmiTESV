@@ -413,4 +413,12 @@ static inline u32 osk_prop_havok_parts(const void *graph, const void *parts, u32
     }
     return o.total_size;
 }
+/* A lever whose parts are not in the data (converted before 1.1): it stands. As one piece its block came out of the floor with
+ * the handle. Names, times and events stay. */
+static inline void osk_prop_havok_whole(void *graph, const char *project) {
+    OskPropAnimHeader *h = (OskPropAnimHeader *)graph;
+    if (!strstr(project, "levers/ruinslever") && !strstr(project, "leveranimating/")) return;
+    OskPropTrack *t = (OskPropTrack *)(void *)((u8 *)graph + h->track_offset);
+    for (u32 i = 0; i < h->track_count; i++) t[i].key_count = 0;
+}
 #endif

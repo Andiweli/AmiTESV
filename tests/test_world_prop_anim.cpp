@@ -322,6 +322,13 @@ static void lever_parts() {
     CHECK_EQ(osk_prop_havok_parts(graph, parts, p->total_size, out, n - 1), 0u); // no room
     t[0].key_count = 9;
     CHECK_EQ(osk_prop_havok_parts(graph, parts, p->total_size, nullptr, 0), 0u); // keys past the end
+    // data without its parts: the lever stands, and still says what it did
+    osk_prop_havok_whole(graph, "meshes/clutter/levers/ruinslever01.hkx");
+    const OskPropAnimHeader *w = osk_prop_anim_bind(graph, gn);
+    const OskPropSeq *ws = w ? osk_prop_anim_find(w, "PullDown") : nullptr;
+    f32 still[12];
+    CHECK(ws && ws->duration > 0.f && ws->text_count > 0u);
+    CHECK_EQ(osk_prop_anim_sample(w, osk_prop_anim_tracks(w, ws), ws->duration, still), 0);
 }
 
 // The rising floors of Nordic ruins (Angarvunde's opens the way down): each step and the way back from it, in the scripts' time.
