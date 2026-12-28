@@ -143,8 +143,8 @@ OPTIONAL_STAGES = ["pvs"]
 #   anims v10 (the clips creatures cast with, osk/anim_casts.h) and ui v8 (map.osk: how near one has to come to a place to find it).
 #   wardrobe: a new stage (wardrobe.osk, wardrobe_tex.osk, 63 MB: the clothes and armour none of the game's people has on, and
 #   sleeves and gauntlets as they are seen in first person: worn by the player they were not there, or bare arms).
-#   records v25 (BODY: also those who are always dressed alike: Lydia given armour, a named one lying robbed).
-STAGE_FORMAT = {"env": 3, "records": 25, "scripts": 3, "doors": 12, "questai": 11, "actors": 10, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
+#   records v25 (BODY: also those who are always dressed alike: Lydia given armour, a named one lying robbed) and actors v11 (the wispmother's body is no shield: she was not to be seen).
+STAGE_FORMAT = {"env": 3, "records": 25, "scripts": 3, "doors": 12, "questai": 11, "actors": 11, "player": 10, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 3, "anims": 10, "collision": 5, "effects": 15, "ui": 8, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 4}
 

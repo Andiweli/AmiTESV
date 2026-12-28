@@ -241,7 +241,7 @@ typedef struct OskActorInfo {
     u8 combat;               /* G1: 0 none, 1 stagger, 2 dead, 3 attacking, 4 chasing */
     u8 dead;                 /* G1: killed (death clip, stays on the ground) */
     u8 sun_hits;             /* T-CHARS3: blocked sun rays of the last probe (0..2) */
-    u8 pad_g1;
+    u8 drawn;                /* in sight, near enough and not behind a wall: only such a one is posed every time */
     f32 sun_vis;             /* T-CHARS3: eased sun visibility 0..1 (1 = sunlit; interiors 1) */
     f32 look_yaw, look_pitch, look_w; /* T-CHARS3: current head-tracking angles (rad, body-relative) and weight */
     u32 look_target;         /* T-CHARS3: head-tracking target ref (0x14 = player, 0 = none / a point) */

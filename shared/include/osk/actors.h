@@ -102,6 +102,8 @@ static inline u32 osk_look_head_first(u32 flags, u32 count) {
     const u32 at = flags >> OSK_LOOK_HEAD_SHIFT & 0xFFu;
     return at ? at - 1u : count;
 }
+/* A mesh for these biped slots is a shield: a static model on the arm (39 alone; the wispmother's body is 30 and 39). */
+static inline int osk_look_is_shield(u32 slots) { return (slots & 0x200u) != 0 && !(slots & 0x5u); }
 /* Does what is worn hide this part of a head mesh? body_part = its dismember partition (osk/skin.h), covered = the biped
  * slots of the worn ARMAs (OskRecNpcLook.covered). Partitions 130, 131, 141, 142 and 143 are there while nothing covers
  * slot 30 .. 43: 131 hair under a helmet, 141 long hair under a hood, 143 ears. A closed helmet (slot 30, the head)

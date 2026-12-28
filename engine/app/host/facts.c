@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum { F_SLOTS = 64 };
 #define F_TPOSE 0.03f /* (some stand nearly like that by themselves, a chicken: they breathe, a T-pose does not) */
@@ -26,9 +27,9 @@ void facts_frame(f32 dt) {
             printf("OSK Q %.2f %08X %.4f from its skeleton's pose, mode %u, walk %.2f, run %.2f, clip %08x\n", t, (unsigned)a.ref_id, (double)far, (unsigned)a.mode, (double)a.walk_w, (double)a.run_w, (unsigned)a.clip);
         if (S[i].ref != a.ref_id) S[i].ref = a.ref_id, S[i].tpose = S[i].still = S[i].bare = 0.f, S[i].told = 0;
         S[i].tpose = far >= 0.f && far < F_TPOSE && sum == S[i].sum && !a.dead ? S[i].tpose + dt : 0.f;
-        OskActorState seen; /* (nobody moves one that is not to be seen) */
-        const int shown = osk_actors_get_loaded(a.ref_id, &seen) && seen.visible;
-        S[i].still = shown && sum == S[i].sum && far >= 0.f && !a.dead && !a.ragdoll ? S[i].still + dt : 0.f;
+        /* nobody moves one that is not to be seen, and the centurion's idle is one pose */
+        const int moves = a.drawn && far >= 0.f && !a.dead && !a.ragdoll && !strstr(a.skeleton, "/dwarvensteamcenturion/");
+        S[i].still = moves && sum == S[i].sum ? S[i].still + dt : 0.f;
         S[i].bare = a.meshes_failed || !a.mesh_count ? S[i].bare + dt : 0.f;
         S[i].sum = sum;
         if (S[i].tpose > 0.4f && !(S[i].told & 1u)) S[i].told |= 1u, printf("OSK P %.2f %08X stands in a T-pose (%s, combat %u)\n", t, (unsigned)a.ref_id, a.skeleton, (unsigned)a.combat);

@@ -906,7 +906,7 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                     const Arma &am = db.arma.at(ad);
                     const std::string m = db.arma_model(am, sex, t.weight);
                     if (m.empty()) continue;
-                    const bool shield = (am.biped & 0x200u) && !(am.biped & 0x4u);  // a static NIF on the arm
+                    const bool shield = osk_look_is_shield(am.biped);  // a static NIF on the arm
                     if (!db.has(m)) { S.mesh_paths_missing++; continue; }
                     (shield ? out.worn_static : meshes_needed).insert(m);
                 }
@@ -1036,14 +1036,14 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             for (const auto &a : db.armo)
                 for (u32 ad : db.addons_for(a.first, rc.first)) {
                     const Arma &am = db.arma.at(ad);
-                    const bool shield = (am.biped & 0x200u) && !(am.biped & 0x4u); // (a static model)
+                    const bool shield = osk_look_is_shield(am.biped); // (a static model)
                     for (int s = 0; s < 2; s++) if (!shield) both(am.model[s]), both(am.first[s]);
                 }
         }
         out.wardrobe.assign(wardrobe.begin(), wardrobe.end());
     }
     for (const auto &am : db.armo) {
-        if (!(am.second.biped & 0x200u) || (am.second.biped & 0x4u)) continue;
+        if (!osk_look_is_shield(am.second.biped)) continue;
         for (u32 ad : am.second.addons) {
             auto ai = db.arma.find(ad);
             if (ai == db.arma.end() || ai->second.model[0].empty()) continue;

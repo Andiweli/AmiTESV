@@ -3018,7 +3018,7 @@ static void torch_pose(const Actor *a, const AnimSet *S, OskAnimPose *pa, OskAni
     osk_anim_sample(&S->tor_idle.clip, osk_anim_time(&S->tor_idle.clip, a->t_idle, 1), pb);
     arm_toward(S, pa, pb, mc_smooth(a->torch_w), 1);
 }
-static int is_shield(u32 slots) { return (slots & 0x200u) && !(slots & 0x4u); } /* biped slot 39 */
+static int is_shield(u32 slots) { return osk_look_is_shield(slots); }
 static OskActorSkinFn s_skin_fn;
 static void *s_skin_user;
 void osk_actors_set_skin_fn(OskActorSkinFn fn, void *user) { s_skin_fn = fn, s_skin_user = user; }
@@ -8785,6 +8785,7 @@ int osk_actors_debug_info(u32 i, OskActorInfo *o) {
     o->path_points = a->path_n;
     o->combat = a->combat;
     o->dead = a->combat_dead;
+    o->drawn = a->visible && !a->draw_culled;
     o->sun_hits = a->sun_hits;
     o->sun_vis = a->sun_vis < 0.f ? 1.f : a->sun_vis;
     o->look_yaw = a->look_cur;

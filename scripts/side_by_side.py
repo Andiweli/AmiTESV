@@ -152,7 +152,7 @@ def play_original(scene, out, limit, again=True):
 
 def ours_ready(out, data, pex):
     d, plugins = out + "/ours/data", out + "/ours/plugins"
-    own = ("records.osk", "actor_records.osk", "scripts.osk")
+    own = ("records.osk", "actor_records.osk", "scripts.osk", "actors_static.osk", "actors_static_tex.osk")
     link(GAME, plugins, ("OSKCheck.esp",))
     shutil.copy(out + "/probe/OSKCheck.esp", plugins + "/OSKCheck.esp")
     link(os.path.abspath(data), d, own + ("records_report.txt", "scripts_report.txt"))
@@ -166,6 +166,9 @@ def ours_ready(out, data, pex):
         [tools + "osk-script", "convert", "--data", plugins, "--out", tmp + "/scripts.osk", *also]))]
     if any([j.wait() for j in jobs]):
         raise SystemExit("side_by_side: the probe could not be converted, see " + out + "/ours/convert*.log")
+    with open(out + "/ours/convert2.log", "w") as f:  # (what people hold: its list comes with the records)
+        subprocess.run([tools + "osk-mesh", "--outdir", tmp, "--data", GAME, "--list", tmp + "/actors_static_needed.txt", "--variants", tmp + "/actors_variants.txt",
+                        "--out", tmp + "/actors_static.osk", "--textures", "--tex-out", tmp + "/actors_static_tex.osk"], stdout=f, stderr=subprocess.STDOUT)
     for n in own:
         os.replace(tmp + "/" + n, d + "/" + n)
     return d + "/"
@@ -174,7 +177,7 @@ def ours_ready(out, data, pex):
 def play_ours(scene, out, data, save, limit):
     steps = out + f"/ours/{scene.name}.txt"
     open(steps, "w").write(scene.steps(limit))
-    env = dict(os.environ, OSK_SIM_SCRIPT=steps, OSK_FACTS="1")
+    env = dict(os.environ, OSK_SIM_SCRIPT=steps, OSK_FACTS=os.environ.get("OSK_FACTS", "1"))
     t0 = time.time()
     log = f"{out}/{scene.name}.ours.log"
     with open(log, "w") as f:
