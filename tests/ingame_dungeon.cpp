@@ -76,6 +76,7 @@ static bool opened_; // the puzzle gate really moved (see gate-load-race)
 static void puzzle() {
     IG_CHECK(ig_travel(0, TEMPLE, {5500.f, -1300.f, -760.f}, 0.f), "Bleak Falls Temple (cell %08X) loads and the player is in it", TEMPLE);
     ig_idle(60);
+    ig_console("player.setav health 4000"); // (the skeevers of the gate room now and then killed him at the levers)
     cell_content();
     // (the bandits who guard the gate come for the player and killed them there, at 100 health; the fights have their own part)
     for (const OskActorState &a : ig_actors())
@@ -235,6 +236,7 @@ static void fights() {
             ig_stand({d.pos[0] - std::sin(h) * 90.f, d.pos[1] - std::cos(h) * 90.f, d.pos[2] + 10.f}, h);
             for (int up = 10; up <= 40 && !on; up += 15) on = ig_aim({d.pos[0], d.pos[1], d.pos[2] + (f32)up}, 30) == s_killed; // (its middle may lie a little under the floor)
         }
+        if (!on) ig_note("it lies at (%.0f %.0f %.0f), the player at (%.0f %.0f %.0f)", (double)d.pos[0], (double)d.pos[1], (double)d.pos[2], (double)ig_player().x, (double)ig_player().y, (double)ig_player().z);
         IG_CHECK(on && osk_app_item_info()->target_type == OSK_WTARGET_CORPSE, "the dead draugr can be searched (\"%s\")", ig_prompt().c_str());
         if (on) {
             ig_press(OSK_BTN_CROSS, 30);
