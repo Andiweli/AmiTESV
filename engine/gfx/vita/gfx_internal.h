@@ -30,7 +30,7 @@
 #define GFX_MAX_TEXTURES 8192
 #define GFX_MAX_PENDING 256
 #define GFX_FRAME_TEXUNIT_FIRST 6u /* fragment units >= this are frame-bound (TEXUNIT6 uShadowMap), not material samplers */
-#define GFX_MAX_PROGRAMS 2560  /* ~2050 are made at the start (twins and debug variants included), the rest as they are
+#define GFX_MAX_PROGRAMS 3584  /* ~2350 are made at the start (twins and debug variants included), the rest as they are
                                 * first drawn. The sort key holds 11 bits: programs 2048 apart only share a bucket */
 #define GFX_POOL_NODES 16384
 #define GFX_MAIN_POOL_BYTES (32u << 20) /* what is above it: osk_gfx_spare_mb */

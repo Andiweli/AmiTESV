@@ -343,7 +343,7 @@ static int glow_mapped(const OskMaterial *m, int layout) {
      * only the plain LIT / LIT_NM classes (FACEGEN / SKIN / HAIR reuse their extra texture slots) */
     return (layout == OSK_VF_STATIC || layout == OSK_VF_STATIC_NM || layout == OSK_VF_SKINNED) &&
            (m->flags & OSK_MAT_GLOW) && m->glow_key &&
-           !(m->flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_ALPHA_BLEND | OSK_MAT_EFFECT | OSK_MAT_WATER | OSK_MAT_SKY |
+           !(m->flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_EFFECT | OSK_MAT_WATER | OSK_MAT_SKY |
                          OSK_MAT_TREE_ANIM | OSK_MAT_LAYER_PARALLAX)) &&
            (m->shader_class == OSK_SHADER_LIT || m->shader_class == OSK_SHADER_LIT_NM) &&
            !(g_gfx.cfg.flags & OSK_GFX_F_BRINGUP_SHADERS) && !s_glowmap_off;
