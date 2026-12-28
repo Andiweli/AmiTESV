@@ -5824,7 +5824,8 @@ static void cb_player_sounds(void) {
     const int begun = a != CB.snd_action || t < CB.snd_t;
     const OskCsndWeapon *w = osk_strike_weapon(osk_item_base(CB.weapon_form));
     const u8 out = (u8)osk_pcombat_in_hand(&CB.pc); /* (weaponDraw, weaponSheathe) */
-    if (w && out != CB.snd_out && a == (out ? OSK_BODY_ACT_EQUIP : OSK_BODY_ACT_UNEQUIP)) osk_strike_play(out ? w->draw : w->sheathe, NULL, 1.f);
+    /* from the clip's start (BeginWeaponDraw, BeginWeaponSheathe): the files begin with the reach for the weapon */
+    if (w && begun && a == (out ? OSK_BODY_ACT_UNEQUIP : OSK_BODY_ACT_EQUIP)) osk_strike_play(a == OSK_BODY_ACT_EQUIP ? w->draw : w->sheathe, NULL, 1.f);
     if (out != CB.snd_out && osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, out ? "weaponDraw" : "weaponSheathe");
     CB.snd_out = out;
     osk_body_action_events(a, begun ? 0.f : CB.snd_t, t, cb_player_event, NULL);
