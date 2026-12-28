@@ -337,7 +337,7 @@ def main():
                 time.sleep(2)
             scene = f"{OUT}/{p}.original.py"
             open(scene, "w").write(for_original(s))
-            for _ in range(2):  # (it can crash while it starts)
+            for _ in range(4):  # (it can crash while it starts)
                 subprocess.run([sbs.TOOLS + "/run.sh", "line_up_" + p, scene], check=True)
                 if any(os.path.isfile(f"{sbs.TOOLS}/out/line_up_{p}/{n.replace(' ', '_')}.png") for n in s.names):
                     break
