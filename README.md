@@ -23,10 +23,14 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 
 - An Amiga with a PiStorm and a CM4 or Raspberry Pi 4, running Emu68
 - Picasso96 with a 32-bit screen mode
+- AHI 4.18 (or higher, not tested) 
 - About 400 MB of free Fast RAM
 - About 6.5 GB of disk space, or 0.8 GB for Riverwood only
 - A Windows 10 or 11 PC (64-bit) to prepare the game data once
 - Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
+
+> [!NOTE]
+> No sound card? In the AHI preferences, set Unit 0 to a 14-bit Paula mode (e.g. "Paula: Fast 14 bit stereo++ calibrated"), as 8-bit modes produce an audible background hiss.
 
 It is developed for and tested on an Amiga 1200 with a CM4. There version 1.2.0 ran at about 24 pictures per second on average
 at 640x360, on the way from Riverwood to Whiterun, and at about 17 in slow places. The game opens its screen in the mode of
