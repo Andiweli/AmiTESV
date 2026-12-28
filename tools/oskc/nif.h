@@ -237,11 +237,15 @@ struct NifParticleSystem {
     };
     NifBall ball;
     std::vector<Clip> clips;
+    struct Own { std::string whose, kind /* its block type */; bool works; NifShaderAnim a; std::vector<std::pair<f32, u8>> on; };
+    std::vector<Own> own;         // controllers of modifiers that run by themselves, no sequence needed: whether it works, or how
+                                  // strongly it pulls (a); a has the timing of both
     NifShaderAnim own_alpha;      // the shader's alpha as the material's picked animation has it; interp_type "" = none
     bool subtex_mod = false;
     f32 subtex_params[7] = {0, 0, 0, 0, 0, 0, 0};  // start, start fudge, end, loop start, loop fudge, count, count fudge
     bool lod = false;
     f32 lod_params[4] = {0, 0, 0, 1};
+    std::map<std::string, std::string> kinds; // block types of the modifiers by name
     std::vector<std::string> modifiers;   // every modifier type in order (report)
     std::vector<std::string> unhandled;   // modifier / controller types not converted
     std::vector<std::string> warnings;

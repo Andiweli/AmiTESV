@@ -55,7 +55,7 @@ typedef struct Cand {
 } Cand;
 #define FX_CELL 0xFFFFFFFEu /* Cand.cell_id of gameplay effects */
 
-enum { TRAIL = 32, TRAIL_PARTS = 64, TRAIL_SLOTS = 4, FORCES = 6 };
+enum { TRAIL = 32, TRAIL_PARTS = 64, TRAIL_SLOTS = 4, FORCES = 8 };
 enum { BIGS = 8, BIG = 256 }; /* gameplay effects' swarms (a master spell's 300 sparks): that many emitters may have that many particles */
 
 typedef struct Force { /* an OskPsysForce in the world */
@@ -521,6 +521,8 @@ static void emitter_place(Slot *s) {
     for (u32 i = first; i < P.more->force_count && P.force[i].emitter == s->emitter; i++) {
         const OskPsysForce *g = &P.force[i];
         if (g->kind == OSK_PSYS_TRAIL || g->kind == OSK_PSYS_UPRIGHT || g->kind == OSK_PSYS_BALL || s->nf == FORCES) continue;
+        const f32 k = i - first < FORCES ? s->own[OSK_PSYS_DRIVE_FORCE + (i - first)] : g->strength;
+        if (k == 0.f) continue; /* switched off */
         Force *f = &s->f[s->nf++];
         m34_point(s->W, g->center, f->c);
         for (int k = 0; k < 3; k++) f->c[k] += s->ride[k];
@@ -528,7 +530,6 @@ static void emitter_place(Slot *s) {
         const f32 l = sqrtf(f->a[0] * f->a[0] + f->a[1] * f->a[1] + f->a[2] * f->a[2]);
         for (int k = 0; k < 3; k++) f->a[k] = l > 1e-6f ? f->a[k] / l : 0.f;
         const int fades = g->kind == OSK_PSYS_GRAVITY || g->kind == OSK_PSYS_GRAVITY_POINT;
-        const f32 k = i - first < FORCES ? s->own[OSK_PSYS_DRIVE_FORCE + (i - first)] : g->strength;
         f->k = g->kind == OSK_PSYS_DRAG ? k : k * s->scale;
         f->decay = fades && s->scale > 1e-4f ? g->decay / s->scale : g->decay * s->scale; /* one over a length; a length */
         f->falloff = g->falloff * s->scale;

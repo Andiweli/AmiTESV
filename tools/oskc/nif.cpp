@@ -1163,6 +1163,7 @@ private:
         const std::string &t = type(m);
         Reader r = block(m);
         const std::string mod_name = str(r);
+        ps.kinds[mod_name] = t;
         r.u32_();                    // order
         r.s32_();                    // target
         bool active = r.u8_() != 0;
@@ -1298,6 +1299,41 @@ private:
                 else if (is_life) ps.life = v;
                 else if (is_spd) ps.speed = v;
             }
+            return next;
+        }
+        if (t == "NiPSysModifierActiveCtlr" || t == "NiPSysGravityStrengthCtlr") {
+            NifParticleSystem::Own o;
+            o.works = t == "NiPSysModifierActiveCtlr";
+            o.a.source = NifShaderAnim::EFFECT_FLOAT;
+            o.a.ctlr_type = t;
+            o.a.flags = r.u16_();
+            o.a.frequency = r.f32_(), o.a.phase = r.f32_(), o.a.start = r.f32_(), o.a.stop = r.f32_();
+            r.s32_(); // target
+            const s32 interp = r.s32_();
+            o.whose = str(r);
+            check_consumed(r, c);
+            if (const auto k = ps.kinds.find(o.whose); k != ps.kinds.end()) o.kind = k->second;
+            // (a sequence's: read_psys_clips)
+            if (!valid(interp) || type(interp).compare(0, 7, "NiBlend") == 0 || (o.a.flags & 0x20u)) return next;
+            if (!o.works) {
+                read_anim_interpolator(interp, o.a);
+                if (o.a.interp_type != "NiFloatInterpolator") return next;
+            } else {
+                Reader v = block(interp);
+                o.on.push_back({o.a.start, v.u8_()});
+                if (const s32 vd = v.s32_(); valid(vd) && type(vd) == "NiBoolData") {
+                    Reader dr = block(vd);
+                    const u32 n = dr.u32_(), kt = n ? dr.u32_() : 1;
+                    if (n > 4096) throw ParseError("bad bool key count");
+                    if (n) o.on.clear();
+                    for (u32 i = 0; i < n; i++) {
+                        const f32 at = dr.f32_();
+                        o.on.push_back({at, dr.u8_()});
+                        dr.skip(kt == 2 ? 2 : kt == 3 ? 12 : 0);
+                    }
+                }
+            }
+            ps.own.push_back(std::move(o));
             return next;
         }
         if (t != "NiPSysEmitterCtlr" && !multi) {

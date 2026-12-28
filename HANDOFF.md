@@ -2275,7 +2275,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   - Atronachs step out with their own clip (`osk_actors_arrives`, `anims_turn.txt`: `summon.hkx`).
   - One that goes (time up, killed, banished) is dead to everybody (quests, foes, followers) but keeps standing while it
     dissolves (`summon_fade`, `osk_actors_leaves`), and nobody can search it. The lightning it goes in blazes for a second and
-    fades in the last half (`VEIL_FILM_LEAVES`). Ash piles are offered with their own name and word (`osk_quest_use_verb`). The console's `kill` leaves the health as it was.
+    fades in its last third (`VEIL_FILM_LEAVES`). Ash piles are offered with their own name and word (`osk_quest_use_verb`). The console's `kill` leaves the health as it was.
   - What an ability shows on somebody ends when he dies unless its effect says no (MGEF flag `No Death Dispel`,
     `osk_quest_abilities_died`): draugr eyes, mist, a ghost's shader.
 - **See-through bodies wear the game's own effect shader** (they had a flat tint instead, the `glow` of `osk_actors_set_glow`,
