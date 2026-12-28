@@ -12481,6 +12481,11 @@ static int script_ask(int what, u32 ref, u32 a, f32 *v) {
         return 1;
     case OSK_QASK_SUN_GAZING: *v = (f32)sun_gazing(); return 1;
     case OSK_QASK_FIRST_PERSON: *v = (A.camera.mode == OSK_CAMERA_FIRST) ? 1.f : 0.f; return 1;
+    case OSK_QASK_PROP_LAST: {
+        OskWorldPropState st;
+        *v = (f32)(osk_world_prop_state(ref, &st) && st.last);
+        return 1;
+    }
     case OSK_QASK_WEATHER_OUT: return A.env_ok && ask_form(v, A.env.transition < 1.f ? A.env_state.previous_weather_form_id : 0);
     case OSK_QASK_REAL_HOURS: *v = (f32)((double)osk_app_playtime_ms() / 3.6e6); return 1;
     case OSK_QASK_FRAME_RATE: {

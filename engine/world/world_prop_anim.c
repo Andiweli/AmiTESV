@@ -757,6 +757,7 @@ int osk_world_prop_state(u32 ref_id, OskWorldPropState *o) {
     o->translating = p->gliding;
     o->moved = p->cell ? p->posed != 0 : p->held || p->v != 0.f || p->source == OSK_PROP_PLAY_TRACK;
     o->owns_collision = p->col_in;
+    o->last = p->seq && p->seq->flags & OSK_PROP_SEQ_LAST;
     return 1;
 }
 int osk_world_ref_matrix(u32 ref_id, f32 out[12]) {

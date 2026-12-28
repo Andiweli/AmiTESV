@@ -726,7 +726,8 @@ enum {
     OSK_QASK_GRAPH_VARIABLE /* s, a = 0 float, 1 int, 2 bool: one the scripts did not set */,
     OSK_QASK_GIFT_FILTER /* ref = NPC_: form bits of its FLST (GNAM) */, OSK_QASK_CRIME_GROUP /* ref = FACT, a = FACT in its crime group */,
     OSK_QASK_KNOCK_STATE /* OSK_QKNOCK_* of an actor */,
-    OSK_QASK_FIRST_PERSON /* 1 = the camera is the player's eyes */
+    OSK_QASK_FIRST_PERSON /* 1 = the camera is the player's eyes */,
+    OSK_QASK_PROP_LAST /* 1 = a prop in the last its model does (a claw door that goes down): nobody uses it any more */
 };
 /* RELA record between two actor bases. rank: -4 archnemesis .. 4 lover. assoc: ASTP form; parent: `a` is the association's
  * parent side (ASTP "parent" title); family: ASTP "family association" flag. */
