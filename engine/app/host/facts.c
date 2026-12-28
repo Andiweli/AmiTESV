@@ -3,17 +3,18 @@
 
 #include "actor/actor.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 enum { F_SLOTS = 64 };
-#define F_TPOSE 0.03f /* a clip that only breathes is ten times as far from the skeleton's own pose */
+#define F_TPOSE 0.03f /* (some stand nearly like that by themselves, a chicken: they breathe, a T-pose does not) */
 
 void facts_frame(f32 dt) {
     static struct { u32 ref, sum; f32 tpose, still, bare; u8 told; } S[F_SLOTS];
     static int on = -1;
     static double t;
-    if (on < 0) on = getenv("OSK_FACTS") != NULL;
+    if (on < 0) on = getenv("OSK_FACTS") ? atoi(getenv("OSK_FACTS")) : 0;
     if (!on) return;
     t += dt;
     for (u32 i = 0; i < F_SLOTS; i++) {
@@ -21,8 +22,10 @@ void facts_frame(f32 dt) {
         if (!osk_actors_debug_info(i, &a)) { S[i].ref = 0; continue; }
         u32 sum = 0;
         const f32 far = osk_actors_pose_distance(i, &sum);
+        if (on == 2 && fmod(t, 0.5) < (double)dt)
+            printf("OSK Q %.2f %08X %.4f from its skeleton's pose, mode %u, walk %.2f, run %.2f, clip %08x\n", t, (unsigned)a.ref_id, (double)far, (unsigned)a.mode, (double)a.walk_w, (double)a.run_w, (unsigned)a.clip);
         if (S[i].ref != a.ref_id) S[i].ref = a.ref_id, S[i].tpose = S[i].still = S[i].bare = 0.f, S[i].told = 0;
-        S[i].tpose = far >= 0.f && far < F_TPOSE && !a.dead ? S[i].tpose + dt : 0.f;
+        S[i].tpose = far >= 0.f && far < F_TPOSE && sum == S[i].sum && !a.dead ? S[i].tpose + dt : 0.f;
         OskActorState seen; /* (nobody moves one that is not to be seen) */
         const int shown = osk_actors_get_loaded(a.ref_id, &seen) && seen.visible;
         S[i].still = shown && sum == S[i].sum && far >= 0.f && !a.dead && !a.ragdoll ? S[i].still + dt : 0.f;
