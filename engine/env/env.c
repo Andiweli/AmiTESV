@@ -879,7 +879,9 @@ static int point_in_poly(const OskEnvPoint *p, u32 n, f32 x, f32 y)
     return in;
 }
 
-/* Highest priority weather region of this worldspace containing the point. */
+/* Highest priority weather region of this worldspace containing the point. Its own regions only (TESV.exe 0x7537e0: the region's world is
+ * the cell's), never the parent's at the same coordinates: Shor's Hall had Tamriel's snow, Blackreach its rain. Towns with walls and
+ * most such worlds have a region of their own; the rest take their climate's weathers. */
 static u32 find_region(const OskEnv *env, f32 x, f32 y)
 {
     const OskEnvRegion *rg = TABLE(env, OskEnvRegion, regions);
@@ -888,7 +890,7 @@ static u32 find_region(const OskEnv *env, f32 x, f32 y)
     u32 best = OSK_ENV_NONE;
     for (u32 i = 0; i < env->hdr->regions.count; i++) {
         const OskEnvRegion *r = &rg[i];
-        if (r->world_form_id != env->world && (!env->parent_world || r->world_form_id != env->parent_world)) continue;
+        if (r->world_form_id != env->world) continue;
         if (best != OSK_ENV_NONE && r->priority <= rg[best].priority) continue;
         for (u32 k = 0; k < r->poly_count; k++) {
             const OskEnvPoly *p = &polys[r->poly_first + k];
@@ -1102,7 +1104,6 @@ int osk_env_set_exterior(OskEnv *env, u32 world_form_id)
     if (i == OSK_ENV_NONE) return OSK_ERR_NOT_FOUND;
     const OskEnvWorld *w = TABLE(env, OskEnvWorld, worlds) + i;
     env->world = w->form_id;
-    env->parent_world = w->parent;
     const u32 climate = w->climate ? find_id(env, env->hdr->climates, sizeof(OskEnvClimate), w->climate) : OSK_ENV_NONE;
     if (climate != env->climate) { /* another sky altogether */
         env->climate = climate;

@@ -77,8 +77,10 @@ lighting.
 ### Worlds and globals [D]
 - Tamriel (`0000003C`) `CNAM` = SkyrimClimate (`00000812`), whose only entry is SkyrimCloudy.
   Region weather overrides it nearly everywhere in the playable area.
-- WhiterunWorld has a parent (`WNAM` Tamriel) and `PNAM` bit 4 "use parent climate"; the runtime also
-  searches the parent's weather regions for it [M].
+- WhiterunWorld has a parent (`WNAM` Tamriel) and `PNAM` bit 4 "use parent climate". Only regions of the very world the
+  player is in count (TESV.exe 0x7537e0, called by the region update 0x753990): the walled towns, Blackreach, Skuldafn and
+  others have a weather region of their own, the rest (Sovngarde, the Labyrinthian, caves) take their climate's weathers, never Tamriel's
+  at the same coordinates.
 - Time scale is the global `TimeScale` = 20 (not a GMST). `GameHour` = 8, `GameDaysPassed` = 1.
 - GMST: `fSunXExtreme` 400, `fSunYExtreme` 40, `fSunZExtreme` -150, `fSunDirXExtreme` 200,
   `fWeatherTransAccel` 16.

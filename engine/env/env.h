@@ -137,7 +137,7 @@ typedef struct OskEnv {
     f32 timescale;
     f32 time_seconds;
     /* location */
-    u32 world, parent_world;
+    u32 world;
     u32 climate;             /* index into climates, OSK_ENV_NONE */
     u32 region;              /* index into regions, OSK_ENV_NONE */
     u32 interior;            /* index into interiors, OSK_ENV_NONE */

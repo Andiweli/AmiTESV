@@ -578,13 +578,13 @@ static void test_selection(const Payload &p) {
     osk_env_update(&a, 6.0f, &s);
     for (int i = 0; i < 4; i++) osk_env_update(&a, 6.0f, &s);
     CHECK(s.weather_form_id == ID_CLEAR);
-    // a child worldspace uses the parent's regions
+    // a child worldspace has its climate's weathers, never those of its parent's region at the same coordinates (TESV.exe 0x7537e0)
     osk_env_update(&b, 0.3f, &s);
     osk_env_update(&b, 0.3f, &s);
     osk_env_set_position(&b, 500, 500);
     CHECK(osk_env_set_exterior(&b, ID_CITY) == OSK_OK);
     osk_env_evaluate(&b, &s);
-    CHECK(s.weather_form_id == ID_RAIN || s.weather_form_id == ID_SNOW);
+    CHECK(s.weather_form_id == ID_CLEAR);
     CHECK(s.transition == 1.0f);
     CHECK(osk_env_set_exterior(&b, 0xDEAD) == OSK_ERR_NOT_FOUND);
 }
