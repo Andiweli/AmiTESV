@@ -2226,6 +2226,14 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Gaps between pieces** (PR #186): a level of detail gets the strip it lacks along the mesh's open edges as it is loaded (asset/mesh_brim.c).
 - **Lockpicking** (PR #185): the pick turns about the keyhole.
 - **Rain** is as often as in the original; its streaks are as wide on 960 pixels as the original's on 1920 (`precip_width`). They were half a pixel.
+- **Eye adaptation measures light as Skyrim does**: every opaque program writes its light into the alpha, a pass after the scene reads it
+  (docs/env/LIGHTING.md section 3). An opaque program must write `OSK_LIGHT` as its alpha, and no blend may write alpha.
+- **Flicker**: script word `flicker T` watches 32 x 18 blocks of the picture for light that goes up and down again; the original has 0 to 0.04 blocks a
+  frame and no blinks standing still. A tour of arrival spots at night found it steady everywhere but where people or cameras move.
+- **Lit beams and mist** take their lamps' light per pixel (`*_px_*`, `gfx_program_plx`, radius over 64 units), as the original: a beam has no vertex for a
+  thousand units, so a window's lamp at its top lit all of it (Dragonsreach seen from below was three times too bright).
+- **Menus as bare text** after hours of play: what a menu could not load is asked for again (`UiSwf`), so are tables, water, shadows and camera tracks
+  (`osk_rec_lookup_need`).
 - **Saarthal** (#184): its spikes stay down. **Map**: travel to a place a quest marked needs that place found, as in the original.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)

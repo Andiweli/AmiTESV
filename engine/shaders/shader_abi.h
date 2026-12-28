@@ -80,7 +80,7 @@
 
 /* ---- OskShFrame float4 slots (BUFFER[0]) ---- */
 #define OSK_F_VIEWPROJ 0      /* 0..3: rows of camera-relative view_proj */
-#define OSK_F_SUN_DIR 4       /* xyz towards the sun (world, unit), w 0 */
+#define OSK_F_SUN_DIR 4       /* xyz towards the sun (world, unit), w added to OSK_LIGHT (inc_common.cg) */
 #define OSK_F_SUN_COLOR 5     /* rgb directional colour * exposure, w 0 */
 #define OSK_F_AMBIENT 6       /* 6..8: directional ambient, amb.c = dot(row_c, float4(n, 1)) */
 #define OSK_F_FOG_NEAR 9      /* rgb fog near colour (Skyrim FogNearColor), w how fast the mist gathers with the distance */
@@ -97,7 +97,7 @@
 #define OSK_F_CLOUD0 20       /* rgb cloud layer 0 colour, a layer alpha */
 #define OSK_F_CLOUD1 21       /* rgb cloud layer 1 colour, a layer alpha */
 #define OSK_F_GRADE 22        /* 22..24: folded colour grade (gfx_submit.c grade_fold): out = y + V * luma(y),
-                               * y = alpha * c + beta. Row 0 = V.rgb, w = 1 / alpha; row 1 = beta.rgb, w = alpha;
+                               * y = alpha * c + beta. Row 0 = V.rgb, w = times luma(y) in OSK_LIGHT; row 1 = beta.rgb, w = alpha;
                                * row 2 (T-LODLIGHT) rgb = tree LOD light (treelod_v), w = terrain LOD albedo scale
                                * (lodmsn_v; 1 = off). The fog colours (rows 9, 10) are stored x alpha. */
 #define OSK_F_SCREEN 25       /* UI: x 2/width, y -2/height, z -1, w +1 (pixels -> NDC) */
@@ -117,7 +117,7 @@
                                * light per VERTEX (gfx/gfx_lightset.h mixed sets); 0 = all of it per pixel */
 #endif
 #define OSK_F_SUN_DISC_DIR 34 /* xyz sun/moon disc direction (world, unit; OskFrameView.sun_disc_dir), w 0 */
-#define OSK_F_CAM_RIGHT 35    /* T-PARTICLES: xyz camera right (world, unit; view row 0), w 0 (particle_v billboards) */
+#define OSK_F_CAM_RIGHT 35    /* T-PARTICLES: xyz camera right (world, unit; view row 0), w 1 / the grade's alpha (blob_f) (particle_v billboards) */
 #define OSK_F_CAM_UP 36       /* T-PARTICLES: xyz camera up (world, unit; view row 1), w 0 */
 #define OSK_F_WATER 37        /* rgb the weather's water multiplier (OskFrameView.water_mult), w 1 = the sky is reflected (0 indoors) */
 /* Real-time directional shadow map + dynamic Skyrim-style macro sun-visibility map (slots 55..61, free in all builds). */

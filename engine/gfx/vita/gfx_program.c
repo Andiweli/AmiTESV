@@ -134,8 +134,8 @@ static SceGxmBlendFactor ni_factor(int f) {
         SCE_GXM_BLEND_FACTOR_ONE, SCE_GXM_BLEND_FACTOR_ZERO, SCE_GXM_BLEND_FACTOR_SRC_COLOR,
         SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_COLOR, SCE_GXM_BLEND_FACTOR_DST_COLOR,
         SCE_GXM_BLEND_FACTOR_ONE_MINUS_DST_COLOR, SCE_GXM_BLEND_FACTOR_SRC_ALPHA,
-        SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, SCE_GXM_BLEND_FACTOR_DST_ALPHA,
-        SCE_GXM_BLEND_FACTOR_ONE_MINUS_DST_ALPHA, SCE_GXM_BLEND_FACTOR_SRC_ALPHA_SATURATE};
+        SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, SCE_GXM_BLEND_FACTOR_ONE /* (the picture's alpha is no alpha) */,
+        SCE_GXM_BLEND_FACTOR_ZERO, SCE_GXM_BLEND_FACTOR_SRC_ALPHA_SATURATE};
     return (f >= 0 && f <= 10) ? k[f] : SCE_GXM_BLEND_FACTOR_ONE;
 }
 
@@ -143,32 +143,35 @@ static void blend_info(int blend, SceGxmBlendInfo *b) {
     memset(b, 0, sizeof *b);
     b->colorMask = SCE_GXM_COLOR_MASK_ALL;
     b->colorFunc = b->alphaFunc = SCE_GXM_BLEND_FUNC_ADD;
+    /* the alpha is the light of the opaque things there (inc_common.cg OSK_LIGHT): it stays */
+    b->alphaSrc = SCE_GXM_BLEND_FACTOR_ZERO;
+    b->alphaDst = SCE_GXM_BLEND_FACTOR_ONE;
     if (blend & 0x100) {
-        b->colorSrc = b->alphaSrc = ni_factor((blend >> 4) & 0xF);
-        b->colorDst = b->alphaDst = ni_factor(blend & 0xF);
+        b->colorSrc = ni_factor((blend >> 4) & 0xF);
+        b->colorDst = ni_factor(blend & 0xF);
         return;
     }
     switch (blend) {
     case GFX_BLEND_ADD:
-        b->colorSrc = b->alphaSrc = SCE_GXM_BLEND_FACTOR_ONE;
-        b->colorDst = b->alphaDst = SCE_GXM_BLEND_FACTOR_ONE;
+        b->colorSrc = SCE_GXM_BLEND_FACTOR_ONE;
+        b->colorDst = SCE_GXM_BLEND_FACTOR_ONE;
         break;
     case GFX_BLEND_ADD_ALPHA:
-        b->colorSrc = b->alphaSrc = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
-        b->colorDst = b->alphaDst = SCE_GXM_BLEND_FACTOR_ONE;
+        b->colorSrc = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
+        b->colorDst = SCE_GXM_BLEND_FACTOR_ONE;
         break;
     case GFX_BLEND_MUL:
-        b->colorSrc = b->alphaSrc = SCE_GXM_BLEND_FACTOR_DST_COLOR;
-        b->colorDst = b->alphaDst = SCE_GXM_BLEND_FACTOR_ZERO;
+        b->colorSrc = SCE_GXM_BLEND_FACTOR_DST_COLOR;
+        b->colorDst = SCE_GXM_BLEND_FACTOR_ZERO;
         break;
     case GFX_BLEND_DEPTH_ONLY: /* T-ALPHA depth pre-pass: no colour writes, no blending */
         b->colorMask = SCE_GXM_COLOR_MASK_NONE;
-        b->colorSrc = b->alphaSrc = SCE_GXM_BLEND_FACTOR_ONE;
-        b->colorDst = b->alphaDst = SCE_GXM_BLEND_FACTOR_ZERO;
+        b->colorSrc = SCE_GXM_BLEND_FACTOR_ONE;
+        b->colorDst = SCE_GXM_BLEND_FACTOR_ZERO;
         break;
     default: /* GFX_BLEND_ALPHA */
-        b->colorSrc = b->alphaSrc = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
-        b->colorDst = b->alphaDst = SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        b->colorSrc = SCE_GXM_BLEND_FACTOR_SRC_ALPHA;
+        b->colorDst = SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
         break;
     }
 }
@@ -238,8 +241,8 @@ static const char *skin_frag_blob(const char *vname, const char *fname, char *bu
     return NULL;
 }
 
-/* An alpha-blended program is built with `<name>_over_f`, which writes the colour x its alpha (inc_common.cg OSK_OUT): the
- * colours above 1 of Skyrim's float target survive the blend. It keeps its names and its GFX_BLEND_ALPHA. */
+/* A program blended with its alpha is built with `<name>_over_f`, which writes the colour x its alpha (inc_common.cg OSK_OUT): the
+ * colours above 1 of Skyrim's float target survive the blend. It keeps its names and its GFX_BLEND_ALPHA or _ADD_ALPHA. */
 static const char *over_frag_blob(const char *fname, char *buf, size_t cap) {
     const size_t n = strlen(fname);
     if (n < 3 || strcmp(fname + n - 2, "_f") || n + 6 > cap) return NULL;
@@ -280,7 +283,7 @@ int gfx_program_get(const char *vname, const char *fname, int layout, int blend)
     const char *fblob = skin_frag_blob(vname, fname, nosh, sizeof nosh);
     if (!fblob) fblob = fname;
     char over[sizeof nosh + 8];
-    const char *oblob = blend == GFX_BLEND_ALPHA ? over_frag_blob(fblob, over, sizeof over) : NULL;
+    const char *oblob = blend == GFX_BLEND_ALPHA || blend == GFX_BLEND_ADD_ALPHA ? over_frag_blob(fblob, over, sizeof over) : NULL;
     int r = program_create(free_slot, vname, fname, oblob ? oblob : fblob, layout, blend, oblob != NULL);
     g_gfx_program_us += (u32)(gfx_time_us() - t0);
     if (r >= 0) {
@@ -375,7 +378,7 @@ static int program_create(int free_slot, const char *vname, const char *fname, c
     int err = sceGxmShaderPatcherCreateVertexProgram(g_gfx.patcher, p->vid, va, n, stream, streams, &p->vp);
     if (err < 0) { GFX_LOGE("vertex program %s (layout %d): 0x%08X", vname, layout, err); return -1; }
     SceGxmBlendInfo bi;
-    blend_info(over ? GFX_BLEND_NI(0 /* ONE */, 7 /* INV_SRC_ALPHA */) : blend, &bi);
+    blend_info(!over ? blend : blend == GFX_BLEND_ALPHA ? GFX_BLEND_NI(0 /* ONE */, 7 /* INV_SRC_ALPHA */) : GFX_BLEND_ADD, &bi);
     const SceGxmOutputRegisterFormat out_fmt =
         (blend == GFX_BLEND_SHADOW_F16) ? SCE_GXM_OUTPUT_REGISTER_FORMAT_HALF2 : SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4;
     const SceGxmBlendInfo *bi_ptr = (blend && blend != GFX_BLEND_SHADOW_F16) ? &bi : NULL;
@@ -658,6 +661,7 @@ s16 g_gfx_twin_pl_omni[3][GFX_MAX_PROGRAMS]; /* omni (w==0) point-light twins: 0
 s16 g_gfx_twin_water[3][GFX_MAX_PROGRAMS]; /* water twins: 0=noglint, 1=far opaque, 2=far opaque noglint */
 static s16 s_skin_compact[4][GFX_MAX_PROGRAMS]; /* 0=b1, 1=b4w2, 2=b4, 3=b24 compact skinned palette twins */
 s16 g_gfx_twin_plv[GFX_MAX_PROGRAMS]; /* T-LIGHTSETS */
+s16 g_gfx_twin_plx[GFX_MAX_PROGRAMS]; /* effects lit per pixel */
 s16 g_gfx_twin_snow[GFX_MAX_PROGRAMS]; /* T-SNOW */
 s16 g_gfx_twin_nmtilt[GFX_MAX_PROGRAMS]; /* lit_nt_*: per-vertex lit twins that keep a normal map's mean tilt */
 s16 g_gfx_twin_nosun[GFX_MAX_PROGRAMS];  /* interior zero-sun twins (drops vSunTS varying & sun lighting) */
@@ -676,6 +680,7 @@ s16 g_gfx_twin_nosun[GFX_MAX_PROGRAMS];  /* interior zero-sun twins (drops vSunT
 #define s_pl_omni g_gfx_twin_pl_omni
 #define s_water g_gfx_twin_water
 #define s_plv g_gfx_twin_plv
+#define s_plx g_gfx_twin_plx
 #define s_snow g_gfx_twin_snow
 #define s_nmtilt g_gfx_twin_nmtilt
 #define s_nosun g_gfx_twin_nosun
@@ -1022,6 +1027,25 @@ int gfx_program_plv(int idx) {
     return s_plv[idx] > 0 ? s_plv[idx] - 1 : -1;
 }
 
+
+/* An Effect_Lighting effect lit by its lamps per pixel, as Skyrim does it (inc_common.cg osk_effect_light_px): for beams and mist cards,
+ * which run far past a lamp's reach without a vertex. */
+int gfx_program_plx(int idx) {
+    GfxProgram *p = gfx_program(idx);
+    if (!p || !p->used) return -1;
+    if (!s_plx[idx]) {
+        const size_t nv = strlen(p->vname), nf = strlen(p->fname);
+        char vs[sizeof p->vname + 4], fs[sizeof p->fname + 4];
+        int t = -1;
+        if (p->abi && !strncmp(p->vname, "effect2_", 8) && !strncmp(p->fname, "effect2_", 8) && nv > 2 && nf > 2) {
+            snprintf(vs, sizeof vs, "%.*s_px_v", (int)(nv - 2), p->vname);
+            snprintf(fs, sizeof fs, "%.*s_px_f", (int)(nf - 2), p->fname);
+            t = twin_get(vs, fs, p->layout, p->blend);
+        }
+        s_plx[idx] = (s16)(t >= 0 ? t + 1 : -1);
+    }
+    return s_plx[idx] > 0 ? s_plx[idx] - 1 : -1;
+}
 
 /* T-NEON2 (Plan #5, foliage_nosoft.txt): soft-light-free twin of foliage_v (exact when PARAMS.z == 0). */
 int gfx_program_foliage_nosoft(int idx) {
@@ -1735,6 +1759,7 @@ static void programs_prewarm(void) {
                 }
             }
             if (g_gfx.light_sets) { /* T-LIGHTSETS per-vertex lit twins (+ fast_frag / nosh / inst) */
+                if (gfx_program_plx(pi) >= 0) made++;
                 int pv = gfx_program_plv(pi);
                 if (pv >= 0) {
                     made++;
@@ -1933,6 +1958,7 @@ void gfx_programs_shutdown(void) {
     memset(s_fast_frag, 0, sizeof s_fast_frag);
     memset(s_pl1, 0, sizeof s_pl1);
     memset(s_plv, 0, sizeof s_plv);
+    memset(s_plx, 0, sizeof s_plx);
     memset(s_fol_nosoft, 0, sizeof s_fol_nosoft);
     memset(s_no_spec, 0, sizeof s_no_spec);
     memset(s_nosh, 0, sizeof s_nosh);

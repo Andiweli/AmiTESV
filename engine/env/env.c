@@ -1020,8 +1020,8 @@ void osk_env_set_legacy_lighting(OskEnv *env, int legacy) { env->legacy_lighting
 #define OSK_EYE_ADAPT_LEAST (1.0f / 256.0f)
 /* the adapt texture is never read below this (Skyrim SE's adapt pass: max(0.001, adapt)) */
 #define OSK_EYE_ADAPT_MIN 0.001f
-/* adapt_from_raw calls that take the measured luminance at once after osk_env_adapt_reset: the Vita's measurement is the
- * mean of the last four pictures, a frame or two late (gfx/gfx_luma.h) */
+/* adapt_from_raw calls that take the measured luminance at once after osk_env_adapt_reset: the Vita's measurement is
+ * two frames late (gfx/vita/gfx_post.c osk_gfx_scene_luma) */
 #define OSK_EYE_ADAPT_SNAP_CALLS 8u
 
 static f32 adapt_step(f32 at, f32 to, f32 rate)

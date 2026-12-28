@@ -10,6 +10,7 @@
 #include "gfx_internal.h"
 #include "core/jobs.h"
 #include "gfx/gfx_drawblock.h"
+#include "gfx/gfx_luma.h"
 #include "gfx/gfx_actorshade.h"
 #include "gfx/gfx_cpuskin.h"
 #include "gfx/gfx_merge.h"
@@ -128,6 +129,8 @@ static u16 s_idx[2][GFX_MAX_DRAWS];
 
 /* Cache-line-packed per-draw-list-item prep state (replaces 31 separate static arrays to avoid 4-way L1 set thrashing
  * and cross-core false sharing across par_a / par_b / prep_finish / draw loop; 64 B on 32-bit ARM = 2 L1 lines). */
+#define PLV_EFFECT_PX 2          /* PrepItem.plv of an effect lit per pixel (gfx_program_plx) */
+#define EFFECT_PX_RADIUS 64.0f   /* world units around an effect from which its vertices are too far apart to light it by */
 typedef struct PrepItem {
     /* Line 0 (bytes 0..31 on ARM): hot draw-loop + pass A/B fields */
     GfxMeshObj *mesh_of;
@@ -383,7 +386,7 @@ static inline int item_prog_ckey(u32 i, const GfxSubDraw *d, int *out_p, u32 *ou
     *out_dith = dither;
     *out_nmt = nmtilt;
     *out_shi = shi;
-    *out_key = ((u32)p) | (at1 << 11) | ((u32)(s_pi[i].nm != 0) << 12) | ((u32)(s_pi[i].plv != 0) << 13) |
+    *out_key = ((u32)p) | (at1 << 11) | ((u32)(s_pi[i].nm != 0 || s_pi[i].plv == PLV_EFFECT_PX) << 12) | ((u32)(s_pi[i].plv != 0) << 13) |
                ((u32)(s_pi[i].nospec != 0) << 14) | ((u32)(s_pi[i].cut_item != 0) << 15) | (fol_ns << 16) |
                ((u32)(s_pi[i].pl & 0xFu) << 17) | ((u32)(s_pi[i].pl_spot != 0) << 21) |
                ((u32)(s_pi[i].snow != 0) << 22) | ((u32)(s_pi[i].nosh & 7u) << 23) | (stier << 26) |
@@ -431,7 +434,12 @@ static inline int item_prog_q(u32 i, const GfxSubDraw *d, int lazy) {
         if (f >= 0) p = f;
     }
     if (s_pi[i].plv) { /* T-LIGHTSETS: after the far LOD, whose lit_pl4 program is per vertex already */
-        int pv = gfx_program_plv_q(p, lazy);
+        int pv = -1;
+        if (s_pi[i].plv == PLV_EFFECT_PX) {
+            pv = gfx_program_plx_q(p, lazy);
+            if (pv == -2) return -2;
+        }
+        if (pv < 0) pv = gfx_program_plv_q(p, lazy);
         if (pv == -2) return -2;
         if (pv >= 0) p = pv;
     }
@@ -955,7 +963,11 @@ static void grade_fold(OskShFrame *f) {
         f->v[OSK_F_FOG_NEAR][r] *= alpha;
         f->v[OSK_F_FOG_FAR][r] *= alpha;
     }
-    f->v[OSK_F_GRADE + 0][3] = 1.0f / alpha;
+    f32 light[2];
+    osk_light_fold(alpha, f->v[OSK_F_GRADE + 1], gfx_light_range(), light);
+    f->v[OSK_F_GRADE + 0][3] = light[0];
+    f->v[OSK_F_SUN_DIR][3] = light[1];
+    f->v[OSK_F_CAM_RIGHT][3] = 1.0f / alpha;
     f->v[OSK_F_GRADE + 1][3] = alpha;
     f->v[OSK_F_GRADE + 2][3] = 0.0f;
 }
@@ -1097,7 +1109,8 @@ static void interior_clear(const OskShFrame *f, int interior) {
     const float *fog = f->v[OSK_F_FOG_FAR], *V = f->v[OSK_F_GRADE + 0], *b = f->v[OSK_F_GRADE + 1];
     const float m = f->v[OSK_F_FOG_PARAMS][3] < 1.0f ? f->v[OSK_F_FOG_PARAMS][3] : 1.0f;
     const float luma = (fog[0] * 0.2125f + fog[1] * 0.7154f + fog[2] * 0.0721f) * m;
-    u32 c = 0xFF000000u;
+    const float light = (luma + 0.2125f * b[0] + 0.7154f * b[1] + 0.0721f * b[2]) * V[3] + f->v[OSK_F_SUN_DIR][3]; /* OSK_LIGHT */
+    u32 c = (u32)((light < 0.0f ? 0.0f : light > 1.0f ? 1.0f : light) * 255.0f + 0.5f) << 24;
     for (int i = 0; i < 3; i++) {
         float x = fog[i] * m + V[i] * luma + b[i];
         x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
@@ -2765,7 +2778,7 @@ static int prep_a_item(const PrepCtx *c, u32 i, int lazy, int guess, PrepWorldCa
                 }
                 if (pv >= 0) {
                     s_pi[i].lkey = key;
-                    s_pi[i].plv = 1;
+                    s_pi[i].plv = !it->particles && !d->bone_count && er > EFFECT_PX_RADIUS ? PLV_EFFECT_PX : 1;
                     s_pi[i].pl = (u8)((1u << osk_lset_count(key)) - 1u);
                 }
             }
@@ -3713,7 +3726,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
         static f32 s_decal_t = -1.0f;
         if (s_decal_t >= 0.0f) osk_gfx_decal_update(view->time_seconds - s_decal_t);
         s_decal_t = view->time_seconds;
-        if (view->env_valid && !view->local_map && !view->world_map) gfx_luma_note(view);
+        if (view->env_valid && !view->local_map && !view->world_map) gfx_light_note(view);
     }
     u32 n = list->count < GFX_MAX_DRAWS ? list->count : GFX_MAX_DRAWS;
     u32 npl = view->point_light_count < OSK_MAX_POINT_LIGHTS ? view->point_light_count : OSK_MAX_POINT_LIGHTS;

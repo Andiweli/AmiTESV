@@ -176,7 +176,7 @@ static inline GfxProgram *gfx_program(int idx) {
 }
 extern s16 g_gfx_twin_nm_far[GFX_MAX_PROGRAMS], g_gfx_twin_cut[GFX_MAX_PROGRAMS], g_gfx_twin_dither[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_cpuskin[GFX_MAX_PROGRAMS], g_gfx_twin_fast_frag[GFX_MAX_PROGRAMS];
-extern s16 g_gfx_twin_pl1[GFX_MAX_PROGRAMS], g_gfx_twin_plv[GFX_MAX_PROGRAMS], g_gfx_twin_fol_nosoft[GFX_MAX_PROGRAMS];
+extern s16 g_gfx_twin_pl1[GFX_MAX_PROGRAMS], g_gfx_twin_plv[GFX_MAX_PROGRAMS], g_gfx_twin_plx[GFX_MAX_PROGRAMS], g_gfx_twin_fol_nosoft[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_no_spec[GFX_MAX_PROGRAMS], g_gfx_twin_nosh[GFX_MAX_PROGRAMS], g_gfx_twin_shi[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_nosm[GFX_MAX_PROGRAMS], g_gfx_twin_skin_nosh[GFX_MAX_PROGRAMS], g_gfx_twin_snow[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_nmtilt[GFX_MAX_PROGRAMS];
@@ -258,6 +258,10 @@ static inline int gfx_program_pl1_q(int idx, int lazy) {
 int gfx_program_plv(int idx); /* T-LIGHTSETS: per-vertex point-light twin */
 static inline int gfx_program_plv_q(int idx, int lazy) {
     return gfx_twin_lookup_q(g_gfx_twin_plv, idx, lazy, gfx_program_plv);
+}
+int gfx_program_plx(int idx); /* a large lit effect's per-pixel twin */
+static inline int gfx_program_plx_q(int idx, int lazy) {
+    return gfx_twin_lookup_q(g_gfx_twin_plx, idx, lazy, gfx_program_plx);
 }
 int gfx_program_foliage_nosoft(int idx);
 static inline int gfx_program_foliage_nosoft_q(int idx, int lazy) {
@@ -386,7 +390,9 @@ extern GfxExtraStats g_gfx_extra, g_gfx_extra_building, g_gfx_extra_pub;
 /* T-RT: copies the finished frame's stats and front buffer for game-thread readers (osk_gfx_stats, osk_gfx_extra_stats,
  * osk_gfx_scene_luma). end_frame publishes at once off the render thread; on it, the next osk_gfx_rt_sync does. */
 void gfx_publish_frame(void);
-void gfx_luma_note(const OskFrameView *view); /* the world view this frame draws (osk_gfx_scene_luma) */
+void gfx_light_pass(void);   /* after the frame's last scene (gfx_post.c) */
+f32 gfx_light_range(void);
+void gfx_light_note(const OskFrameView *view); /* the world view this frame draws (osk_gfx_scene_luma) */
 /* gfx_rt.c: end_frame's publish request (on the render thread: deferred to the game thread's osk_gfx_rt_sync) */
 void gfx_rt_frame_done(void);
 int gfx_flip_late_take(void);

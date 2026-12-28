@@ -247,6 +247,33 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             }
             if (SC.waited < pace_t) return 0;
             osk_gfx_set_gpu_timing(0);
+        } else if (!strcmp(cmd, "flicker")) { /* T: for T seconds, does the picture's light go up and down again from frame to frame? (32 x 18 blocks) */
+            static u8 b[3][576];
+            static u32 last, n, frames, moments, turns[576], amount[576], sum;
+            if (SC.waited <= 0.f) last = n = frames = moments = sum = 0, memset(turns, 0, sizeof turns), memset(amount, 0, sizeof amount);
+            u8 now[576];
+            const u32 fr = osk_gfx_luma_points(now);
+            if (fr && fr != last) {
+                last = fr;
+                memmove(b[0], b[1], 2u * sizeof b[0]), memcpy(b[2], now, sizeof now);
+                if (++n > 2u) {
+                    u32 at_once = 0, most = 0, where = 0;
+                    for (u32 i = 0; i < 576u; i++) {
+                        const int d = b[1][i] - b[0][i], e = b[2][i] - b[1][i], m = abs(d) < abs(e) ? abs(d) : abs(e);
+                        if (d * e >= 0 || m < 3) continue;
+                        turns[i]++, amount[i] += (u32)m, sum++, at_once++;
+                        if ((u32)m > most) most = (u32)m, where = i;
+                    }
+                    frames++;
+                    if (at_once >= 58u && moments++ < 6u)
+                        printf("script: BLINK at %.2f s, frame %u: %u of 576 blocks up and down again, the most %u/255 at %u,%u\n", (double)SC.waited, (unsigned)fr, (unsigned)at_once, (unsigned)most, (unsigned)(where % 32u), (unsigned)(where / 32u));
+                }
+            }
+            if (SC.waited < (f32)atof(a)) return 0;
+            u32 top = 0;
+            for (u32 i = 1; i < 576u; i++) if (amount[i] > amount[top]) top = i;
+            printf("script: FLICKER %u frames, %.2f blocks a frame, %u blinks; the worst block %u,%u: %u times, %.1f/255 each\n", (unsigned)frames, (double)sum / (frames ? frames : 1u), (unsigned)moments,
+                   (unsigned)(top % 32u), (unsigned)(top / 32u), (unsigned)turns[top], (double)amount[top] / (turns[top] ? turns[top] : 1u));
         } else if (!strcmp(cmd, "cpu")) { /* for T seconds: what each kind of effect takes of the processor's time, by turns of 20 frames */
             static const u32 leave[7] = {0, 0, OSK_LEAVE_EMIT, OSK_LEAVE_MEMBRANES, OSK_LEAVE_PARTICLES, OSK_LEAVE_ART, OSK_LEAVE_IMOD};
             static double submit[7], total[7];

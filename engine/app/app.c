@@ -18132,7 +18132,7 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         if (adapting && dt > 0.f && fade_now < 0.9f && !s_menu) {
             f32 shown = -1.f, scene = -1.f;
 #ifdef __vita__
-            scene = osk_gfx_scene_luma(&F->view, &shown);
+            scene = osk_gfx_scene_luma(&shown);
 #endif
             s_exp_probe[1] = shown;
             s_exp_probe[2] = (f32)F->view.light_set_count;
