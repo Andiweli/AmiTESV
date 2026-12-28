@@ -21,7 +21,8 @@ import side_by_side as sbs  # noqa: E402
 
 OUT = os.path.join(ROOT, "build", "line_up")
 SHOTS = os.path.expanduser("~/OpenSK-Vita-shots")
-X, Y, Z = -8000, -14000, -5730  # open tundra west of Whiterun
+Y = -14000  # open tundra west of Whiterun. Everybody comes 500 units further east than the one before, so that nobody lies in the
+GROUND = (-5753, -5708, -5759, -5775, -5734, -5712, -5681, -5726, -5694, -5591, -5622, -5617)  # picture of the next; the ground there, from x = -8000 on
 CLEAR, HOUR = "81a", 13  # SkyrimClear
 
 
@@ -29,7 +30,7 @@ class Scene:
     """one list of steps, written down for either game"""
 
     def __init__(self, forms):
-        self.f, self.steps, self.names, self.secs, self.turn = forms, [], [], 0.0, 0
+        self.f, self.steps, self.names, self.secs, self.turn = forms, [], [], 0.0, -1
 
     def form(self, name):
         return "%x" % self.f[name.lower()]
@@ -50,8 +51,9 @@ class Scene:
         self.add("shot", name)
 
     def stand(self, pitch=4, back=0):
-        """at the same place, a third of a turn on each time: what lies there from before is out of the picture"""
-        self.add("stand", X, Y - back, Z, 0 if back else (self.turn % 3) * 120, pitch)
+        """facing north: the original's placeatme puts them there, wherever one looks"""
+        i = self.turn % len(GROUND)
+        self.add("stand", -8000 + 500 * i, Y - back, GROUND[i] + 20, 0, pitch)
 
     def next(self, pitch=4):
         self.turn += 1
@@ -74,7 +76,6 @@ def creature(label, base, far=250):
 def summon(label, spell):
     """comes, stands there, goes"""
     def f(s):
-        s.turn = 2
         s.next(), s.add("summon", s.form(spell)), s.wait(0.5), s.shot(label + " comes"), s.wait(3), s.shot(label)
         s.con("killall"), s.wait(0.7), s.shot(label + " goes"), s.wait(3)
     f.label = label
@@ -84,7 +85,7 @@ def summon(label, spell):
 def spell(label, form, stream=False, pitch=10, at=None):
     """in the hand, on its way, where it strikes"""
     def f(s):
-        s.next((3, 5, 8)[(s.turn + 1) % 3] if at else pitch)  # (at somebody: the ground rises to the north and falls to the southwest)
+        s.next(4 if at else pitch)
         if at:
             s.con("player.placeatme %s 1 350 0" % s.form(at)), s.wait(1.5)
         s.add("spell", s.form(form)), s.wait(1.2)
@@ -112,11 +113,11 @@ raised.label = "raised"
 
 def dressed(s):
     """a follower as she comes, in what she is given, and in her own again; a rich man robbed when dead"""
-    s.stand(), s.wait(0.5), s.con("prid a2c94", "enable", "moveto player"), s.stand(4, 170), s.wait(3), s.shot("lydia")
+    s.next(), s.con("prid a2c94", "enable", "moveto player"), s.stand(4, 170), s.wait(3), s.shot("lydia")
     gear = [s.form(x) for x in ("ArmorDaedricCuirass", "ArmorDaedricHelmet", "ArmorDaedricBoots", "ArmorDaedricGauntlets", "DaedricGreatsword")]
     s.con("prid a2c94", *["additem %s 1" % g for g in gear]), s.wait(3), s.shot("lydia given")
     s.con("prid a2c94", *["removeitem %s 1" % g for g in gear]), s.wait(3), s.shot("lydia own")
-    s.con("prid a2c94", "disable"), s.stand(), s.wait(0.5), s.con("prid %s" % NAZEEM, "moveto player"), s.stand(14, 170), s.wait(3), s.shot("nazeem")
+    s.next(), s.con("prid %s" % NAZEEM, "moveto player"), s.stand(14, 170), s.wait(3), s.shot("nazeem")
     s.con("prid %s" % NAZEEM, "kill"), s.wait(4), s.shot("nazeem dead"), s.con("prid %s" % NAZEEM, "removeallitems"), s.wait(2), s.shot("nazeem robbed")
 
 
@@ -155,7 +156,7 @@ def build(part, forms):
 
 
 def for_vita(s):
-    o = ["limit 20", f"go 3c {X} {Y} {Z} 0", "console tgm", f"console set gamehour to {HOUR}", f"console fw {CLEAR}", "console set timescale to 0", "console player.setav magicka 9000",
+    o = ["limit 20", f"go 3c -8000 {Y} {GROUND[0] + 20} 0", "console tgm", f"console set gamehour to {HOUR}", f"console fw {CLEAR}", "console set timescale to 0", "console player.setav magicka 9000",
          "console killall", "console tcai", "view 1", "wait 3"]
     for st in s.steps:
         k = st[0]
@@ -178,7 +179,7 @@ def for_vita(s):
 
 def for_original(s):
     o = ["start('riverwood')", f"cons(['tgm','fw {CLEAR}','set gamehour to {HOUR}','cow tamriel -2 -4']); wait(12)",
-         f"stand({X},{Y},{Z},0,4); wait(1)", f"cons(['fw {CLEAR}','set gamehour to {HOUR}','set timescale to 0','player.setav magicka 9000','killall','tcai']); wait(2)", "drawn = False"]
+         f"stand(-8000,{Y},{GROUND[0] + 20},0,4); wait(1)", f"cons(['fw {CLEAR}','set gamehour to {HOUR}','set timescale to 0','player.setav magicka 9000','killall','tcai']); wait(2)", "drawn = False"]
     for st in s.steps:
         k = st[0]
         if k == "con":
@@ -253,7 +254,7 @@ def main():
         elif what == "sheet":
             sheet(p, rest[1] if len(rest) > 1 else None, s.names)
         else:
-            if subprocess.run(["pgrep", "-f", sbs.ORIGINAL_PROCESS], capture_output=True).returncode == 0:
+            if sbs.original_runs():
                 sys.exit("the original game is running already: one at a time")
             scene = f"{OUT}/{p}.original.py"
             open(scene, "w").write(for_original(s))

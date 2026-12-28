@@ -53,6 +53,9 @@ scripts/vita_usb.py run --eboot --file autostart.txt=1 --file script.txt="$(cat 
 python3 scripts/line_up.py sheet casters RUN       # RUN: that run's folder in bench/hardware
 ```
 
+Everybody stands 250 units north of the camera (small ones nearer, big ones farther), and the next one comes 500 units further
+east. One original at a time: `line_up.py` stops when one is running, `side_by_side.py` waits for it.
+
 Only pictures from a real Vita count. The simulator can tell whether a part runs through (`OSK_SIM_SCRIPT=build/line_up/PART.txt`
 with `--still`), but it draws nothing.
 

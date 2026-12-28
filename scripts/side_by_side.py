@@ -31,7 +31,11 @@ GAME = os.path.expanduser("~/Library/Application Support/Steam/steamapps/common/
 APP = os.path.expanduser("~/Applications/Skyrim.app/Contents")
 TOOLS = os.path.expanduser("~/.opensk/original")
 OUT = os.path.join(ROOT, "build", "side_by_side")
-ORIGINAL_PROCESS = "MacOS/Skyrim"
+
+
+def original_runs():
+    """whoever started it, and from whichever folder (run.sh starts it as ./Skyrim)"""
+    return subprocess.run(["pgrep", "-x", "Skyrim"], capture_output=True).returncode == 0
 
 
 def editor_ids(out):
@@ -110,7 +114,7 @@ def original_ready(out, pex):
 
 def play_original(scene, out, limit, again=True):
     root, user = out + "/original/root", out + "/original/user"
-    while subprocess.run(["pgrep", "-f", ORIGINAL_PROCESS], capture_output=True).returncode == 0:
+    while original_runs():
         print("  the original is running already: waiting")
         time.sleep(5)
     log = user + "/My Games/Skyrim/Logs/Script/Papyrus.0.log"
