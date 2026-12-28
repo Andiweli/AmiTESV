@@ -2596,6 +2596,23 @@ static int nav_supports_z(f32 x, f32 y, f32 z) {
     f32 p[3] = {x, y, z}, nz;
     return osk_nav_locate(p, &nz) && fabsf(nz - z) < 24.f;
 }
+/* What stands on a floor (a chair's rail, a basket, the beam along a wall) is no ground for who walks on that floor: the
+ * navmesh runs on level under it. Skyrim's bodies push past such things, they do not climb them (Hadvar on the chair in
+ * Alvor's house, one foot on its rail). Who is up there already stays (put on a crate). */
+#define FLOOR_THING 17.f /* lower than this it may be a step */
+static void floor_under(const OskCollisionWorld *col, f32 x, f32 y, f32 z_hint, OskRayHit *hit) {
+    static const f32 kAt[4][2] = {{20.f, 0.f}, {-20.f, 0.f}, {0.f, 20.f}, {0.f, -20.f}};
+    const f32 p[3] = {x, y, z_hint}, top = hit->point[2];
+    f32 nz, n1;
+    OskRayHit low;
+    if (hit->terrain || !G.nav_ok || top < z_hint + 2.f || !osk_nav_locate(p, &nz) || top - nz < FLOOR_THING || fabsf(z_hint - nz) >= FLOOR_THING) return;
+    for (int k = 0; k < 4; k++) { /* a stair or a ramp: not level */
+        const f32 q[3] = {x + kAt[k][0], y + kAt[k][1], z_hint};
+        if (osk_nav_locate(q, &n1) && fabsf(n1 - nz) > 4.f) return;
+    }
+    if (ground_ray(col, x, y, nz + 6.f, 11.f, &low) && !low.terrain) *hit = low;
+    else if (G.loc.cell) hit->point[2] = nz, hit->normal[0] = hit->normal[1] = 0.f, hit->normal[2] = 1.f; /* (solid down to the floor) */
+}
 static f32 ground_z(const OskCollisionWorld *col, f32 x, f32 y, f32 z_hint, int *ok) {
     *ok = 0;
     if (!col) return z_hint;
@@ -2607,6 +2624,7 @@ static f32 ground_z(const OskCollisionWorld *col, f32 x, f32 y, f32 z_hint, int 
             OskRayHit low;
             if (ground_ray(col, x, y, z_hint + ACTOR_STEP_HEIGHT, ACTOR_STEP_HEIGHT + 256.f, &low)) hit = low;
         }
+        floor_under(col, x, y, z_hint, &hit);
         /* A non-terrain static surface buried below exterior terrain (e.g. milllogpile's underground base) is only
          * valid ground if navmesh actually runs at that lower height (a real sunken tunnel/stairwell). */
         if (hit.terrain || !has_tz || hit.point[2] >= tz - 16.f || tz - hit.point[2] >= 256.f ||
@@ -7178,6 +7196,7 @@ static void foot_probe(Actor *a, const OskCollisionWorld *col, f32 dt) {
             const f32 wy = W[4] * fm[3] + W[5] * fm[7] + W[6] * fm[11] + W[7];
             OskRayHit hit;
             if (!ground_ray(col, wx, wy, a->pos[2] + ACTOR_STEP_HEIGHT, 2.f * ACTOR_STEP_HEIGHT + 8.f, &hit)) continue;
+            floor_under(col, wx, wy, a->pos[2], &hit);
             f32 dz = (hit.point[2] - a->pos[2]) * inv;
             dz = dz > IK_MAX_DZ ? IK_MAX_DZ : dz < -IK_MAX_DZ ? -IK_MAX_DZ : dz;
             want[k] = dz;
@@ -7208,6 +7227,7 @@ static void foot_probe(Actor *a, const OskCollisionWorld *col, f32 dt) {
             const f32 wy = W[4] * fm[3] + W[5] * fm[7] + W[6] * fm[11] + W[7];
             OskRayHit hit;
             if (!ground_ray(col, wx, wy, a->pos[2] + ACTOR_STEP_HEIGHT, 2.f * ACTOR_STEP_HEIGHT + 8.f, &hit)) continue;
+            floor_under(col, wx, wy, a->pos[2], &hit);
             f32 dz = (hit.point[2] - a->pos[2]) * inv;
             dz = dz > IK_MAX_DZ ? IK_MAX_DZ : dz < -IK_MAX_DZ ? -IK_MAX_DZ : dz;
             qwant[l] = dz;

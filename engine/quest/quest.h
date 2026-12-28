@@ -529,6 +529,9 @@ typedef struct OskQuestWorldFns {
      * (NULL: straight lines, as before). Appended after `user` so positional initialisers stay valid. */
 #define OSK_QUEST_PATH_LATER 0xFFFFFFFFu
     u32 (*path)(void *user, u32 ref, const f32 from[3], const f32 to[3], u32 world, u32 cell, f32 (*pts)[3], u32 max);
+    /* A place to stroll to: can one walk there from `from`? 0 = no (a wall, outside the house), else 1 with to[2] on the
+     * floor, or 1 as it is where the game does not know (not loaded). */
+    int (*stroll)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
     /* T-QUEST2: LCTN of the cell at a position (XLCN; 0 = wilderness / none). GetInCurrentLoc, GetCurrentLocation and
      * IsInLocation then follow an NPC that walked (live or logical) instead of its editor location. Optional (NULL:
      * editor locations for every NPC, as before). */
