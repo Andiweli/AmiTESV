@@ -3995,6 +3995,7 @@ static void scene_switches(OskAppFrame *F) {
 static f32 qcb_perk_entry(void *user, u32 actor, int entry, u32 target, f32 value);
 #include "app/app_worn.inc.h"
 #include "app/app_flash.inc.h"
+static int space_is_here(u32 world, u32 cell);
 #include "app/app_visual.inc.h"
 /* How actors look by what they are: a ghost's or a conjured creature's abilities make it see-through and put a film of light
  * over it. Looked up once per actor, when it is first there; what scripts do to it later comes with OSK_QDO_ALPHA. */
@@ -9853,16 +9854,21 @@ static void qg_script_sounds_stop_all(void) {
         s_script_sounds[i].voice = 0;
     }
 }
+static int script_ref_place(u32 ref, f32 pos[3], u32 *world, u32 *cell);
+/* Where a script's sound comes from: 1 = from `at`, 0 = nobody knows (it plays all the same), -1 = from another place, where
+ * nobody hears it. Its numbers alone say nothing: every interior starts its coordinates afresh. */
+static int sound_from(u32 ref, f32 at[3]) {
+    u32 world = 0, cell = 0;
+    if (!ref || ref == 0x14u || !script_ref_place(ref, at, &world, &cell)) return 0;
+    return space_is_here(world, cell) ? 1 : -1;
+}
 static s32 q3_sound_play(void *user, u32 form, u32 ref) {
     (void)user;
     const OskSoundDesc *d = osk_audio_find_desc(form);
     if (!d) return 0;
     f32 at[3];
-    int there = 0;
-    if (ref && ref != 0x14u) {
-        there = osk_actors_position(ref, at, NULL);
-        if (!there && osk_quest_app_sys()) there = osk_quest_ref_position(osk_quest_app_sys(), ref, at, NULL, NULL);
-    }
+    const int there = sound_from(ref, at);
+    if (there < 0) return 0;
     const OskVoice v = osk_audio_play_desc(d, there ? at : NULL, 1.f);
     if (!v) return 0;
     u32 slot = 0;
@@ -9913,8 +9919,8 @@ static int qg_sound_wait(void *user, u32 form, u32 ref, u32 stack) {
     (void)user;
     const OskSoundDesc *d = osk_audio_find_desc(form);
     f32 at[3];
-    const int there = ref && ref != 0x14u && osk_actors_position(ref, at, NULL);
-    const OskVoice v = d ? osk_audio_play_desc(d, there ? at : NULL, 1.f) : 0;
+    const int there = sound_from(ref, at);
+    const OskVoice v = d && there >= 0 ? osk_audio_play_desc(d, there ? at : NULL, 1.f) : 0;
     for (u32 i = 0; v && i < OSK_ARRAY_COUNT(s_sound_wait); i++)
         if (!s_sound_wait[i].stack) {
             s_sound_wait[i].voice = v, s_sound_wait[i].stack = stack, s_sound_wait[i].t = 0.f;
@@ -11926,7 +11932,8 @@ static const struct { const char *model; f32 at[3], y[3]; } k_proj_node[] = {
 static int thing_matrix(u32 ref, f32 m[12]) {
     if (osk_world_ref_matrix(ref, m)) return 1;
     f32 p[3];
-    if (!osk_quest_app_sys() || !osk_quest_ref_position(osk_quest_app_sys(), ref, p, NULL, NULL)) return 0;
+    u32 world = 0, cell = 0;
+    if (!osk_quest_app_sys() || !osk_quest_ref_position(osk_quest_app_sys(), ref, p, &world, &cell) || !space_is_here(world, cell)) return 0;
     for (int k = 0; k < 12; k++) m[k] = k % 5 == 0 ? 1.f : 0.f;
     for (int k = 0; k < 3; k++) m[k * 4 + 3] = p[k];
     return 1;
@@ -11935,6 +11942,9 @@ static int thing_matrix(u32 ref, f32 m[12]) {
  * it was cast at a thing, 2 when it was cast at a person or at nobody. */
 static int script_cast_from(u32 from, u32 caster, u32 spell, u32 target) {
     f32 m[12], o[3], d[3], to[3], h = 0.f;
+    u32 world = 0, cell = 0;
+    if ((from != 0x14u && script_ref_place(from, o, &world, &cell) && !space_is_here(world, cell)) ||
+        (target && target != 0x14u && script_ref_place(target, to, &world, &cell) && !space_is_here(world, cell))) return 0;
     int person = from == 0x14u || osk_actors_position(from, o, &h), at_person = !target;
     if (person) {
         if (from == 0x14u) memcpy(o, A.player.pos, 12), o[2] += 90.f, h = A.player.heading;

@@ -44,16 +44,18 @@ static int visual_middle(u32 ref, f32 at[3]) {
         return 1;
     }
     OskQuestSys *qs = osk_quest_app_sys();
-    return qs && osk_quest_ref_position(qs, ref, at, NULL, NULL);
+    u32 world = 0, cell = 0;
+    return qs && osk_quest_ref_position(qs, ref, at, &world, &cell) && space_is_here(world, cell);
 }
 /* Where it hangs this frame. 0 = its body is not here. */
 static int visual_place(const Visual *v, f32 m[12]) {
     int there = v->ref == 0x14u ? osk_body_node_xform(v->node, m) : osk_actors_node_xform(v->ref, v->node, m) || osk_actors_node_xform(v->ref, 0, m);
     if (!there) {
         f32 p[3];
+        u32 world = 0, cell = 0;
         OskQuestSys *qs = osk_quest_app_sys();
         if (v->ref == 0x14u) memcpy(p, A.player.pos, 12);
-        else if (osk_actors_position(v->ref, p, NULL) || !qs || !osk_quest_ref_position(qs, v->ref, p, NULL, NULL)) return 0;
+        else if (osk_actors_position(v->ref, p, NULL) || !qs || !osk_quest_ref_position(qs, v->ref, p, &world, &cell) || !space_is_here(world, cell)) return 0;
         const f32 a = v->ref == 0x14u ? A.player.heading : 0.f, c = cosf(a), s = sinf(a);
         const f32 turned[12] = {c, s, 0.f, p[0], -s, c, 0.f, p[1], 0.f, 0.f, 1.f, p[2] + (v->ref == 0x14u && v->node ? 90.f : 0.f)};
         memcpy(m, turned, sizeof turned);

@@ -2312,6 +2312,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   Vita, 1.2.0 / with both / before: Whiterun 58 / 57 / 54 fps, Dragonsreach 58 / 58 / 55, Windhelm 59 / 57 / 51.
 - **OnUnload when a thing is switched off** (`osk_q_ref_off`): the original sends it wherever a model goes (0x4e6850). Windhelm's barricades left the
   streets with the siege, the marks that close the ways there (L_NAVCUT) stayed, and nobody found a way to the gate.
+- **Numbers alone say nothing about a place** (PR #190 and what was like it): every interior starts its coordinates afresh, so somebody in another building
+  stands "a few feet away". Who is heard, scripts' sounds (`sound_from`), spells scripts cast and what hangs on things ask for the place first (`space_is_here`).
 - Checked against the original and right as they were: an ash pile glares white; Lydia walks off when put on the tundra.
 
 ## 1.2 (lead/1.1.4, 2026-12-27)
