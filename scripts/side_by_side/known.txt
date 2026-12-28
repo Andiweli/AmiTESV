@@ -55,6 +55,8 @@ seats/*/*/moved
 */killed/*/moved
 */over/*/moved
 raised/dies again/*/moved
+# (it walks to the player in both; the original's log looks at it only every 0.4 s and may miss the first steps)
+raised/raised/zombie/moved
 
 # what is left of these two is gone when it has fallen to pieces (an effect of their death script), ours stays a while
 monsters/killed/icewraith/there
@@ -112,6 +114,7 @@ things/*/trap/open
 
 # the original takes the remains of a raised one out of the world, ours leaves the pile where it lies
 expiry/over/zombie/there
+raised/dies again/zombie/there
 expiry/over/zombie/dead
 
 # DamageActorValue still hurts in the original's god mode

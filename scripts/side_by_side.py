@@ -202,6 +202,8 @@ def main():
     a.add_argument("--compare", action="store_true", help="only compare the logs that are there")
     o = a.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if not o.compare and o.again != "original" and not os.path.isfile(o.save):
+        raise SystemExit(f"side_by_side: no save to start from: copy any of ours, made after the opening, to {OUT}/start.sav, or name it with --save")
     known, before = os.path.join(HERE, "side_by_side", "known.txt"), None
     import scenes as table
     want = [x for x in o.scenes.split(",") if x] or list(table.SCENES)

@@ -13,6 +13,8 @@ python3 scripts/side_by_side.py --data ... --scenes people,crime         # some 
 python3 scripts/side_by_side.py --data ... --compare --all               # no playing; also what is known
 ```
 
+Our game starts from `build/side_by_side/start.sav` (any save of ours after the opening; `--save` names another).
+
 Exit 0: nothing new. Exit 1: `build/side_by_side/differences.txt` has a line for each difference that is not in
 `scripts/side_by_side/known.txt`: scene, step, who, what, the original's values and ours.
 
