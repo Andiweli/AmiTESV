@@ -2942,10 +2942,7 @@ static int app_soundscape_ref_enabled(void *u, u32 ref, int initially_disabled) 
     (void)u;
     OskQuestSys *qs = osk_quest_app_sys();
     if (!qs || !ref) return !initially_disabled;
-    const int d = osk_quest_ref_disabled(qs, ref);
-    if (d > 0) return 0;
-    if (d == 0) return !initially_disabled;
-    return 1;
+    return !osk_quest_ref_disabled_or(qs, ref, initially_disabled); /* (what a script switched on is heard, however it was placed) */
 }
 
 static void audio_init(void) {
@@ -5511,18 +5508,62 @@ static void cb_blow_sound(u32 striker, u32 struck, int blocked, const f32 feet[3
     cb_blow_kind(striker, struck, blocked, &set, &mat);
     osk_strike_hit(set, mat, struck == 0x14u ? NULL : at, 1.f);
 }
-static OskVoice cb_named_sound(const char *name, const f32 *at) {
+static const OskSoundDesc *named_desc(const char *name) {
     const OskSoundDesc *d = osk_audio_find_desc_by_name(name);
     if (!d) { /* (some clips have the names without it) */
         char sd[64];
         snprintf(sd, sizeof sd, "%sSD", name);
         d = osk_audio_find_desc_by_name(sd);
     }
+    return d;
+}
+static OskVoice cb_named_sound(const char *name, const f32 *at) {
+    const OskSoundDesc *d = named_desc(name);
     const OskVoice v = d ? osk_audio_play_desc(d, at, 1.f) : 0;
 #ifdef OSK_HOST
     if (getenv("OSK_SOUND_TRACE")) OSK_LOGI("sounds: %s%s", name, !d ? " (none)" : v ? "" : " (not played)");
 #endif
     return v;
+}
+/* What the clips of things and people sound: heard till it is over or the clip says "SoundStop." of it. A loop does not start over
+ * itself, and goes with the thing it comes from. */
+static struct ClipSound { u32 ref, desc; OskVoice voice; u8 loops, thing; } s_clip_sounds[32];
+static int clip_sound_on(const struct ClipSound *c) {
+    const int st = c->voice ? osk_audio_voice_state(c->voice) : OSK_VOICE_NONE;
+    return st == OSK_VOICE_PENDING || st == OSK_VOICE_PLAYING;
+}
+static void clip_sound(u32 ref, const char *name, const f32 *at, int thing) {
+    const OskSoundDesc *d = named_desc(name);
+    const u8 loops = d && d->flags & OSK_SDESC_LOOP;
+    struct ClipSound *to = NULL;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_clip_sounds); i++) {
+        struct ClipSound *c = &s_clip_sounds[i];
+        if (!clip_sound_on(c)) { if (!to) to = c; continue; }
+        if (loops && c->ref == ref && c->desc == d->form_id) return;
+    }
+    const OskVoice v = cb_named_sound(name, at);
+    if (v && to) *to = (struct ClipSound){ref, d->form_id, v, loops, (u8)thing};
+}
+static int clip_sound_stop(u32 ref, const char *event) { /* 1: it was such an event */
+    if (strncmp(event, "SoundStop.", 10)) return 0;
+    const OskSoundDesc *d = named_desc(event + 10);
+    for (u32 i = 0; d && i < OSK_ARRAY_COUNT(s_clip_sounds); i++) {
+        struct ClipSound *c = &s_clip_sounds[i];
+        if (c->voice && c->ref == ref && c->desc == d->form_id) osk_audio_stop(c->voice, 0.3f), c->voice = 0;
+    }
+    return 1;
+}
+static void clip_sounds_end(void) {
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_clip_sounds); i++)
+        if (s_clip_sounds[i].voice) osk_audio_stop(s_clip_sounds[i].voice, 0.f), s_clip_sounds[i].voice = 0;
+}
+static void clip_sounds_frame(void) {
+    static u32 at;
+    struct ClipSound *c = &s_clip_sounds[at++ % OSK_ARRAY_COUNT(s_clip_sounds)];
+    f32 m[12];
+    if (!c->voice || !c->loops || !c->thing) return;
+    if (osk_world_ref_matrix(c->ref, m) && !(osk_quest_app_sys() && osk_quest_ref_disabled(osk_quest_app_sys(), c->ref))) return;
+    osk_audio_stop(c->voice, 0.5f), c->voice = 0;
 }
 static const char *event_sound(const char *e) { /* the SNDR a clip's event asks for */
     if (!strncmp(e, "SoundPlay.", 10)) return e + 10;
@@ -5569,9 +5610,10 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
     const char *snd = event_sound(e);
     if (snd) {
         const f32 at[3] = {pos[0], pos[1], pos[2] + 90.f};
-        cb_named_sound(snd, at);
+        clip_sound(ref, snd, at, 0);
         return;
     }
+    if (clip_sound_stop(ref, e)) return;
     { /* issue #4: a dragon's shout (its words, from the dialogue's VoicePowers lines) and the bite in its tower clip */
         const int k = cb_cap(ref);
         if (k >= 0 && CB.cap_dragon[k]) {
@@ -5622,7 +5664,8 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
 static void cb_player_event(void *user, const OskAnimEvent *ev, const char *e) {
     (void)user, (void)ev;
     const char *snd = e ? event_sound(e) : NULL;
-    if (snd) cb_named_sound(snd, NULL);
+    if (snd) clip_sound(0x14u, snd, NULL, 0);
+    else if (e && clip_sound_stop(0x14u, e)) return;
     else if (e && (!strcmp(e, "weaponSwing") || !strcmp(e, "weaponLeftSwing"))) {
         const u32 form = (CB.pc.dual_wield && CB.pc.offhand_swing && !CB.pc.dual_power) || (CB.pc.dual_wield && e[6] == 'L') ? CB.offhand_form : CB.weapon_form;
         const OskCsndWeapon *w = form ? osk_strike_weapon(osk_item_base(form)) : NULL;

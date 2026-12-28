@@ -327,6 +327,16 @@ void osk_skin_rows(float4 aBones, float4 aWeights, out float4 r0, out float4 r1,
          uBones[i.w + 2] * aWeights.w;
 #endif
 }
+
+/* A quantised position and a normal through the bones (camera-relative, as osk_world_pos / osk_world_dir). */
+void osk_skin_pose(float4 aPos, float3 aNormal, float4 aBones, float4 aWeights, out float3 wp, out float3 n)
+{
+    float4 p = aPos * uMat[OSK_M_POS_SCALE] + uMat[OSK_M_POS_BIAS];
+    float4 r0, r1, r2;
+    osk_skin_rows(aBones, aWeights, r0, r1, r2);
+    wp = float3(dot(r0, p), dot(r1, p), dot(r2, p));
+    n = float3(dot(r0.xyz, aNormal), dot(r1.xyz, aNormal), dot(r2.xyz, aNormal));
+}
 #endif
 
 /* Skyrim tree animation (TreeAnim technique vertex shader): two smoothed triangle waves at

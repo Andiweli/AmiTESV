@@ -236,8 +236,8 @@ static void sit_event(void *user, const OskAnimEvent *ev, const char *text) {
     const char *snd = event_sound(text);
     if (snd) {
         const f32 at[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + 90.f};
-        cb_named_sound(snd, at);
-    } else if (osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, text);
+        clip_sound(0x14u, snd, at, 0);
+    } else if (!clip_sound_stop(0x14u, text) && osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, text);
 }
 /* When the enter clip hands over to the next ("00NextClip"), else its end. */
 static void sit_next_event(void *user, const OskAnimEvent *ev, const char *text) {

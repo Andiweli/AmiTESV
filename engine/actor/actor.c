@@ -801,6 +801,8 @@ static const OskRecActorRef *achr_row(u32 id) {
 static const OskRecNpcLook *look_row(u32 id) { return G.npca ? (const OskRecNpcLook *)osk_rec_find(G.npca, id) : NULL; }
 const OskRecNpcLook *osk_actors_npc_look(u32 npc) { return look_row(npc); }
 const OskRecNpcLook *osk_actors_body(u32 npc) { return G.body ? (const OskRecNpcLook *)osk_rec_find(G.body, npc) : NULL; }
+/* (one nobody placed as he is may still have a body: a spriggan matron, from the lists that pick her) */
+static const OskRecNpcLook *look_or_body(u32 npc) { const OskRecNpcLook *L = look_row(npc); return L ? L : osk_actors_body(npc); }
 int osk_actors_race_skin(u32 race, OskRecRaceSkin *out) {
     const void *r = G.askn && ((const OskRecTableHeader *)G.askn)->row_size >= sizeof *out ? osk_rec_find(G.askn, race) : NULL;
     if (r) memcpy(out, r, sizeof *out);
@@ -3177,7 +3179,7 @@ static void rearm(Actor *a, const AnimSet *S) {
     a->arm_next_n = 0, a->rearmed = 1;
     if (!held_both(p->held[0], p->held_n)) {
         const OskRecActorRef *r = a->dressed ? NULL : achr_row(a->ref_id);
-        const OskRecNpcLook *L = r ? look_row(r->npc) : NULL;
+        const OskRecNpcLook *L = r ? look_or_body(r->npc) : NULL;
         const u32 n = a->dressed ? p->worn_n : L ? L->meshes.count : 0u, *ml = a->dressed ? p->worn[0] : L ? osk_rec_list(G.npca, L->meshes, 4) : NULL;
         for (u32 i = 0; ml && i < n; i++) if (is_shield(ml[i * 4 + 2])) worn_shield(a, S, (u64)ml[i * 4] | ((u64)ml[i * 4 + 1] << 32));
     }
@@ -3461,7 +3463,7 @@ static void new_body_update(const OskCollisionWorld *col) {
         const OskRecActorRef *r = a ? achr_row(ref) : NULL;
         if (!r || a->combat_dead) { s_new_body[k] = 0; continue; }
         const int own = G.person_fn && G.persons && G.person_fn(G.person_user, ref, r->npc, &who);
-        const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : look_row(r->npc);
+        const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : look_or_body(r->npc);
         const int set = L ? set_for(L->skeleton_hkx_key, 1) : -1;
         if (!L) { s_new_body[k] = 0; continue; }
         if (set < 0 || !G.sets[set].ok) { set_want(L->skeleton_hkx_key); continue; }
@@ -3540,7 +3542,7 @@ static void spawn_update(const f32 cam[3], const OskCollisionWorld *col) {
         const OskRecActorRef *r = achr_row(cand[i].id);
         static OskActorPerson who; /* (big) */
         const int own = r && G.person_fn && G.persons && G.person_fn(G.person_user, cand[i].id, r->npc, &who);
-        const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : r ? look_row(r->npc) : NULL;
+        const OskRecNpcLook *B = own ? osk_actors_body(who.traits) : NULL, *L = B ? B : r ? look_or_body(r->npc) : NULL;
         if (!L) continue;
         int set = set_for(L->skeleton_hkx_key, 1); /* (one the converter gave to nobody placed: storm atronachs are only ever summoned) */
         if (set >= 0 && !G.sets[set].ok) set = -1;
@@ -6891,7 +6893,7 @@ OskResult osk_actors_init(const OskActorConfig *cfg) {
                 const OskRecActorRef *r = achr_row(ids[k]);
                 if (!r) continue;
                 if (t == 0) G.stats.placements_world++;
-                const OskRecNpcLook *L = (r->flags & OSK_ACTOR_F_HAS_LOOK) ? look_row(r->npc) : NULL;
+                const OskRecNpcLook *L = (r->flags & OSK_ACTOR_F_HAS_LOOK) ? look_or_body(r->npc) : NULL;
                 int si = L ? set_for(L->skeleton_hkx_key, 1) : -1;
                 if (si >= 0) { set_n[si]++; continue; }
                 G.stats.spawn_rejected_no_skeleton++;
@@ -8812,7 +8814,7 @@ u32 osk_actors_traits_npc(u32 ref) {
     if (osk_actors_person(ref, &p)) return p->traits;
     const OskRecActorRef *r = achr_row(ref);
     if (!r || !r->npc) return 0;
-    const OskRecNpcLook *l = look_row(r->npc);
+    const OskRecNpcLook *l = look_or_body(r->npc);
     return l && l->traits_npc ? l->traits_npc : r->npc;
 }
 int osk_actors_person(u32 ref, const OskActorPerson **out) {
@@ -11915,7 +11917,7 @@ int osk_actors_armor_skilled(u32 ref, f32 light, f32 heavy, f32 *rating, u32 *pi
     if (shield) *shield = 0.f;
     if (pieces) *pieces = 0;
     const OskRecActorRef *r = G.ok ? achr_row(ref) : NULL;
-    const OskRecNpcLook *L = r ? look_row(r->npc) : NULL;
+    const OskRecNpcLook *L = r ? look_or_body(r->npc) : NULL;
     const OskActorPerson *p;
     const int own = r && osk_actors_person(ref, &p);
     if (!L && !own) return 0;

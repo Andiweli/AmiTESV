@@ -528,6 +528,22 @@ static void test_dress() {
         CHECK(osk_inv_count(c, HELMET) == 0 && osk_inv_count(c, 0xF) == 0);                                  // not the placed record's own
         CHECK(osk_inv_count(c, GEM) + osk_inv_count(c, POTION) + osk_inv_count(c, GREATSWORD) == 2);          // and the death item of that
     }
+    { // robbed of its hood: dressed without it from then on, after a load too; nobody else is
+        OskDressWho left = {0x7200, RAIDER, 10, 1, MAN, 0, 60.f, 0, 0};
+        left.left = 1;
+        CHECK(osk_loot_dress(&left, &d) && d.worn_n == 1 && d.held_n == 1 && d.missing == 0 && osk_loot_robbed(0x7200) != 2);
+        CHECK_EQ(osk_inv_remove(osk_loot_open(0x7200, BANDIT, OSK_CONT_KIND_CORPSE), HOOD, 1), 1);
+        osk_loot_rob(0x7200);
+        CHECK(!osk_loot_has(0x7200, HOOD) && osk_loot_has(0x7200, GREATSWORD) && osk_loot_has(0x7201, HOOD));
+        CHECK(osk_loot_dress(&left, &d) && d.worn_n == 0 && d.covered == 0 && d.missing == 1 && d.weapon == GREATSWORD);
+        std::vector<u8> kept(65536);
+        const u32 n = osk_loot_save(kept.data(), (u32)kept.size());
+        osk_loot_forget(0x7200);
+        CHECK(osk_loot_robbed(0x7200) == 0 && osk_loot_dress(&left, &d) && d.worn_n == 1);
+        CHECK_EQ(osk_loot_load(kept.data(), n), OSK_OK);
+        CHECK(osk_loot_robbed(0x7200) == 2 && osk_loot_dress(&left, &d) && d.worn_n == 0 && d.missing == 1);
+        CHECK(osk_inv_remove(osk_loot_open(0x7200, BANDIT, OSK_CONT_KIND_CORPSE), GREATSWORD, 9) >= 1 && osk_loot_dress(&left, &d) && d.weapon == BOW); // what it has left
+    }
     c = osk_loot_open(0x7201, BANDIT, OSK_CONT_KIND_CORPSE); // somebody else: as the record has it
     CHECK(c && osk_inv_count(c, HELMET) == 1 && osk_inv_count(c, 0xF) == 5);
     osk_loot_set_person_fn(nullptr);

@@ -431,6 +431,7 @@ void osk_quest_update_parts(const OskQuestSys *qs, u32 out[4]);
 
 /* Reference state (shared with the world/game layer later). */
 int osk_quest_ref_disabled(const OskQuestSys *qs, u32 ref);
+int osk_quest_ref_disabled_or(const OskQuestSys *qs, u32 ref, int placed); /* placed: whether it was placed disabled, for those the records do not list */
 /* The boxes within `reach` of `at` (indoors: all of the cell) that cut people's ways now: osk_nav_set_cuts. */
 typedef struct OskQuestNavCut { u32 ref; f32 pos[3], half[3], axis[2]; } OskQuestNavCut; /* axis: where its own x points */
 u32 osk_quest_nav_cuts(OskQuestSys *qs, u32 world, u32 cell, const f32 at[3], f32 reach, OskQuestNavCut *out, u32 max);

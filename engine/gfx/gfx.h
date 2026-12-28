@@ -318,6 +318,10 @@ void osk_gfx_blood(const OskScreenBlood *b); /* copied; persistent until changed
  * by ux0:data/opensk/gfx_gpu_timing (contents = period, empty = 30). OSK_GFX_F_GPU_SYNC_TIMING still times every
  * frame. */
 void osk_gfx_set_gpu_timing(u32 period);
+/* What is wrong with how a mesh's parts draw (a program that ignores bones, a map read that is not bound ...), in words;
+ * the number of faults. And the same for the programs that stand in for others: to the log (gfx_audit.inc.h). */
+int osk_gfx_mesh_check(OskGpuMesh mesh, char *buf, u32 cap);
+void osk_gfx_program_check(void);
 void osk_gfx_set_shine(int on); /* what metals mirror (osk_material_shines), on from the start; 0 to measure what it costs */
 /* Filled screen-space rectangle (pixels, 960x544, colour 0xAABBGGRR, alpha blended), queued with the debug text and
  * drawn in call order with it at osk_gfx_end_frame (G1: HUD bars / compass / crosshair). Reuses the text program and the

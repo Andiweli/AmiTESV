@@ -4,6 +4,7 @@
 #include "actor/actor.h"
 #include "app/app_magic.h"
 #include "app/imod.h"
+#include "asset/pak.h"
 #include "combat/combat.h"
 #include "core/log.h"
 #include "core/profile.h"
@@ -247,6 +248,50 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             for (u32 i = 0; i < 7u; i++) printf("script: CPU %-18s submit %.2f ms, whole %.2f ms (%u)\n", what[i], submit[i] / (cnt[i] ? cnt[i] : 1u), total[i] / (cnt[i] ? cnt[i] : 1u), (unsigned)cnt[i]);
             printf("script: CPU %u mirror draws\n", (unsigned)shines);
             g_osk_app_leave_out = 0, osk_gfx_set_shine(1);
+        } else if (!strcmp(cmd, "models")) { /* every model of the data through the renderer: what does not fit goes to the log (scripts/vita_models.py) */
+            static u32 pak, ent, seen, bad, full;
+            if (SC.waited <= 0.f) pak = ent = seen = bad = full = 0;
+            const OskGpuApi *g = osk_gfx_gpu_api();
+            const u64 t0 = osk_time_us();
+            while (pak < osk_pak_mount_count() && osk_time_us() - t0 < 25000u) {
+                OskPak *p = osk_pak_mounted(pak);
+                if (!p || ent / 2u >= osk_pak_entry_count(p)) { pak++, ent = 0; continue; }
+                const OskPakEntry *e = &osk_pak_entries(p)[ent / 2u];
+                OskPak *own = NULL;
+                if (e->type != OSK_ASSET_MESH || osk_assets_find(e->key, &own) != e) { ent += 2u - (ent & 1u); continue; }
+                void *cookie = NULL, *mem = g->mesh_alloc(g->user, e->size, &cookie);
+                if (!mem) { /* what was given back is free a few frames later */
+                    if (++full < 600u) return 0;
+                    printf("models: NO ROOM for %016llx (%u bytes)\n", (unsigned long long)e->key, (unsigned)e->size);
+                    ent += 2u - (ent & 1u), full = 0;
+                    continue;
+                }
+                full = 0;
+                OskGpuMesh gm = 0;
+                int tested = 0;
+                if (osk_pak_read_sync(p, e, 0, mem, e->size) == (s64)e->size) {
+                    const OskMeshHeader *h = mem;
+                    OskMaterial *mt = (OskMaterial *)((u8 *)mem + h->material_offset);
+                    if (h->magic == OSK_MESH_MAGIC && (u64)h->material_offset + (u64)h->material_count * sizeof *mt <= e->size)
+                        for (u32 i = 0; i < h->material_count; i++)
+                            if (mt[i].flags & OSK_MAT_ALPHA_TEST) tested = 1, mt[i].flags |= ent & 1u ? OSK_MAT_AT_SOLID : 0u; /* the second time as those without holes */
+                    if (!(ent & 1u) || tested) gm = g->mesh_create(g->user, cookie, NULL);
+                }
+                if (gm) {
+                    char what[700];
+                    if (osk_gfx_mesh_check(gm, what, sizeof what)) bad++, printf("models: %016llx %s%s\n", (unsigned long long)e->key, ent & 1u ? "(solid) " : "", what);
+                    g->mesh_destroy(g->user, gm);
+                } else {
+                    g->mesh_alloc_cancel(g->user, cookie);
+                    if (!(ent & 1u)) bad++, printf("models: %016llx NOT TAKEN\n", (unsigned long long)e->key);
+                }
+                seen += !(ent & 1u);
+                ent += tested ? 1u : 2u - (ent & 1u);
+                if (seen % 2000u == 0u && !(ent & 1u)) printf("models: %u so far, %u with faults\n", (unsigned)seen, (unsigned)bad);
+            }
+            if (pak < osk_pak_mount_count()) return 0;
+            printf("models: %u looked at, %u with faults, %.0f s\n", (unsigned)seen, (unsigned)bad, (double)SC.waited);
+            osk_gfx_program_check();
         } else if (!strcmp(cmd, "leave")) { /* OSK_LEAVE_* bits: what is not drawn from now on (0 = nothing) */
             g_osk_app_leave_out = (u32)strtoul(a, NULL, 0);
         } else if (!strcmp(cmd, "cost")) { /* for T seconds, a line a second: what each kind of effect takes of the graphics chip's time */

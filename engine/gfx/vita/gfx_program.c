@@ -247,7 +247,17 @@ static const char *over_frag_blob(const char *fname, char *buf, size_t cap) {
     return osk_shader_blob(buf, NULL) ? buf : NULL;
 }
 
+/* A glowing mesh on a creature (the flame atronach's core, wisps) goes through its bones: effect2_v -> effect2_skin_v. */
+static const char *skin_effect_vs(const char *vname, char *buf, size_t cap) {
+    const size_t n = strlen(vname);
+    if (strncmp(vname, "effect", 6) || strstr(vname, "_skin") || n < 3 || strcmp(vname + n - 2, "_v") || n + 6 > cap) return vname;
+    snprintf(buf, cap, "%.*s_skin_v", (int)(n - 2), vname);
+    return osk_shader_blob(buf, NULL) ? buf : vname;
+}
+
 int gfx_program_get(const char *vname, const char *fname, int layout, int blend) {
+    char skinned[48];
+    if (layout == GFX_VL_SKINNED) vname = skin_effect_vs(vname, skinned, sizeof skinned);
     const u32 h = prog_hash(vname, fname, layout, blend);
     u32 slot = h & (GFX_PROG_HASH - 1u);
     for (u32 probe = 0; probe < GFX_PROG_HASH && s_prog_hash[slot]; probe++, slot = (slot + 1u) & (GFX_PROG_HASH - 1u)) {

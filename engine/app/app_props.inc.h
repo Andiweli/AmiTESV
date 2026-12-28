@@ -807,12 +807,8 @@ static WProp *wprop_get(u32 ref, int add) {
     p->ref = ref;
     return p;
 }
-static struct { u32 ref, name; OskVoice voice; } s_prop_sounds[16]; /* those still heard, for the clip's "SoundStop." */
 static void wprops_reset(void) {
-    for (u32 k = 0; k < OSK_ARRAY_COUNT(s_prop_sounds); k++) {
-        if (s_prop_sounds[k].voice) osk_audio_stop(s_prop_sounds[k].voice, 0.f);
-        s_prop_sounds[k].voice = 0;
-    }
+    clip_sounds_end();
     osk_world_prop_clear_all();
     memset(&s_prop_scan, 0, sizeof s_prop_scan);
     s_breaks.n = s_breaks.at = 0;
@@ -836,19 +832,7 @@ static void prop_turn_quat(const f32 rot[3], f32 q[4]) {
 static void prop_sound(u32 ref, const char *name) {
     f32 m[12];
     if (DR.phase != OSK_APP_TRANSITION_NONE || !osk_world_ref_matrix(ref, m)) return;
-    const OskVoice v = cb_named_sound(name, (const f32[3]){m[3], m[7], m[11]});
-    for (u32 i = 0; v && i < OSK_ARRAY_COUNT(s_prop_sounds); i++) {
-        const int st = osk_audio_voice_state(s_prop_sounds[i].voice);
-        if (st == OSK_VOICE_PENDING || st == OSK_VOICE_PLAYING) continue;
-        s_prop_sounds[i].ref = ref, s_prop_sounds[i].name = (u32)osk_path_key(name), s_prop_sounds[i].voice = v;
-        return;
-    }
-}
-static void prop_sound_stop(u32 ref, const char *name) { /* (a claw door's grinding is a loop: it went on for good) */
-    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_prop_sounds); i++) {
-        if (!s_prop_sounds[i].voice || s_prop_sounds[i].ref != ref || s_prop_sounds[i].name != (u32)osk_path_key(name)) continue;
-        osk_audio_stop(s_prop_sounds[i].voice, 0.3f), s_prop_sounds[i].voice = 0;
-    }
+    clip_sound(ref, name, (const f32[3]){m[3], m[7], m[11]}, 1);
 }
 static void glide_arrived(u32 ref);
 static const OskWorldCell *prop_cell(u32 ref, u32 *idx) {
@@ -904,7 +888,7 @@ static void app_prop_world_event(u32 ref, const char *anim, const char *event, v
     }
     const char *snd = event_sound(event);
     if (snd && !(p && p->flags & WPROP_HUSH)) prop_sound(ref, snd);
-    if (!strncmp(event, "SoundStop.", 10)) prop_sound_stop(ref, event + 10);
+    clip_sound_stop(ref, event);
     osk_app_prop_anim_event(ref, event);
     prop_graph_follow(ref, anim, event);
 }
@@ -1425,6 +1409,7 @@ static void app_props_frame(f32 dt) { /* after osk_world_update */
     s_play_t += dt;
     prop_rests_frame();
     wprops_restore();
+    clip_sounds_frame();
     prop_breaks_frame();
     prop_pads_frame();
     prop_wake_frame();

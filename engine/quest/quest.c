@@ -708,14 +708,15 @@ void osk_quest_door_set_open(OskQuestSys *qs, u32 ref, int open) {
 }
 u32 osk_quest_door_gen(const OskQuestSys *qs) { return qs->door_gen; }
 
-int osk_quest_ref_disabled(const OskQuestSys *qs, u32 ref) {
+int osk_quest_ref_disabled(const OskQuestSys *qs, u32 ref) { return osk_quest_ref_disabled_or(qs, ref, 0); }
+int osk_quest_ref_disabled_or(const OskQuestSys *qs, u32 ref, int placed) {
     int invert = 0;
     for (int depth = 0; ref && depth < 8; depth++) {
         const RefState *r = osk_q_ref((OskQuestSys *)qs, ref, 0);
         if (osk_q_ref_gone(qs, ref)) return invert ? 0 : 1;
         if (r && (r->flags & RS_DISABLED_SET)) return ((r->flags & RS_DISABLED) != 0) ^ invert;
         const OskRecRefLoc *l = osk_q_refl(qs, ref);
-        if (!l) return invert;
+        if (!l) return (!depth && placed) ^ invert;
         if (!l->enable_parent) return ((l->flags & OSK_REFL_INITIALLY_DISABLED) != 0) ^ invert;
         /* enable parent: same state as the parent, or the opposite with flag 0x1 */
         invert ^= (int)(l->enable_flags & 1u);
