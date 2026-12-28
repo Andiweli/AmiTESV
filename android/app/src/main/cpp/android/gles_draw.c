@@ -214,7 +214,7 @@ static void fog_at(f32 d, f32 o[4]) {
     o[3] = F[F_GRADE1][3] * (1.f - q);
 }
 /* 1 when the fog hardly changes over the draw: it then costs nothing per vertex (Tegra 3 has one vertex unit) */
-static int fog_flat(const f32 c[3], f32 r, f32 o[4], f32 slope[4]) { /* 2: linear in the distance, 0: neither fits */
+static int fog_flat(const f32 c[3], f32 r, f32 o[4], f32 slope[4], int always) { /* 2: linear in the distance, 0: neither fits (always: linear then, too) */
     f32 d2 = 0.f, a[4], b[4], m[4];
     for (int i = 0; i < 3; i++) {
         const f32 *q = g_gl.vp[i], x = q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3];
@@ -226,7 +226,7 @@ static int fog_flat(const f32 c[3], f32 r, f32 o[4], f32 slope[4]) { /* 2: linea
     fog_at(d1, b);
     if (a[3] - b[3] > .06f * al) {
         fog_at(.5f * (d0 + d1), m);
-        if (fabsf(m[3] - .5f * (a[3] + b[3])) > .06f * al) return 0;
+        if (!always && fabsf(m[3] - .5f * (a[3] + b[3])) > .06f * al) return 0;
         for (int i = 0; i < 4; i++) slope[i] = (b[i] - a[i]) / (d1 - d0), o[i] = a[i] - slope[i] * d0;
         return 2;
     }
@@ -730,7 +730,12 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
         gl_batch_add(it, d, g, key, 0u, runs, nr, c0, r0)) return;
 #endif
     f32 slope[4];
-    const int fold = d->kind == K_LIT && !(key & (PF_FAR | PF_GLOW)) ? fog_flat(c0, r0, fog, slope) : 0;
+#ifdef OSK_AMIGA
+    const int always = (key & (PF_SKIN | PF_HAIR | PF_TINT | PF_FACE | PF_EDGE | PF_HOLES)) != 0; /* of bodies only the folded programs come precompiled */
+#else
+    const int always = 0;
+#endif
+    const int fold = d->kind == K_LIT && !(key & (PF_FAR | PF_GLOW)) ? fog_flat(c0, r0, fog, slope, always) : 0;
     if (fold == 2) key |= PF_LINFOG;
     if (fold) key |= PF_FOLD;
     PROF(1);

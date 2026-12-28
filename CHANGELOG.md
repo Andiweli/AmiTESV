@@ -1,5 +1,46 @@
 # AmiTESV changelog
 
+## 1.3.0
+
+Based on OpenSK-Vita 1.3.0. Coming from an older version, replace the program **and** the folder `shaders`.
+
+Your old game data and saved games still work. The points marked with * need game data made with the converter 1.3.0.
+
+### Fixed in AmiTESV
+
+- Weapons, armour, potions and other things that lie around at random were invisible on the Amiga. You could take them, but not see them
+- Some creatures, such as wisps, witchlights and flame atronachs, and large creatures in thick fog could freeze the game, because shaders for them were missing
+- Claw doors: the noise of the door ends when it is open, also when you walk away while it opens (partly from OpenSK-Vita), and the crosshair no longer offers "Outer Ring" afterwards
+
+### New in the picture
+
+- Banks of clouds around the mountains *
+- Moss, ice, ash and sulfur on rocks and walls have their own colours. Until now only snow was drawn *
+- The lichen in Falmer caves glows *
+- Blood, burns, painted signs and other marks on the ground and on walls *
+- Edges of fur, wings and ice on creatures catch the light
+- Falling leaves, drifting snow, dust and embers in the air of many places
+- Window beams, fog and waterfalls have the colour the game gives them
+- Cliffs and big buildings no longer vanish while you are close to them. Distant buildings no longer have holes *
+- Rain falls as often as in the original
+
+### People and creatures
+
+- Khajiit and Argonians have fur and scales on the body, too, and you are as tall as your race
+- Followers sneak, draw and put away their weapons with you
+- What you take from a dead body is gone from it
+- People find their way around locked doors and no longer walk through walls near you
+- People who had finished a scene no longer come back to the same spot for ever
+- Conjured creatures step out of their portal and dissolve when their time is up *
+
+### Quests
+
+- A word of power is shown when you learn it, with its name and the music *
+- The word wall in the Dark Brotherhood's sanctuary works
+- The ways through Windhelm are open again after the siege
+- The spikes in Saarthal stay down
+- You hear people and sounds only from the place you are in, no longer from other houses
+
 ## 1.2.0a
 
 The game data stays the same. Coming from 1.2.0, only the program has to be replaced.

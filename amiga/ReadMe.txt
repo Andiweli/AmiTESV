@@ -1,11 +1,32 @@
-AmiTESV 1.2.0a for AmigaOS 3.x
-==============================
+AmiTESV 1.3.0 for AmigaOS 3.x
+=============================
 
 This is the real game. What is in it depends on the folder "Data":
   - Data for the whole game (about 6 GB): title menu, New Game with the
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.3.0
+  - Coming from an older version, replace the program AmiTESV AND the
+    folder shaders. Your saved games and your old game data still work.
+  - Based on OpenSK-Vita 1.3.0. The points marked with * need game data
+    made with the converter 1.3.0.
+  - Weapons, armour, potions and other things that lie around at random
+    were invisible on the Amiga. Now you see them.
+  - Some creatures (wisps, flame atronachs) and large ones in thick fog
+    could freeze the game. Shaders for them were missing.
+  - Claw doors: the noise ends when the door is open, and the crosshair
+    no longer offers "Outer Ring" afterwards.
+  - Clouds around the mountains *, moss and ice on rocks *, glowing
+    lichen in Falmer caves *, blood and burns on the ground *, falling
+    leaves and drifting snow in the air.
+  - Khajiit and Argonians have fur and scales on the body, too.
+  - Followers sneak and draw their weapons with you. What you take from
+    a dead body is gone from it.
+  - People find their way around locked doors.
+  - A word of power is shown when you learn it *.
+  - CHANGELOG.md on GitHub has the whole list.
 
 New in 1.2.0a
   - Nobody starts to talk any more while the loading screen is still up.

@@ -600,12 +600,12 @@ static void stand_ins(CellSlot *s) {
     s->payload = p, s->payload_size = size;
     h = (OskCellHeader *)(void *)p, refs = (OskCellRef *)(void *)(p + h->ref_offset);
     h->mesh_offset = keys;
-    u64 *key = (u64 *)(void *)(p + keys);
+    OskLeU64 *key = (OskLeU64 *)(void *)(p + keys);
     s->stand = (u16 *)(void *)(p + idx);
     for (u32 i = 0; i < h->ref_count && s->nstand < n; i++) {
         if (!W.scratch[i] || !s_stand.what(s_stand.user, refs[i].form_id, &si) || !si.base || !si.mesh) continue;
         const f32 k = refs[i].scale > 0.f ? refs[i].scale : 1.f;
-        key[h->mesh_count] = si.mesh;
+        key[h->mesh_count].v = si.mesh;
         refs[i].base_form_id = si.base;
         refs[i].mesh_index = (u16)h->mesh_count++;
         refs[i].flags = (u16)((refs[i].flags & ~(u32)OSK_REFF_MARKER) | OSK_REFF_SPHERE_ESTIMATED);
