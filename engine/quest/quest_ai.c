@@ -7520,12 +7520,14 @@ static u32 side_of(OskQuestSys *qs, u32 actor) {
     return actor;
 }
 int osk_q_same_side(OskQuestSys *qs, u32 a, u32 b) { return a && b && side_of(qs, a) == side_of(qs, b); }
-static f32 actor_aggression(OskQuestSys *qs, u32 actor, const OskRecNpc *na) {
-    const u32 *v = osk_q_kv(qs, KV_AV, actor, osk_rec_edid_hash(osk_av_names[OSK_AV_AGGRESSION]), 0); /* a script's SetAV */
-    f32 ag = na ? (f32)na->ai[0] : 0.f;
-    if (v) memcpy(&ag, v, 4);
-    return ag;
+/* Its temper: Aggression or Confidence (OSK_AV_*), what a script or the console set before what its record says. */
+static f32 temper_of(OskQuestSys *qs, u32 actor, const OskRecNpc *na, int av, f32 none) {
+    const u32 *v = osk_q_kv(qs, KV_AV, actor, osk_rec_edid_hash(osk_av_names[av]), 0);
+    f32 is = na ? (f32)na->ai[av] : none;
+    if (v) memcpy(&is, v, 4);
+    return is;
 }
+static f32 actor_aggression(OskQuestSys *qs, u32 actor, const OskRecNpc *na) { return temper_of(qs, actor, na, OSK_AV_AGGRESSION, 0.f); }
 int osk_quest_ignores_combat(OskQuestSys *qs, u32 actor) {
     if (osk_quest_actor_restrained(qs, actor)) return 1;
     const AiActor *ai = qs ? ai_find(qs, actor) : NULL;
@@ -7588,7 +7590,7 @@ static int hostile_or_shy(OskQuestSys *qs, u32 actor, u32 npc, OskRecAggro *ring
     if (ag >= 1.5f || (enemy && (outlaw || ag >= 0.5f))) return HOSTILE_SIGHT;
     if (!territorial) return HOSTILE_NO;
     *rings = rings_of(qs, na);
-    return na->ai[1] < 2 ? HOSTILE_SHY : HOSTILE_NEAR;
+    return temper_of(qs, actor, na, OSK_AV_CONFIDENCE, 2.f) < 2.f ? HOSTILE_SHY : HOSTILE_NEAR;
 }
 static int hostile_how_kv(OskQuestSys *qs, u32 actor, u32 npc, OskRecAggro *rings, int kv) {
     const int how = hostile_or_shy(qs, actor, npc, rings, kv);
@@ -7719,7 +7721,7 @@ f32 osk_quest_actors_near(OskQuestSys *qs, u32 a, u32 npc_a, u32 b, u32 npc_b) {
 }
 int osk_quest_confidence(OskQuestSys *qs, u32 actor, u32 npc) {
     const OskRecNpc *na = qs ? osk_q_actor_npc_part_as(qs, actor, npc, OSK_TPL_AI_DATA) : NULL;
-    return na ? na->ai[1] : 2;
+    return qs ? (int)temper_of(qs, actor, na, OSK_AV_CONFIDENCE, 2.f) : 2;
 }
 int osk_quest_actor_friend(OskQuestSys *qs, u32 actor) {
     const RefState *r = osk_q_ref(qs, actor, 0);

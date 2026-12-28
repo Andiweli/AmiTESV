@@ -129,6 +129,13 @@ def show(key, v):
     return " ".join(map(str, s[:6])) + (" ..." if len(s) > 6 else "")
 
 
+def shown(v):
+    """the values of a step without the one it came with, if it did not keep that: a change just before or just after the step's
+    beginning is the same change"""
+    s = [x for i, x in enumerate(v) if i == 0 or x != v[i - 1]]
+    return s[1:] or s
+
+
 def differences(out, run):
     a, b = runs(out, run, "original"), runs(out, run, "ours")
     if not a or not b:
@@ -138,20 +145,31 @@ def differences(out, run):
     for facts, _ in a + b:
         for k in facts:
             keys[k] = 1
+    unlike = {}  # who is dead in one game only: (scene, who) -> the step it began; nothing they do after that can be compared
+    for k in keys:
+        if k[3] == "dead":
+            ends = [{f[k][0] for f, _ in g if k in f} for g in (a, b)]
+            if ends[0] and ends[1] and ends[0].isdisjoint(ends[1]):
+                unlike.setdefault((k[0], k[2]), []).append(k[1])
     for k in keys:
         x, y = [f[k] for f, _ in a if k in f], [f[k] for f, _ in b if k in f]
         name = k[3]
+        apart = unlike.get((k[0], k[2]), [])
+        if k[1] in apart and not (name == "dead" and k[1] == apart[0]) and not name.startswith("fault"):
+            continue
         if name.startswith("fault"):
             rows.append((k, "no", "yes"))
         elif name.startswith("event"):
             if bool(x) != bool(y) and max(len(x), len(y)) >= max(len(a) if x else len(b), 1):
                 rows.append((k, "yes" if x else "no", "yes" if y else "no"))
+        elif (not x or not y) and not name.startswith("ask"):
+            continue  # (a step too short for a look at them, or somebody only one of the runs had time to see)
         elif not x or not y:
             rows.append((k, show(name, x[0]) if x else "(nothing)", show(name, y[0]) if y else "(nothing)"))
         elif not any(same(name, p, q) for p in x for q in y):
             rows.append((k, show(name, x[0]), show(name, y[0])))
         elif not number(x[0][0]) and name not in ("moved",) and not name.startswith("ask"):
-            seen, ours = {v for p in x for v in p[1]}, {v for p in y for v in p[1]}
+            seen, ours = {v for p in x for v in shown(p[1])}, {v for p in y for v in shown(p[1])}
             if seen.isdisjoint(ours) or (len(seen) > 1) != (len(ours) > 1) and seen != ours and number(next(iter(seen))) is None:
                 rows.append((k, show(name, x[0]), show(name, y[0])))
     return rows

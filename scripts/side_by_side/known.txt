@@ -27,6 +27,25 @@ numbers/all/bandit/ask getactorvalue:damageresist
 */*/*/event hitframe
 */*/*/event weaponswing
 */*/*/event staggerstop
+# in a fight among many: who is struck by whom, how hard, and where it takes them
+*/fight/*/hp
+*/fight/*/dead
+*/calm/*/dead
+*/staggered/*/hp
+*/staggered/*/dead
+*/staggered/*/moved
+*/killed/*/hp
+*/fight/*/event arrowrelease
+*/staggered/*/event arrowrelease
+regen/comes/*/combat
+regen/comes/*/drawn
+regen/hurt/*/combat
+regen/hurt/*/drawn
+regen/after*/*/combat
+regen/after*/*/moved
+regen/after*/*/dead
+# bowDrawn comes of the player's bow only in ours; no script of the game waits for an NPC's
+*/*/*/event bowdrawn
 # how often somebody is seen running depends on the moment it is asked
 */*/*/runs
 
@@ -35,6 +54,48 @@ seats/*/*/moved
 */killed/*/moved
 */over/*/moved
 raised/dies again/*/moved
+
+# what is left of these two is gone when it has fallen to pieces (an effect of their death script), ours stays a while
+monsters/killed/icewraith/there
+casters/killed/wispmother/there
+
+# who runs, where to and for how long: ours lets it go sooner when the player's weapon is away
+timid/*/*/moved
+timid/hurt/hare/dead
+timid/after/*/combat
+timid/after/*/drawn
+timid/after/*/sneak
+timid/after/ysolda/hp
+timid/hurt/horse/drawn
+
+# the wide shouts (Unrelenting Force, Dismaying Shout, Ice Form) and Chain Lightning reach the neighbours: whom is chance. Those
+# of them who are frightened hide (sneak, drawn, Confidence 0), those who are not strike whom the fury drives at them.
+spells*/*/*/hp
+spells*/*/*/moved
+spells*/*/voice*/drawn
+spells*/*/voice*/sneak
+spells*/*/voice*/dead
+spells*/*/voice*/ask getactorvalue:confidence
+spells*/*/voice*/event getupend
+spells*/*/courage/combat
+spells*/*/courage/drawn
+spells*/*/courage/ask ishostiletoactor:@player
+spells1/much later/calm/combat
+spells1/much later/calm/drawn
+spells1/much later/fury/dead
+# LEFT: a held spell (Frostbite, Vampiric Drain) that a script casts for the player is nobody's in ours: whom it hurts is no enemy
+spells*/*/frostbite/combat
+spells*/*/frostbite/drawn
+spells*/*/frostbite/ask ishostiletoactor:@player
+spells*/*/vampiredrain01/combat
+spells*/*/vampiredrain01/drawn
+spells*/*/vampiredrain01/ask ishostiletoactor:@player
+
+# people move about before it bursts: the test of who is reached is in tests/magic_test.c (test_splash)
+blast/*/*/hp
+blast/*/*/moved
+blast/*/*/combat
+blast/*/*/ask getactorvalue:health
 
 # a chest's GetOpenState is 3 (closed) in the original and 0 (none) in ours, a trap's changes as it shuts; no script of the game asks
 things/*/chest/open

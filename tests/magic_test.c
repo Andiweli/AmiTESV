@@ -1176,11 +1176,13 @@ static void test_burst(void) {
 }
 /* A burst reaches those beside the one it strikes, not whom that one, or another, stands before; so does each one an ice storm strikes. */
 static void test_splash(void) {
-    for (int cone = 0; cone < 2; cone++) {
+    for (int kind = 0; kind < 4; kind++) { /* a ball, a wave, the player's bolt, somebody else's (Chain Lightning) */
+        const int cone = kind == 1;
         OskMagicSpell s;
         make_firebolt(&s);
         s.effects[0].area = 15, s.effects[0].taper_weight = 0.f, s.base_cost = 5.f;
         if (cone) s.proj.type = OSK_PROJ_CONE, s.proj.speed = 900.f, s.proj.cone_spread = 1.f, s.proj.range = 1500.f;
+        if (kind >= 2) s.proj.type = OSK_PROJ_BEAM, s.proj.range = 1500.f;
         setup();
         OskCombatCapsule c[2] = {{{0.f, 300.f, 0.f}, 48.f, 136.f, 1}, {{0.f, 0.f, 0.f}, 48.f, 136.f, 2}};
         const u32 ids[2] = {0x1000, 0x2000};
@@ -1191,7 +1193,10 @@ static void test_splash(void) {
             c[1].feet[0] = at[k][0], c[1].feet[1] = at[k][1];
             osk_magic_set_targets(&g_m, c, ids, 2);
             osk_magic_equip(&g_m, OSK_MAGIC_HAND_RIGHT, &s);
-            cast_right();
+            if (kind == 3) {
+                static const f32 from[3] = {0.f, 0.f, 100.f}, dir[3] = {0.f, 1.f, 0.f};
+                CHECK(osk_magic_thing_cast(&g_m, &s, 0x3000, from, dir, 0.f));
+            } else cast_right();
             CHECK(g_hits[1] == 1);
             CHECK(g_hits[2] == (k == 0 || k == 2));
         }

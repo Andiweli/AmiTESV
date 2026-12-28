@@ -530,7 +530,7 @@ void osk_loot_forget(u32 ref);
 void osk_loot_touch(u32 ref);
 /* `form` was put on somebody whose things are known: kept with the stack, so that it is worn where it is better. given: those
  * still there. dead: laid on a body, which puts nothing on (osk_loot_laid says so). */
-void osk_loot_give(u32 ref, u32 form, int dead);
+void osk_loot_give(u32 ref, u32 form, s32 n, int dead);
 u32 osk_loot_given(u32 ref, u32 *form, u32 cap);
 int osk_loot_laid(u32 ref, u32 form);
 /* Somebody was robbed of something worn or held: what is gone is not on the body any more, now and after a load. */

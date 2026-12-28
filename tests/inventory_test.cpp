@@ -542,6 +542,26 @@ static void test_dress() {
         CHECK(osk_loot_robbed(0x7200) == 0 && osk_loot_dress(&left, &d) && d.worn_n == 1);
         CHECK_EQ(osk_loot_load(kept.data(), n), OSK_OK);
         CHECK(osk_loot_robbed(0x7200) == 2 && osk_loot_dress(&left, &d) && d.worn_n == 0 && d.missing == 1);
+        { // the hood laid with the body lies there, handed to somebody alive it is worn; one laid by a body that has its own on changes nothing
+            OskInventory *b = osk_loot_open(0x7200, BANDIT, OSK_CONT_KIND_CORPSE);
+            CHECK(osk_inv_add(b, HOOD, 1, 0) == 1);
+            osk_loot_give(0x7200, HOOD, 1, 1);
+            CHECK(osk_loot_has(0x7200, HOOD) && osk_loot_laid(0x7200, HOOD) && osk_loot_dress(&left, &d) && d.worn_n == 0);
+            osk_loot_give(0x7200, HOOD, 1, 0);
+            CHECK(!osk_loot_laid(0x7200, HOOD) && osk_loot_dress(&left, &d) && d.worn_n == 1);
+            CHECK_EQ(osk_inv_remove(b, HOOD, 1), 1);
+            const s32 swords = osk_inv_count(b, GREATSWORD);
+            CHECK(osk_inv_add(b, GREATSWORD, 1, 0) == 1 && osk_inv_count(b, GREATSWORD) == swords + 1);
+            osk_loot_give(0x7200, GREATSWORD, 1, 1);
+            CHECK(!osk_loot_laid(0x7200, GREATSWORD) && osk_loot_dress(&left, &d) && d.weapon == GREATSWORD);
+            u32 gift[8] = {0};
+            OskDressWho low = {0x7203, RAIDER, 1, 1, MAN, 0, 60.f, 0, 0}; // what it is given it wears and takes up where it is better
+            gift[0] = GREATSWORD;
+            low.given = gift, low.given_n = 1;
+            CHECK(osk_loot_dress(&low, &d) && d.weapon == GREATSWORD && !d.shield && d.gained);
+            low.given_n = 0;
+            CHECK(osk_loot_dress(&low, &d) && d.weapon == DAGGER && !d.gained);
+        }
         CHECK(osk_inv_remove(osk_loot_open(0x7200, BANDIT, OSK_CONT_KIND_CORPSE), GREATSWORD, 9) >= 1 && osk_loot_dress(&left, &d) && d.weapon == BOW); // what it has left
     }
     c = osk_loot_open(0x7201, BANDIT, OSK_CONT_KIND_CORPSE); // somebody else: as the record has it

@@ -593,6 +593,8 @@ typedef struct Actor {
     u8 hides;                   /* and it has got away: crouched where the foe does not see it (flee_hides) */
     f32 speed_k;                /* actor value SpeedMult / 100, 0 = 1: osk_actors_set_speed_mult */
     f32 back_dir;               /* the heading it walks away along (kept while it can), 0 none yet */
+    f32 flee_goal[3], flee_round; /* who flees and cannot go straight on: seconds it still goes round to there (flee_round) */
+    u8 flee_tries;              /* goals tried from here */
     f32 restrict_t[OSK_ASPELL_KINDS];
     u32 mc_frame;                  /* G.frame cs_tactics last ran the cast: a cast it no longer runs ends */
     u8 km_on, swimming; /* km_on: half of a finishing move (OskActorDirective.pair) */
@@ -8891,7 +8893,7 @@ static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
     }
     const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
     const f32 dur = S->have[ARM_CLIP(a->arm_kind, AC_EQUIP)] ? S->clip[ARM_CLIP(a->arm_kind, AC_EQUIP)].duration : 0.f;
-    if (want) a->arm_rest = 0.f;
+    if (want) a->arm_rest = a->combat_reach > 0.f ? 0.f : fminf(a->arm_rest + dt, ARM_REST_S - 1.f); /* (out only because the player's is: it goes back as soon as that does) */
     else if (a->arm_rest < 100.f) a->arm_rest += dt;
     if (want && (a->arm_st == 0 || a->arm_st == 3)) {
         if (a->arm_st == 0) a->arm_t = 0.f;
@@ -9833,6 +9835,37 @@ static int combat_strikes(Actor *a, AnimSet *S, f32 d, f32 dx, f32 dy) {
     a->combat_cool = 1.2f + 1.3f * rng_f(&a->rng); /* (a bow's, and where nobody picks) */
     return 1;
 }
+/* Straight on is shut (a hollow in the rocks): round over the navmesh, as a chase goes, to a place farther from the foe. 0: there
+ * is no way out, it is cornered. (A deer ran to and fro on one spot for good.) */
+static int flee_round(Actor *a, const AnimSet *S, const OskCollisionWorld *col, f32 away, f32 dt) {
+    static const f32 k_to[6] = {0.f, 0.9f, -0.9f, 1.7f, -1.7f, 2.6f};
+    f32 foe[3];
+    if (a->flee_round > 0.f) {
+        const f32 gx = a->flee_goal[0] - a->pos[0], gy = a->flee_goal[1] - a->pos[1];
+        a->flee_round -= dt;
+        if (gx * gx + gy * gy < 200.f * 200.f) a->flee_round = 0.f, a->flee_tries = 0;
+        else if (a->chase_lost) a->flee_round = 0.f;
+        if (a->flee_round <= 0.f) { a->cpath_n = 0; return a->flee_tries == 0; }
+    } else {
+        if (!G.nav_ok || a->flee_tries >= 6u) { a->flee_tries = 0; return 0; }
+        const f32 h = away + k_to[a->flee_tries++];
+        a->flee_goal[0] = a->pos[0] + sinf(h) * 1400.f, a->flee_goal[1] = a->pos[1] + cosf(h) * 1400.f, a->flee_goal[2] = a->pos[2];
+        a->back_dir = 0.f;
+        if (a->cnav_ticket) osk_nav_cancel(a->cnav_ticket), a->cnav_ticket = 0;
+        a->flee_round = 6.f, a->cpath_n = 0, a->cpath_retry = a->chase_look = a->chase_blind = 0.f, a->chase_lost = 0;
+    }
+    memcpy(foe, a->combat_target, sizeof foe);
+    memcpy(a->combat_target, a->flee_goal, sizeof foe);
+    f32 ax = a->flee_goal[0] - a->pos[0], ay = a->flee_goal[1] - a->pos[1];
+    const f32 d = sqrtf(ax * ax + ay * ay), *way = chase_way(a, col, d, 0, dt);
+    if (way) ax = way[0] - a->pos[0], ay = way[1] - a->pos[1];
+    const f32 dh = wrap_pi(atan2f(ax, ay) - a->heading), turn = CHASE_TURN * dt;
+    a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));
+    a->mode = MODE_FACE;
+    (void)chase_walk(a, S, col, way, d, dh, S->have[CLIP_RUN] ? 1.f : 0.3f, dt);
+    memcpy(a->combat_target, foe, sizeof foe);
+    return 1;
+}
 static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     const AnimSet *S = &G.sets[a->set];
     if (S->set_flags & OSK_ASET_DRAGON) return 0; /* dragons use dragon_behave, never human stagger/chase */
@@ -9947,6 +9980,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
                 if (went) { a->mode = MODE_FACE, a->cpath_n = 0; return 1; }
             }
         a->gait_on = 0;
+        if (flees && a->flee_round > 0.f && flee_round(a, S, col, away, dt)) return 1;
         cs_walk_anim(a, S, flees ? 1.f : 0.f, dt);
         const f32 v = (S->walk_speed + (S->run_speed - S->walk_speed) * a->run_w) * a->walk_w * a->scale;
         a->mode = MODE_FACE;
@@ -9958,6 +9992,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         for (int k = -1; k < ways; k++) { /* (-1: the way it went last frame, while that stays within the fan) */
             if (k < 0 && (a->back_dir == 0.f || fabsf(wrap_pi(a->back_dir - away)) > (flees ? 2.5f : 1.3f))) continue;
             const f32 h = k < 0 ? a->back_dir : wrap_pi(away + k_off[k]);
+            if (flees && k > 2 && a->back_dir != 0.f && fabsf(wrap_pi(a->back_dir - h)) > 1.9f && flee_round(a, S, col, away, dt)) return 1; /* (back the way it came: to and fro in a hollow) */
             if (cs_step(a, col, sinf(h), cosf(h), v, dt)) {
                 cs_face(a, a->pos[0] + sinf(h), a->pos[1] + cosf(h), 6.f, dt);
                 a->back_dir = h;
@@ -9965,6 +10000,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
             }
         }
         a->back_dir = 0.f;
+        if (flees && flee_round(a, S, col, away, dt)) return 1;
         a->keep_cornered = 2.f; /* [ASSUMED] cornered: it fights from here a while before it tries again */
     }
     /* a caster within its stand-off distance (its spell's optimal range): holds there, facing the target, and casts */

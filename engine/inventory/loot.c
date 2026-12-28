@@ -456,10 +456,11 @@ void osk_loot_touch(u32 ref) {
     if (s) s->modified = 1, inv_fallen_sync(ref, &s->inv);
 }
 
-void osk_loot_give(u32 ref, u32 form, int dead) {
+void osk_loot_give(u32 ref, u32 form, s32 n, int dead) {
     ContSlot *s = ref ? find(ref) : NULL;
     for (u32 i = 0; s && s->kind == OSK_CONT_KIND_CORPSE && i < s->inv.n; i++)
-        if (osk_item_base(s->inv.s[i].form) == osk_item_base(form)) s->inv.s[i].flags |= dead ? OSK_INVF_LAID : OSK_INVF_GIVEN;
+        if (osk_item_base(s->inv.s[i].form) == osk_item_base(form) && (!dead || s->inv.s[i].count <= n)) /* (a body that has one on already keeps it on) */
+            s->inv.s[i].flags |= dead ? OSK_INVF_LAID : OSK_INVF_GIVEN;
 }
 int osk_loot_laid(u32 ref, u32 form) {
     const ContSlot *s = ref ? find(ref) : NULL;

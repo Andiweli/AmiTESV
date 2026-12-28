@@ -12,7 +12,7 @@
 
 /* Is it still on somebody who was robbed? */
 static int left(const OskDressWho *w, u32 form, OskDress *o) {
-    if (!w->left || osk_loot_has(w->ref, form)) return 1;
+    if (!w->left || (osk_loot_has(w->ref, form) && !osk_loot_laid(w->ref, form))) return 1; /* (what was put with a body lies there, its own kind as well) */
     o->missing++;
     return 0;
 }
@@ -189,7 +189,7 @@ int osk_loot_dress(const OskDressWho *w, OskDress *o) {
     for (u32 g = 0; g < w->given_n && n < ROLLED; g++) form[n++] = w->given[g];
     if (!arm(w, form, n, o) && w->own_level > w->level) {
         n = inv_roll_person(w->inventory, w->ref, w->own_level, form, ROLLED, &outfit);
-        for (u32 i = 0; w->left && i < n; i++) if (osk_items_kind(form[i]) == OSK_ITEM_WEAPON && !osk_loot_has(w->ref, form[i])) form[i] = 0;
+        for (u32 i = 0; w->left && i < n; i++) if (osk_items_kind(form[i]) == OSK_ITEM_WEAPON && (!osk_loot_has(w->ref, form[i]) || osk_loot_laid(w->ref, form[i]))) form[i] = 0;
         arm(w, form, n, o);
     }
     o->gained += is_given(w, o->weapon) + is_given(w, o->shield) + is_given(w, o->ammo);

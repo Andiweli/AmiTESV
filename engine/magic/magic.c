@@ -1766,6 +1766,7 @@ int osk_magic_beam(const OskMagic *m, int hand, OskMagicBeam *out) {
     out->age = held ? c->t : c->beam_flash_s - c->beam_flash_t;
     return 1;
 }
+static void splash(OskMagic *m, const OskMagicSpell *s, u32 caster, int dual, const f32 at[3], const f32 along[3], int struck, u32 whom);
 
 /* ------------------------------------------------------------------ targeting */
 /* Nearest capsule touched by the segment origin + dir * [0, range] with radius r; static world occludes. 1: an actor
@@ -1956,12 +1957,13 @@ static void cast_release_ex(OskMagic *m, OskMagicCaster *c, const OskMagicFrameI
         f32 range = s->delivery == OSK_DELIVERY_CONTACT ? 192.f : (s->proj.range > 0.f ? s->proj.range : 2048.f), d;
         u32 tid;
         int i = ray_target(m, s, 0, origin, dir, range, s->proj.radius > 0.f ? s->proj.radius : 10.f, &d, &tid);
+        f32 hp[3];
+        madd(hp, origin, dir, d);
         if (i >= 0) {
-            f32 hp[3];
-            madd(hp, origin, dir, d);
             apply_ex(m, s, 0, tid, 1.f, dual, ALL_EFFECTS, hp, dir, 1);
             flash(m, s, hp);
         }
+        if (i != -1) splash(m, s, 0, dual, hp, dir, i >= 0, tid);
         c->stream_len = d;
         if (t & OSK_PROJ_BEAM) { /* Lightning Bolt / Chain Lightning: the bolt stays in sight and pales */
             c->beam_flash_t = c->beam_flash_s = osk_magic_flash_s(s);
@@ -2402,12 +2404,13 @@ static void npc_release(OskMagic *m, const OskMagicSpell *s, u32 caster, const f
             m->npc_flash[k].spell = s, m->npc_flash[k].struck = hit >= 0 ? (tid ? 2 : 1) : hit == -2 ? 3 : 0, m->npc_flash[k].who = hit >= 0 ? tid : 0u;
             memcpy(m->npc_flash[k].origin, origin, 12), memcpy(m->npc_flash[k].dir, dir, 12);
         }
+        f32 hp[3];
+        madd(hp, origin, dir, d);
         if (hit >= 0) {
-            f32 hp[3];
-            madd(hp, origin, dir, d);
             apply_ex(m, s, caster, tid, 1.f, 0, ALL_EFFECTS, hp, dir, 1);
             flash(m, s, hp);
         }
+        if (hit != -1) splash(m, s, caster, 0, hp, dir, hit >= 0, tid);
     }
 }
 
@@ -2627,8 +2630,7 @@ static int sheltered(const OskMagic *m, u32 caster, u32 id, const f32 at[3], con
     return 0;
 }
 /* What has an area reaches whoever is near the one, or the place, that was struck (Fireball, Ice Storm, Chain Lightning). */
-static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], const f32 along[3], int struck, u32 whom) {
-    const OskMagicSpell *s = p->spell;
+static void splash(OskMagic *m, const OskMagicSpell *s, u32 caster, int dual, const f32 at[3], const f32 along[3], int struck, u32 whom) {
     f32 reach = 0.f, hp[3];
     for (u32 k = 0; k < s->effect_count; k++)
         if (!s->effects[k].skipped && s->effects[k].area > 0u) reach = fmaxf(reach, (f32)s->effects[k].area * OSK_MAGIC_FOOT);
@@ -2636,7 +2638,7 @@ static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], co
     memcpy(hp, at, sizeof hp);
     for (u32 ci = 0, n = tgt_n(m); struck && ci < n; ci++) { /* `at` is somewhere inside the one struck: it bursts where it touched that one */
         u32 cid;
-        const OskCombatCapsule *c = tgt_at(m, p->caster, ci, &cid);
+        const OskCombatCapsule *c = tgt_at(m, caster, ci, &cid);
         if (!c || cid != whom) continue;
         const f32 x = at[0] - c->feet[0], y = at[1] - c->feet[1], l2 = along[0] * along[0] + along[1] * along[1];
         const f32 in = c->radius * c->radius - x * x - y * y, pd = x * along[0] + y * along[1];
@@ -2646,7 +2648,7 @@ static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], co
     const u32 wide = bits_if(s, 1); /* an effect without an area stays with the one that was struck */
     for (u32 ci = 0, n = tgt_n(m); ci < n; ci++) {
         u32 cid;
-        const OskCombatCapsule *c = tgt_at(m, p->caster, ci, &cid);
+        const OskCombatCapsule *c = tgt_at(m, caster, ci, &cid);
         if (!c || (struck && cid == whom)) continue;
         f32 cc[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f}, to[3] = {cc[0] - hp[0], cc[1] - hp[1], cc[2] - hp[2]}, wt = 0.f;
         const f32 dist = sqrtf(dot3(to, to));
@@ -2654,8 +2656,8 @@ static void splash(OskMagic *m, const OskMagicProjectile *p, const f32 at[3], co
         if (dot3(feet, feet) >= reach * reach) continue; /* (from where one stands: TESV.exe 0x7928d0) */
         for (int k = 0; k < 3; k++) to[k] = dist > 1e-3f ? to[k] / dist : along[k];
         if (m->hooks.raycast && dist > c->radius + 8.f && m->hooks.raycast(m->hooks.user, hp, to, dist - c->radius, &wt)) continue;
-        if (sheltered(m, p->caster, cid, hp, to, dist, cc)) continue;
-        if (apply_ex(m, s, p->caster, cid, 1.f, p->dual, wide, cc, to, 1) && !struck) m->st.projectile_hits++;
+        if (sheltered(m, caster, cid, hp, to, dist, cc)) continue;
+        if (apply_ex(m, s, caster, cid, 1.f, dual, wide, cc, to, 1) && !struck) m->st.projectile_hits++;
     }
 }
 static void update_projectiles(OskMagic *m, f32 dt) {
@@ -2687,7 +2689,7 @@ static void update_projectiles(OskMagic *m, f32 dt) {
                 if (m->hooks.raycast && m->hooks.raycast(m->hooks.user, p->origin, n, d - c->radius, &t)) continue; /* behind a wall */
                 f32 hp[3] = {c->feet[0], c->feet[1], c->feet[2] + c->height * 0.5f};
                 apply_ex(m, s, p->caster, cid, 1.f, p->dual, ALL_EFFECTS, hp, n, 1);
-                splash(m, p, hp, n, 1, cid);
+                splash(m, s, p->caster, p->dual, hp, n, 1, cid);
                 m->st.wave_hits++;
                 contact(m, p, hp, n, cid, 0);
                 play(m, s->sounds[OSK_MGEF_SND_HIT], hp, 0);
@@ -2768,7 +2770,7 @@ static void update_projectiles(OskMagic *m, f32 dt) {
                         teach(m, s, e, 1.f, (e->duration > 0.f ? e->duration : 60.f) * kd);
                 }
             }
-            splash(m, p, hp, step_dir, i >= 0, tid);
+            splash(m, s, p->caster, p->dual, hp, step_dir, i >= 0, tid);
             play(m, s->sounds[OSK_MGEF_SND_HIT], hp, 0);
             flash(m, s, hp);
             memcpy(p->pos, hp, sizeof p->pos);

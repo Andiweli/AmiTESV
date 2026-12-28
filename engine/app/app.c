@@ -12988,7 +12988,7 @@ static s32 items_q_add(void *u, u32 container, u32 item, s32 n) {
         if (c && n > 0) items_unlist(item, n, &seed, c, 0);
         else if (c) osk_inv_remove(c, item, -n);
         if (c) osk_loot_touch(container);
-        if (c && body) osk_loot_give(container, item, 1);
+        if (c && body) osk_loot_give(container, item, n, 1);
         if (c && gear && n < 0) osk_loot_rob(container);
         if (gear) dress_later(container);
         return -1; /* (the quests' own notes too: what is made later is made with them, loot_extra) */
@@ -14003,7 +14003,7 @@ int osk_app_take_loot_request(OskAppLootRequest *out) {
 
 void osk_app_item_stored(u32 form, s32 count, u32 container_ref) {
     if (osk_quest_app_sys()) osk_quest_item_stored(osk_quest_app_sys(), osk_item_base(form), count, container_ref);
-    if (is_gear(form) && osk_quest_app_sys() && osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref)) osk_loot_give(container_ref, form, osk_actors_is_dead(container_ref)), dress_later(container_ref);
+    if (is_gear(form) && osk_quest_app_sys() && osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref)) osk_loot_give(container_ref, form, count, osk_actors_is_dead(container_ref)), dress_later(container_ref);
     OSK_LOGI("items: %08x x%d put into %08x", (unsigned)form, (int)count, (unsigned)container_ref);
 }
 static u8 s_item_bought; /* (the test player's trade) */
