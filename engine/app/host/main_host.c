@@ -1290,7 +1290,7 @@ int main(int argc, char **argv) {
             if (void_every < 0) { const char *e = getenv("OSK_VOID"); void_every = e ? atoi(e) : 0; }
             if (void_every > 0 && F->view.interior && f % void_every == 0) occ_void_frame(&F->draws, &F->view, (u32)f);
         }
-        if (occ_every > 0 && (route == OSK_ROUTE_RUNNING || f >= frames / 2) && f % occ_every == 0) {
+        if (occ_every > 0 && (route == OSK_ROUTE_RUNNING || f >= frames / 2 || getenv("OSK_SIM_SCRIPT")) && f % occ_every == 0) {
             const f32 *const *cw = NULL;
             const u32 *cm = NULL;
             u32 nc = osk_world_occ_debug(&cw, &cm);
