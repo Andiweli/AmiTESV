@@ -2259,6 +2259,12 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Compass** shows places not found yet; the **local map** has its cursor.
 - **Books** (#201): `getCharBoundaries` says nothing for a letter that is not there (swf_text.c). Skyrim's own page script asks for the line after the last;
   we answered with the first line, and every book got one page more, with the whole text and its [pagebreak] tags on it. All 814 books checked.
+- **Things with scripts** (#208, the Ring of Hircine): such a thing is a reference in the game wherever it is. Here only what was picked up or taken out of
+  something had one, so what a quest gave, was bought or made never heard that it was worn or read. `scripted_ref`, `osk_q_own_ref` (quest_world.c); saves
+  of before get theirs when it is put on. And `items_changed` (app.c) tells of what is put on from the favorites or by a script. Test: scenario 21.
+- **Through a door with the player** (#202, Thorald in the rock at Northwatch Keep): everybody stood 96 to the south and the west of him, at 49 of 114 doors
+  behind a wall. Now they wait where he came out until floor and walls are there, then each has a place he can walk to, at his side first
+  (`beside_step` in quest_ai.c, `q3_beside` in app.c). Test: scenario 20, `IG_DOORS=120` for many doors.
 - **Distant land in the walled cities** (#200): a block of it is hidden where every cell of it has ground of its own that is drawn, and nowhere else
   (`lod_block_cover` in world.c). Worlds with ground in few cells (Solitude 20 of 62) lost whole blocks: 438 in 13 worlds. Test: `land_holes` in world_stream_test.
 - **What moves by itself** (idle_motion.h): hawks fly their rounds (idle_hawks.inc: the path of their model, once a second), Dwemer fans and gears turn. Their
