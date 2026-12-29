@@ -5671,9 +5671,11 @@ static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world) {
         it->mesh = g;
         it->submesh = subs[i].submesh;
         it->pass = subs[i].pass;
+        it->snow = subs[i].idle; /* it turns or sways (world/idle_motion.h); `world` is its rest */
         it->world = world;
     }
 }
+double osk_world_idle_time(void) { return W.lod_sim_time; }
 
 /* 4-wide NEON + portable light-space shadow prism sphere culler.
  * Padding lanes in s->sr[] hold OSK_CULL_PAD_RADIUS (-1e30f) < 48.0f so they are always rejected. */

@@ -114,16 +114,22 @@ static const struct { u32 key; const char *at, *text; } k_lit_more[] = {
      "float er=ep>0.0?pow(1.0001-clamp(dot(n,ev),0.0,1.0),ep)*clamp(-dot(ev,uD[4].xyz),0.0,1.0):0.0;"
      "sun+=SUNC*(uEd[0].rgb*(clamp(ef.x-ef.y,0.0,1.0)+er)+uEd[1].rgb*clamp(-nl,0.0,1.0));\n"}};
 /* PF_SHADE: the same with the shadows of things (gles_shade.c). uQ turns a place into where its ray of the sun is in the plan, and
- * how high it is there; it is in the shade where the plan has something higher. Four rays, for a soft edge. Changed here and not
+ * how high it is there; it is in the shade where the plan has something higher. Four rays, for a soft edge. uQr: the plan before
+ * this one, which goes while this one comes, and a small one of what turns (the sails of a windmill). Changed here and not
  * above, so that the texts of all the others (and the names of their programs on the Amiga) stay as they are. */
 typedef struct TextEdit { const char *at, *with; } TextEdit;
 #define SHADE_VS "varying highp vec4 vQ;varying vec3 vSs;uniform vec4 uQ[3];\n#ifdef SNOW\nvarying vec3 vSf;\n#endif\nvoid main()"
 #define SHADE_AT "vec4 qv=vec4(p+n*20.0,1.0);vQ=vec4(dot(uQ[0],qv),dot(uQ[1],qv),dot(uQ[2],qv),clamp((3400.0-gl_Position.w)*0.0016,0.0,1.0));"
-#define SHADE_FS "varying highp vec4 vQ;varying vec3 vSs;uniform sampler2D uT5;uniform highp vec4 uQp;\n#ifdef SNOW\nvarying vec3 vSf;\n#endif\n" \
-    "highp float hz(highp vec2 q){mediump vec4 t=texture2D(uT5,q*uQp.xy);return floor(t.r*255.0+0.5)*256.0+floor(t.a*255.0+0.5);}\n" \
-    "float sunny(){highp vec2 b=floor(vQ.xy-0.5)+0.5;vec2 f=vQ.xy-b;\n" \
-    "vec4 o=step(vQ.z,vec4(hz(b),hz(b+vec2(1.0,0.0)),hz(b+vec2(0.0,1.0)),hz(b+vec2(1.0,1.0))));\n" \
-    "o.xy=mix(o.xz,o.yw,f.x);return 1.0-mix(o.x,o.y,f.y)*vQ.w*uQp.z;}\nvoid main()"
+#define SHADE_FS "varying highp vec4 vQ;varying vec3 vSs;uniform sampler2D uT5;uniform sampler2D uT6;uniform sampler2D uT7;uniform highp vec4 uQp;uniform highp vec4 uQr[4];\n" \
+    "#ifdef SNOW\nvarying vec3 vSf;\n#endif\n" \
+    "highp float hz(sampler2D m,highp vec2 q){mediump vec4 t=texture2D(m,q);return floor(t.r*255.0+0.5)*256.0+floor(t.a*255.0+0.5);}\n" \
+    "float lies(sampler2D m,highp vec2 q,highp vec2 s,highp float h){highp vec2 b=floor(q-0.5)+0.5;vec2 f=q-b;highp vec4 c=vec4(b,b+1.0)*s.xyxy;\n" \
+    "vec4 o=step(h,vec4(hz(m,c.xy),hz(m,c.zy),hz(m,c.xw),hz(m,c.zw)));o.xy=mix(o.xz,o.yw,f.x);return mix(o.x,o.y,f.y);}\n" \
+    "float plan(sampler2D m,highp vec2 q,highp vec2 s,highp float h){highp vec2 e=min(q,1.0/s-q);return lies(m,q,s,h)*clamp(min(e.x,e.y)*0.05,0.0,1.0);}\n" \
+    "float sunny(){float o=plan(uT5,vQ.xy,uQp.xy,vQ.z);\n" \
+    "if(uQr[1].w>0.0)o=mix(o,plan(uT6,vQ.xy+uQr[0].xy*vQ.z+uQr[0].zw,uQr[1].xy,vQ.z+uQr[1].z),uQr[1].w);\n" \
+    "if(uQr[2].w>0.0)o=max(o,uQr[2].w*lies(uT7,vQ.xy*uQr[2].z+uQr[2].xy,uQr[3].xy,vQ.z));\n" \
+    "return 1.0-o*vQ.w*uQp.z;}\nvoid main()"
 static const TextEdit k_shade_vs[] = { /* the land */
     {"void main()", SHADE_VS},
     {"vec3 li=ambv(n)+SUN*", SHADE_AT "\nvec3 li=ambv(n);vec3 ss=SUN*"},
@@ -572,7 +578,7 @@ GlProg *gl_prog(u32 key) {
         if (glGetAttribLocation(p->id, k_at[i]) >= 0) p->attribs |= (u8)(1u << i);
     glUseProgram(p->id);
     g_gl.prog = p;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
         char s[4] = {'u', 'T', (char)('0' + i), 0};
         const GLint l = glGetUniformLocation(p->id, s);
         if (l >= 0) glUniform1i(l, i);
@@ -580,7 +586,7 @@ GlProg *gl_prog(u32 key) {
 #define U(m, name) p->m = glGetUniformLocation(p->id, name)
     U(uD, "uD"); U(uMt, "uMt"); U(uF, "uF"); U(uL, "uL"); U(uB, "uB"); U(uW, "uW"); U(uEye, "uEye"); U(uV, "uV"); U(uTint, "uTint");
     U(uCut, "uCut"); U(uSn, "uSn"); U(uUp, "uUp"); U(uRows, "uRows"); U(uRef, "uRef"); U(uSun, "uSun"); U(uDisc, "uDisc"); U(uX, "uX");
-    U(uOff, "uOff"); U(uEd, "uEd"); U(uQ, "uQ"); U(uQp, "uQp");
+    U(uOff, "uOff"); U(uEd, "uEd"); U(uQ, "uQ"); U(uQp, "uQp"); U(uQr, "uQr");
 #undef U
     p->frame = g_gl.block_gen - 1;
     g_gl.ex.programs_created++;

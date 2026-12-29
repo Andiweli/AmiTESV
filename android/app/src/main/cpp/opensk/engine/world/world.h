@@ -354,6 +354,8 @@ void osk_world_unseen(void);
 #define OSK_WORLD_SH_MOVERS 1u
 #define OSK_WORLD_SH_STATIC 2u
 u32 osk_world_build_shadow_casters(const OskFrameView *view, f32 radius, OskDrawList *out);
+/* Casters come at rest, with the class of their motion in OskDrawItem.snow; osk_idle_world turns them, at this time. */
+double osk_world_idle_time(void);
 u32 osk_world_build_shadow_casters_ex(const OskFrameView *view, f32 radius, OskDrawList *out, u32 flags);
 const OskWorldStats *osk_world_stats(void);
 

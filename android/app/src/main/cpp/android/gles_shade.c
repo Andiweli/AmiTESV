@@ -4,7 +4,9 @@
  * It draws the things' triangles by itself instead, a few thousand a frame, into a plan of the country as the sun sees it: each
  * texel is one ray of the sun, numbered by where it meets the level z0, with the height of the highest thing on it. The programs
  * of the land and of what stands on it look their places up there (gles_core.c, PF_SHADE), so there is not one draw more. The
- * sun moves slowly and what is drawn here stands still: a new plan every ten or twenty seconds will do. */
+ * sun moves slowly and what is drawn here stands still: a new plan every few seconds will do, and it comes while the one before
+ * goes, so that no shadow is there or gone at once. The sails of a windmill and a mill's wheel turn: they have a small plan of
+ * their own, drawn anew all the time. */
 #include "gles.h"
 #include <math.h>
 #include <stdlib.h>
@@ -12,6 +14,8 @@
 #include <time.h>
 #include "core/log.h"
 #include "gfx/gfx.h"
+#include "world/idle_motion.h"
+#include "world/world.h"
 
 #define STEP 16.f        /* a texel of the plan */
 #define SPAN 8192.f      /* how much land there are shadows on */
@@ -24,10 +28,16 @@
 #define MIN_SUN .12f     /* the sun's height (sine) below which there are none .. */
 #define FULL_SUN .22f    /* .. and from which on they are complete */
 #define CASTERS 3072
-#define FAR_OFF 2600.f   /* the player that far from the plan's middle: it is of no use */
+#define FAR_OFF 3000.f   /* the player that far from the plan that is being drawn: it is of no use */
+#define GONE 8000.f      /* .. and from the one that is shown */
+#define CHANGE .8f       /* seconds from one plan to the next */
+#define TURN_STEP 8.f    /* a texel of the small plan */
+#define TURN_N 256       /* it, at most */
+#define TURNING 32
+#define TURN_FAR 6000.f
 
-typedef struct Caster { OskGpuMesh mesh; u32 sub; f32 w[12]; } Caster;
-typedef struct Rays { s16 *z; f32 ox, oy, z0, sx, sy; int w, h, ok; OskGpuTexture tex; } Rays; /* the plan */
+typedef struct Caster { OskGpuMesh mesh; u32 sub, idle; f32 w[12]; } Caster;
+typedef struct Rays { s16 *z; f32 ox, oy, z0, sx, sy, step; int w, h, ok; OskGpuTexture tex; } Rays; /* the plan */
 
 static struct {
     int hidden;              /* the map is open */
@@ -42,7 +52,19 @@ static struct {
     f32 (*v)[3];             /* the corners of one part */
     u32 vcap;
     f32 q[3][4], qp[4];      /* a place as seen from the eye -> its ray, in texels, and its height; a texel's share of the plan, how dark */
+    f32 qr[4][4], old;       /* the plan before, the small one (gles_core.c, uQr); how much there is still of the one before */
+    u32 qr_gen;
     u8 *px;
+    Caster next_turn[TURNING]; /* what turns, for the plan that is being drawn */
+    u32 turns, next_hash;
+    struct {
+        Caster c[2][TURNING]; /* for the plans */
+        u32 n[2], plan;
+        Rays r;
+        f32 at[3], hub[3], axis[3], reach, turn, fade, much; /* the one that is drawn */
+        double time;
+        u32 us, times;
+    } T;
 } S;
 
 static u64 now_us(void) {
@@ -56,15 +78,15 @@ void osk_gfx_set_thing_shadows(int on) {
     if (on && !S.c) {
         S.c = (Caster *)malloc(CASTERS * sizeof *S.c);
         S.px = (u8 *)malloc(QN * QN * 2u);
-        S.r[0].z = (s16 *)malloc(QN * QN * 2u), S.r[1].z = (s16 *)malloc(QN * QN * 2u);
-        if (!S.c || !S.px || !S.r[0].z || !S.r[1].z) {
+        S.r[0].z = (s16 *)malloc(QN * QN * 2u), S.r[1].z = (s16 *)malloc(QN * QN * 2u), S.T.r.z = (s16 *)malloc(TURN_N * TURN_N * 2u);
+        if (!S.c || !S.px || !S.r[0].z || !S.r[1].z || !S.T.r.z) {
             OSK_LOGW("gles: no memory for the shadows of things");
-            free(S.c), free(S.px), free(S.r[0].z), free(S.r[1].z);
+            free(S.c), free(S.px), free(S.r[0].z), free(S.r[1].z), free(S.T.r.z);
             memset(&S, 0, sizeof S);
             return;
         }
     }
-    if (on != S.on) S.shown = S.state = 0, S.r[0].ok = S.r[1].ok = 0;
+    if (on != S.on) S.shown = S.state = 0, S.r[0].ok = S.r[1].ok = 0, S.old = S.T.fade = 0.f;
     S.on = on;
 }
 
@@ -126,15 +148,16 @@ static void tri(const Rays *r, const f32 *a, const f32 *b, const f32 *c, int lea
     }
 }
 
-/* The triangles of one part of a thing; returns how many. */
-static u32 part(const Rays *r, const Caster *c) {
+/* The triangles of one part of a thing; returns how many. whole: without the holes in it. */
+static u32 part(const Rays *r, const Caster *c, int whole) {
     const GlMesh *g = gl_mesh_get(c->mesh);
+    const f32 k1 = 1.f / r->step;
     if (!g || !g->cpu || g->terrain || c->sub >= g->sub_count) return 0;
     const GlSub *d = &g->subs[c->sub];
     if (d->kind != K_LIT || d->blend || d->decal || !d->index_count) return 0;
     u32 first = d->index_first, count = d->index_count;
     const f32 *W = c->w, sc = sqrtf(W[0] * W[0] + W[4] * W[4] + W[8] * W[8]);
-    for (u32 l = 0; l < g->levels && g->lod_err[l] * sc <= .7f * STEP && d->lod_count[l]; l++) first = d->lod_first[l], count = d->lod_count[l];
+    for (u32 l = 0; l < g->levels && g->lod_err[l] * sc <= .7f * r->step && d->lod_count[l]; l++) first = d->lod_first[l], count = d->lod_count[l];
     /* the thing's own numbers -> texels of the plan */
     f32 M[3][4];
     for (int i = 0; i < 3; i++) {
@@ -142,13 +165,13 @@ static u32 part(const Rays *r, const Caster *c) {
         for (int j = 0; j < 3; j++) M[i][3] += W[i * 4 + j] * g->pos_bias[j], M[i][j] = W[i * 4 + j] * g->pos_scale[j];
     }
     M[2][3] -= r->z0;
-    for (int j = 0; j < 4; j++) M[0][j] = (M[0][j] - r->sx * M[2][j]) * (1.f / STEP), M[1][j] = (M[1][j] - r->sy * M[2][j]) * (1.f / STEP);
-    M[0][3] -= r->ox * (1.f / STEP), M[1][3] -= r->oy * (1.f / STEP);
+    for (int j = 0; j < 4; j++) M[0][j] = (M[0][j] - r->sx * M[2][j]) * k1, M[1][j] = (M[1][j] - r->sy * M[2][j]) * k1;
+    M[0][3] -= r->ox * k1, M[1][3] -= r->oy * k1;
     { /* beside the plan? */
-        const f32 *o = d->sphere, reach = o[3] * sc * (1.f / STEP);
+        const f32 *o = d->sphere, reach = o[3] * sc * k1;
         f32 c[3];
         for (int i = 0; i < 3; i++) c[i] = W[i * 4] * o[0] + W[i * 4 + 1] * o[1] + W[i * 4 + 2] * o[2] + W[i * 4 + 3];
-        const f32 h = c[2] - r->z0, x = (c[0] - r->sx * h - r->ox) * (1.f / STEP), y = (c[1] - r->sy * h - r->oy) * (1.f / STEP);
+        const f32 h = c[2] - r->z0, x = (c[0] - r->sx * h - r->ox) * k1, y = (c[1] - r->sy * h - r->oy) * k1;
         const f32 rx = reach * (1.f + fabsf(r->sx)), ry = reach * (1.f + fabsf(r->sy));
         if (x + rx < 0.f || y + ry < 0.f || x - rx > (f32)r->w || y - ry > (f32)r->h) return 0;
     }
@@ -172,7 +195,7 @@ static u32 part(const Rays *r, const Caster *c) {
         const f32 x = q[0], y = q[1], z = q[2];
         for (int k = 0; k < 3; k++) S.v[i][k] = M[k][0] * x + M[k][1] * y + M[k][2] * z + M[k][3];
     }
-    const int leaf = (d->at || (d->pflags & PF_AT)) && !d->solid;
+    const int leaf = !whole && (d->at || (d->pflags & PF_AT)) && !d->solid;
     for (u32 i = 0; i + 2 < count; i += 3) tri(r, S.v[ix[i] - lo], S.v[ix[i + 1] - lo], S.v[ix[i + 2] - lo], leaf, i / 3u >> 1);
     return count / 3u;
 }
@@ -206,7 +229,7 @@ static int begin(const OskFrameView *v) {
     r->ox = floorf(x0 / STEP) * STEP - STEP, r->oy = floorf(y0 / STEP) * STEP - STEP;
     r->w = ((int)((x1 - r->ox) / STEP) + 2) & ~1, r->h = (int)((y1 - r->oy) / STEP) + 2;
     for (int i = 0, n = r->w * r->h; i < n; i++) r->z[i] = EMPTY;
-    r->ok = 0;
+    r->ok = 0, r->step = STEP;
     return 1;
 }
 
@@ -229,6 +252,89 @@ static void from_eye(const OskFrameView *v) {
     const f32 q[3][4] = {{k, 0.f, -r->sx * k, (v->cam_pos[0] - r->sx * up - r->ox) * k}, {0.f, k, -r->sy * k, (v->cam_pos[1] - r->sy * up - r->oy) * k}, {0.f, 0.f, 1.f, up + 32768.f + LIFT}};
     memcpy(S.q, q, sizeof q);
     S.qp[0] = 1.f / (f32)r->w, S.qp[1] = 1.f / (f32)r->h, S.qp[2] = S.strength * S.fade;
+    f32 n[4][4] = {{0.f}};
+    const Rays *b = &S.r[S.cur ^ 1u];
+    if (S.old > 0.f && b->tex) { /* where a ray of this plan and its height are in the one before */
+        const f32 dz = r->z0 - b->z0, dx = (r->sx - b->sx) * k, dy = (r->sy - b->sy) * k;
+        n[0][0] = dx, n[0][1] = dy;
+        n[0][2] = (r->ox - b->ox - b->sx * dz) * k - (32768.f + LIFT) * dx, n[0][3] = (r->oy - b->oy - b->sy * dz) * k - (32768.f + LIFT) * dy;
+        n[1][0] = 1.f / (f32)b->w, n[1][1] = 1.f / (f32)b->h, n[1][2] = dz, n[1][3] = S.old;
+    }
+    const Rays *t = &S.T.r;
+    if (S.T.fade > 0.f && t->ok) {
+        n[2][0] = (r->ox - t->ox) / t->step, n[2][1] = (r->oy - t->oy) / t->step, n[2][2] = STEP / t->step, n[2][3] = S.T.fade * S.T.much;
+        n[3][0] = 1.f / (f32)t->w, n[3][1] = 1.f / (f32)t->h;
+    }
+    if (memcmp(n, S.qr, sizeof n) || !S.qr_gen) memcpy(S.qr, n, sizeof n), S.qr_gen++;
+}
+
+/* The small plan: the nearest thing that turns, as it stands now. Its rays start from the same level as the large plan's. */
+static void turning(const OskFrameView *v, f32 dt) {
+    const Rays *p = &S.r[S.cur];
+    const Caster *c = S.T.c[S.cur], *best = NULL;
+    const u32 nc = S.T.n[S.cur];
+    f32 far = TURN_FAR * TURN_FAR;
+    for (u32 i = 0; i < nc; i++) {
+        const f32 x = c[i].w[3] - v->cam_pos[0], y = c[i].w[7] - v->cam_pos[1], d = x * x + y * y;
+        if (d < far) far = d, best = &c[i];
+    }
+    const int same = best && best->w[3] == S.T.at[0] && best->w[7] == S.T.at[1] && best->w[11] == S.T.at[2];
+    if (!same && S.T.fade > 0.f) S.T.fade = fmaxf(S.T.fade - dt, 0.f);
+    if (!best) return;
+    if (!same) {
+        if (S.T.fade > 0.f) return;
+        const OskIdleRotor *o = &osk_idle_rotors[best->idle - 1u];
+        const f32 *W = best->w, sc = sqrtf(W[0] * W[0] + W[4] * W[4] + W[8] * W[8]);
+        f32 reach = 0.f, much = 1.f;
+        for (u32 i = 0; i < nc; i++) {
+            const GlMesh *g = gl_mesh_get(c[i].mesh);
+            if (!g || c[i].w[3] != W[3] || c[i].w[7] != W[7] || c[i].w[11] != W[11] || c[i].sub >= g->sub_count) continue;
+            const f32 *q = g->subs[c[i].sub].sphere, x = q[0] - o->pivot[0], y = q[1] - o->pivot[1], z = q[2] - o->pivot[2];
+            reach = fmaxf(reach, sqrtf(x * x + y * y + z * z) + q[3]);
+            if (g->subs[c[i].sub].at && !g->subs[c[i].sub].solid) much = .65f; /* laths with holes between them */
+        }
+        if (reach <= 0.f) return; /* its mesh is not there yet, or no longer */
+        for (int i = 0; i < 3; i++) {
+            S.T.at[i] = W[i * 4 + 3], S.T.hub[i] = W[i * 4] * o->pivot[0] + W[i * 4 + 1] * o->pivot[1] + W[i * 4 + 2] * o->pivot[2] + W[i * 4 + 3];
+            S.T.axis[i] = (W[i * 4] * o->axis[0] + W[i * 4 + 1] * o->axis[1] + W[i * 4 + 2] * o->axis[2]) / sc;
+        }
+        S.T.reach = reach * sc, S.T.much = much, S.T.turn = o->period / (6.2831853f * S.T.reach), S.T.time = -1e9, S.T.r.ok = 0;
+    }
+    Rays *t = &S.T.r;
+    /* how far the disc reaches in the plan, on either side of its middle */
+    const f32 up = S.T.hub[2] - p->z0, *a = S.T.axis, fx = a[0] - p->sx * a[2], fy = a[1] - p->sy * a[2];
+    const f32 x = S.T.hub[0] - p->sx * up, y = S.T.hub[1] - p->sy * up;
+    const f32 rx = S.T.reach * sqrtf(fmaxf(1.f + p->sx * p->sx - fx * fx, 0.f)) + 100.f * fabsf(fx) + 32.f, ry = S.T.reach * sqrtf(fmaxf(1.f + p->sy * p->sy - fy * fy, 0.f)) + 100.f * fabsf(fy) + 32.f;
+    const f32 step = fmaxf(fmaxf(rx, ry) * (2.f / (TURN_N - 6)), TURN_STEP);
+    /* behind who looks: it can wait */
+    const f32 ax = x - v->cam_pos[0], ay = y - v->cam_pos[1];
+    if (t->ok && S.T.plan == S.cur && -v->view[8] * ax - v->view[9] * ay < -(rx + ry)) return;
+    const double now = osk_world_idle_time();
+    const int still = t->ok && S.T.plan == S.cur && fabs(now - S.T.time) < step * S.T.turn;
+    if (!still) {
+        const u64 t0 = now_us();
+        t->sx = p->sx, t->sy = p->sy, t->z0 = p->z0, t->step = step;
+        t->ox = x - rx - 2.f * step, t->oy = y - ry - 2.f * step;
+        t->w = ((int)(2.f * rx / step) + 5) & ~1, t->h = (int)(2.f * ry / step) + 5;
+        if (t->w > TURN_N) t->w = TURN_N;
+        if (t->h > TURN_N) t->h = TURN_N;
+        for (int i = 0, n = t->w * t->h; i < n; i++) t->z[i] = EMPTY;
+        for (u32 i = 0; i < nc; i++) {
+            if (c[i].w[3] != S.T.at[0] || c[i].w[7] != S.T.at[1] || c[i].w[11] != S.T.at[2]) continue;
+            Caster m = c[i];
+            osk_idle_world(m.w, c[i].w, (u8)c[i].idle, now);
+            part(t, &m, 1);
+        }
+        upload(t);
+        t->ok = t->tex != 0, S.T.time = now, S.T.plan = S.cur;
+        S.T.us += (u32)(now_us() - t0);
+        if (++S.T.times == 200u) {
+            static int said;
+            if (said++ < 4) OSK_LOGI("gles: the shadow of what turns, %dx%d: %u us each", t->w, t->h, (unsigned)(S.T.us / S.T.times));
+            S.T.us = S.T.times = 0;
+        }
+    }
+    if (t->ok) S.T.fade = fminf(S.T.fade + dt, 1.f);
 }
 
 /* Called with every picture of the game, before anything is drawn. */
@@ -240,19 +346,23 @@ void gl_shade_frame(const OskFrameView *v, const OskDrawList *list) {
     S.hidden = v->world_map || v->local_map;
     if (S.hidden) return;
     if (v->interior || v->sun_dir[2] < MIN_SUN) {
-        S.shown = S.state = 0, S.r[0].ok = S.r[1].ok = 0;
+        S.shown = S.state = 0, S.r[0].ok = S.r[1].ok = 0, S.old = S.T.fade = 0.f;
         return;
     }
     const f32 mx = v->cam_pos[0], my = v->cam_pos[1];
-    if (S.shown) from_eye(v);
     f32 far = S.shown ? fmaxf(fabsf(mx - (S.last_ox + .5f * SPAN)), fabsf(my - (S.last_oy + .5f * SPAN))) : 1e9f;
-    if (far > FAR_OFF) S.shown = 0, far = 1e9f;
+    if (far > GONE) S.shown = 0, far = 1e9f, S.old = S.T.fade = 0.f; /* another place */
     if (S.state > 1 && (fabsf(mx - S.cx) > FAR_OFF || fabsf(my - S.cy) > FAR_OFF)) S.state = 0;
-    if (S.shown && S.fade < 1.f) S.fade = fminf(S.fade + dt, 1.f);
+    if (S.shown) {
+        S.strength += fminf(fmaxf(S.next - S.strength, -dt), dt);
+        S.fade = fminf(S.fade + dt, 1.f), S.old = fmaxf(S.old - dt * (1.f / CHANGE), 0.f);
+        turning(v, dt);
+        from_eye(v);
+    }
     /* more time a frame for who runs away from the plan, or the next one is not there before this one ends */
     const u64 until = t0 + (S.shown ? 2500u + (u32)(5000.f * fminf(fmaxf((far - 900.f) * (1.f / 900.f), 0.f), 1.f)) : 6000u);
     if (S.state == 0) {
-        if (!S.shown || (S.fade >= 1.f && (far > 700.f || t0 - S.t_done > 2500000u))) {
+        if (!S.shown || (S.fade >= 1.f && S.old <= 0.f && (far > 700.f || t0 - S.t_done > 2500000u))) {
             /* the middle on a corner of the land, a little ahead of who walks */
             const f32 fx = -v->view[8], fy = -v->view[9], l = sqrtf(fx * fx + fy * fy), k = l > 1e-3f && far > 700.f ? 500.f / l : 0.f;
             S.ox = S.last_ox, S.oy = S.last_oy;
@@ -268,28 +378,29 @@ void gl_shade_frame(const OskFrameView *v, const OskDrawList *list) {
         for (int i = 0; i < 3; i++) S.sun[i] = d[i] * l;
         S.next = fminf((S.sun[2] - MIN_SUN) * (1.f / (FULL_SUN - MIN_SUN)), 1.f);
         u32 hash = 0;
-        S.n = 0;
+        S.n = S.turns = 0;
         for (u32 i = 0; i < list->shadow_static_count && S.n < CASTERS; i++) {
             const OskDrawItem *it = &list->shadow_casters[i];
             if (it->pass == OSK_PASS_TERRAIN || !it->world) continue;
-            Caster *c = &S.c[S.n++];
-            c->mesh = it->mesh, c->sub = it->submesh;
+            const int turns = it->snow && it->snow <= OSK_IDLE_ROTORS;
+            if (turns && S.turns == TURNING) continue;
+            Caster *c = turns ? &S.next_turn[S.turns++] : &S.c[S.n++];
+            c->mesh = it->mesh, c->sub = it->submesh, c->idle = it->snow;
             memcpy(c->w, it->world, sizeof c->w);
             hash = (hash ^ c->mesh ^ c->sub << 12) * 0x9E3779B1u + (u32)(s32)c->w[3] + ((u32)(s32)c->w[7] << 16);
         }
         /* nothing has come or gone, the player is where he was and so is the sun: it can stay as it is */
-        if (S.shown && hash == S.hash && S.ox == S.last_ox && S.oy == S.last_oy && S.sun[0] * S.map_sun[0] + S.sun[1] * S.map_sun[1] + S.sun[2] * S.map_sun[2] > .9995f) {
+        if (S.shown && hash == S.hash && S.ox == S.last_ox && S.oy == S.last_oy && S.sun[0] * S.map_sun[0] + S.sun[1] * S.map_sun[1] + S.sun[2] * S.map_sun[2] > .9998f) {
             S.state = 0, S.t_done = t0;
             return;
         }
-        S.hash = hash;
-        memcpy(S.map_sun, S.sun, sizeof S.sun);
+        S.next_hash = hash;
         S.at = S.tris = 0;
         S.state = begin(v) ? 2 : 0;
     } else if (S.state == 2) {
         u32 n = 0;
         while (S.at < S.n) {
-            n += 60u + part(&S.r[S.cur ^ 1u], &S.c[S.at++]);
+            n += 60u + part(&S.r[S.cur ^ 1u], &S.c[S.at++], 0);
             if (n > 600u) {
                 S.tris += n, n = 0;
                 if (now_us() >= until) break;
@@ -300,12 +411,15 @@ void gl_shade_frame(const OskFrameView *v, const OskDrawList *list) {
     } else {
         Rays *r = &S.r[S.cur ^ 1u];
         upload(r);
-        S.last_ox = S.ox, S.last_oy = S.oy;
-        if (!S.shown) S.fade = 0.f;
+        S.last_ox = S.ox, S.last_oy = S.oy, S.hash = S.next_hash;
+        memcpy(S.map_sun, S.sun, sizeof S.sun);
         S.cur ^= 1u, r->ok = 1;
+        memcpy(S.T.c[S.cur], S.next_turn, S.turns * sizeof(Caster)), S.T.n[S.cur] = S.turns;
+        if (!S.shown) S.fade = S.old = 0.f, S.strength = S.next;
+        else S.old = 1.f;
         S.shown = r->tex != 0, S.state = 0;
-        S.strength = S.next;
         S.t_done = t0;
+        turning(v, 0.f);
         from_eye(v);
     }
     const u32 us = (u32)(now_us() - t0);
@@ -326,5 +440,8 @@ void gl_shade_bind(GlProg *p, const f32 M[12]) { /* M: the thing's own numbers -
         for (int j = 0; j < 4; j++) q[i][j] = S.q[i][0] * M[j] + S.q[i][1] * M[4 + j] + S.q[i][2] * M[8 + j] + (j == 3 ? S.q[i][3] : 0.f);
     glUniform4fv(p->uQ, 3, q[0]);
     gl_frag4(p, 2, p->uQp, S.qp);
+    if (p->shade_gen != S.qr_gen) glUniform4fv(p->uQr, 4, S.qr[0]), p->shade_gen = S.qr_gen;
     gl_bind_tex(5, S.r[S.cur].tex, g_gl.white_h, 3);
+    gl_bind_tex(6, S.old > 0.f ? S.r[S.cur ^ 1u].tex : 0, g_gl.white_h, 3);
+    gl_bind_tex(7, S.T.fade > 0.f ? S.T.r.tex : 0, g_gl.white_h, 3);
 }

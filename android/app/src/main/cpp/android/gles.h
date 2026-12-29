@@ -64,9 +64,10 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 typedef struct GlProg {
     u32 key;
     GLuint id;
-    GLint uD, uMt, uF, uL, uB, uW, uEye, uV, uTint, uCut, uSn, uUp, uRows, uRef, uSun, uDisc, uX, uOff, uEd, uQ, uQp;
+    GLint uD, uMt, uF, uL, uB, uW, uEye, uV, uTint, uCut, uSn, uUp, uRows, uRef, uSun, uDisc, uX, uOff, uEd, uQ, uQp, uQr;
     u32 frame; /* frame block uploaded (g_gl.block_gen) */
     u8 attribs;
+    u32 shade_gen;               /* the uQr it has (gles_shade.c) */
     f32 fv[5][4]; u8 fv_set[5];   /* last fragment constants (gl_frag4) */
 } GlProg;
 

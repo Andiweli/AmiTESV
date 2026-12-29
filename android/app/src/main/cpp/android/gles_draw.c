@@ -739,7 +739,9 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
 #endif
     f32 slope[4];
 #ifdef OSK_AMIGA
-    const int always = (key & (PF_SKIN | PF_HAIR | PF_TINT | PF_FACE | PF_EDGE | PF_HOLES)) != 0; /* of bodies only the folded programs come precompiled */
+    /* of bodies only the folded programs come precompiled, and only those have the shadows of things: without this they would come
+     * and go on what is near and large while one walks past it in the fog */
+    const int always = (key & (PF_SKIN | PF_HAIR | PF_TINT | PF_FACE | PF_EDGE | PF_HOLES)) != 0 || (gl_shade_on() && !it->lod && !far_plane);
 #else
     const int always = 0;
 #endif
