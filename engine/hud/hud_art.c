@@ -849,7 +849,7 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
             frac = ts.f && field > 0.f ? run_width(&ts, in->enemy_name, (u32)strlen(in->enemy_name)) / field : 1.f;
         }
         char bn[24];
-        snprintf(bn, sizeof bn, "enemy_brackets_%d", (int)(clamp01(frac) * 8.f + 0.5f));
+        snprintf(bn, sizeof bn, "enemy_brackets_%d", (int)fminf(8.f, ceilf(frac * 8.f + 0.4f))); /* never narrower than the name, and a little air */
         const OskHudSprite *br = sprite(bn);
         spr_full(o, br ? br : sprite("enemy_brackets"), 1.f);
         if (ta) { /* textAutoSize "shrink": a smaller baked size when the name is wider than the field */
