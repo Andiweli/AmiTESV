@@ -249,6 +249,7 @@ void swfi_text_free(Text *t) {
     reset(t);
     free(t->g);
     free(t->ln);
+    free(t->quads);
     free(t);
 }
 
@@ -364,6 +365,7 @@ static void layout(P *p, Text *t, float k) {
 }
 void swfi_text_layout(P *p, Text *t) {
     t->dirty = 0;
+    t->laid++;
     layout(p, t, 1.f);
     if (t->shrink && t->len) {
         float w = t->x1 - t->x0 - 3.f, h = t->y1 - t->y0 - 1.f, k = 1.f;
@@ -390,6 +392,19 @@ void swfi_text_layout(P *p, Text *t) {
         t->y1 = t->y0 + t->th + 4.f;
 }
 
+static void keep_quad(Text *t, const SwfQuad *q) {
+    if (t->nquads == t->cquads) {
+        const u32 nc = t->cquads ? t->cquads * 2 : 64;
+        SwfQuad *nq = realloc(t->quads, nc * sizeof *nq);
+        if (!nq) {
+            t->kept = 0;
+            return;
+        }
+        t->quads = nq;
+        t->cquads = nc;
+    }
+    t->quads[t->nquads++] = *q;
+}
 void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float *add, SwfEmit emit, void *user, const float *clip,
                     const u32 *shadow) {
     if (t->dirty) swfi_text_layout(p, t);
@@ -397,6 +412,20 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
     float a = mul[3] * (float)t->alpha / 255.f + add[3];
     if (a <= 0.004f) return;
     if (a > 1) a = 1;
+    struct TextDrawn now;
+    memset(&now, 0, sizeof now);
+    memcpy(now.m, m, sizeof now.m), memcpy(now.mul, mul, sizeof now.mul), memcpy(now.add, add, sizeof now.add), memcpy(now.clip, clip, sizeof now.clip);
+    now.box[0] = t->x0, now.box[1] = t->y0, now.box[2] = t->x1, now.box[3] = t->y1;
+    now.scale = p->scale, now.shadow = shadow, now.laid = t->laid, now.scroll_line = t->scroll_line, now.valign = t->valign, now.alpha = t->alpha;
+    const int same = !memcmp(&now, &t->drawn, sizeof now);
+    if (same && t->kept) {
+        for (u32 i = 0; i < t->nquads; i++) emit(user, &t->quads[i]);
+        p->quads += t->nquads;
+        return;
+    }
+    t->drawn = now;
+    t->kept = (u8)same;
+    t->nquads = 0;
     float sx = hypotf(m[0], m[1]), sy = hypotf(m[2], m[3]), oy = t->y0 + 2.f;
     float h = t->y1 - t->y0;
     if (t->valign == 1) oy = t->y0 + (h - t->th) * 0.5f;
@@ -436,6 +465,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
             q.u0 = wf(g[6]), q.v0 = wf(g[7]), q.u1 = wf(g[8]), q.v1 = wf(g[9]);
         } else {
             OskLetterPic lp;
+            t->kept = 0; /* (its picture may go or come) */
             if (!osk_letters_get(gp->gi, gp->size, want, &lp)) continue;
             k = 1.f;
             gx = lp.x, gy = lp.y, gw = lp.w, gh = lp.h;
@@ -479,6 +509,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         q.add = 0;
         q.rgba = col | (u32)(qa * 255.f + 0.5f) << 24;
         p->quads++;
+        if (t->kept) keep_quad(t, &q);
         emit(user, &q);
     }
 }
