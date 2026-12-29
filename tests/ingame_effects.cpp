@@ -180,6 +180,16 @@ static void perk_spells() {
 // Two things players could not do: break the pawnbroker's urn (its script counts the stages it has passed, 0x448260), and leave
 // Klimmek's supplies in the chest on High Hrothgar (a quest's item may go into a container of the same quest, 0x47d070).
 // Letters and notes: the pictures in them, and the names of their quest, also when that has ended.
+/* Whom a script has on the alert (Actor.SetAlert) keeps his weapon in hand, and puts it away after. */
+static void alerted(u32 ref) {
+    const auto out = [&] { OskActorHeard h{}; return osk_actors_heard(ref, &h) && h.ready; };
+    IG_CHECK(!out(), "%08X has nothing in hand", ref);
+    osk_quest_set_actor_state(ig_qs(), ref, OSK_QAS_ALERT, 1);
+    IG_CHECK(ig_until(600, out), "on the alert it is drawn");
+    osk_quest_set_actor_state(ig_qs(), ref, OSK_QAS_ALERT, 0);
+    IG_CHECK(ig_until(900, [&] { return !out(); }), "and put away when that is over");
+}
+
 static void notes() {
     const auto read = [](u32 form, u32 *lost) {
         IG_CHECK(osk_ui_open_book(form, 0, 0, 0), "%08X opens", form);
@@ -193,7 +203,9 @@ static void notes() {
         IG_CHECK(!lost && t.find("\xEE\xA0\x80") != std::string::npos, "%08X shows its picture", form);
     }
     IG_CHECK(read(0x42396, &lost).find("17th of Last Seed") != std::string::npos || read(0x42396, &lost).find("Last Seed") != std::string::npos, "the invitation has a date");
-    IG_CHECK(ig_travel(0, 0x165A3u, {-448.f, -128.f, -320.f}, 0.f), "Dragonsreach loads"); // (a hold with bounties, so that the quest finds its people)
+    IG_CHECK(ig_travel(0, 0x165A3u, {-448.f, -128.f, -320.f}, 0.f), "Dragonsreach loads");
+    ig_idle(300), alerted(0x1A67Fu); // Irileth
+    // (a hold with bounties, so that the quest finds its people)
     // It begins when one comes to a place (which of the radiant quests do is chance), and has the place from that event.
     for (int tries = 0; tries < 60 && !osk_quest_is_running(ig_qs(), 0x95125u); tries++) {
         osk_quest_player_changed_location(ig_qs(), 0x1F871u, 0x18A56u), ig_idle(60); // Whiterun
