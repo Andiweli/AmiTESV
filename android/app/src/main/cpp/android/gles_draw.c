@@ -1030,43 +1030,46 @@ static void draw_shadows(const OskShadowDraw *sh) {
         for (int k = 0; k < 3; k++) D[r][k] = g_gl.vp[r][0] * sh->axis[k][0] + g_gl.vp[r][1] * sh->axis[k][1] + g_gl.vp[r][2] * sh->axis[k][2];
         D[r][3] = g_gl.vp[r][3];
     }
-    glUniform4fv(p->uD, 4, D[0]);
     gl_attribs(1u << A_POS);
     gl_vbo(vb[turn = (turn + 1) % 3]);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sh->n * 2 * OSK_SHADOW_RING * 12), sh->verts, GL_STREAM_DRAW);
-    glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
     gl_ibo(s_shadow_ib);
-    gl_blend(-1);
-    gl_depth(1, 0);
     gl_cull(0);
     gl_poly_offset(0);
-    glColorMask(0, 0, 0, 0);
     glStencilMask(0x7f);
-    glStencilFunc(GL_EQUAL, 0, 0x80);
-    for (int in = 0; in < 2; in++) {
-        const u32 first = in ? sh->n - sh->inside : 0, n = in ? sh->inside : sh->n - sh->inside;
-        if (!n) continue;
-        if (in) { /* the camera is in the shadow: what lies behind the surfaces is counted */
-            glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
-            glStencilOpSeparate(GL_BACK, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
-        } else {
-            glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_KEEP, GL_INCR_WRAP);
-            glStencilOpSeparate(GL_BACK, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
+    for (u32 g = 0; g < sh->groups; g++) { /* those that come or go have a tint of their own */
+        glUniform4fv(p->uD, 4, D[0]);
+        gl_vbo(vb[turn]);
+        glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
+        gl_blend(-1);
+        gl_depth(1, 0);
+        glColorMask(0, 0, 0, 0);
+        glStencilFunc(GL_EQUAL, 0, 0x80);
+        for (int in = 0; in < 2; in++) {
+            const u32 out = sh->group[g].n - sh->group[g].inside, first = sh->group[g].first + (in ? out : 0), n = in ? sh->group[g].inside : out;
+            if (!n) continue;
+            if (in) { /* the camera is in the shadow: what lies behind the surfaces is counted */
+                glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
+                glStencilOpSeparate(GL_BACK, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
+            } else {
+                glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_KEEP, GL_INCR_WRAP);
+                glStencilOpSeparate(GL_BACK, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
+            }
+            gl_elements(n * OSK_SHADOW_TRIS * 3, (void *)(uintptr_t)(first * OSK_SHADOW_TRIS * 6), first * 2 * OSK_SHADOW_RING, (first + n) * 2 * OSK_SHADOW_RING - 1);
         }
-        gl_elements(n * OSK_SHADOW_TRIS * 3, (void *)(uintptr_t)(first * OSK_SHADOW_TRIS * 6), first * 2 * OSK_SHADOW_RING, (first + n) * 2 * OSK_SHADOW_RING - 1);
+        glColorMask(1, 1, 1, 1);
+        glStencilFunc(GL_NOTEQUAL, 0, 0x7f);
+        glStencilOp(GL_KEEP, GL_KEEP, g + 1 < sh->groups ? GL_ZERO : GL_KEEP); /* (the next ones count from nothing) */
+        const f32 flat[4] = {0.f, 0.f, 0.f, 1e9f}, *t = sh->group[g].tint, tint[4] = {t[0], t[1], t[2], 1.f};
+        glUniform4fv(p->uD, 1, flat);
+        glUniform4fv(p->uX, 1, tint);
+        gl_blend(BL(4, 1)); /* what is there times the tint */
+        gl_depth(0, 0);
+        gl_vbo(s_shadow_full);
+        glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        gl_count_draw(1);
     }
-    glColorMask(1, 1, 1, 1);
-    glStencilFunc(GL_NOTEQUAL, 0, 0x7f);
-    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-    const f32 flat[4] = {0.f, 0.f, 0.f, 1e9f}, tint[4] = {sh->tint[0], sh->tint[1], sh->tint[2], 1.f};
-    glUniform4fv(p->uD, 1, flat);
-    glUniform4fv(p->uX, 1, tint);
-    gl_blend(BL(4, 1)); /* what is there times the tint */
-    gl_depth(0, 0);
-    gl_vbo(s_shadow_full);
-    glVertexAttribPointer(A_POS, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    gl_count_draw(1);
     glStencilMask(0xff);
     glDisable(GL_STENCIL_TEST);
 }

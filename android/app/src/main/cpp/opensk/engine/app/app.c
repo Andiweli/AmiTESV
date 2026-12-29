@@ -8267,7 +8267,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                 (F->draws.items[k].pass == OSK_PASS_OPAQUE || F->draws.items[k].pass == OSK_PASS_ALPHA_TEST))
                 F->draws.shadow_casters[F->draws.shadow_caster_count++] = F->draws.items[k];
         }
-        osk_mover_shadows_build(&F->view, bf.pos, shade < 128u, &F->draws);
+        osk_mover_shadows_build(&F->view, 1.f - (f32)shade * (1.f / 255.f), &F->draws);
     }
     cb_arrows_frame(F, frozen ? 0.f : dt);
     /* M1 magic post-body pass: anchor FX, streams, beams & lights to the fresh frame-0 hand bone positions */
