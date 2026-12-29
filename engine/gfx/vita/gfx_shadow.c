@@ -11,6 +11,7 @@
  *   the movers     people, animals, moved props, doors. Every few frames: the raw moments of the tiles they touch copied into
  *                  the atlas with a margin, the movers drawn over them; a frame later each is blurred into its lit tile.
  * At a load or a jump it is all done at once, in whole-map scenes.
+ * Quality 4 (live): the movers are drawn and blurred in every frame, next to the step of the next box, not in its place.
  * Receivers fade at a fixed distance from the camera (OSK_SHADOW_MARGIN short of the radius), inside the box wherever it stands, so neither its
  * steps nor its edge show.
  *
@@ -46,6 +47,9 @@
 #define SH_RAW_DRAWS   10u       /* a second raw tile in the same frame only if both tiles are tiny (draws & tris) */
 #define SH_RAW_TRIS    3000u     /* triangle ceiling for doubling up a second raw tile in the same frame */
 #define SH_LIT_A_FRAME 1u        /* 1 lit tile blurred per frame: avoids 2-scene blur GPU bursts (0.26s total) */
+#define SH_LIVE_BLURS  6u        /* quality 4: lit tiles a frame for the movers; with 2 raw ones that is all of rt_tile's 8 scenes */
+#define SH_LIVE_NEAR   300.0f    /* quality 4: tiles of movers this much farther than the nearest go first with it ... */
+#define SH_LIVE_FIRST  4000.0f   /* ... as if they were this much nearer (10 passes of waiting outweigh it) */
 #define SH_ST_AT_MAX   700u      /* alpha-tested ones (they discard) among the static casters */
 #define SH_RECENTER    300.0f    /* the box's centre may be this far from where the camera wants it */
 #define SH_ST_MIN_GAP  45u       /* frames between rebuilds for a changed caster set (cells coming in) */
@@ -125,8 +129,9 @@ enum { SH_IDLE = 0, SH_RAW, SH_LIT, SH_MOVERS, SH_READY }; /* stages of the next
 
 static struct {
     int ready;
-    u32 start_quality;     /* what it is with the shadows switched on */
-    u32 quality;           /* 0 = off, 1 = low, 2 = med, 3 = high (movers as often as they can be) */
+    int own_quality;       /* shadow_quality.txt's, whatever the mode; -1 = no file */
+    u32 quality;           /* 0 = off, 1 = low, 2 = med, 3 = high (movers as often as they can be),
+                            * 4 = live (movers drawn and blurred every frame; for 30 fps) */
     u32 res, tile;         /* map and tile width in texels */
     f32 far;               /* where the shadows end now */
     int allow_at;          /* cast alpha-tested foliage/trees into shadow map */
@@ -224,7 +229,9 @@ static void shadow_publish(void) {
             want_st = 1u;
         } else {
             if (S.stage == SH_IDLE && (g_gfx.frame - S.st_frame) + 2u >= SH_ST_MIN_GAP) want_st = 1u;
-            if (S.mv_n || S.mv_clear) {
+            if (S.quality >= 4u) {
+                mv_mode = SH_PUB_ALWAYS;
+            } else if (S.mv_n || S.mv_clear) {
                 mv_mode = SH_PUB_NEVER;
             } else if (S.stage == SH_MOVERS) {
                 mv_mode = SH_PUB_ALWAYS;
@@ -238,11 +245,11 @@ static void shadow_publish(void) {
     atomic_store_explicit(&s_pub, (hi << 32) | S.last_render_frame, memory_order_release);
 }
 
-static u32 read_quality_toggle(void) {
+static int read_quality_toggle(void) {
     const char *env = getenv("OSK_SHADOW_QUALITY");
     if (env && env[0]) {
         u32 q = (u32)strtoul(env, NULL, 10);
-        return q > 3u ? 3u : q;
+        return q > 4u ? 4 : (int)q;
     }
     SceUID fd = sceIoOpen("ux0:data/opensk/shadow_quality.txt", SCE_O_RDONLY, 0);
     if (fd >= 0) {
@@ -250,13 +257,16 @@ static u32 read_quality_toggle(void) {
         sceIoRead(fd, buf, sizeof buf - 1);
         sceIoClose(fd);
         u32 q = (u32)strtoul(buf, NULL, 10);
-        return q > 3u ? 3u : q;
+        return q > 4u ? 4 : (int)q;
     }
-    return 2u; /* Default: Medium+ (1024x1024 + foliage + crisp 2.0u LOD + 15 Hz movers, locked 60 FPS) */
+    return -1;
 }
 
+/* Medium+ (1024x1024 + foliage + crisp 2.0u LOD + 15 Hz movers, locked 60 FPS), or live where a frame has the time of two. */
+static u32 mode_quality(int live) { return S.own_quality >= 0 ? (u32)S.own_quality : live ? 4u : 2u; }
+
 static void apply_quality_params(u32 q) {
-    S.quality = q > 3u ? 3u : q;
+    S.quality = q > 4u ? 4u : q;
     S.res = S.quality == 0u ? 0u : S.quality == 1u ? 512u : 1024u;
     S.allow_at = S.quality >= 2u;
 }
@@ -323,15 +333,19 @@ static int surface(SceGxmColorSurface *s, SceGxmColorSurfaceType type, u32 size,
                                   SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, size, size, size, mem) == 0;
 }
 
-static void setup_rt(void) {
-    free_maps();
-    /* Nothing drawn for the old size is valid any more. The next gfx_shadow_render sees !active and makes a whole map. */
+/* Nothing drawn so far is valid any more. The next gfx_shadow_render sees !active and makes a whole map. */
+static void forget_maps(void) {
     S.cur = 0;
     S.active = 0;
     S.stage = SH_IDLE;
     S.mv_n = S.mv_blur_i = S.mv_clear = 0;
     S.mv_tiles[0] = S.mv_tiles[1] = 0;
     S.has_hold_sun = 0;
+}
+
+static void setup_rt(void) {
+    free_maps();
+    forget_maps();
     for (; S.res; S.res = S.res > 512u ? 512u : 0u) {
         S.tile = S.res / SH_GRID;
         const u32 an = atlas_size(), abytes = OSK_ALIGN_UP(an * an * 4u, 4096u);
@@ -378,8 +392,8 @@ int gfx_shadow_init(void) {
     S.prog_skin = S.prog_blur = S.prog_copy = S.prog_land = -1;
     S.prog_skin_b1 = S.prog_skin_b4w2 = S.prog_skin_b4 = S.prog_skin_b24 = -1;
 
-    S.start_quality = read_quality_toggle();
-    apply_quality_params(S.start_quality);
+    S.own_quality = read_quality_toggle();
+    apply_quality_params(mode_quality(0));
 
     /* Small shared GPU block for clear triangle VB (60B), IB (6B), OskShMaterial (128B), EVSM & U8 fallbacks */
     if (gfx_mem_alloc(1024, 64, GFX_POOL_MAIN, &S.clear_mem) < 0) {
@@ -481,16 +495,19 @@ void gfx_shadow_shutdown(void) {
 
 void osk_gfx_set_shadow_quality(u32 quality) {
     if (!S.ready) return;
-    if (quality > 3u) quality = 3u;
+    if (quality > 4u) quality = 4u;
     if (quality == S.quality) return;
     osk_gfx_rt_sync();
     sceGxmFinish(g_gfx.ctx);
+    const u32 res = S.res;
     apply_quality_params(quality);
-    setup_rt();
+    if (S.res == res && S.rt_full) forget_maps(); /* the same maps: their memory is not given back and asked for again */
+    else setup_rt();
     shadow_publish();
+    GFX_LOGI("shadow: quality %u", (unsigned)S.quality);
 }
 
-void osk_gfx_set_shadows(int on) { osk_gfx_set_shadow_quality(on ? S.start_quality : 0u); }
+void osk_gfx_set_shadows(int on, int live) { osk_gfx_set_shadow_quality(on ? mode_quality(live) : 0u); }
 
 void osk_gfx_set_sunmap(const u8 *pixels, u32 w, u32 h, f32 ox, f32 oy, f32 span, f32 strength, u32 gen) {
     if (!S.ready || !pixels || w != SH_SUNMAP_MAX || h != SH_SUNMAP_MAX || span < 1.0f) {
@@ -1247,11 +1264,18 @@ static void mover_scene(const OskFrameView *view, u32 b, const OskDrawItem *item
     S.mv_n = 0;
     S.mv_blur_i = 0;
     const u32 max_slots = (all_now || S.quality >= 3u) ? SH_SLOTS : 2u;
+    /* live: the player and who stands by him are in every pass, however long the others have waited */
+    f32 near_cut = -1e30f;
+    if (S.quality >= 4u) {
+        near_cut = 1e30f;
+        for (u32 t = 0; t < SH_TILES; t++) near_cut = fminf(near_cut, rank[t]);
+        near_cut += SH_LIVE_NEAR;
+    }
     while (S.mv_n < max_slots) {
         u32 best = SH_TILES;
         f32 bk = 1e29f;
         for (u32 t = 0; t < SH_TILES; t++) {
-            const f32 k = rank[t] - 400.0f * (f32)S.mv_age[t];
+            const f32 k = rank[t] - 400.0f * (f32)S.mv_age[t] - (rank[t] <= near_cut ? SH_LIVE_FIRST : 0.0f);
             if (rank[t] < 1e29f && k < bk) bk = k, best = t;
         }
         if (best == SH_TILES) break;
@@ -1311,11 +1335,10 @@ static void mover_scene(const OskFrameView *view, u32 b, const OskDrawItem *item
     g_gfx_extra_building.shadow_tris += d.tris;
 }
 
-/* The movers' tiles into the lit map of the box they were drawn for, paced to SH_LIT_A_FRAME tiles/frame
- * (unless all_now = 1 on an initial/jump rebuild) so no single frame pays a 6-scene GPU blur burst. */
-static void mover_blur(int all_now) {
+/* The movers' tiles into the lit map of the box they were drawn for, at most `limit` tiles now: SH_LIT_A_FRAME a frame
+ * (all of them on an initial/jump rebuild, SH_LIVE_BLURS at quality 4) so no single frame pays a 6-scene GPU blur burst. */
+static void mover_blur(u32 limit) {
     const u32 b = S.mv_box;
-    const u32 limit = all_now ? (SH_SLOTS + SH_TILES) : SH_LIT_A_FRAME;
     u32 done = 0;
     while (S.mv_blur_i < S.mv_n && done < limit) {
         const u32 i = S.mv_blur_i++;
@@ -1335,6 +1358,27 @@ static void mover_blur(int all_now) {
         }
     }
     if (b != S.cur && S.mv_n == 0 && S.mv_clear == 0 && done > 0) S.lit_frame = g_gfx.frame;
+}
+
+/* The next box's next raw tile, or two small ones: paced by what the tiles hold, not by what was drawn: a mesh cut at a
+ * tile's edge counts more draws, and a map that takes longer is one the camera can outrun (then all of it is drawn in one
+ * frame). */
+static void raw_step(void) {
+    const u32 d0 = s_tile_draws[S.next_tile], rt = s_tile_tris[S.next_tile];
+    raw_scene(S.next_tile++, NULL);
+    if (S.next_tile < SH_TILES && d0 < SH_RAW_DRAWS && rt < SH_RAW_TRIS &&
+        d0 + s_tile_draws[S.next_tile] <= SH_RAW_DRAWS && rt + s_tile_tris[S.next_tile] <= SH_RAW_TRIS)
+        raw_scene(S.next_tile++, NULL);
+    if (S.next_tile >= SH_TILES) S.stage = SH_LIT, S.next_tile = 0;
+}
+
+/* Its next lit tile. After the last one: `then`. */
+static void lit_step(int then) {
+    for (u32 k = 0; k < SH_LIT_A_FRAME && S.next_tile < SH_TILES; k++) {
+        const u32 ti = S.next_tile++;
+        lit_scene(S.cur ^ 1u, ti, -1, S.next_tile >= SH_TILES);
+    }
+    if (S.next_tile >= SH_TILES) S.stage = then, S.lit_frame = g_gfx.frame;
 }
 
 /* The GPU has finished the next box's map. */
@@ -1455,20 +1499,22 @@ static void shadow_render(void) {
         lit_scene(b, SH_TILES, -1, 1);
         S.lit_frame = g_gfx.frame;
         mover_scene(view, b, list->shadow_casters, nst, list->shadow_caster_count, list->shadow_dynamic_near, 1);
-        mover_blur(1);
+        mover_blur(SH_SLOTS + SH_TILES);
         promote();
         S.far = shadow_far(view, 1e9f);
         S.want_casters_now = 0;
         S.last_render_frame = g_gfx.frame;
         goto done;
     }
-    if (S.stage == SH_READY) goto done; /* the GPU is still on the next box's map */
-    if (S.mv_n || S.mv_clear) {
-        mover_blur(0);
+    const int live = S.quality >= 4u;
+    if (S.stage == SH_READY && !live) goto done; /* the GPU is still on the next box's map */
+    if ((S.mv_n || S.mv_clear) && !live) {
+        mover_blur(SH_LIT_A_FRAME);
         if (S.stage == SH_MOVERS && S.mv_box != S.cur && !S.mv_n && !S.mv_clear) S.stage = SH_READY;
         goto done;
     }
     const u32 mv_gap = S.quality >= 3u ? 2u : (S.mv_behind ? 4u : 6u);
+    int begun = 0;
     if (S.stage == SH_IDLE) {
         int rebuild = off2 > SH_RECENTER * SH_RECENTER || N->radius != osk_shadow_radius(view) || dsun > SH_SUN_STEP;
         if (rebuild && !have_st) S.want_casters_now = 1;
@@ -1477,8 +1523,21 @@ static void shadow_render(void) {
         if (rebuild && have_st) {
             S.want_casters_now = 0;
             static_begin(view, list->shadow_casters, nst, dsun > SH_SUN_STEP);
-            goto done; /* split static_begin() CPU sort/bucket off raw_scene() tile 0 */
+            if (!live) goto done; /* split static_begin() CPU sort/bucket off raw_scene() tile 0 */
+            begun = 1;
         }
+    }
+    if (live) {
+        /* A step of the next box and the live one's movers, in every frame: the box is never late for them, nor they for it.
+         * It goes live without movers of its own: this very pass draws them in the frame it does. */
+        if (S.stage == SH_RAW && !begun) raw_step();
+        else if (S.stage == SH_LIT) lit_step(SH_READY);
+        if (!have) goto done;
+        mover_scene(view, S.cur, list->shadow_casters, nst, list->shadow_caster_count, list->shadow_dynamic_near, 0);
+        mover_blur(SH_LIVE_BLURS);
+        S.mv_n = S.mv_blur_i = S.mv_clear = 0; /* tiles left to clear are still in mv_tiles: the next pass finds them */
+        S.last_render_frame = g_gfx.frame;
+        goto done;
     }
     int hurry = 0;
     if (S.stage == SH_RAW || S.stage == SH_LIT) {
@@ -1492,22 +1551,11 @@ static void shadow_render(void) {
         goto movers;
     }
     if (S.stage == SH_RAW) {
-        /* paced by what the tiles hold, not by what was drawn: a mesh cut at a tile's edge counts more draws, and a map that
-         * takes longer is one the camera can outrun (then all of it is drawn in one frame) */
-        const u32 d0 = s_tile_draws[S.next_tile], rt = s_tile_tris[S.next_tile];
-        raw_scene(S.next_tile++, NULL);
-        if (S.next_tile < SH_TILES && d0 < SH_RAW_DRAWS && rt < SH_RAW_TRIS &&
-            d0 + s_tile_draws[S.next_tile] <= SH_RAW_DRAWS && rt + s_tile_tris[S.next_tile] <= SH_RAW_TRIS)
-            raw_scene(S.next_tile++, NULL);
-        if (S.next_tile >= SH_TILES) S.stage = SH_LIT, S.next_tile = 0;
+        raw_step();
         goto done;
     }
     if (S.stage == SH_LIT) {
-        for (u32 k = 0; k < SH_LIT_A_FRAME && S.next_tile < SH_TILES; k++) {
-            const u32 ti = S.next_tile++;
-            lit_scene(S.cur ^ 1u, ti, -1, S.next_tile >= SH_TILES);
-        }
-        if (S.next_tile >= SH_TILES) S.stage = SH_MOVERS, S.lit_frame = g_gfx.frame;
+        lit_step(SH_MOVERS);
         goto done;
     }
     if (!have || S.stage != SH_IDLE || g_gfx.frame - S.last_render_frame < mv_gap) goto done;

@@ -309,6 +309,45 @@ static void clean_run(void) {
     CHECK(gxc_stats()->draws > 10000u && gxc_stats()->frame_ring.peak > 0 && !gxc_stats()->frame_ring.refused);
 }
 
+/* ---- live shadows ----------------------------------------------------------------------------------------------------------------- */
+
+/* Somebody runs, and the camera with him, so that the map is made anew all the time: with live shadows his is drawn in every
+ * frame all the same. (Nothing that stands still throws one here: every caster drawn is his.) */
+static void live_run(void) {
+    renderer_start(0);
+    const OskGpuTexture t = texture(64);
+    const OskGpuMesh person = mesh(OSK_VF_SKINNED, 9, 2, OSK_SHADER_LIT, 0, t, 0, 0);
+    u32 drawn[2] = {0, 0};
+    for (u32 f = 0; f < 600u; f++) {
+        const int live = f < 200u || f >= 400u; /* the mode is changed on the way, and back */
+        if (f % 200u == 0u) osk_gfx_set_shadows(1, live);
+        osk_frame_next();
+        OskFrameView v;
+        view_make(&v, f * 25u, 0); /* a gallop at 30 fps */
+        v.shadow_radius = OSK_SHADOW_RADIUS_HIGH, v.shadow_far = v.shadow_radius - OSK_SHADOW_MARGIN;
+        memcpy(v.shadow_center, v.cam_pos, sizeof v.shadow_center);
+        const int want = osk_gfx_shadow_wants_casters();
+        s_list = (OskDrawList){0};
+        for (u32 b = 0; b < 3; b++) memset(s_bones[0] + b * 12u, 0, 48), s_bones[0][b * 12u] = s_bones[0][b * 12u + 5u] = s_bones[0][b * 12u + 10u] = 1.0f;
+        for (u32 s = 0; s < 2; s++) add(person, s, OSK_PASS_OPAQUE, v.cam_pos[0], v.cam_pos[1] + 250.0f, 0, 0.13f)->bones = s_bones[0];
+        if (want) {
+            for (u32 s = 0; s < 2; s++) s_cast[s] = s_items[s];
+            s_list.shadow_casters = s_cast, s_list.shadow_caster_count = 2, s_list.shadow_caster_capacity = 64;
+            s_list.shadow_has_static = (want & OSK_SH_WANT_STATIC) != 0;
+        }
+        render(&v);
+        if (f % 200u < 20u) continue;
+        const u32 n = osk_gfx_extra_stats()->shadow_draws;
+        drawn[live] += n != 0;
+        if (live) CHECK(n);
+    }
+    CHECK(drawn[1] == 360u && drawn[0] && drawn[0] < 90u);
+    check_clean("live shadows");
+    G->mesh_destroy(G->user, person);
+    G->texture_destroy(G->user, t);
+    osk_gfx_shutdown();
+}
+
 /* ---- the same way, broken ------------------------------------------------------------------------------------------------------------- */
 
 static void broken_run(GxcKind want, int how) {
@@ -355,6 +394,7 @@ int main(void) {
     static u64 frame_mem[(8u << 20) / 8u];
     osk_frame_init(frame_mem, sizeof frame_mem);
     clean_run();
+    live_run();
     broken_run(GXC_INDEX_RANGE, BREAK_INDEX);
     broken_run(GXC_BAD_VERTEX, BREAK_UV);
     broken_run(GXC_BAD_UNIFORM, BREAK_NOTHING);

@@ -167,6 +167,7 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->nm_lod_px = 120.f;
         q->lodblk_px = 9.f;
         q->shadows_far = 1;
+        q->shadows_live = 1;
         q->ptc_radius = 7000.f;
         q->ptc_px = 60000.f;
         q->ptc_px_max = 240000.f;
@@ -216,6 +217,7 @@ static int apply_kv(OskQuality *q, const char *k, const char *v) {
     if (!strcmp(k, "actorpx")) { q->actor_far_cull_px = f; return 1; }
     if (!strcmp(k, "lodblk")) { q->lodblk_px = f; return 1; }
     if (!strcmp(k, "shadows")) { q->shadows_far = u != 0; return 1; }
+    if (!strcmp(k, "shadows_live")) { q->shadows_live = u != 0; return 1; }
     if (!strcmp(k, "grass_full")) { q->grass_full = f; return 1; }
     if (!strcmp(k, "minpx")) { q->min_screen_px = f; return 1; }
     if (!strcmp(k, "fade")) { q->fade_range_mult = f; return 1; }
