@@ -563,6 +563,7 @@ typedef struct Actor {
     u8 beheaded;                   /* (until it is loaded again) */
     u8 decap_fx;                   /* issue #4: the neck's blood spray was raised ("BloodDecap" actor event) */
     u8 rag_placed;                 /* dead when it got here: lies there before it is seen */
+    u8 rag_left;                   /* ... as it was left, nothing to settle */
     u8 hist_ok, sever;             /* rag_hist holds a pose; 1 + its G.sever slot (its head is off and loose) */
     u8 sever_tried, pad_sv;
     f32 (*rag_hist)[12];           /* [RAG_HIST] the ragdoll bodies' bones one pose before the last (model space) */
@@ -753,6 +754,7 @@ static struct {
     OskAnimMat34 *model_mem;
     OskAnimMat34 *pal_cache_mem;   /* ACTOR_PAL_CACHE_CAP per actor slot */
     void *rag_data;                /* osk/ragdoll.h */
+    void *rag_poses;               /* the same: how the placed dead lie */
     OskRagdoll *rags;              /* [MAX_RAGS] */
     u8 rag_used[MAX_RAGS];
     u8 curtain;                    /* a loading screen hides everything */
@@ -5352,6 +5354,17 @@ static int rag_unseen(const Actor *a) { return a->rag_placed && !a->collapse && 
 /* ... and he will not be there soon: a quarter of the pace (one in Markarth took 2.6 ms of every frame, just after the loading screen). */
 static int rag_far(const Actor *a) { return a->rag_placed && !G.curtain && a->dist > RAG_NEAR; }
 
+/* One placed dead whom nobody moved: as the level designers left it, where they left it. */
+static int rag_lay(Actor *a, const AnimSet *S) {
+    const OskRecActorRef *r = G.rag_poses && !(S->set_flags & OSK_ASET_DRAGON) ? achr_row(a->ref_id) : NULL;
+    if (!r || !(r->flags & OSK_ACTOR_F_STARTS_DEAD) || fabsf(r->pos[0] - a->pos[0]) > 2.f || fabsf(r->pos[1] - a->pos[1]) > 2.f ||
+        fabsf(r->pos[2] - a->pos[2]) > 150.f || !(a->scale > 0.01f)) /* (its place in the world is the lowest point of it) */
+        return 0;
+    const f32 at[3] = {0.f, 0.f, (r->pos[2] - a->pos[2]) / a->scale};
+    a->heading = r->rot[2];
+    return osk_ragdoll_lay(G.rag_poses, a->ref_id, S->skel_key, &S->skel, at, a->model);
+}
+
 /* The dead go limp, as in Skyrim: from the pose they were in, each part moving as it was (the bones' last two poses),
  * struck where the blow landed. 0: no ragdoll for it. */
 static int rag_begin_ex(Actor *a, int lay) { /* lay: it lay still (its pose is where it is) */
@@ -5386,13 +5399,14 @@ static int rag_begin_ex(Actor *a, int lay) { /* lay: it lay still (its pose is w
     if (G.rag_used[slot])
         for (u32 i = 0; i < G.cfg.max_actors; i++)
             if (G.actors[i].rag_slot == slot + 1) G.actors[i].rag = RAG_LIES, rag_drop(&G.actors[i]);
+    const int left = a->rag_placed && rag_lay(a, S);
     f32 w[12];
     actor_world(a, w);
     OskRagdollMotion mo;
     OskAnimMat34 prev[OSK_RAGDOLL_MAX_BODIES];
     memset(&mo, 0, sizeof mo);
     const OskRagdollBody *bodies = rag_bodies(df);
-    const char *how = "still";
+    const char *how = left ? "as it was left" : "still";
     if (!a->rag_placed && !lay) {
         const f32 hdt = a->model_t - a->hist_t;
         if (a->hist_ok && a->rag_hist && hdt > 0.004f && hdt < 0.25f && G.clock - a->model_t < 0.25f) {
@@ -5438,6 +5452,14 @@ static int rag_begin_ex(Actor *a, int lay) { /* lay: it lay still (its pose is w
     }
     OskRagdoll *r = &G.rags[slot];
     if (!osk_ragdoll_start(r, bodies, df->body_count, &S->skel, (const OskAnimMat34 *)a->model, w, &mo)) return 0;
+    a->rag_left = 0;
+    if (left) { /* it lies as it is, unless what it lay on is not there */
+        f32 low[3];
+        OskRayHit h;
+        osk_ragdoll_place(r, low);
+        const f32 o[3] = {r->b[0].x[0], r->b[0].x[1], r->b[0].x[2] + 8.f}, dn[3] = {0.f, 0.f, -1.f};
+        a->rag_left = osk_collision_raycast(G.col, o, dn, o[2] - low[2] + 48.f, &h) != 0;
+    }
     static int trace = -1;
     if (trace < 0) trace = getenv("OSK_RAG_TRACE") != NULL;
     if (trace)
@@ -6544,6 +6566,7 @@ static void anim_job(void *arg) {
             if (timed < 0) timed = getenv("OSK_RAG_TRACE") != NULL;
             const u64 rt0 = timed ? osk_time_us() : 0;
             const f32 rdt = a->rag_placed ? (rag_far(a) ? 1.f / 60.f : 1.f / 30.f) : ((!a->visible || a->draw_culled) && a->dist > 1200.f ? G.dt * 2.f : G.dt);
+            if (a->rag_left) a->rag = RAG_LANDED;
             for (u32 n = !a->rag_placed ? 1 : G.curtain ? RAG_CURTAIN_STEPS : RAG_RUSH_STEPS; n && a->rag == RAG_FALLS; n--) {
                 /* a dragon digs in: with a body's friction (it slides from 21 degrees on) one shot down over Kynesgrove went down
                  * the mountain for 20 s, up to 4000 units, and Delphine and its soul with it */
@@ -7034,6 +7057,9 @@ OskResult osk_actors_init(const OskActorConfig *cfg) {
         } else {
             G.tracked += sizeof(OskRagdoll) * MAX_RAGS;
             OSK_LOGI("actor: ragdolls of %u skeletons", (unsigned)h->def_count);
+            u32 psize = 0;
+            G.rag_poses = load_payload(osk_path_key(OSK_RAGDOLL_POSES_KEY_PATH), &psize); /* (an install converted before 1.4 has none) */
+            if (!osk_ragdoll_poses_ok(G.rag_poses, psize)) free(G.rag_poses), G.rag_poses = NULL;
         }
     }
     G.pack = load_payload(rtab(OSK_FOURCC('P', 'A', 'C', 'K')), &G.pack_size);
@@ -7164,7 +7190,7 @@ void osk_actors_shutdown(void) {
         free(G.sets[i].furn), free(G.sets[i].gait), free(G.sets[i].atk), free(G.sets[i].ride), free(G.sets[i].beast);
     }
     if (G.nav_ok) osk_nav_shutdown();
-    free(G.rag_hist_mem); free(G.sever_mem); free(G.rags); free(G.rag_data);
+    free(G.rag_hist_mem); free(G.sever_mem); free(G.rags); free(G.rag_data); free(G.rag_poses);
     free(G.heap_mem); free(G.model_mem); free(G.pal_cache_mem); free(G.poses); free(G.fades); free(G.scratch_model); free(G.armor_map); free(G.anim_list);
     if (G.tracked) osk_mem_track(OSK_MEM_ACTORS, -(ptrdiff_t)G.tracked);
     memset(&G, 0, sizeof G);

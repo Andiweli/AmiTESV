@@ -2326,8 +2326,11 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   - a spell tome lying in the world was opened as a book: it is taken (TESV.exe 0x4a36f0, `readable`), and a dropped book can be read where it lies;
   - what lies on a dead body (skill books in Alftand and High Gate Ruins, notes) could hardly be picked: the limbs are met 6 units early and a thing was measured at its middle.
     `OskWorldItemTarget.met` is where the ray goes into the thing itself (`items_target`).
-- Known gap: ACHR's XRGD (the pose a placed body was settled in) is not converted: such bodies fall from the default pose and may cover what lies by them (Frostflow Abyss note 3,
-  Nchuand-Zel's last book).
+- **The placed dead lie as the level designers left them** (ACHR XRGD, 1,097 of them): hung in cages, on racks, curled round a note. Until now each fell from the standing pose and
+  covered what lay by it (Frostflow Abyss). osk-ragdoll writes `actors/ragdoll_poses.bin` into ragdoll.osk (osk/ragdoll.h; stage "anims", format 13), `rag_lay` puts the body there
+  and nothing is simulated. A row = body part, place, turn; the rows are the skeleton .nif's bodies in tree order; matrix Rx(-x) Ry(-y) Rz(-z) in the parent bone, the first one in the
+  reference's heading at the reference's place (TESV.exe 0x4895d0, 0x488d60). Left to fall as before: 28 thrown about, 60 in pieces (Dwarven spheres), 60 on skeletons with other
+  bodies than the game's own files have (Dwarven spiders, 34 rows). A script's `tai` keeps every corpse unseen for 30 s: do not use it for pictures of them.
 - side_quests.py differs from run to run: which job Aela draws (CR10), a Guild member struck in a melee (TGBan, then Delvin says nothing: TGLarceny), a victim killed before it has
   told (DBTorture*). Play such ones alone with an older sim before calling them regressions.
 - **scripts/spells_sweep.py** casts every tome's spell, power, scroll, shout (at three words) and staff of the game and strikes with every enchanted weapon and poison (485) at a
