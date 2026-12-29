@@ -1084,6 +1084,18 @@ static void visit() {
     kill_foes();
     if (wants("hidden")) check_hidden();
     if (wants("use")) check_use();
+    if (const char *at = getenv("OSK_SWEEP_PROBE")) { // x,y,z: the floors and the navmesh round it
+        float x = 0.f, y = 0.f, z = 0.f;
+        std::sscanf(at, "%f,%f,%f", &x, &y, &z);
+        for (int j = 4; j >= -4; j--) {
+            for (int i = -4; i <= 4; i++) {
+                const IgV3 q = {(f32)x + 48.f * (f32)i, (f32)y + 48.f * (f32)j, (f32)z};
+                const s32 t = tri_at(q, 4.f);
+                std::printf(" %6.0f/%-6.0f", (double)floor_under(q, 100.f, 600.f), t < 0 ? 0. : (double)s_tri[(size_t)t].mid.z);
+            }
+            std::printf("\n");
+        }
+    }
     if (wants("take")) check_take();
     if (wants("trap")) check_traps();
     if (wants("walk")) check_walk();

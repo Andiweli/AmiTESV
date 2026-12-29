@@ -2288,6 +2288,11 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **What the crosshair is on** (`osk_witems_pick`): things were picked by spheres and the nearest won, so in a heap of sacks, on a set table or a full shelf
   the neighbour was offered (1000 of the things world_sweep tried). Now the first box (the model's bounds, where it lies now) the ray goes into comes first, then what lies
   in or on that; spheres only when no box is hit. Things without a name (the plain knife and fork) are not for the player, as in the original.
+- **Who is hunted keeps looking** (`cb_hunted`, app.c): an animal's prey was asked whether it had noticed only at the moment it was picked.
+  Failing that a horse, a goat, a traveller stood by until it was bitten. Asked again now while the hunter is on it.
+- **Where people stroll** (`pick_wander`): a spot on the navmesh needs a floor too (beside a stair the mesh reaches into the wall: Nirya in the
+  Arcanaeum). Pieces of moving things that only stand in the way have no model and ask for none (`parts_in`).
+- `dunRebelsCairnQST` is the one side quest the bot does not play: it wants Red Eagle's Fury carried to its slot. By hand (sword, `use a05c0`) it ends.
 - **Stairs placed larger than made** (123, up to 1.5 times) have steps higher than the 32 units he climbs; Bthardamz's workshop held him for good. What he
   climbs grows with the scale, to 38 at most, and only onto a level top of the large thing itself (`large_step_up` in player.c). Test: game_player.
 - **scripts/world_sweep.py** visits 952 places with a player that walks, takes, uses and opens. Run it without a save. One process visits twelve places and what
@@ -2480,8 +2485,8 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     `script error: method call on None 'isenabled' in magictrap.firetrap @61` (MG chain 5x, DA09 6x), which is not in
     the test's `ORIGINAL_TOO` list and may belong there.
 - **`test_ingame_*` has never run on Linux** before the `jobs.h` fix (they all link `ingame_harness.cpp`), and the
-  harness starts 2 job workers: `test_ingame_16_horses` fails about half the time, pinned to one core as well as free,
-  on an idle machine. Rerun a failure alone, as CLAUDE.md says, before reading anything into it.
+  harness starts 2 job workers. (`test_ingame_16_horses` failed about half the time here and on the Mac: a real fault,
+  mended in 1.4, `cb_hunted`: whom an animal hunts was asked only once whether it had noticed.)
 - **Paths that only ever worked on one machine**: `osk-sim`, `osk-navmesh` and `env_report` defaulted to
   `/Users/jwalr/OpenSK-Vita-data/`, so every test that takes its data from a default skipped or failed elsewhere. They
   now take `$OSK_DATA`, else `OSK_DEFAULT_DATA`, and `osk-sim` appends the trailing slash `$OSK_DATA` may lack,

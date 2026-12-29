@@ -6584,6 +6584,12 @@ static int cb_rides(u32 ref) { return s_mount.active && ref == s_mount.horse_ref
 static int cb_dragon_fights(OskQuestSys *qs, const OskCombatant *d) {
     return (d->flags & OSK_CBT_F_HOSTILE) && !osk_quest_combat_stopped(qs, d->ref_id) && !osk_quest_ignores_combat(qs, d->ref_id);
 }
+/* Whom an animal hunts sees it come: at once, or while it is there (asked once only, a horse stood by the wolf until it was bitten). */
+static void cb_hunted(const OskCombatant *by, OskCombatant *t) {
+    if (!t || t->foe || t->flags & (OSK_CBT_F_IN_COMBAT | OSK_CBT_F_DEAD) || t->mood & OSK_MOOD_CALM || !app_notices(t, by->ref_id)) return;
+    t->foe = by->ref_id;
+    quest_npc_combat(t->ref_id, by->ref_id, 1);
+}
 /* Looks for someone to fight, as the quest system has who attacks whom; a few pairs of actors each frame. */
 static void cb_find_foe(u32 i) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -6605,7 +6611,10 @@ static void cb_find_foe(u32 i) {
         const f32 dx = k >= 0 ? CB.caps[k].feet[0] - p[0] : 0.f, dy = k >= 0 ? CB.caps[k].feet[1] - p[1] : 0.f;
         const f32 leash = k >= 0 && CB.cap_dragon[k] ? CB_DRAGON_FAR : 3000.f;
         if (!t || (t->flags & OSK_CBT_F_DEAD) || dx * dx + dy * dy > leash * leash || osk_quest_actor_bleeding(qs, c->foe)) cb_foe_end(c);
-        else return;
+        else {
+            if (osk_quest_confidence(qs, c->ref_id, CB.caps[i].id) >= 2 && !osk_quest_actors_hostile(qs, c->ref_id, CB.caps[i].id, c->foe, CB.caps[k].id)) cb_hunted(c, osk_combatant_get(c->foe));
+            return;
+        }
     }
     f32 best = s_detect.gmst.max_distance * (DR.interior ? 1.f : s_detect.gmst.exterior_dist_mult);
     if (best > 2900.f) best = 2900.f; /* (one more than 3000 away is let go) */
@@ -6634,10 +6643,7 @@ static void cb_find_foe(u32 i) {
     }
     if (!foe) return;
     c->foe = foe;
-    if (hunts) { /* and that one sees it come */
-        OskCombatant *t = osk_combatant_get(foe);
-        if (t && !t->foe && !(t->flags & OSK_CBT_F_IN_COMBAT) && app_notices(t, c->ref_id)) t->foe = c->ref_id, quest_npc_combat(t->ref_id, c->ref_id, 1);
-    }
+    if (hunts) cb_hunted(c, osk_combatant_get(foe));
     OSK_LOGI("combat: %08x %s %08x", (unsigned)c->ref_id, shy ? "runs from" : "fights", (unsigned)foe);
     if (minds) quest_npc_combat(c->ref_id, foe, 1); /* (a hare that keeps away is in no fight: whom it runs from would strike back) */
 }

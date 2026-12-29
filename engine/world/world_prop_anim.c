@@ -195,7 +195,7 @@ static void parts_in(Prop *p) {
     P.pt[s].n = n;
     for (u32 i = 0; i < n; i++) {
         P.pt[s].key[i] = track_mesh(&t[i]);
-        P.pt[s].mesh[i] = osk_res_mesh_acquire(P.pt[s].key[i], 1.0f);
+        P.pt[s].mesh[i] = t[i].sphere[3] < 0.f ? 0 : osk_res_mesh_acquire(P.pt[s].key[i], 1.0f); /* (< 0: it only stands in the way) */
     }
     if (set_ready(p->parts)) set_out(&p->prev), p->prev = p->parts; /* after: what both have stays in memory */
     else set_out(&p->parts);
