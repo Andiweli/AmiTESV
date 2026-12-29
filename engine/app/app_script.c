@@ -277,6 +277,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
 #ifdef __vita__
         } else if (!strcmp(cmd, "help")) { /* 0, 1: the boxes that explain a thing the first time */
             osk_ui_help_enable(atoi(a));
+        } else if (!strcmp(cmd, "clouds")) { /* 0, 1: what the clouds cost */
+            g_osk_world_no_clouds = !atoi(a);
         } else if (!strcmp(cmd, "shapes")) { /* 0, 1: what the meshes that come hide is worked out */
             osk_res_hold_occluders(!atoi(a));
         } else if (!strcmp(cmd, "shine")) { /* 0, 1: what metals mirror (2: only the work of its vertices) */
@@ -302,7 +304,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                 enum { ZONES = sizeof zone / sizeof *zone };
                 static f32 zsum[ZONES];
                 char zt[400];
-                static u32 ppl[10];
+                static u32 ppl[10], rp[7];
+                for (int i = 0; i < 7; i++) rp[i] = (frames == 1 ? 0u : rp[i]) + osk_res_stats()->part_us[i];
                 const OskActorStats *as = osk_actors_stats();
                 const u32 pp[10] = {as->active, as->visible, as->animated, as->limp, as->update_us, as->anim_us, as->anim_wall_us, as->nav_us, as->sim_us, as->build_us};
                 for (int i = 0; i < 10; i++) ppl[i] = frames == 1 ? pp[i] : ppl[i] + pp[i];
@@ -331,6 +334,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                     zl = 0;
                     for (int i = 0; i < ZONES; i++) zl += snprintf(zt + zl, sizeof zt - (size_t)zl, " %s %.2f", zone[i], (double)(zsum[i] / (f32)frames));
                     printf("script: MEAN %4.1f s:%s\n", (double)SC.waited, zt);
+                    printf("script: LOADER %4.1f s: put off %u, shapes %u, handles %u, shares %u, trims %u, reads %u, handles %u us; %u trims so far\n", (double)SC.waited, (unsigned)(rp[0] / frames), (unsigned)(rp[1] / frames),
+                           (unsigned)(rp[2] / frames), (unsigned)(rp[3] / frames), (unsigned)(rp[4] / frames), (unsigned)(rp[5] / frames), (unsigned)(rp[6] / frames), (unsigned)osk_res_stats()->tex_trims);
                     for (int i = 0; i < 10; i++) ppl[i] /= frames;
                     printf("script: PEOPLE %4.1f s: %u, %u in sight, %u posed, %u limp; update %u us: poses %u in %u, ways %u, those far off %u; drawn %u us\n", (double)SC.waited,
                            (unsigned)ppl[0], (unsigned)ppl[1], (unsigned)ppl[2], (unsigned)ppl[3], (unsigned)ppl[4], (unsigned)ppl[5], (unsigned)ppl[6], (unsigned)ppl[7], (unsigned)ppl[8], (unsigned)ppl[9]);

@@ -525,6 +525,8 @@ typedef struct Actor {
     /* T-QUEST: quest AI package directive (osk_actors_set_directive): overrides the schedule while set */
     u8 q_dir, q_speed, q_furn, pad_q;
     f32 q_goal[3], q_radius, q_req[3], q_heading;
+    u8 born; /* 1 alive, 2 his record has him dead; 0 not looked up */
+    f32 q_floor_of[3], q_floor; u32 q_floor_at; int q_floor_ok; /* the floor at that goal, when it was looked for (G.frame) */
     u8 q_tries; /* T-QUEST2: walks started towards the same goal without getting there */
     s8 qi_slot;               /* T-INTROVIS: S->qidle index playing (riding a cart), -1 none */
     u32 q_seat; f32 q_seat_t; /* the furniture his package names, and until he tries it again */
@@ -2607,12 +2609,13 @@ static f32 body_knee(const Actor *a) {
 /* His body on a path: the way leads round what stands there, but by the middle of him, and his shoulders went through posts and
  * corners (the original's character controller is a capsule that slides along what it touches). Looks ahead and to one of eight
  * sides a frame, and moves the step (x, y) out of the wall. 1 = it did. */
-static int body_slide(const Actor *a, const OskCollisionWorld *col, f32 fwd, f32 *x, f32 *y) {
+static int body_slide(const Actor *a, const OskCollisionWorld *col, int turns, f32 fwd, f32 *x, f32 *y) {
     static const f32 side[4] = {0.55f, -0.55f, 1.2f, -1.2f};
     const f32 R = (body_of(a)->radius + 1.f) * a->scale, knee = body_knee(a), h0 = a->heading;
     const u32 k = G.frame + a->ref_id;
     int touched = 0;
     for (int i = 0; i < 2; i++) {
+        if (turns && (G.frame + (a->ref_id >> 1) & 1u) == (u32)i) continue; /* far off: one of the two a frame */
         const f32 h = i ? h0 + side[k & 3u] : h0, d[3] = {sinf(h), cosf(h), 0.f};
         const f32 o[3] = {a->pos[0], a->pos[1], a->pos[2] + (k >> 2 & 1u ? 1.75f * knee : knee)};
         OskRayHit hit;
@@ -5893,9 +5896,11 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
          * counts is the floor at the goal, a marker may hang in the air. */
         int level = 1;
         if (fabsf(a->q_goal[2] - a->pos[2]) > 160.f && gx * gx + gy * gy < 256.f * 256.f) {
-            int ok = 0;
-            const f32 gz = ground_any(col, a->q_goal[0], a->q_goal[1], a->q_goal[2] + 32.f, &ok);
-            level = !ok || fabsf(gz - a->pos[2]) <= 160.f;
+            if (memcmp(a->q_floor_of, a->q_goal, sizeof a->q_floor_of) || !a->q_floor_at || G.frame - a->q_floor_at > 30u) {
+                a->q_floor = ground_any(col, a->q_goal[0], a->q_goal[1], a->q_goal[2] + 32.f, &a->q_floor_ok);
+                memcpy(a->q_floor_of, a->q_goal, sizeof a->q_floor_of), a->q_floor_at = G.frame | !G.frame;
+            }
+            level = !a->q_floor_ok || fabsf(a->q_floor - a->pos[2]) <= 160.f;
             if (!level) far = 1;
         }
         int moved = rx * rx + ry * ry > 128.f * 128.f; /* following a moving goal: re-plan every 128 units */
@@ -6217,8 +6222,8 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         f32 sx = sinf(a->heading), cy = cosf(a->heading);
         f32 nx = a->pos[0] + sx * fwd, ny = a->pos[1] + cy * fwd;
         if (a->wall_ghost > 0.f) a->wall_ghost -= dt;
-        else if (col && a->path_n && fwd > 0.f && a->hover == 0.f && (a->visible || pd < WALL_FAR) && !(a->furn_state == FS_GOTO && a->path_i + 1 >= a->path_n && hypotf(a->target[0] - a->pos[0], a->target[1] - a->pos[1]) < 64.f)) {
-            const int touched = body_slide(a, col, fwd, &nx, &ny);
+        else if (col && a->path_n && fwd > 0.f && a->hover == 0.f && pd < (a->visible ? WALL_FAR : 512.f) && !(a->furn_state == FS_GOTO && a->path_i + 1 >= a->path_n && hypotf(a->target[0] - a->pos[0], a->target[1] - a->pos[1]) < 64.f)) {
+            const int touched = body_slide(a, col, pd > 1000.f, fwd, &nx, &ny);
             /* held up: a stroll ends there; who has somewhere to be, or was held up here before, gets past it */
             const f32 on = (nx - a->pos[0]) * sx + (ny - a->pos[1]) * cy;
             a->wall_t = touched && on < 0.35f * fwd ? a->wall_t + dt : a->wall_t > 0.5f * dt ? a->wall_t - 0.5f * dt : 0.f;
@@ -7650,7 +7655,9 @@ static u32 actors_separate(const OskCollisionWorld *col, f32 dt) {
         }
         o->side = walks ? 0.6f : 0.f;
         const f32 v = 1.5f * a->speed > 150.f ? 1.5f * a->speed : 150.f;
-        o->max_move = a->visible && a->model_valid ? v * dt : 512.f; /* nobody looks: at once */
+        const int seen = a->visible && a->model_valid;
+        o->max_move = seen ? v * dt : 512.f; /* nobody looks: at once */
+        o->unseen = seen ? 0 : (u8)(1u + (a->ref_id & 63u));
         o->group = a->furn_state != FS_NONE ? 1u : 0u; /* neighbours on a bench, or one sitting down next to another */
         s_sep_of[n++] = a;
     }
@@ -7660,13 +7667,14 @@ static u32 actors_separate(const OskCollisionWorld *col, f32 dt) {
         Actor *a = &G.actors[s_sep_of[i] - G.actors];
         if (b[i].contact) a->sep_touch = 1.f;
         int held_up = 0;
+        const f32 step = b[i].unseen ? 4.f * dt : dt; /* since he was pushed last */
         if (b[i].moved > 0.f) {
             const f32 mx = b[i].pos[0] - a->pos[0], my = b[i].pos[1] - a->pos[1];
-            held_up = a->mode == MODE_TRAVEL && a->speed > 1.f && mx * sinf(a->heading) + my * cosf(a->heading) < -0.5f * a->speed * dt;
+            held_up = a->mode == MODE_TRAVEL && a->speed > 1.f && mx * sinf(a->heading) + my * cosf(a->heading) < -0.5f * a->speed * step;
             memcpy(a->pos, b[i].pos, sizeof a->pos);
         }
         /* a doorway someone sits or stands fast in: after a while he squeezes by (as he always did) */
-        a->sep_held = held_up ? a->sep_held + dt : a->sep_held > dt ? a->sep_held - 0.5f * dt : 0.f;
+        a->sep_held = held_up ? a->sep_held + step : a->sep_held > dt ? a->sep_held - (b[i].unseen ? 0.125f : 0.5f) * dt : 0.f;
         if (a->sep_held > 2.5f) a->sep_held = 0.f, a->sep_ghost = 1.5f;
     }
     return pairs;
@@ -11555,7 +11563,11 @@ static void fill_loaded_actor_state(const Actor *a, u32 ref, OskActorState *o) {
     o->world = G.loc.world;
     o->cell = G.loc.cell;
     o->loaded = 1;
-    o->dead = (u8)(a->combat_dead || ref_dead(ref));
+    if (!a->born) { /* (his record: looked up once) */
+        const OskRecActorRef *r = achr_row(ref);
+        ((Actor *)a)->born = r && (r->flags & OSK_ACTOR_F_STARTS_DEAD) ? 2 : 1;
+    }
+    o->dead = (u8)(a->combat_dead || a->born == 2 || (ref && (dead_known(ref) || (s_dead_fn && s_dead_fn(ref)))));
     o->combat = a->combat;
     o->talking = a->talking;
     o->visible = a->visible != 0;

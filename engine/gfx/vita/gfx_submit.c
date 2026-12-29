@@ -1555,6 +1555,7 @@ static void many_draw(const OskDrawItem *it, const GfxSubDraw *d, int prog, cons
     memset(mat, 0, sizeof mat);
     for (u32 i = 0; i < l->count; i++) {
         const OskManyOne *o = &l->one[i];
+        if (osk_run_sphere(&s_sides, o->ball, o->ball[3]) < 0) continue; /* (the list is of more than the view, see clouds_emit) */
         const u32 show = o->tint[3] && !plain ? unseen_ask(o) : OSK_UNSEEN_FULL; /* (first: four in five are behind something, and their meshes not in the cache) */
         if (!show) continue;
         const GfxMeshObj *m = gfx_mesh_fast(o->mesh);
@@ -2898,7 +2899,7 @@ static int item_outside(const PrepCtx *c, u32 i, PrepWorldCache *wc) {
     const OskDrawItem *it = &c->list->items[i];
     const GfxMeshObj *m = s_pi[i].mesh_of;
     const GfxSubDraw *d = s_pi[i].sub_of;
-    if (s_cut_off || !m->runs || !(g_gfx.mesh_runs & 1u) || !run_item(it, d)) return 0;
+    if (s_cut_off || !m->runs || !(g_gfx.mesh_runs & 1u) || !run_item(it, d) || it->snow == OSK_DRAW_MANY) return 0; /* (many: this is only the first of them) */
     if (!wc->have_in) { /* most things lie inside the view as a whole: one test for all of their pieces */
         f32 ctr[3];
         const f32 r = m->sphere[3] > 0.f ? osk_draw_world_sphere(it->world, m->sphere, ctr) : 0.f;

@@ -3300,13 +3300,23 @@ static struct { u32 n, cells, cell[64]; struct { u32 cell, index; OskActorSpot s
 static u32 cb_beast_spots(const f32 around[3], f32 radius, OskActorSpot *out, u32 cap) {
     const OskWorldCell *here[64], *fresh = NULL;
     const u32 n = osk_world_ready_cells(here, 64);
-    u32 k = 0, got = 0;
-    for (u32 i = 0; i < s_beast_spots.cells; i++) /* those that are gone */
-        if (osk_world_cell(s_beast_spots.cell[i])) s_beast_spots.cell[k++] = s_beast_spots.cell[i];
-    s_beast_spots.cells = k, k = 0;
-    for (u32 i = 0; i < s_beast_spots.n; i++)
-        if (osk_world_cell(s_beast_spots.at[i].cell)) s_beast_spots.at[k++] = s_beast_spots.at[i];
-    s_beast_spots.n = k;
+    u32 k = 0, got = 0, gone = 0;
+    for (u32 i = 0; i < s_beast_spots.cells; i++) { /* those that are gone */
+        u32 j = 0;
+        while (j < n && here[j]->id != s_beast_spots.cell[i]) j++;
+        if (j < n) s_beast_spots.cell[k++] = s_beast_spots.cell[i];
+        else gone = 1;
+    }
+    s_beast_spots.cells = k;
+    if (gone) {
+        k = 0;
+        for (u32 i = 0; i < s_beast_spots.n; i++) {
+            u32 j = 0;
+            while (j < s_beast_spots.cells && s_beast_spots.cell[j] != s_beast_spots.at[i].cell) j++;
+            if (j < s_beast_spots.cells) s_beast_spots.at[k++] = s_beast_spots.at[i];
+        }
+        s_beast_spots.n = k;
+    }
     for (u32 i = 0; i < n && !fresh && s_beast_spots.cells < 64u; i++) {
         for (k = 0; k < s_beast_spots.cells && s_beast_spots.cell[k] != here[i]->id; k++) {}
         if (k == s_beast_spots.cells) fresh = here[i];
@@ -9018,24 +9028,27 @@ static int q3_ref_position(void *user, u32 ref, f32 pos[3], u32 *world, u32 *cel
                    (unsigned)osk_quest_ai_current_package(qs, ref), mv, (double)mp[0], (double)mp[1], (double)mp[2], (unsigned)mw,
                    (unsigned)mc, ld, sm, (double)a2.pos[0], (double)a2.pos[1], (double)a2.pos[2], (unsigned)a2.world, (unsigned)a2.cell);
       } }
+    OskActorState as;
+    int loaded;
     { /* an actor a quest package runs is the quest's: it moves it (logical position); the actor module follows (T-QUEST) */
         const OskQuestSys *qs = osk_quest_app_sys();
-        OskActorState ds; /* (but a dragon in its fight flies and walks by the actor module: MQ301's trap volume sees Odahviing) */
+        /* (but a dragon in its fight flies and walks by the actor module: MQ301's trap volume sees Odahviing) */
         /* (one it has not moved yet is where the editor put it, but not when its day has it in another space by now: Marise's
          * body at her stall in Riften's market got the cell of her house, and nobody found her or bought from her again; the guard
          * outside Whiterun's gate is placed in the city's own world: he went back in there before he spoke, and the gate stayed
          * locked) */
-        const OskRecRefLoc *home = qs ? (const OskRecRefLoc *)osk_rec_find(osk_quest_tables(qs)->refl, ref) : NULL;
-        const int loaded = osk_actors_get_loaded(ref, &ds);
-        const int away = loaded && home && !osk_quest_ref_moved(qs, ref, NULL, NULL, NULL, NULL) &&
-                         (DR.interior ? home->cell != DR.interior_cell : home->cell || home->world != DR.cur_world);
+        loaded = osk_actors_get_loaded(ref, &as);
         /* (nor one at a seat, a bed or his work: the actor module took him there. Pelagius lay in his bed, and the quest had him
          * where he had stood before) */
-        if (qs && !away && !(loaded && ds.at_furniture) && osk_quest_ai_current_package(qs, ref) && !(loaded && ds.dragon && ds.dragon != 255)) return 0;
+        if (qs && !(loaded && (as.at_furniture || (as.dragon && as.dragon != 255))) && osk_quest_ai_current_package(qs, ref)) {
+            /* (asked a hundred times a frame: the search through all the game's things comes last) */
+            const OskRecRefLoc *home = loaded && !osk_quest_ref_moved(qs, ref, NULL, NULL, NULL, NULL) ? (const OskRecRefLoc *)osk_rec_find(osk_quest_tables(qs)->refl, ref) : NULL;
+            const int away = home && (DR.interior ? home->cell != DR.interior_cell : home->cell || home->world != DR.cur_world);
+            if (!away) return 0;
+        }
     }
-    OskActorState as;
     (void)user;
-    if (osk_actors_get_loaded(ref, &as)) {
+    if (loaded) {
         memcpy(pos, as.pos, sizeof as.pos);
         *world = DR.interior ? 0 : DR.cur_world;
         *cell = DR.interior ? DR.interior_cell : 0;

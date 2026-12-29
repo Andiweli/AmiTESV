@@ -2962,21 +2962,29 @@ static void share_count(const ResSlot *s, s64 more[SHARE_STEPS], s64 *least, s64
     const f32 need = p * R.cfg.tex_dim_per_priority;
     const u32 big = t->width > t->height ? t->width : t->height;
     *least += share_bytes(t, t->first_mip - 1u);
+    f32 of8 = -1.0f; /* eighths of an octave above the level; 8 fewer for every finer one */
     for (u32 k = t->first_mip - 1u; k-- > 0;) {
         const f32 at = (f32)(big >> (k + 1u)); /* level k while need * share > at */
         if (need <= at) break;
-        const u32 j = (u32)(8.0f * log2f(need / at));
+        of8 = of8 < 0.0f ? 8.0f * log2f(need / at) : of8 > 8.0f ? of8 - 8.0f : 0.0f;
+        const u32 j = (u32)of8;
         more[j < SHARE_STEPS ? j : SHARE_STEPS - 1u] += (s64)share_bytes(t, k) - share_bytes(t, k + 1u);
     }
 }
 
+/* The count goes over 16 frames, a part of the textures in each (all of them in one frame: a jolt four times a second). */
 static void share_update(void) {
-    if (!R.tail_count || R.cfg.tex_dim_per_priority <= 0.0f || (R.frame & 15u) != 7u || R.menu_shown) return; /* (a menu stops the world: nothing asks for its sizes) */
-    s64 more[SHARE_STEPS] = {0}, sum = 0, held = 0;
-    for (u32 i = 0; i < R.downgradeable_count; i++) {
-        const ResSlot *s = &R.slots[R.downgradeable[i]];
+    static s64 more[SHARE_STEPS], sum, held;
+    static u32 at;
+    if (!R.tail_count || R.cfg.tex_dim_per_priority <= 0.0f) return;
+    const u32 ph = (R.frame + 8u) & 15u, n = R.downgradeable_count;
+    if (!ph || R.menu_shown || R.frame <= 16u) memset(more, 0, sizeof more), sum = held = 0, at = 0;
+    if (R.menu_shown) return; /* (a menu stops the world: nothing asks for its sizes) */
+    for (const u32 end = ph == 15u ? n : n < 64u ? 0u : n * (ph + 1u) / 16u; at < end; at++) {
+        const ResSlot *s = &R.slots[R.downgradeable[at]];
         if (s->refcount && !s->menu) share_count(s, more, &sum, &held);
     }
+    if (ph != 15u) return;
     for (u32 i = 0; i < R.pending_count; i++) { /* those that wait and hold no more than their smallest size */
         const ResSlot *s = &R.slots[R.pending[i]];
         if ((s->flags & F_PEND_UPG) && s->refcount && s->sidecar && !s->whole && !s->menu && s->dg_pos == NONE) share_count(s, more, &sum, &held);
@@ -2992,7 +3000,7 @@ static void share_update(void) {
     room -= room / 8 < (s64)SHARE_SPARE ? room / 8 : (s64)SHARE_SPARE;
     /* from the smallest up, as far as it fits; sharper than now only with room to spare, so that it does not go to and fro */
     u32 j = SHARE_STEPS - 1u;
-    for (sum += more[j]; j; j--) {
+    for (sum += more[j]; j; j--) { /* (sum starts anew with the next count) */
         const s64 next = sum + more[j - 1u];
         if ((j - 1u < R.share_step ? next + next / 16 : next) > room) break;
         sum = next;
@@ -3005,11 +3013,16 @@ static void share_update(void) {
  * have (the old one stays until then, so nothing blurs on the way), or go back to the smallest at once. */
 #define TRIMS 4u
 static void share_trim(u32 *slots_free) {
-    if (R.menu_shown || !R.upg_stall_frame || R.frame + 1u - R.upg_stall_frame > 60u || R.frame < R.trim_rest) return;
-    while (R.trims < TRIMS && *slots_free) {
-        u32 best = NONE, most = 0;
-        for (u32 i = 0; i < R.downgradeable_count; i++) {
-            const u32 idx = R.downgradeable[i];
+    static u32 at, best, most; /* the search goes on where the last frame left it */
+    if (R.menu_shown || !R.upg_stall_frame || R.frame + 1u - R.upg_stall_frame > 60u || R.frame < R.trim_rest) {
+        at = 0;
+        return;
+    }
+    for (u32 left = 96u; R.trims < TRIMS && *slots_free;) {
+        if (!at) best = NONE, most = 0;
+        for (; at < R.downgradeable_count; at++) {
+            if (!left--) return;
+            const u32 idx = R.downgradeable[at];
             const ResSlot *s = &R.slots[idx];
             if (!s->refcount || s->menu || s->stream || (s->flags & (F_UPGRADING | F_PENDING))) continue;
             const OskTexTailEntry *t = &R.tail_ents[s->tail_idx];
@@ -3017,6 +3030,12 @@ static void share_trim(u32 *slots_free) {
             if (k <= s->first_mip) continue;
             const u32 w = share_bytes(t, k), over = s->bytes > w ? s->bytes - w : 0;
             if (over > most) most = over, best = idx;
+        }
+        at = 0;
+        if (best != NONE) { /* found some frames ago: still so? */
+            const ResSlot *b = &R.slots[best];
+            if (b->dg_pos == NONE || !b->refcount || b->menu || b->stream || (b->flags & (F_UPGRADING | F_PENDING)) ||
+                want_mip(b, decayed_priority(b)) <= b->first_mip) return;
         }
         if (best == NONE) {
             R.trim_rest = R.frame + 8u;
@@ -3116,6 +3135,8 @@ static void res_debug_dump(void);
 void osk_res_update(void) {
     if (!R.initialized) return;
     R.stats.budget_stalls = 0;
+    u64 t_part = oskshim_time_us();
+#define PART(k) do { const u64 t_ = oskshim_time_us(); R.stats.part_us[k] = (u32)(t_ - t_part), t_part = t_; } while (0)
 
     /* 0. T-RTIDLE: flush GPU frees/cancels and sidecar tails deferred while the render thread was busy. */
     if (R.defer_gpu_count) defer_gpu_flush();
@@ -3131,9 +3152,11 @@ void osk_res_update(void) {
         R.defer_tail_count = 0;
     }
 
+    PART(0);
     if (R.again_count) again_step();
     menu_update();
     occluders_take();
+    PART(1);
 
     /* 1. meshes/terrain waiting for textures (v1 binding) */
     for (u32 i = 0; i < R.waiting_count;) {
@@ -3156,11 +3179,14 @@ void osk_res_update(void) {
         if (R.unready_count > i && R.unready[i] == idx) i++;
     }
 
+    PART(2);
     /* 3. issue the highest-priority pending requests */
     u32 evictions_left = R.cfg.max_evict_per_update;
     u32 slots_free = R.cfg.max_in_flight > R.in_flight ? R.cfg.max_in_flight - R.in_flight : 0;
     share_update();
+    PART(3);
     share_trim(&slots_free);
+    PART(4);
     u32 k = slots_free < R.cfg.max_issue_per_update ? slots_free : R.cfg.max_issue_per_update;
     /* A type blocked by the memory budget is left out and the selection runs again (at most once per type): its requests
      * used to fill the whole top-K, so the other types got no read at all while it stayed blocked. */
@@ -3185,6 +3211,8 @@ void osk_res_update(void) {
         /* When only resident texture upgrades remain pending and upgrades are full/stalled, skip the O(pending) scan
          * except on periodic prune frames (unloaded meshes/textures/terrain still issue immediately on frame 0). */
         if (skip_upg && !prune_upg && R.pending_count == R.pending_upg_count) break;
+        /* (hundreds wait after an arrival, and a read takes longer than a frame: larger sizes are chosen in every other one) */
+        if (R.pending_count == R.pending_upg_count && R.pending_count > 64u && (R.frame & 1u)) break;
         const u32 blocked_before = blocked;
         u32 issued = 0;
         u32 top[MAX_ISSUE];
@@ -3246,7 +3274,10 @@ void osk_res_update(void) {
     /* Rebind immediately if issue() downgraded live textures or created sidecar tails: downgrade_lowest() destroys
      * the old GPU texture handle synchronously, so deferring rebind to the next frame caused 1-frame white flashes
      * (default white fallback texture) on any visible mesh referencing a downgraded texture! */
+    PART(5);
     if (R.dirty_count) rebind_dirty();
+    PART(6);
+#undef PART
 #ifndef __vita__
     res_debug_dump();
 #endif

@@ -1479,7 +1479,9 @@ static f32 body_move(const OskCollisionWorld *w, OskBody *b, u32 i, const f32 d[
 }
 
 u32 osk_bodies_separate(const OskCollisionWorld *w, OskBody *b, u32 n, OskBodyGroundFn ground, void *user) {
+    static u32 turn;
     u32 pairs = 0;
+    turn++;
     for (u32 i = 0; i < n; i++) b[i].moved = 0.f, b[i].contact = 0;
     for (int it = 0; it < 8; it++) {
         int any = 0;
@@ -1487,6 +1489,7 @@ u32 osk_bodies_separate(const OskCollisionWorld *w, OskBody *b, u32 n, OskBodyGr
             for (u32 j = i + 1; j < n; j++) {
                 OskBody *a = &b[i], *o = &b[j];
                 if (a->group && a->group == o->group) continue;
+                if (a->unseen && o->unseen && ((u32)a->unseen + o->unseen + turn) & 3u) continue;
                 const f32 r = a->radius + a->half_len + o->radius + o->half_len + OSK_BODY_TOUCH;
                 const f32 dx = a->pos[0] - o->pos[0], dy = a->pos[1] - o->pos[1];
                 if (fabsf(dx) > r || fabsf(dy) > r) continue;

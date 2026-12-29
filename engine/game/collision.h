@@ -211,6 +211,7 @@ typedef struct OskBody {
     f32 max_move;                  /* how far it may be moved by one call */
     f32 side;                      /* walking: how much of a push becomes a step to the side (0 = none) */
     u32 group;                     /* bodies of one group (not 0) never push each other: a rider and his horse */
+    u8 unseen;                     /* not 0 (1 + any number that stays his): two such are looked at in one call of four */
     f32 moved;                     /* out: how far it was moved */
     u8 contact;                    /* out: touches another body (within OSK_BODY_TOUCH) */
 } OskBody;

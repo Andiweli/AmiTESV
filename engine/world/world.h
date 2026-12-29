@@ -559,6 +559,7 @@ const u8 *osk_world_emit_curve_color(u32 curve);
  * invalid. _update, once a frame: the weather, the one before, how far it has come (0..1) and its sky statics colour. */
 int osk_world_clouds_set(const void *payload, u32 size);
 void osk_world_clouds_update(u32 weather, u32 previous, f32 share, const f32 rgb[3]);
+extern int g_osk_world_no_clouds;
 u32 osk_world_cloud_count(void);
 /* A placed reference: its kind (_color: what tints it now, [3] = 0: not drawn), -1 = no cloud. Those drawn by the layer
  * itself get a kind that is never drawn. */

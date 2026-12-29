@@ -19,5 +19,6 @@ typedef struct WCloudDraw {
 /* Those of worldspace `world` in sight in this weather, up to `max`, the farthest first. */
 u32 w_clouds_draws(u32 world, const f32 cam[3], f32 far_plane, const OskFrustum *fr, WCloudDraw *out, u32 max);
 void w_clouds_close(void); /* lets go of the models */
+u32 w_clouds_dropped(void); /* goes up whenever it did: what w_clouds_draws said before is void */
 
 #endif

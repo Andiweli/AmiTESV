@@ -49,7 +49,10 @@ static u32 find(const u32 *pairs, u32 n, u32 form) { /* {form, value} sorted by 
     return lo < n && pairs[lo * 2u] == form ? lo : 0xFFFFFFFFu;
 }
 
+static u32 s_dropped;
+u32 w_clouds_dropped(void) { return s_dropped; }
 static void drop_models(void) {
+    s_dropped++;
     for (u32 i = 0; i < C.nm; i++)
         if (C.m[i].mesh) osk_res_release(C.m[i].mesh);
     memset(C.m, 0, sizeof C.m);

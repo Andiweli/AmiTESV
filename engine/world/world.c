@@ -3375,15 +3375,17 @@ static void oa_begin(const OskFrameView *v) {
 /* Copy or reuse a runtime-built mesh occluder inside OA.buf's owned arena (100% safe across mesh eviction on Core 3). */
 static int oa_copy_dyn_occ(OskOccAsync *b, OskResMesh mh, const OskResMeshOcc *mo, const f32 **verts_out, const u16 **tris_out) {
     for (u32 k = 0; k < b->dyn_cn; k++) {
-        if (b->dyn_h[k] == mh) {
+        if (b->dyn_h[k] == mh && b->dyn_nv[k] == mo->vert_count && b->dyn_nt[k] == mo->tri_count) {
             *verts_out = b->dyn_verts + b->dyn_voff[k] * 3u;
             *tris_out = b->dyn_tris + b->dyn_toff[k] * 3u;
             return 1;
         }
     }
     if (b->dyn_cn >= OSK_OCC_ASYNC_DYN_CACHE || b->dyn_vc + mo->vert_count > OSK_OCC_ASYNC_DYN_VERTS ||
-        b->dyn_tc + mo->tri_count > OSK_OCC_ASYNC_DYN_TRIS)
+        b->dyn_tc + mo->tri_count > OSK_OCC_ASYNC_DYN_TRIS) {
+        b->dyn_full = 1;
         return 0;
+    }
     const u32 vo = b->dyn_vc, to = b->dyn_tc, cn = b->dyn_cn++;
     memcpy(b->dyn_verts + vo * 3u, mo->verts, (size_t)mo->vert_count * 3u * sizeof(f32));
     memcpy(b->dyn_tris + to * 3u, mo->tris, (size_t)mo->tri_count * 3u * sizeof(u16));
@@ -5466,53 +5468,110 @@ static void pr_emit(const OskFrameView *v, OskDrawList *out) {
 }
 
 /* From here on they go as lists, one draw item each (OskManyDraw): beyond all that is loaded, where hardly anything else is seen
- * through. 286 of them, an item each, took 3.5 ms of the render thread's time on the way to Riverwood. */
+ * through. 286 of them, an item each, took 3.5 ms of the render thread's time on the way to Riverwood.
+ * Which there are is worked out for a view somewhat wider than this one and holds for some frames: from place to place and through
+ * their models it was half a millisecond, in every frame. The renderer leaves out those beyond the picture's edge. */
 #define CLOUDS_FAR (5.f * OSK_CELL_SIZE)
-static void clouds_emit(const OskFrameView *v, OskDrawList *out) {
-    static WCloudDraw d[512];
-    static struct { OskGpuMesh gpu; const OskResSubmeshInfo *subs; u32 n, wait; f32 asks; OskResMesh mesh; } m[W_CLOUD_MODELS]; /* this frame's models */
-    static u8 k_used[W_CLOUD_MODELS];
-    if (W.mode != MODE_EXTERIOR || v->world_map || v->local_map) return;
-    const u32 n = w_clouds_draws(W.world_form, v->cam_pos, v->z_far, &W.frustum, d, 512u);
-    static const f32 k_slice[] = {24.f * OSK_CELL_SIZE, 10.f * OSK_CELL_SIZE, CLOUDS_FAR}; /* (so that what else is seen through in between keeps its order) */
-    OskManyOne *one = n ? (OskManyOne *)osk_frame_alloc(n * sizeof(OskManyOne), 16) : NULL;
-    memset(m, 0, sizeof m);
-    u32 used = 0, i = 0, models = 0;
-    for (u32 s = 0; s < sizeof k_slice / sizeof *k_slice && one; s++) {
-        OskManyDraw *many = NULL;
-        OskDrawItem *it = NULL;
-        for (; i < n && d[i].dist >= k_slice[s]; i++) {
-            const u32 k = d[i].model;
-            if (!m[k].mesh) {
-                m[k].gpu = osk_res_mesh_emit_info(d[i].mesh, &m[k].subs, &m[k].n, NULL, NULL, NULL, &m[k].wait);
-                m[k].mesh = d[i].mesh, k_used[models++] = (u8)k;
-            }
-            const f32 asks = osk_res_priority(d[i].dist, d[i].radius, W.proj_scale, 1.0f);
-            if (asks > m[k].asks) m[k].asks = asks; /* (each model is told once: 290 places, 50 models) */
-            if (!m[k].gpu || m[k].n != 1u || m[k].subs[0].billboard || m[k].subs[0].idle || m[k].subs[0].pass != OSK_PASS_TRANSLUCENT) { /* (not there yet; another kind) */
-                W.stats.draws_cloud += (u32)emit_mesh_ready(out, d[i].mesh, m[k].gpu, m[k].subs, m[k].n, m[k].wait, d[i].world, d[i].dist, v, 0, d[i].tint, 0, 0, 0);
-                continue;
-            }
-            if (!many) {
-                const u32 before = out->count;
-                many = (OskManyDraw *)osk_frame_alloc(sizeof *many, 16);
-                emit_mesh_ready(out, d[i].mesh, m[k].gpu, m[k].subs, 1, m[k].wait, d[i].world, d[i].dist, v, 0, d[i].tint, 0, 0, 0);
-                if (!many || out->count == before) break; /* (full) */
-                it = &out->items[before];
-                it->many = many, it->snow = OSK_DRAW_MANY;
-                many->one = one + used, many->count = 0;
-            }
-            OskManyOne *o = &one[used++];
-            o->mesh = m[k].gpu, o->world = d[i].world, o->ball = d[i].ball, o->model = (u16)k, o->submesh = m[k].subs[0].submesh, o->id = (u16)d[i].id;
-            memcpy(o->tint, d[i].tint, 4);
-            many->count++;
-            W.stats.draws_cloud++;
+#define CLOUDS_KEEP 8u         /* frames at the most (osk_res_touch: what is in use) */
+#define CLOUDS_STEP 100.f      /* so far he may go, */
+#define CLOUDS_TURN 0.995f     /* and so far turn (cosine, 0.1 of a radian) */
+#define CLOUDS_WIDER 0.2f      /* the wider view: its sides turned out by that */
+#define CLOUDS_MOST 512u
+int g_osk_world_no_clouds; /* script word "clouds 0": what they cost */
+static struct {
+    WCloudDraw d[CLOUDS_MOST];
+    OskManyOne one[CLOUDS_MOST]; /* of d[0 .. many) */
+    struct { u32 first, count; } list[4];
+    u32 n, many, lists, age, world, dropped;
+    f32 cam[3], ahead[3], left[3];
+    u8 kept;
+} CE;
+static void clouds_wider(OskFrustum *f) {
+    const f32 c = cosf(CLOUDS_WIDER), s = sinf(CLOUDS_WIDER);
+    for (int i = 0; i < 6; i++) {
+        f32 *p = f->p[i];
+        if (i < 4) {
+            for (int k = 0; k < 3; k++) p[k] = p[k] * c + f->p[4][k] * s;
+            const f32 l = sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]), q = l > 0.f ? 1.f / l : 1.f;
+            for (int k = 0; k < 3; k++) p[k] *= q;
+            p[3] = -(p[0] * CE.cam[0] + p[1] * CE.cam[1] + p[2] * CE.cam[2]);
         }
+        p[3] += CLOUDS_STEP;
     }
+}
+static void clouds_look(const OskFrameView *v) {
+    static const f32 k_slice[] = {24.f * OSK_CELL_SIZE, 10.f * OSK_CELL_SIZE, CLOUDS_FAR}; /* (so that what else is seen through in between keeps its order) */
+    static struct { OskGpuMesh gpu; u16 submesh; u8 plain, known; OskResMesh mesh; f32 asks; } m[W_CLOUD_MODELS]; /* their models */
+    static u8 k_used[W_CLOUD_MODELS];
+    OskFrustum f = W.frustum;
+    memcpy(CE.cam, v->cam_pos, sizeof CE.cam);
+    memcpy(CE.ahead, f.p[4], sizeof CE.ahead), memcpy(CE.left, f.p[0], sizeof CE.left);
+    clouds_wider(&f);
+    CE.world = W.world_form, CE.age = 0, CE.many = CE.lists = 0;
+    CE.n = w_clouds_draws(W.world_form, v->cam_pos, v->z_far + CLOUDS_STEP, &f, CE.d, CLOUDS_MOST);
+    CE.dropped = w_clouds_dropped();
+    CE.kept = 1;
+    memset(m, 0, sizeof m);
+    u32 models = 0, i = 0;
+    for (u32 s = 0; s < sizeof k_slice / sizeof *k_slice; s++) {
+        const u32 first = i;
+        for (; i < CE.n && CE.d[i].dist >= k_slice[s]; i++) {
+            const WCloudDraw *d = &CE.d[i];
+            const u32 k = d->model;
+            if (!m[k].known) {
+                const OskResSubmeshInfo *subs = NULL;
+                u32 n = 0, wait = 0;
+                m[k].gpu = osk_res_mesh_emit_info(d->mesh, &subs, &n, NULL, NULL, NULL, &wait);
+                m[k].plain = m[k].gpu && n == 1u && !subs[0].billboard && !subs[0].idle && subs[0].pass == OSK_PASS_TRANSLUCENT;
+                m[k].submesh = m[k].plain ? subs[0].submesh : 0;
+                m[k].mesh = d->mesh, m[k].known = 1, k_used[models++] = (u8)k;
+            }
+            const f32 asks = osk_res_priority(d->dist, d->radius, W.proj_scale, 1.0f);
+            if (asks > m[k].asks) m[k].asks = asks; /* (each model is told once: 290 places, 50 models) */
+            OskManyOne *o = &CE.one[i];
+            memset(o, 0, sizeof *o);
+            CE.kept &= m[k].plain; /* (one not there yet, or of another kind: looked at again in the next frame) */
+            o->mesh = m[k].plain ? m[k].gpu : 0, o->world = d->world, o->ball = d->ball, o->model = (u16)k, o->submesh = m[k].submesh, o->id = (u16)d->id;
+        }
+        if (i > first) CE.list[CE.lists].first = first, CE.list[CE.lists++].count = i - first;
+    }
+    CE.many = i;
     for (u32 k = 0; k < models; k++) osk_res_touch(m[k_used[k]].mesh, m[k_used[k]].asks);
-    for (; i < n; i++) {
-        osk_res_touch(d[i].mesh, osk_res_priority(d[i].dist, d[i].radius, W.proj_scale, 1.0f));
-        W.stats.draws_cloud += (u32)emit_mesh(out, d[i].mesh, d[i].world, d[i].dist, v, 0, d[i].tint, 0, 0, 0);
+}
+static void clouds_emit(const OskFrameView *v, OskDrawList *out) {
+    if (W.mode != MODE_EXTERIOR || v->world_map || v->local_map || g_osk_world_no_clouds) return;
+    const f32 *a = W.frustum.p[4], *l = W.frustum.p[0], dx = v->cam_pos[0] - CE.cam[0], dy = v->cam_pos[1] - CE.cam[1], dz = v->cam_pos[2] - CE.cam[2];
+    if (!CE.kept || ++CE.age >= CLOUDS_KEEP || CE.world != W.world_form || CE.dropped != w_clouds_dropped() || dx * dx + dy * dy + dz * dz > CLOUDS_STEP * CLOUDS_STEP ||
+        a[0] * CE.ahead[0] + a[1] * CE.ahead[1] + a[2] * CE.ahead[2] < CLOUDS_TURN || l[0] * CE.left[0] + l[1] * CE.left[1] + l[2] * CE.left[2] < CLOUDS_TURN)
+        clouds_look(v);
+    OskManyOne *one = CE.many ? (OskManyOne *)osk_frame_alloc(CE.many * sizeof(OskManyOne), 16) : NULL;
+    if (one) {
+        memcpy(one, CE.one, CE.many * sizeof *one);
+        for (u32 i = 0; i < CE.many; i++) memcpy(one[i].tint, CE.d[i].tint, 4);
+    }
+    for (u32 s = 0; s < CE.lists && one; s++) {
+        const u32 from = CE.list[s].first, end = from + CE.list[s].count;
+        u32 plain = from, at = out->count;
+        while (plain < end && !one[plain].mesh) plain++; /* (the first one there: what the renderer sets up) */
+        for (u32 i = from; i < end && !CE.kept; i++) { /* (not there yet: counted as such) */
+            if (one[i].mesh) continue;
+            const u32 before = out->count;
+            emit_mesh(out, CE.d[i].mesh, CE.d[i].world, CE.d[i].dist, v, 0, CE.d[i].tint, 0, 0, 0);
+            W.stats.draws_cloud += out->count - before;
+        }
+        if (plain == end) continue;
+        OskManyDraw *many = (OskManyDraw *)osk_frame_alloc(sizeof *many, 16);
+        const WCloudDraw *d = &CE.d[plain];
+        at = out->count;
+        if (many) emit_mesh(out, d->mesh, d->world, d->dist, v, 0, d->tint, 0, 0, 0);
+        if (!many || out->count != at + 1u) continue; /* (full) */
+        many->one = one + plain, many->count = end - plain;
+        out->items[at].many = many, out->items[at].snow = OSK_DRAW_MANY;
+        W.stats.draws_cloud += many->count;
+    }
+    for (u32 i = CE.many; i < CE.n; i++) {
+        osk_res_touch(CE.d[i].mesh, osk_res_priority(CE.d[i].dist, CE.d[i].radius, W.proj_scale, 1.0f));
+        W.stats.draws_cloud += (u32)emit_mesh(out, CE.d[i].mesh, CE.d[i].world, CE.d[i].dist, v, 0, CE.d[i].tint, 0, 0, 0);
     }
 }
 

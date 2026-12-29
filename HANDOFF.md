@@ -2208,7 +2208,26 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     How long their edges are is worked out on the IO thread (engine/asset/mesh_edge.h): read back from graphics memory it held the game up 2 to 4 ms a bank.
   - *Strips along the open edges* (mesh_brim.c) were laid on every distant mountain too; now only where another piece can meet the edge.
   - *Mountains that never go out of range*: drawn in full behind hills and walls. See "What hides" below.
+  - *Shapes of what is behind something* (thread "osk_shapes") were made for things the table already knew, for ten seconds after every arrival. A thread below
+    all others still costs the game's thread 1 to 4 ms a frame, through the cache they share. Now those come after the others, with long rests
+    (`occ_todo[1]` in resource.c).
+  - *A corpse that settles* cost 2.6 ms a frame wherever it lay: ragdoll.c `find_contacts` skips what cannot touch, and out of sight or far off it takes a quarter
+    of the steps (`rag_far` in actor.c).
+  - *Cloud placements*: 775 records were read in every frame. Now only their spheres are, four at a time (world_clouds.c).
+  - How to measure: a profile of the simulator on the Mac (`sample PID 60 1`, both versions, the same script) shows which lines grew; only then the Vita.
+    Two runs of the same script do not show the same picture: people walk up and turn the camera. Compare tours, not single views.
+  - *Which clouds there are* is worked out for a wider view and kept for up to 8 frames (`clouds_look` in world.c); the renderer leaves out those beyond the
+    edge. A batch no longer vanishes with its first cloud (`item_outside` in gfx_submit.c). Script word `clouds 0|1`.
+  - *The game's thread*: locked doors asked about for every path (`bars_for` in nav.c keeps the answer for a while), shoulders felt for by people nobody sees
+    (`body_slide`), people in each other out of sight (`OskBody.unseen`: one call of four), the texture shares counted in one frame (`share_update`: over 16),
+    the hiding shapes copied anew for each frame (occ_async.c). And what 1.2 paid as well: a ray through the scene for every sound in every frame
+    (`voice_mix`, 7 % of the thread; the test runs are muted and never showed it), cells of the path net the game does not have looked up in every frame
+    (`stream_cells`), the floor under a goal on another storey, `locate_within`, `q3_ref_position`.
+  - What is left of the clouds is what shows of them: 1.5 to 2.5 ms of the chip in the widest views (Karthwasten, before Solitude). Trimming edges of up to
+    6 / 255 opacity would save 3 %.
   - Small bone palettes, shared blocks for animated materials, and the detail control's cut rule: gfx_submit.c.
+- **Before every release** (1.3.0 went out without it): the tour of 26 places on the Vita against 1.2.0's numbers, `scripts/tour.py`, with and without the
+  fourth core, in Performance and in Visuals. When it says WORSE, `scripts/profile_compare.py` shows the functions that grew. Both end with 1.
 - **Menus**: the map, the lock and the books share a memory of their own again (`extra_mem_mb` 48 in quality.c, resource.c); 1.3 gave it to the world,
   so the map came late and half white and locks and books not at all. `scripts/menu_load_test.py` and the script words `want` and `menu` measure how long
   each takes. #195: ui_swf_menus.c.
@@ -2220,6 +2239,10 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Gates and saved games** (#184): a game saved while a gate moved loaded with gate and script at odds (`load_late` in quest_ai.c: OnLoad waits until the
   script of the move is through). `trap_right_step` lets down Saarthal's bars in games saved like that. Test: scenario 35.
   The number of part sets that 1.3.0 raised for this issue had nothing to do with it.
+  Confirmed with the reporter's own saved game: all of 1.3.0's shut bars open some four seconds after it loads.
+- **The wind on the way to the Throat of the World** (#198) stood after Clear Skies as well: its script asks which projectile it was hit by, and no spell or
+  shout said so. `OskQuestSpellRow.projectile`, `osk_quest_actor_hit_ex`; `spell_sent_out`: Clear Skies is a spell on oneself that sends another one out.
+  Test: scenario 35.
 - **Enemies give up** 4096 units from where they are (combat.c). **Bodies** are picked by how they lie, not by where they stood.
 - **Animals at idle markers** sleep, graze and lie (`kBeastSpots` in actor.c; clips in anims_turn.osk, stage "anims" 13). The game takes data of 1.3.0
   (12) as well, animals then stand as before: a new entry of data_check.c has `since`.

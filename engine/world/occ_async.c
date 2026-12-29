@@ -195,7 +195,9 @@ void osk_occ_async_reset(OskOccAsync *b, const f32 view_proj[16], const f32 cam[
     b->near_w = near_w;
     b->pad = pad;
     b->count = b->terr_count = b->plane_count = 0;
-    b->dyn_vc = b->dyn_tc = b->dyn_cn = 0;
+    /* The shapes stay from build to build (their handles are never given twice) until they take most of the room. */
+    if (b->dyn_full || b->dyn_vc > OSK_OCC_ASYNC_DYN_VERTS / 2u || b->dyn_tc > OSK_OCC_ASYNC_DYN_TRIS / 2u || b->dyn_cn > OSK_OCC_ASYNC_DYN_CACHE / 2u)
+        b->dyn_vc = b->dyn_tc = b->dyn_cn = b->dyn_full = 0;
 }
 
 void osk_occ_async_submit(void) {

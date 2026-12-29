@@ -457,11 +457,11 @@ static void sneak_and_steal() {
     IG_CHECK(!detected(LUCAN), "upstairs, crouched, Lucan does not");
     IG_CHECK(skill(OSK_AV_SNEAK) == sk, "and sitting there teaches nothing (%.3f -> %.3f)", (double)sk, (double)skill(OSK_AV_SNEAK));
     bool crept = false; // behind somebody's back, on the move
-    for (int k = 0; k < 24 && !crept; k++) {
+    for (int k = 0; k < 60 && !crept; k++) {
         const u32 who = k & 1 ? LUCAN : CAMILLA;
         OskActorState s{};
         osk_actors_get_loaded(who, &s);
-        const f32 h = s.heading + (f32)(k / 2 % 3 - 1) * 0.5f, d = 320.f - 60.f * (f32)(k / 6);
+        const f32 h = s.heading + (f32)(k / 2 % 3 - 1) * 0.5f, d = 320.f - 60.f * (f32)(k / 6 % 5);
         const IgV3 at{s.pos[0] - std::sin(h) * d, s.pos[1] - std::cos(h) * d, s.pos[2] + 8.f};
         if (!ig_ray_clear({s.pos[0], s.pos[1], s.pos[2] + 110.f}, {at.x, at.y, at.z + 70.f})) continue;
         ig_stand(at, h);

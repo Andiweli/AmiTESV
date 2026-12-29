@@ -145,6 +145,7 @@ typedef struct OskResStats {
     u32 tail_bytes;         /* sidecar CPU memory */
     u32 tail_hits;          /* total textures created from a sidecar tail (no storage read) */
     u32 tail_stale;         /* total sidecar entries rejected: the mounted pak entry differs (rebuild the sidecar) */
+    u32 part_us[7];         /* the last osk_res_update: put off, shapes, handles, shares, trims, reads, handles again */
     u32 tex_trims;          /* total textures read again at a smaller size to make room for others (shares of the memory) */
     u32 tex_downgrades;     /* total full textures dropped back to their tail under budget pressure */
     u32 requests_issued;    /* total stream requests issued by the residency manager */

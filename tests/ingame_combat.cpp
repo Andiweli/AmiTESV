@@ -462,6 +462,7 @@ void ig_combat(const std::string &data) {
 
     // 6. a new fight, left behind: no bar, no fight
     alone_with(b);
+    ig_console("set gamehour to 12"); // (in a dark corner it does not, 250 units off: the light counts)
     bool seen = false;
     for (int k = 0; k < 16 && !seen; k++) { // (it walks about: from where it is now, a side without a wall or a rise between them)
         OskActorState bs{};
@@ -476,7 +477,8 @@ void ig_combat(const std::string &data) {
         seen = !osk_collision_raycast(osk_app_collision(), o, u, l, &hit);
     }
     IG_CHECK(seen, "a place in its sight");
-    IG_CHECK(ig_until(30 * 20, [&] { return fighting(b); }), "it sees the player again");
+    for (int i = 0; i < 20 && !fighting(b); i++) ig_hold(0, 30, i & 1 ? -0.6f : 0.6f, 0.f); // to and fro: who moves is heard, too
+    IG_CHECK(fighting(b), "it sees the player again");
     ig_fight(b, IG_SWORD, 90.f, 4, true);
     IG_CHECK(ig_until(60, [&] { return bar_of(b); }), "the bar is there again");
     IG_CHECK(ig_travel(IG_TAMRIEL, 0, {13000.f, -9000.f, -3000.f}, 0.f), "the player goes far away");

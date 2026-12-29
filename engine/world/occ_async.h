@@ -64,7 +64,7 @@ typedef struct OskOccAsync {
     /* Owned copy of runtime-built mesh occluders for this job (deduped by mesh handle; safe across eviction). */
     f32 dyn_verts[OSK_OCC_ASYNC_DYN_VERTS * 3u];
     u16 dyn_tris[OSK_OCC_ASYNC_DYN_TRIS * 3u];
-    u32 dyn_vc, dyn_tc, dyn_cn;
+    u32 dyn_vc, dyn_tc, dyn_cn, dyn_full; /* dyn_full: one found no room */
     u32 dyn_h[OSK_OCC_ASYNC_DYN_CACHE];
     u32 dyn_voff[OSK_OCC_ASYNC_DYN_CACHE];
     u32 dyn_toff[OSK_OCC_ASYNC_DYN_CACHE];
