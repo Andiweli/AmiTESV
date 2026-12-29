@@ -2223,6 +2223,12 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     the hiding shapes copied anew for each frame (occ_async.c). And what 1.2 paid as well: a ray through the scene for every sound in every frame
     (`voice_mix`, 7 % of the thread; the test runs are muted and never showed it), cells of the path net the game does not have looked up in every frame
     (`stream_cells`), the floor under a goal on another storey, `locate_within`, `q3_ref_position`.
+  - *What hides was collected in nearly every frame* (`oa_lasts` in world.c): 1 to 1.6 ms of the game's thread in Markarth, Riften, Windhelm, though an
+    answer holds for three. Now every third frame while he stands or walks straight, every second while he turns.
+  - *The text of a conversation* was laid out anew in every frame, 1 ms (`keep_quad` in swf_text.c; 1.2 as well).
+  - *Mist lit by a camp fire* worked out four lamps in every pixel. For one or two it is folded into the vertices (`OSK_LAMPS` in effect2_v.cg, the same
+    colours), and the triangles no lamp reaches take the program without lamps (`fx_lit_split` in gfx_submit.c, `osk_fx_split`): 0.5 ms at Ustengrav.
+  - *Who attacks whom* asked for an actor's factions three times (`osk_quest_actor_aggro`); the floor under people nobody sees is felt for in one frame of four.
   - Small bone palettes, shared blocks for animated materials, and the detail control's cut rule: gfx_submit.c.
 - **Known cuts** (the owner's decision, for speed; the original has them):
   - *The cloud banks around the mountains* (775 see-through models the weathers list, new in 1.3.0) are not drawn, as in 1.2: `g_osk_world_clouds` in world.c.

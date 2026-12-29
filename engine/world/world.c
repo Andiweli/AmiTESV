@@ -3303,6 +3303,24 @@ static void oa_take_results(void) {
     }
 }
 
+/* Whether the answer there is stays good until one asked for in the next build comes: then nothing is collected in this one (which
+ * costs a millisecond and more in a town). While he turns, new things come into view that no answer knows: every second build. */
+static int oa_lasts(const OskFrameView *v) {
+    const u32 delay = OA.delay ? OA.delay : 1u;
+    if (!OA.id || OA.age + delay >= OA_AGE) return 0;
+    f32 l2 = 0.0f, d2 = 0.0f;
+    for (u32 k = 0; k < 3; k++) {
+        const f32 d = v->cam_pos[k] + (v->cam_pos[k] - OA.prev_cam[k]) * (f32)delay - OA.cam[k];
+        l2 += d * d;
+    }
+    for (u32 r = 0; r < 2; r++)
+        for (u32 c = 0; c < 3; c++) {
+            const f32 d = v->view_proj[r * 4 + c] - OA.vp[r * 4 + c];
+            d2 += d * d;
+        }
+    return l2 <= OA_MOVE * OA_MOVE && (d2 < 0.008f * 0.008f || OA.sent < 2u);
+}
+
 static void oa_begin(const OskFrameView *v) {
     OA.use = OA.use_edge = OA.fill = 0;
     const u64 now = oskshim_time_us();
@@ -3338,7 +3356,7 @@ static void oa_begin(const OskFrameView *v) {
                 OA.lod_cap = W.hdr->lod_count;
             }
         }
-        OA.fill = !OA.rest || OA.sent >= 12u;
+        OA.fill = OA.rest ? OA.sent >= 12u : !oa_lasts(v);
         OA.buf_gen = OA.gen;
         /* looked at from where the camera will be when the answer is used: as many more steps like the last one as the last answer took */
         const f32 ahead = OA.delay > 3u ? 3.0f : OA.delay ? (f32)OA.delay : 1.0f;
@@ -3426,15 +3444,17 @@ static void oa_add_ref_bounds(u32 ci, u32 i, u32 mi, OskResMesh m, const f32 bmi
         OskResMeshOcc own;
         /* (its surfaces are some eight times half its box at the most: what is too small by far is not looked up, its shape
          * lies in a place of its own in memory) */
-        const f32 ex = bmax[0] - bmin[0], ey = bmax[1] - bmin[1], ez = bmax[2] - bmin[2], most = 8.0f * (ex * ey + ey * ez + ez * ex);
-        if (oi < WO.nm_mesh_count && !(m && occ_own(most, dist) && osk_res_mesh_occ(m, &own) && occ_own(own.area_score * sc * sc, dist))) {
+        const f32 ex = bmax[0] - bmin[0], ey = bmax[1] - bmin[1], ez = bmax[2] - bmin[2], most = 8.0f * sc * sc * (ex * ey + ey * ez + ez * ex);
+        if (most < 0.008f * (dist * dist + 2500.0f)) {
+            /* hides too little to be used */
+        } else if (oi < WO.nm_mesh_count && !(m && occ_own(most, dist) && osk_res_mesh_occ(m, &own) && occ_own(own.area_score * sc * sc, dist))) {
             const OskOccMeshEntry *oe = &WO.nm_meshes[oi];
             o->score = oe->area_score * sc * sc / (dist * dist + 2500.0f);
             o->verts = WO.nm_verts + oe->first_vert * 3u;
             o->tris = WO.nm_tris + oe->first_tri * 3u;
             o->vert_count = (u16)oe->vert_count;
             o->tri_count = (u16)oe->tri_count;
-        } else if (m && most >= 0.008f * (dist * dist + 2500.0f)) {
+        } else if (m) {
             OskResMeshOcc mo;
             if (osk_res_mesh_occ(m, &mo)) {
                 const f32 score = mo.area_score * sc * sc / (dist * dist + 2500.0f);

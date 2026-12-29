@@ -7756,6 +7756,17 @@ f32 osk_quest_actor_shies(OskQuestSys *qs, u32 actor, u32 npc) {
     OskRecAggro r = {0};
     return qs && hostile_or_shy(qs, actor, npc, &r, 1) == HOSTILE_SHY ? (f32)(r.attack ? r.attack : r.warn_attack) : 0.f;
 }
+/* The three above (range, rings, shies) from one look at its factions: each of them looked anew, 3 % of the frame in a city. */
+f32 osk_quest_actor_aggro(OskQuestSys *qs, u32 actor, u32 npc, f32 sight, OskRecAggro *rings, f32 *shies) {
+    OskRecAggro r = {0};
+    const int how = qs ? hostile_or_shy(qs, actor, npc, &r, 1) : HOSTILE_NO;
+    const u32 most = rings_most(&r);
+    memset(rings, 0, sizeof *rings);
+    if (how == HOSTILE_NEAR && most) *rings = r;
+    *shies = how == HOSTILE_SHY ? (f32)(r.attack ? r.attack : r.warn_attack) : 0.f;
+    if (how == HOSTILE_NO || how == HOSTILE_SHY) return 0.f;
+    return how == HOSTILE_NEAR && most && (f32)most < sight ? (f32)most : sight;
+}
 int osk_quest_actor_rings(OskQuestSys *qs, u32 actor, u32 npc, OskRecAggro *rings) {
     return hostile_how(qs, actor, npc, rings) == HOSTILE_NEAR && rings_most(rings) > 0;
 }

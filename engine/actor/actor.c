@@ -6240,7 +6240,9 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         OskRayHit hit;
         f32 o[3] = {a->pos[0], a->pos[1], a->pos[2] + body_knee(a)}, dir[3] = {sx, cy, 0.f};
         int ok = 0;
-        f32 gz = ground_of(a, col, nx, ny, a->pos[2], &ok);
+        /* (nobody sees it, far off on its path: the floor is felt for in one frame of four, 4 % of the frame in a city) */
+        const int unfelt = a->path_n && !a->visible && a->dist > 1000.f && a->blocked_t <= 0.f && ((G.frame + a->ref_id) & 3u);
+        f32 gz = unfelt ? (ok = 1, a->pos[2] - a->hover) : ground_of(a, col, nx, ny, a->pos[2], &ok);
         /* on a navmesh path the navmesh already routes around static geometry: the collision probe is only used for
          * straight walks (furniture exits can start inside a station's collision hull) */
         const f32 dz = gz + a->hover - a->pos[2];

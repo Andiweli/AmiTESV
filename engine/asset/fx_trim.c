@@ -220,3 +220,28 @@ u32 osk_fx_trim(const OskFxTrim *t, const OskFxTrimList *l, const f32 eye[3], u1
     }
     return k;
 }
+
+u32 osk_fx_split(const OskFxTrim *t, const OskFxTrimList *l, const u16 *ix, u32 n, const f32 (*ball)[4], u32 balls, u16 *out) {
+    const Vert *all = verts_of(t), *v = all + l->vertex_first;
+    if (!ix) ix = (const u16 *)(all + t->vertices) + l->index_first;
+    u16 *far = out + n;
+    u32 k = 0, f = 0;
+    for (u32 i = 0; i < n; i += 3u) {
+        const f32 *a = v[ix[i]].p, *b = v[ix[i + 1u]].p, *c = v[ix[i + 2u]].p;
+        int hit = 0;
+        for (u32 q = 0; q < balls && !hit; q++) { /* the box around the triangle and the lamp's reach */
+            f32 d2 = 0.0f;
+            for (int x = 0; x < 3; x++) {
+                const f32 ab = a[x] < b[x] ? a[x] : b[x], AB = a[x] < b[x] ? b[x] : a[x], lo = ab < c[x] ? ab : c[x], hi = AB > c[x] ? AB : c[x];
+                const f32 p = ball[q][x], d = p < lo ? lo - p : p > hi ? p - hi : 0.0f;
+                d2 += d * d;
+            }
+            hit = d2 <= ball[q][3] * ball[q][3];
+        }
+        u16 *o = hit ? out + k : far + f;
+        o[0] = ix[i], o[1] = ix[i + 1u], o[2] = ix[i + 2u];
+        if (hit) k += 3u;
+        else f += 3u;
+    }
+    return k;
+}

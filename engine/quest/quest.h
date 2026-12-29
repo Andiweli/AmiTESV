@@ -1370,6 +1370,8 @@ f32 osk_quest_actor_aggro_range(OskQuestSys *qs, u32 actor, u32 npc, f32 sight);
 f32 osk_quest_actor_shies(OskQuestSys *qs, u32 actor, u32 npc);
 struct OskRecAggro;
 int osk_quest_actor_rings(OskQuestSys *qs, u32 actor, u32 npc, struct OskRecAggro *rings);
+/* All three at once: its range, *rings (all 0 = none), *shies. */
+f32 osk_quest_actor_aggro(OskQuestSys *qs, u32 actor, u32 npc, f32 sight, struct OskRecAggro *rings, f32 *shies);
 int osk_quest_ref_is_actor(const OskQuestSys *qs, u32 ref); /* an NPC (placed or made at run time), or the player */
 int osk_quest_actor_hostile_by_nature(OskQuestSys *qs, u32 actor, u32 npc); /* factions, aggression: not the fight it is in */
 /* `a` attacks `b` on sight: a script's StartCombat, or the aggression rule on the factions of the two (npc_a: as above). */

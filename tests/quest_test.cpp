@@ -1073,43 +1073,53 @@ static void test_levelled_hostility(Env &e) {
     e.qs->t.lvln = l.data();
     CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5100) == 1);
     CHECK(osk_quest_actor_hostile(e.qs, deep) == 1);
-    CHECK(osk_quest_actor_aggro_range(e.qs, placed, 0x5100, 1024.f) == 1024.f); // on sight
+    // (what the fight loop asks, all in one: the same as each by itself)
+    auto range = [&](u32 who, u32 npc, f32 sight) {
+        OskRecAggro r{}, one{};
+        f32 shy = -1.f;
+        const f32 all = osk_quest_actor_aggro(e.qs, who, npc, sight, &r, &shy), by = osk_quest_actor_aggro_range(e.qs, who, npc, sight);
+        if (!osk_quest_actor_rings(e.qs, who, npc, &one)) one = OskRecAggro{};
+        CHECK(all == by && shy == osk_quest_actor_shies(e.qs, who, npc) && !memcmp(&r, &one, sizeof r));
+        return by;
+    };
+    auto shies = [&](u32 who, u32 npc) { range(who, npc, 1024.f); return osk_quest_actor_shies(e.qs, who, npc); };
+    CHECK(range(placed, 0x5100, 1024.f) == 1024.f); // on sight
     // aggro radius: whoever comes near, at any aggression, unless Cowardly
     auto as = [&](u32 base) { if (RefState *r = osk_q_ref(e.qs, ref, 1)) r->base = base; };
     as(0x5101);
     CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5101) == 1);
-    CHECK(osk_quest_actor_aggro_range(e.qs, ref, 0x5101, 1024.f) == 600.f);
-    CHECK(osk_quest_actor_aggro_range(e.qs, ref, 0x5101, 300.f) == 300.f);
+    CHECK(range(ref, 0x5101, 1024.f) == 600.f);
+    CHECK(range(ref, 0x5101, 300.f) == 300.f);
     { // the three rings, by the record the AI data comes from; without the table the one radius
         OskRecAggro r{};
         CHECK(osk_quest_actor_rings(e.qs, ref, 0x5101, &r) && r.warn == 0 && r.warn_attack == 600 && r.attack == 600);
         std::vector<u8> ag = oskr_table<OskRecAggro>(OSK_FOURCC('A', 'G', 'R', 'O'), {{0x5101, OskRecAggro{2048, 600, 300, 0}}});
         e.qs->t.agro = ag.data();
         CHECK(osk_quest_actor_rings(e.qs, ref, 0x5101, &r) && r.warn == 2048 && r.warn_attack == 600 && r.attack == 300);
-        CHECK(osk_quest_actor_aggro_range(e.qs, ref, 0x5101, 9000.f) == 2048.f);
+        CHECK(range(ref, 0x5101, 9000.f) == 2048.f);
         CHECK(!osk_quest_actor_rings(e.qs, placed, 0x5100, &r)); // on sight
         e.qs->t.agro = nullptr;
     }
     as(0x5103);
     CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5103) == 1);
     as(0x5112);
-    CHECK(osk_quest_actor_aggro_range(e.qs, ref, 0x5112, 1024.f) == 1024.f); // older paks: no radius
+    CHECK(range(ref, 0x5112, 1024.f) == 1024.f); // older paks: no radius
     as(0x5111);
     CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5111) == 0);
-    CHECK(osk_quest_actor_shies(e.qs, ref, 0x5111) == 1500.f); // a deer: runs from who comes near
+    CHECK(shies(ref, 0x5111) == 1500.f); // a deer: runs from who comes near
     as(0x5101);
-    CHECK(osk_quest_actor_shies(e.qs, ref, 0x5101) == 0.f); // (this one attacks)
+    CHECK(shies(ref, 0x5101) == 0.f); // (this one attacks)
     as(0x5113);
-    CHECK(osk_quest_actor_shies(e.qs, ref, 0x5113) == 0.f);
-    CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5113) == 0 && osk_quest_actor_aggro_range(e.qs, ref, 0x5113, 1024.f) == 0.f);
+    CHECK(shies(ref, 0x5113) == 0.f);
+    CHECK(osk_quest_actor_hostile_as(e.qs, ref, 0x5113) == 0 && range(ref, 0x5113, 1024.f) == 0.f);
     { // a script gives a deer courage and takes it (WIThief, DA02, the spriggans' animals); its record says nothing then
         const u32 deer = 0xF0007A;
         if (RefState *r = osk_q_ref(e.qs, deer, 1)) r->flags |= RS_DYNAMIC, r->base = 0x5111;
         CHECK(osk_quest_confidence(e.qs, deer, 0x5111) < 2);
         osk_quest_actor_value_set(e.qs, deer, "Confidence", OSK_QAV_SET, 3.f);
-        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 3 && osk_quest_actor_shies(e.qs, deer, 0x5111) == 0.f);
+        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 3 && shies(deer, 0x5111) == 0.f);
         osk_quest_actor_value_set(e.qs, deer, "Confidence", OSK_QAV_SET, 0.f);
-        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 0 && osk_quest_actor_shies(e.qs, deer, 0x5111) == 1500.f);
+        CHECK(osk_quest_confidence(e.qs, deer, 0x5111) == 0 && shies(deer, 0x5111) == 1500.f);
     }
     // a script set it on the player: from as far as it sees
     as(0x5101);

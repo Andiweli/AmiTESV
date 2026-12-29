@@ -181,7 +181,7 @@ extern s16 g_gfx_twin_no_spec[GFX_MAX_PROGRAMS], g_gfx_twin_nosh[GFX_MAX_PROGRAM
 extern s16 g_gfx_twin_nosm[GFX_MAX_PROGRAMS], g_gfx_twin_skin_nosh[GFX_MAX_PROGRAMS], g_gfx_twin_snow[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_nmtilt[GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_nosun[GFX_MAX_PROGRAMS];
-extern s16 g_gfx_twin_pl_omni[3][GFX_MAX_PROGRAMS];
+extern s16 g_gfx_twin_pl_omni[3][GFX_MAX_PROGRAMS], g_gfx_twin_plx_few[2][GFX_MAX_PROGRAMS];
 extern s16 g_gfx_twin_water[3][GFX_MAX_PROGRAMS];
 
 static inline int gfx_twin_lookup_q(const s16 *tab, int idx, int lazy, int (*slow)(int)) {
@@ -262,6 +262,11 @@ static inline int gfx_program_plv_q(int idx, int lazy) {
 int gfx_program_plx(int idx); /* a large lit effect's per-pixel twin */
 static inline int gfx_program_plx_q(int idx, int lazy) {
     return gfx_twin_lookup_q(g_gfx_twin_plx, idx, lazy, gfx_program_plx);
+}
+int gfx_program_plx_one(int idx); /* the twin of that twin for one lamp, for two */
+int gfx_program_plx_two(int idx);
+static inline int gfx_program_plx_few_q(int idx, u32 lamps, int lazy) {
+    return lamps == 1u || lamps == 2u ? gfx_twin_lookup_q(g_gfx_twin_plx_few[lamps - 1u], idx, lazy, lamps == 1u ? gfx_program_plx_one : gfx_program_plx_two) : -1;
 }
 int gfx_program_foliage_nosoft(int idx);
 static inline int gfx_program_foliage_nosoft_q(int idx, int lazy) {

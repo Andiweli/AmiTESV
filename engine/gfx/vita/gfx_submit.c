@@ -446,6 +446,9 @@ static inline int item_prog_q(u32 i, const GfxSubDraw *d, int lazy) {
         if (s_pi[i].plv == PLV_EFFECT_PX) {
             pv = gfx_program_plx_q(p, lazy);
             if (pv == -2) return -2;
+            const int few = pv >= 0 ? gfx_program_plx_few_q(pv, (u32)__builtin_popcount(s_pi[i].pl), lazy) : -1;
+            if (few == -2) return -2;
+            if (few >= 0) pv = few;
         }
         if (pv < 0) pv = gfx_program_plv_q(p, lazy);
         if (pv == -2) return -2;
@@ -1783,27 +1786,87 @@ static const u16 *clear_seen(GfxMeshObj *m, const GfxSubDraw *d, u32 *n) {
     return c->ib[c->now];
 }
 
+/* A place in the world -> in the mesh's own space; returns 1 / its scale, 0 = none. */
+static f32 into_mesh(const f32 *w, f32 p[3]) {
+    const f32 s2 = w[0] * w[0] + w[4] * w[4] + w[8] * w[8];
+    if (!(s2 > 1e-8f)) return 0.0f;
+    const f32 d[3] = {p[0] - w[3], p[1] - w[7], p[2] - w[11]};
+    for (int a = 0; a < 3; a++) p[a] = (w[a] * d[0] + w[4 + a] * d[1] + w[8 + a] * d[2]) / s2;
+    return 1.0f / sqrtf(s2);
+}
+/* The camera in the mesh's own space (refs are uniformly scaled); 0 = it covers too little of the picture to be worth the time. */
+static int fx_eye(const OskDrawItem *it, const GfxMeshObj *m, const OskFrameView *view, const OskFxTrimList *l, f32 eye[3]) {
+    memcpy(eye, view->cam_pos, 3 * sizeof(f32));
+    if (it->world && !into_mesh(it->world, eye)) return 0;
+    const f32 *b = m->subs[it->submesh].sphere; /* only where it covers so much that the GPU saves more than this costs */
+    const f32 c[3] = {b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]};
+    return !(b[3] >= 0.0f && 7000.0f * b[3] * b[3] < (f32)l->vertices * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]));
+}
 static const u16 *fx_seen(const OskDrawItem *it, const GfxMeshObj *m, const OskFrameView *view, u32 lod, u32 *n) {
     if (m->fx->clear) return lod || !(g_gfx.mesh_runs & 8u) ? NULL : clear_seen((GfxMeshObj *)m, &m->subs[it->submesh], n);
     if (!m->fx || lod || !(g_gfx.mesh_runs & 8u) || it->bones || it->particles || fp_item(it)) return NULL;
     const OskFxTrimList *l = osk_fx_trim_list(m->fx, it->submesh);
-    if (!l) return NULL;
-    f32 eye[3] = {view->cam_pos[0], view->cam_pos[1], view->cam_pos[2]};
-    if (it->world) { /* into the mesh's own space (refs are uniformly scaled) */
-        const f32 *w = it->world, s2 = w[0] * w[0] + w[4] * w[4] + w[8] * w[8];
-        if (!(s2 > 1e-8f)) return NULL;
-        const f32 d[3] = {eye[0] - w[3], eye[1] - w[7], eye[2] - w[11]};
-        for (int a = 0; a < 3; a++) eye[a] = (w[a] * d[0] + w[4 + a] * d[1] + w[8 + a] * d[2]) / s2;
-    }
-    const f32 *b = m->subs[it->submesh].sphere; /* only where it covers so much that the GPU saves more than this costs */
-    const f32 c[3] = {b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]};
-    if (b[3] >= 0.0f && 7000.0f * b[3] * b[3] < (f32)l->vertices * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2])) return NULL;
+    f32 eye[3];
+    if (!l || !fx_eye(it, m, view, l, eye)) return NULL;
     const u32 bytes = l->indices * (u32)sizeof(u16);
     if (OSK_ALIGN_UP(g_gfx.ring_used, 16u) + bytes + GFX_INST_RING_RESERVE > g_gfx.ring_seg_size) return NULL;
     u16 *out = (u16 *)gfx_frame_alloc(bytes, 16);
     if (!out) return NULL;
     *n = osk_fx_trim(m->fx, l, eye, out);
     return out;
+}
+
+/* An effect lit per pixel (PLV_EFFECT_PX) with a list of its triangles: the ones its lamps reach in ib[0], the others, which take the
+ * cheap program and look the same, in ib[1]; both in the frame's ring. The mist over a camp is 1600 units wide, its fire reaches 400:
+ * 1.5 ms. 0 = drawn as it is. */
+static int fx_lit_split(const OskDrawItem *it, const GfxMeshObj *m, const OskFrameView *view, u32 lod, OskLsetKey key, const u16 *ib[2], u32 n[2]) {
+    enum { MOST = 12288 };
+    static u16 seen[MOST];
+    if (!m->fx || m->fx->clear || lod || !(g_gfx.mesh_runs & 8u) || it->bones || it->particles || fp_item(it)) return 0;
+    const OskFxTrimList *l = osk_fx_trim_list(m->fx, it->submesh);
+    f32 eye[3], ball[OSK_LSET_SLOTS][4];
+    if (!l || l->indices > MOST || !fx_eye(it, m, view, l, eye)) return 0;
+    u32 balls = 0;
+    for (key = osk_lset_lights(key); key && balls < OSK_LSET_SLOTS; key >>= 8, balls++) {
+        const u32 q = (u32)(key & 255u) >> OSK_LSET_WSHIFT;
+        f32 *b = ball[balls], k = 1.0f;
+        b[0] = s_ls.x[q], b[1] = s_ls.y[q], b[2] = s_ls.z[q];
+        if (it->world && !((k = into_mesh(it->world, b)) > 0.0f)) return 0;
+        b[3] = s_ls.r[q] * k * 1.01f + 1.0f; /* (the shader's rounding) */
+    }
+    const u32 most = osk_fx_trim(m->fx, l, eye, seen), bytes = most * 2u * (u32)sizeof(u16);
+    n[0] = n[1] = 0;
+    if (!most) return 1;
+    if (OSK_ALIGN_UP(g_gfx.ring_used, 16u) + bytes + GFX_INST_RING_RESERVE > g_gfx.ring_seg_size) return 0;
+    u16 *out = (u16 *)gfx_frame_alloc(bytes, 16);
+    if (!out) return 0;
+    n[0] = osk_fx_split(m->fx, l, seen, most, (const f32(*)[4])ball, balls, out), n[1] = most - n[0];
+    ib[0] = out, ib[1] = out + most;
+    return 1;
+}
+
+static void fx_lit_draw(const OskDrawItem *it, const GfxMeshObj *m, const GfxSubDraw *d, u32 i, int prog, const OskFrameView *view, const OskShFrame *frame_ub,
+                        const u16 *const ib[2], const u32 n[2]) {
+    GfxSubDraw part = *d;
+    s_draw_spans = 0;
+    s_draw_fade = s_pi[i].fade;
+    if (n[1]) {
+        const u8 plv = s_pi[i].plv, pl = s_pi[i].pl;
+        s_pi[i].plv = 0, s_pi[i].pl = 0;
+        const int dark = item_prog(i, d);
+        s_pi[i].plv = plv, s_pi[i].pl = pl;
+        part.ib = ib[1], part.index_count = n[1];
+        s_draw_pl_mask = 0, s_draw_lset = dark >= 0 ? 0u : s_pi[i].lset;
+        abi_draw(it, m, &part, dark >= 0 ? dark : prog, view, frame_ub, s_pi[i].blk_of ? s_blk[s_pi[i].blk_of - 1] : NULL);
+    }
+    if (n[0]) {
+        g_gfx_extra_building.plv_draws++;
+        part.ib = ib[0], part.index_count = n[0];
+        s_draw_pl_mask = s_pi[i].pl, s_draw_lset = s_pi[i].lset;
+        abi_draw(it, m, &part, prog, view, frame_ub, s_pi[i].blk_of ? s_blk[s_pi[i].blk_of - 1] : NULL);
+    }
+    s_draw_fade = 255, s_draw_pl_mask = 0, s_draw_lset = 0;
+    if (it->pass == OSK_PASS_TRANSLUCENT) g_gfx_extra_building.translucent_draws++;
 }
 
 #define CUT_MIN_TRIS 256u /* fewer aren't worth a draw of its own: it stays with its neighbours (merged, instanced) */
@@ -4472,6 +4535,15 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
                 } else if (it->lod && it->lod_cell_mask) cut = -1; /* its cells first, below */
                 else cut = cut_runs(it, m, d, s_pi[ii].lod, s_pi[ii].inside, s_draw_span);
                 u32 fx_n = 0;
+                const u16 *lit_ib[2] = {NULL, NULL};
+                u32 lit_n[2] = {0, 0};
+                const int lit = cut && s_pi[ii].plv == PLV_EFFECT_PX && s_pi[ii].lset && !it->lod_cell_mask && at_phase == 0 && !at_split && !dbg && frame_ub && d->mat_ub &&
+                                fx_lit_split(it, m, view, s_pi[ii].lod, s_pi[ii].lkey, lit_ib, lit_n);
+                if (lit) {
+                    g_gfx_extra_building.fx_tris_skipped += (d->index_count - lit_n[0] - lit_n[1]) / 3u;
+                    fx_lit_draw(it, m, d, ii, prog, view, frame_ub, lit_ib, lit_n);
+                    continue;
+                }
                 const u16 *fx_ib = m->fx && cut < 0 ? fx_seen(it, m, view, s_pi[ii].lod, &fx_n) : NULL;
                 if (fx_ib && fx_n + 48u > d->index_count) fx_ib = NULL; /* all of it, or nearly: as before */
                 if (g_gfx.inst_merge && !fx_ib && at_phase == 0 && !at_split && !veiled && !two && !dbg && k + 1 < seg[si].b && frame_ub && d->mat_ub &&
