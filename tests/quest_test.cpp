@@ -724,6 +724,10 @@ static void test_runtime(Env &e) {
     CHECK(n > 0);
     osk_quest_set_global(qs, GLOBV, 99.f);
     osk_quest_stop(qs, QUEST);
+    for (int i = 0; i < 130; i++) osk_quest_sys_update(qs, 0.05f, 0); // its aliases let go, the journal still names who was in them
+    char was[64];
+    osk_quest_subst_text(qs, QUEST, 0, "<Alias=Boss>", was, sizeof was);
+    CHECK(!osk_quest_alias_ref(qs, QUEST, 0) && !std::strcmp(was, "Bandit Chief"));
     osk_quest_alias_force(qs, QUEST, 1, 0);
     CHECK(!osk_quest_is_running(qs, QUEST) && osk_quest_global(qs, GLOBV) == 99.f);
     CHECK(osk_quest_load(qs, buf.data(), n) == OSK_OK);
