@@ -105,6 +105,8 @@ typedef struct CellSlot {
     u32 pvs_gen, pvs_bit;  /* T-PVS: first bit of this cell's refs, valid while pvs_gen == PV.gen (bit NONE = no data) */
     u8 has_emit;           /* some unbatched ref is in the external-emittance table (world_emit.c) */
     u16 nstand, *stand;    /* stand-ins whose sphere is a guess (stand_ins) */
+    u16 turn[4];           /* its refs with a part that turns by itself (idle_motion.h): that part's shadow moves */
+    u8 nturn;
     u8 halo_done;          /* 1 = preload_halo found all large meshes & batches GPU-resident; re-verified periodically */
     /* T-W3: last build_draws that drew this cell's refs (0 = never); a cell drawn again after a gap scales in */
     u32 drawn_frame;
@@ -637,6 +639,7 @@ static void stand_in_bounds(u32 idx) {
     }
 }
 
+static int idle_motion_on(void);
 static int parse_cell(u32 idx) {
     CellSlot *s = &W.cells[idx];
     const OskCellHeader *h = (const OskCellHeader *)s->payload;
@@ -796,6 +799,7 @@ static int parse_cell(u32 idx) {
     memset(s->mesh_res, 0, (5u * h->mesh_count + 2u * nbatch) * sizeof(OskResMesh)); /* + ready/wait/max_r */
     memset(s->batch_fallback, 0, nbatch);
     u32 ka = 0, kb = n4a;
+    s->nturn = 0;
     for (u32 i = 0; i < h->ref_count && ka + (kb - n4a) < nren; i++) {
         const OskCellRef *r = &refs[i];
         if (!REF_RENDERABLE(r)) continue;
@@ -807,6 +811,8 @@ static int parse_cell(u32 idx) {
         } else {
             if (ka >= nunb) continue;
             k = ka++;
+            if (s->nturn < OSK_ARRAY_COUNT(s->turn) && idle_motion_on() && osk_idle_rotor(mesh_keys[r->mesh_index]))
+                s->turn[s->nturn++] = (u16)i;
         }
         s->sx[k] = r->sphere[0];
         s->sy[k] = r->sphere[1];
@@ -5608,7 +5614,8 @@ void w_sunmap_fill_heights(f32 origin_x, f32 origin_y, f32 step, u32 size, f32 *
 /* Frustum-independent light-space shadow caster emission: iterates loaded cells, batches, unbatched refs,
  * quest-moved props (prisoner carts!), and swinging doors against ONLY the directional light prism.
  * Objects exiting the camera frustum or behind the camera keep casting rock-solid shadows! */
-static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world) {
+enum { CAST_ALL, CAST_RESTS, CAST_TURNS }; /* of a mill or a wheel: what stands still, or what turns, as it is now */
+static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world, int part) {
     if (!m || !world) return;
     const OskResSubmeshInfo *subs;
     u32 n;
@@ -5617,13 +5624,25 @@ static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world) {
     for (u32 i = 0; i < n; i++) {
         if ((subs[i].pass != OSK_PASS_OPAQUE && subs[i].pass != OSK_PASS_ALPHA_TEST) || subs[i].scabbard) continue;
         if (out->shadow_caster_count >= out->shadow_caster_capacity) return;
+        const int turns = subs[i].idle >= 1u && subs[i].idle <= OSK_IDLE_ROTORS;
+        const int cart = (subs[i].idle == OSK_IDLE_CART_FRONT || subs[i].idle == OSK_IDLE_CART_REAR) && W.cart_way != 0.;
+        if (part != CAST_ALL && turns != (part == CAST_TURNS)) continue;
+        const f32 *wi = world;
+        if ((part == CAST_TURNS || cart) && idle_motion_on()) {
+            f32 *iw = (f32 *)osk_frame_alloc(12 * sizeof(f32), 16);
+            if (iw) osk_idle_world(iw, world, subs[i].idle, cart ? W.cart_way : W.lod_sim_time), wi = iw;
+        }
         OskDrawItem *it = &out->shadow_casters[out->shadow_caster_count++];
         memset(it, 0, sizeof *it);
         it->mesh = g;
         it->submesh = subs[i].submesh;
         it->pass = subs[i].pass;
-        it->world = world;
+        it->world = wi;
     }
+}
+static int cell_turns(const CellSlot *s, u32 ri) {
+    for (u32 k = 0; k < s->nturn; k++) if (s->turn[k] == ri) return 1;
+    return 0;
 }
 
 /* 4-wide NEON + portable light-space shadow prism sphere culler.
@@ -5734,7 +5753,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
             if (lz > z_max_pad + r || lz < z_min_pad - r) continue;
             OskResMesh m = s->batch_res[b];
             if (!m || !osk_res_mesh_gpu(m)) m = s->batch_lod_res[b];
-            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, cb->world);
+            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, cb->world, CAST_ALL);
         }
 
         const u8 *hid = we_mask(ci + 1);
@@ -5753,7 +5772,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
                 if (dw_hidden(&s->refs[ri]) || wm_hidden(&s->refs[ri]) || ph_hidden(s, ri) || pr_hidden(s, ri)) continue;
                 OskResMesh m = s->mesh_res[s->ref_mesh[i]];
                 if (!m || !osk_res_mesh_gpu(m)) continue;
-                emit_shadow_mesh(out, m, s->refs[ri].world);
+                emit_shadow_mesh(out, m, s->refs[ri].world, cell_turns(s, ri) ? CAST_RESTS : CAST_ALL);
             }
         }
         /* Emit nearby terrain quadrants into shadow map so EVSM blurs casters against real ground depth
@@ -5795,6 +5814,23 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
 
     out->shadow_static_count = out->shadow_caster_count;
 
+    /* The sails of windmills and the wheels of water mills: they are no part of the layer that is kept */
+    for (u32 ci = 0; ci < W.max_cells; ci++) {
+        const CellSlot *s = &W.cells[ci];
+        if (!s->used || s->cstate != C_READY || !s->nren || !s->nturn) continue;
+        const u8 *hid = we_mask(ci + 1);
+        for (u32 k = 0; k < s->nturn; k++) {
+            const u32 ri = s->turn[k];
+            const OskCellRef *r = &s->refs[ri];
+            if ((hid && hid[ri]) || dw_hidden(r) || wm_hidden(r) || ph_hidden(s, ri) || pr_hidden(s, ri)) continue;
+            const f32 dx = r->sphere[0] - cen[0], dy = r->sphere[1] - cen[1], dz = r->sphere[2] - cen[2], rr = r->sphere[3];
+            if (fabsf(R[0] * dx + R[1] * dy + R[2] * dz) > rad + rr) continue;
+            if (fabsf(U[0] * dx + U[1] * dy + U[2] * dz) > rad + rr) continue;
+            const OskResMesh m = s->mesh_res[r->mesh_index];
+            if (m && osk_res_mesh_gpu(m)) emit_shadow_mesh(out, m, r->world, CAST_TURNS);
+        }
+    }
+
     /* Moved props (prisoner carts in MQ101, quest-moved props) — NEVER frustum-culled! */
     for (u32 i = 0; i < WM.n; i++) {
         if (!WM.e[i].found || !WM.e[i].mesh || wp_draws_form(WM.e[i].form)) continue;
@@ -5805,7 +5841,9 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
         const f32 dx = c[0] - cen[0], dy = c[1] - cen[1], dz = c[2] - cen[2], r = WM.e[i].radius;
         if (fabsf(R[0] * dx + R[1] * dy + R[2] * dz) > rad + r) continue;
         if (fabsf(U[0] * dx + U[1] * dy + U[2] * dz) > rad + r) continue;
-        emit_shadow_mesh(out, WM.e[i].mesh, m);
+        W.cart_way = WM.e[i].way / (WM.e[i].scale > 0.f ? WM.e[i].scale : 1.f);
+        emit_shadow_mesh(out, WM.e[i].mesh, m, CAST_ALL);
+        W.cart_way = 0.;
     }
 
     /* Refs the physics moved (knocked-over props, thrown items): their placement is hidden (ph_hidden) above, so
@@ -5827,7 +5865,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
         const f32 pr = r->sphere[3];
         if (fabsf(R[0] * c[0] + R[1] * c[1] + R[2] * c[2]) > rad + pr) continue;
         if (fabsf(U[0] * c[0] + U[1] * c[1] + U[2] * c[2]) > rad + pr) continue;
-        emit_shadow_mesh(out, m, w);
+        emit_shadow_mesh(out, m, w, CAST_ALL);
     }
 
     /* Props away from their placement: the matrices pr_emit gave this build */
@@ -5839,7 +5877,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
             if (pr < 32.0f || !osk_res_mesh_gpu(pd[i].mesh)) continue;
             if (fabsf(R[0] * dx + R[1] * dy + R[2] * dz) > rad + pr) continue;
             if (fabsf(U[0] * dx + U[1] * dy + U[2] * dz) > rad + pr) continue;
-            emit_shadow_mesh(out, pd[i].mesh, pd[i].world);
+            emit_shadow_mesh(out, pd[i].mesh, pd[i].world, CAST_ALL);
         }
     }
 
@@ -5852,7 +5890,7 @@ u32 osk_world_build_shadow_casters_ex(const OskFrameView *v, f32 radius, OskDraw
             if (c[3] < 0.f) continue;
             if (fabsf(R[0] * dx + R[1] * dy + R[2] * dz) > rad + c[3]) continue;
             if (fabsf(U[0] * dx + U[1] * dy + U[2] * dz) > rad + c[3]) continue;
-            emit_shadow_mesh(out, DW.e[i].mesh[p], DW.e[i].world[W.mtx_flip][p]);
+            emit_shadow_mesh(out, DW.e[i].mesh[p], DW.e[i].world[W.mtx_flip][p], CAST_ALL);
         }
     }
 

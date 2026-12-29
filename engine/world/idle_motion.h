@@ -6,7 +6,8 @@
  *
  * Wheels turn about the axis and with the period of the model's own keys. Cloth: the original moves six bones; here the
  * whole cloth leans from its fixed edge as those bones do on average (four harmonics), without the ripples.
- * Shadows and collision keep the rest state. */
+ * What turns casts its shadow as it turns (osk_world_build_shadow_casters). The shadow of cloth, and collision, keep the rest
+ * state. */
 #ifndef OSK_WORLD_IDLE_MOTION_H
 #define OSK_WORLD_IDLE_MOTION_H
 
@@ -43,20 +44,26 @@ enum { OSK_IDLE_HANG = 16, OSK_IDLE_FLY, OSK_IDLE_CART_FRONT, OSK_IDLE_CART_REAR
 #define OSK_CART_WHEEL_X 62.5f
 static const struct { f32 y, z, radius; } osk_cart_axles[2] = {{0.f, 48.4f, 48.5f}, {-214.9f, 58.1f, 58.f}};
 
+/* 1 + the rotor that the mesh `key` has, 0 = none. */
+static inline u32 osk_idle_rotor(u64 key) {
+    static u64 keys[OSK_IDLE_ROTORS];
+    if (!keys[OSK_IDLE_ROTORS - 1u])
+        for (u32 i = 0; i < OSK_IDLE_ROTORS; i++) keys[i] = osk_path_key(osk_idle_rotors[i].model);
+    for (u32 i = 0; i < OSK_IDLE_ROTORS; i++)
+        if (keys[i] == key) return i + 1u;
+    return 0;
+}
+
 /* The class of a submesh of the mesh `key` (osk_path_key of its model). For the loader. */
 static inline u8 osk_idle_class(u64 key, const OskSubmesh *sm) {
-    static u64 keys[OSK_IDLE_ROTORS];
     if ((sm->flags & OSK_SUBMESH_ANIMATED) && key == osk_path_key(OSK_CART_MODEL))
         return sm->sphere[1] > -100.f ? OSK_IDLE_CART_FRONT : OSK_IDLE_CART_REAR;
     if (sm->flags & OSK_SUBMESH_SKIN_BAKED) {
         if ((sm->vertex_count == 35u && sm->index_count == 144u) || (sm->vertex_count == 20u && sm->index_count == 72u)) return OSK_IDLE_HANG;
         if (sm->vertex_count == 126u && sm->index_count == 624u) return OSK_IDLE_FLY;
     }
-    if (!keys[OSK_IDLE_ROTORS - 1u])
-        for (u32 i = 0; i < OSK_IDLE_ROTORS; i++) keys[i] = osk_path_key(osk_idle_rotors[i].model);
-    for (u32 i = 0; i < OSK_IDLE_ROTORS; i++)
-        if (keys[i] == key) return !osk_idle_rotors[i].only || (sm->flags & osk_idle_rotors[i].only) ? (u8)(i + 1u) : 0;
-    return 0;
+    const u32 k = osk_idle_rotor(key);
+    return k && (!osk_idle_rotors[k - 1u].only || (sm->flags & osk_idle_rotors[k - 1u].only)) ? (u8)k : 0;
 }
 
 /* out = world * (the motion of class `idle` at `time` seconds; for the wheels of a cart `time` is the way it has gone, units). */

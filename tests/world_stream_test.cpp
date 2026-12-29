@@ -11,6 +11,9 @@
 #include "asset_mock_gpu.h"
 #include "world/world.h"
 #include "world_view_util.h"
+extern "C" {
+#include "core/frame.h"
+}
 
 #include <osk/pvs.h>
 
@@ -20,6 +23,7 @@ static const int REFS_PER_CELL = 24;
 static const u32 INTERIOR_FORM = 0x000165A7;
 
 static u64 mesh_key(int i) { return osk_path_key(("meshes/w/m" + std::to_string(i) + ".nif").c_str()); }
+static const u64 MILL = osk_path_key("meshes/architecture/solitude/swindmill.nif");
 static u64 lod_mesh_key(int lvl, int x, int y, int kind) {
     return osk_path_key(("meshes/lod/" + std::to_string(lvl) + "_" + std::to_string(x) + "_" + std::to_string(y) + "_" +
                          std::to_string(kind) + ".nif").c_str());
@@ -33,6 +37,8 @@ static std::vector<u8> g_pvs_cells[2];
 
 struct RefInfo { float x, y, z, r; int cx, cy; bool renderable; };
 static std::vector<RefInfo> g_refs;
+static const int MILL_CX = 20, MILL_CY = 3; // a windmill stands in this cell: the mill (submesh 0) and its sails (1)
+static float g_mill[3];
 
 static float frand(u32 &s) { s = s * 1664525u + 1013904223u; return (float)(s >> 8) / 16777216.0f; }
 
@@ -47,6 +53,13 @@ static std::string build_world_pak() {
         if (mats.size() > 1) { mats[1].diffuse = tex_key((i + 3) % 8); mats[1].flags = (i % 4 == 1) ? OSK_MAT_ALPHA_BLEND : OSK_MAT_ALPHA_TEST; }
         auto m = make_mesh(mats, 2000);
         w.add(mesh_key(i), OSK_ASSET_MESH, m.data(), m.size());
+    }
+    {
+        std::vector<TestMaterial> mats(2);
+        mats[0].diffuse = mats[1].diffuse = tex_key(0);
+        auto m = make_mesh(mats, 0, 1000.f);
+        ((OskSubmesh *)(m.data() + ((const OskMeshHeader *)m.data())->submesh_offset))[1].flags |= OSK_SUBMESH_ANIMATED;
+        w.add(MILL, OSK_ASSET_MESH, m.data(), m.size());
     }
     // world index
     std::vector<OskWorldCellEntry> cells;
@@ -101,6 +114,10 @@ static std::string build_world_pak() {
                 r.r = (i % 6 == 0) ? 2.0f : 30.f + frand(seed) * 300.f;  // some tiny refs exercise size culling
                 if (i == 5) r.flags = OSK_REFF_MARKER;
                 if (i == 6) r.mesh_key = 0;
+                if (i == 7 && x == MILL_CX && y == MILL_CY) {
+                    r.mesh_key = MILL, r.r = 1000.f;
+                    g_mill[0] = r.x, g_mill[1] = r.y, g_mill[2] = r.z;
+                }
                 refs.push_back(r);
                 g_refs.push_back({r.x, r.y, r.z, r.r, x, y, r.mesh_key != 0 && !(r.flags & OSK_REFF_MARKER)});
             }
@@ -559,6 +576,54 @@ int main() {
     }
     osk_world_set_frame_dt(1.f / 30.f);
     wc.update_every = 1;
+
+    // A windmill's sails cast their shadow as they turn: with what moves, by the matrix they are drawn with. The mill stays
+    // with what stands still, and that list does not change while they turn (the renderer keeps its shadow map).
+    {
+        static u8 fmem[1 << 20];
+        osk_frame_init(fmem, sizeof fmem);
+        const float q[3] = {g_mill[0] - 3000.f, g_mill[1], g_mill[2] + 200.f};
+        settle(q, 0.f);
+        static std::vector<OskDrawItem> cast(4096);
+        g_list.shadow_casters = cast.data();
+        g_list.shadow_caster_capacity = (u32)cast.size();
+        auto at_mill = [](const OskDrawItem &it) { return it.world && it.world[3] == g_mill[0] && it.world[7] == g_mill[1]; };
+        auto casters = [&](u32 flags) {
+            OskFrameView v = make_view(q[0], q[1], q[2], 0.f, -0.05f);
+            v.sun_dir[0] = 0.6f, v.sun_dir[2] = 0.8f;
+            g_list.shadow_caster_count = g_list.shadow_static_count = 0;
+            osk_world_build_shadow_casters_ex(&v, 4000.f, &g_list, flags);
+        };
+        std::vector<std::pair<OskGpuMesh, u32>> still[2];
+        float turned[2][12] = {};
+        for (int k = 0; k < 2; k++) {
+            for (int i = 0; i < 30; i++) osk_frame_next(), frame(q, stop, 0.f);
+            casters(OSK_WORLD_SH_STATIC | OSK_WORLD_SH_MOVERS);
+            OskGpuMesh mill = 0;
+            for (u32 i = 0; i < g_list.shadow_static_count; i++) {
+                still[k].push_back({cast[i].mesh, cast[i].submesh});
+                if (!at_mill(cast[i])) continue;
+                CHECK(!mill && cast[i].submesh == 0);
+                mill = cast[i].mesh;
+            }
+            CHECK(mill != 0);
+            CHECK_EQ(g_list.shadow_caster_count, g_list.shadow_static_count + 1);
+            const OskDrawItem &sails = cast[g_list.shadow_static_count];
+            CHECK(sails.mesh == mill && sails.submesh == 1 && sails.world);
+            int same = 0;
+            for (u32 i = 0; i < g_list.count; i++)
+                same += g_list.items[i].mesh == mill && g_list.items[i].submesh == 1 &&
+                        !std::memcmp(g_list.items[i].world, sails.world, sizeof turned[k]);
+            CHECK_EQ(same, 1);
+            std::memcpy(turned[k], sails.world, sizeof turned[k]);
+        }
+        CHECK(still[0] == still[1]);
+        CHECK(std::memcmp(turned[0], turned[1], sizeof turned[0]) != 0);
+        casters(OSK_WORLD_SH_MOVERS);
+        CHECK(g_list.shadow_static_count == 0 && g_list.shadow_caster_count == 1 && cast[0].submesh == 1);
+        g_list.shadow_casters = nullptr, g_list.shadow_caster_capacity = 0;
+        osk_frame_shutdown();
+    }
 
     osk_world_shutdown();
     osk_res_shutdown();

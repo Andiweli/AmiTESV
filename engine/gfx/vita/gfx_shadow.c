@@ -617,8 +617,10 @@ static u32 hash_u32(u32 h, u32 v) {
     return h ^ (h >> 15);
 }
 
-/* The bounds of a caster against a box: 0 = outside, or too small to matter. */
-static int caster_in_box(const ShBox *B, const OskDrawItem *it, const GfxMeshObj *m, int skinned, f32 *radius, f32 *scale, f32 *dist2) {
+/* The bounds of a caster (the sphere s of its mesh, or of the part that moves) against a box: 0 = outside, or too small to
+ * matter. */
+static int caster_in_box(const ShBox *B, const OskDrawItem *it, const GfxMeshObj *m, const f32 *s, int skinned, f32 *radius,
+                         f32 *scale, f32 *dist2) {
     const f32 *W = it->world ? it->world : k_id34;
     f32 sx = sqrtf(W[0] * W[0] + W[4] * W[4] + W[8] * W[8]);
     if (!(sx > 0.01f)) sx = 1.0f;
@@ -628,9 +630,10 @@ static int caster_in_box(const ShBox *B, const OskDrawItem *it, const GfxMeshObj
     } else if (r < 42.0f) {
         return 0; /* skip tiny clutter (cups, plates, pebbles) while keeping medium props (barrels/crates/stalls) */
     }
-    const f32 d[3] = {W[0] * m->sphere[0] + W[1] * m->sphere[1] + W[2] * m->sphere[2] + W[3] - B->center[0],
-                      W[4] * m->sphere[0] + W[5] * m->sphere[1] + W[6] * m->sphere[2] + W[7] - B->center[1],
-                      W[8] * m->sphere[0] + W[9] * m->sphere[1] + W[10] * m->sphere[2] + W[11] - B->center[2]};
+    r = s == m->sphere ? r : s[3] * sx;
+    const f32 d[3] = {W[0] * s[0] + W[1] * s[1] + W[2] * s[2] + W[3] - B->center[0],
+                      W[4] * s[0] + W[5] * s[1] + W[6] * s[2] + W[7] - B->center[1],
+                      W[8] * s[0] + W[9] * s[1] + W[10] * s[2] + W[11] - B->center[2]};
     if (fabsf(dot3(B->r, d)) > B->radius + r || fabsf(dot3(B->u, d)) > B->radius + r) return 0;
     const f32 lz = -dot3(B->l, d);
     if (lz > SH_Z_MAX + r || lz < SH_Z_MIN - 4500.0f) return 0;
@@ -638,6 +641,12 @@ static int caster_in_box(const ShBox *B, const OskDrawItem *it, const GfxMeshObj
     *scale = sx;
     *dist2 = dot3(d, d);
     return 1;
+}
+
+/* Of a thing that moves, the sphere of the part drawn: the sails turn, and the mill they belong to is much larger. */
+static const f32 *moving_sphere(const GfxMeshObj *m, const OskDrawItem *it) {
+    const f32 *s = m->subs[it->submesh].sphere;
+    return m->layout != GFX_VL_SKINNED && s[3] > 0.0f ? s : m->sphere;
 }
 
 /* The level of detail a still or moved thing casts with: the coarsest that stays within SH_LOD_ERR of the real surface. One
@@ -692,7 +701,7 @@ static u32 static_set_hash(const ShBox *B, const OskDrawItem *items, u32 n) {
         const GfxMeshObj *m = caster_mesh(&items[i]);
         f32 r, sc, d2;
         if (land_mesh(&items[i])) sum += static_item_hash(&items[i]);
-        if (!m || m->layout == GFX_VL_SKINNED || !caster_in_box(B, &items[i], m, 0, &r, &sc, &d2)) continue;
+        if (!m || m->layout == GFX_VL_SKINNED || !caster_in_box(B, &items[i], m, m->sphere, 0, &r, &sc, &d2)) continue;
         if (static_bucket(&items[i], m, sc) >= 0) sum += static_item_hash(&items[i]);
     }
     return sum;
@@ -840,7 +849,7 @@ static void static_begin(const OskFrameView *view, const OskDrawItem *items, u32
             hash += static_item_hash(it);
             continue;
         }
-        if (!m || m->layout == GFX_VL_SKINNED || !caster_in_box(B, it, m, 0, &r, &sc, &d2)) continue;
+        if (!m || m->layout == GFX_VL_SKINNED || !caster_in_box(B, it, m, m->sphere, 0, &r, &sc, &d2)) continue;
         const int b = static_bucket(it, m, sc);
         if (b < 0) continue;
         hash += static_item_hash(it);
@@ -1190,7 +1199,7 @@ static void mover_scene(const OskFrameView *view, u32 b, const OskDrawItem *item
         if (!m) continue;
         const int skinned = m->layout == GFX_VL_SKINNED;
         f32 r, sc, d2;
-        if (!caster_in_box(B, it, m, skinned, &r, &sc, &d2)) continue;
+        if (!caster_in_box(B, it, m, moving_sphere(m, it), skinned, &r, &sc, &d2)) continue;
         const f32 *W = it->world ? it->world : k_id34;
         const f32 wx = W[3] - view->cam_pos[0], wy = W[7] - view->cam_pos[1], wz = W[11] - view->cam_pos[2];
         const f32 dcam = sqrtf(wx * wx + wy * wy + wz * wz);
@@ -1220,9 +1229,9 @@ static void mover_scene(const OskFrameView *view, u32 b, const OskDrawItem *item
         if (s_cast[i].bucket == 2 ? skin++ >= skin_cap : rigid++ >= SH_MAX_DYN / 2u) continue;
         const OskDrawItem *it = &items[s_cast[i].item_idx];
         const GfxMeshObj *m = gfx_mesh_fast(it->mesh);
-        const f32 *W = it->world ? it->world : k_id34, *s = m->sphere;
+        const f32 *W = it->world ? it->world : k_id34, *s = moving_sphere(m, it);
         f32 r, sc, d2, c[3];
-        caster_in_box(B, it, m, s_cast[i].bucket == 2, &r, &sc, &d2);
+        caster_in_box(B, it, m, s, s_cast[i].bucket == 2, &r, &sc, &d2);
         for (int a = 0; a < 3; a++) c[a] = W[a * 4] * s[0] + W[a * 4 + 1] * s[1] + W[a * 4 + 2] * s[2] + W[a * 4 + 3] - B->cam[a];
         const f32 e = r / B->radius;
         const u32 mask = tiles_of(dot3(B->ndc[0], c) + B->ndc[0][3], dot3(B->ndc[1], c) + B->ndc[1][3], e, e);
