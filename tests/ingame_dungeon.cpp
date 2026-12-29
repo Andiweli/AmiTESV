@@ -713,6 +713,47 @@ static void as_new() {
     IG_CHECK(osk_quest_location_shows_cleared(ig_qs(), LOCATION), "it was cleared once, and the map says so for good");
 }
 
+// What scripts did to a place is as new too: OnReset fills the vein, sets the trigger and lays the ambush again (Halldir's Cairn).
+static void scripts_as_new() {
+    static const u32 CAIRN = 0x15265, VEIN = 0x10EA98, TRIGGER = 0xF776F, DRAUGR = 0xB2821;
+    const IgV3 in{3470.f, -1012.f, 175.f}, out{23260.f, -44476.f, -8.f};
+    const auto call = [](u32 ref, const char *cls, const char *fn, const char *arg) {
+        OskScriptVM *vm = osk_quest_app_vm();
+        const OskScriptInst at = osk_script_instance_find(vm, ref, 0, osk_script_name(vm, cls));
+        OskScriptValue v = osk_script_string(vm, arg ? arg : "");
+        if (at) osk_script_call(vm, at, osk_script_name(vm, fn), &v, arg ? 1 : 0);
+        ig_idle(30);
+        return at != 0;
+    };
+    const auto lies_in_wait = [] { f32 v = -1.f; osk_quest_actor_value(ig_qs(), DRAUGR, 68, 0, &v); return (double)v; };
+    ig_console("tgm");
+    IG_CHECK(ig_travel(0, CAIRN, in, 0.f), "Halldir's Cairn loads");
+    ig_idle(120);
+    osk_quest_aimed_at(ig_qs(), VEIN), osk_quest_aimed_at(ig_qs(), TRIGGER);
+    ig_idle(60);
+    for (int i = 0; i < 40 && ig_var(VEIN, "ResourceCountCurrent") != 0; i++) IG_CHECK(call(VEIN, "mineorescript", "proccessStrikes", nullptr), "the pickaxe strikes");
+    IG_CHECK(ig_var(VEIN, "ResourceCountCurrent") == 0, "the vein is mined out (%d left)", ig_var(VEIN, "ResourceCountCurrent"));
+    const auto set = [] {
+        OskScriptVM *vm = osk_quest_app_vm();
+        const char *s = osk_script_name_str(vm, osk_script_instance_state(vm, osk_script_instance_find(vm, TRIGGER, 0, osk_script_name(vm, "defaultactivatetogglelinkedrefonce"))));
+        return s && !strcasecmp(s, "PreActivation");
+    };
+    IG_CHECK(set() && call(TRIGGER, "defaultactivatetogglelinkedrefonce", "GotoState", "PostActivation") && !set(), "the trigger is used up");
+    IG_CHECK(call(DRAUGR, "masterambushscript", "GotoState", "allDone") && lies_in_wait() == 1., "the draugr is up (%.0f)", lies_in_wait());
+    const auto away_for = [&](int days) {
+        IG_CHECK(ig_travel(IG_TAMRIEL, 0, out, 0.f), "out");
+        pass_days(days);
+        IG_CHECK(ig_travel(0, CAIRN, in, 0.f), "back after %d days", days);
+        ig_idle(240);
+    };
+    away_for(8);
+    IG_CHECK(ig_var(VEIN, "ResourceCountCurrent") == 0 && !set() && lies_in_wait() == 1., "all is as it was left (%d ore, trigger %d, draugr %.0f)", ig_var(VEIN, "ResourceCountCurrent"), set(), lies_in_wait());
+    away_for(11);
+    IG_CHECK(ig_var(VEIN, "ResourceCountCurrent") == -1, "the vein is full again (%d)", ig_var(VEIN, "ResourceCountCurrent"));
+    IG_CHECK(set(), "the trigger is set");
+    IG_CHECK(lies_in_wait() == 0., "the draugr waits again (%.0f)", lies_in_wait());
+}
+
 // Dust falls from the barrow's roof as long as the player is there: each emitter's OnLoad is a loop that its OnUnload ends.
 // Without that event every visit left them all behind, and no script of the game had a thread left after some hours.
 static void visits() {
@@ -757,6 +798,7 @@ void ig_dungeon(const std::string &data) {
         else if (!std::strcmp(only, "claw")) { claw_door(); ig_shutdown(); return; }
         else if (!std::strcmp(only, "standins")) { stand_ins(); ig_shutdown(); return; }
         else if (!std::strcmp(only, "anew")) { as_new(); ig_shutdown(); return; }
+        else if (!std::strcmp(only, "scripts")) { scripts_as_new(); ig_shutdown(); return; }
         else if (!std::strcmp(only, "karthspire")) { karthspire(); ig_shutdown(); return; }
     ig_read_boxes(true);
     ig_idle(60);
@@ -777,5 +819,6 @@ void ig_dungeon(const std::string &data) {
     karthspire();
     anew(), stand_ins();
     anew(), as_new();
+    anew(), scripts_as_new();
     anew(), visits();
 }

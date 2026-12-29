@@ -3819,6 +3819,9 @@ static int app_unlock_shout(u32 shout_form, const u32 words[3]) {
         if ((st & OSK_QWORD_LEARNED) && !(st & OSK_QWORD_UNLOCKED)) {
             osk_quest_set_word_state(qs, words[i], OSK_QWORD_LEARNED | OSK_QWORD_UNLOCKED);
             sk->dragon_souls--;
+            osk_stat_add("Words Of Power Unlocked", 1);
+            if (i == 0) osk_stat_add("Shouts Unlocked", 1);
+            if (i == 2 || !words[i + 1]) osk_stat_add("Shouts Mastered", 1);
             const OskSoundDesc *d = osk_audio_find_desc_by_name(i == 2 || !words[i + 1] ? "UIShoutLearnAll" : "UIShoutLearnSingle"); /* 0x872e30 */
             if (d) osk_audio_play_desc(d, NULL, 1.f);
             return 1;
@@ -4712,6 +4715,7 @@ static void app_jail_escaped(int round_about) {
     OskQuestSys *qs = osk_quest_app_sys();
     osk_crime_jail_phase(&s_crime, &hold);
     if (!osk_crime_escape_jail(&s_crime, round_about, 0)) return;
+    osk_stat_add("Jail Escapes", 1);
     if (qs) osk_quest_story_escape_jail(qs, osk_quest_player_location(qs), osk_crime_hold_faction(hold));
     osk_ui_notice(s_crime.last_message);
 }
@@ -4749,6 +4753,7 @@ static void app_crime_trespass(u32 victim) {
     OskQuestSys *qs = osk_quest_app_sys();
     world_sys_ensure();
     app_crime_report_witnessed(app_current_hold(), OSK_CRIME_TRESPASS, 0, victim);
+    osk_stat_add("Trespasses", 1);
     if (qs) osk_quest_story_trespass(qs, victim, 0x14u, osk_quest_player_location(qs), 3);
 }
 static void app_trespass_broke_in(u32 door) { /* a lock was picked: a door's leads somewhere */
@@ -4840,6 +4845,9 @@ static void app_law_mirror(void) {
         if (!s_law_mirror.valid || v != s_law_mirror.violent[h]) osk_quest_set_crime_gold(qs, f, 1, (s32)v), s_law_mirror.violent[h] = v;
     }
     s_law_mirror.valid = 1;
+    s32 ever = 0;
+    for (u32 h = 0; h < OSK_HOLD_COUNT; h++) ever = (s32)osk_u32_add((u32)ever, s_crime.holds[h].lifetime_bounty);
+    osk_stat_max("Total Lifetime Bounty", ever), osk_stat_max("Largest Bounty", (s32)s_crime.largest_bounty);
 }
 
 /* "Pay fine": the whole bounty, what was stolen goes to the evidence chest (remove_stolen), the guards calm down. short_too:
@@ -4856,6 +4864,7 @@ static int app_crime_pay(OskHold hold, int remove_stolen, int short_too) {
     if (paid > 0) osk_inv_remove(inv, OSK_FORM_GOLD, (s32)paid);
     if (confiscate && remove_stolen) app_crime_take(hold, 0);
     app_law_mirror();
+    osk_stat_add("Fines Paid", (s32)paid);
     if (qs && cfact) osk_quest_story_pay_fine(qs, 0x14u, s_arrest.guard, cfact, (s32)paid);
     app_crime_calm_guards();
     char msg[96];
@@ -6981,6 +6990,7 @@ static void crime_of_blow(OskCombatant *c, u32 npc, int dragon, int killed, int 
     if ((was_hostile && !(killed && c->wronged)) || c->brawls || osk_combat_brawl_with(&s_brawl, c->ref_id) || app_classify_kill(c->ref_id, npc, dragon) != OSK_STAT_KILL_PERSON) return;
     const int seen = app_crime_report_witnessed(app_current_hold(), killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, killed ? 0u : c->ref_id) >= 0;
     OSK_LOGI("crime: %08x is %s by the player, %s", (unsigned)c->ref_id, killed ? "murdered" : "attacked", seen ? "seen" : "unseen");
+    if (killed || !c->wronged) osk_stat_add(killed ? "Murders" : "Assaults", 1); /* 0x6d10bd, 0x6d0d4b */
     c->wronged = 1;
     if (!killed && osk_quest_app_sys()) osk_quest_story_assault(osk_quest_app_sys(), c->ref_id, 0x14u, 1);
 }
@@ -8838,9 +8848,13 @@ static u32 s_bench_ref; /* the bed or workbench used last */
 void osk_app_crafted(int skill_av, f32 xp, u32 form, s32 count) {
     app_skills_use(skill_av, xp);
     if (!form) return;
+    OskItemInfo it;
+    osk_items_get(form, &it);
+    const char *line = skill_av == OSK_AV_ENCHANTING ? "Magic Items Made" : it.kind == OSK_ITEM_ARMOR ? count > 0 ? "Armor Made" : "Armor Improved" /* TESV.exe 0x6a56a0 */
+                       : it.kind == OSK_ITEM_WEAPON ? count > 0 ? "Weapons Made" : "Weapons Improved" : it.kind == OSK_ITEM_POISON ? "Poisons Mixed"
+                       : it.kind == OSK_ITEM_POTION || it.kind == OSK_ITEM_FOOD ? "Potions Mixed" : NULL;
+    if (line) osk_stat_add(line, 1);
     if (count > 0) { /* (0: improved, not a new one) */
-        OskItemInfo it;
-        osk_items_get(form, &it);
         items_notice(it.name, count, "Added");
         osk_app_item_acquired(form, count, 0, 0);
     }
@@ -9458,6 +9472,7 @@ static u32 app_on_shout(u32 shout, u32 level, u32 spell, const f32 dir[3], u32 *
     static const f32 rend_s[3] = {15.f, 18.f, 22.f};       /* Dragonrend 1..3 MGEF durations */
     static const f32 sky_s[3] = {25.f, 40.f, 60.f};        /* Clear Skies 1..3 MGEF durations */
     u32 li = level - 1u, n = 0;
+    osk_stat_add("Times Shouted", 1);
     osk_camera_shake_add(&A.camera, (shout == SHOUT_UNRELENTING_FORCE ? 0.15f : 0.07f) * (f32)(level + 1u), 0.3f + 0.1f * (f32)level);
     f32 hl = sqrtf(dir[0] * dir[0] + dir[1] * dir[1]), d[2] = {0.f, 1.f};
     if (hl > 1e-4f) d[0] = dir[0] / hl, d[1] = dir[1] / hl;
@@ -12869,7 +12884,7 @@ static f32 qcb_perk_entry(void *user, u32 actor, int entry, u32 target, f32 valu
 }
 /* A word of power: the name of each shout it is part of, the word in dragon letters under it, and the music (message 0x15,
  * 0x860580, 0x864a90, 0x865820). */
-static void word_taught(u32 word) {
+static void word_taught(u32 word, int is_new) {
     OskRecLookup t, wt;
     OskRecWoop w;
     OskRecShou s;
@@ -12881,6 +12896,12 @@ static void word_taught(u32 word) {
             if (!osk_rec_lookup_row_at(&t, i, &s, sizeof s) || (s.words[0] != word && s.words[1] != word && s.words[2] != word)) continue;
             if (!osk_rec_shared_str(s.name, name, sizeof name)) continue;
             osk_hud_shout_update(&CB.hud, name, letters);
+            if (is_new) {
+                int first = 1;
+                for (int k = 0; k < 3; k++) first &= !s.words[k] || s.words[k] == word || !(osk_quest_word_state(osk_quest_app_sys(), s.words[k]) & OSK_QWORD_LEARNED);
+                osk_stat_add("Words Of Power Learned", 1);
+                if (first) osk_stat_add("Shouts Learned", 1);
+            }
             osk_soundscape_music(0x17415u, 1); /* MUSSpecialWordOfPower */
             OSK_LOGI("hud: word of power %s (%s)", letters, name);
             break; /* (a word that can be taught belongs to one) */
@@ -12901,7 +12922,7 @@ static void qcb_service(void *user, int service, u32 actor, s32 amount) {
     } else if (service == OSK_QSVC_FAVOR && actor) {
         orders_service(actor, amount != 0);
     } else if (service == OSK_QSVC_WORD_TAUGHT) {
-        word_taught(actor);
+        word_taught(actor, amount != 0);
     }
 }
 
@@ -13239,7 +13260,7 @@ static struct {
     int have_req;
     u32 lid, lid_base;  /* the container that is open */
     f32 lid_t;          /* > 0: its lid is on the way up, then comes its screen */
-    int lid_shown;
+    int lid_shown, looted;
     OskInput in;
     OskResMesh drop_res[OSK_WITEMS_DROPPED_MAX];
     u64 drop_key[OSK_WITEMS_DROPPED_MAX];
@@ -13555,14 +13576,16 @@ static int cell_changed(OskQuestSys *qs, const OskWorldCell *c) {
     for (u32 i = 0; i < c->ref_count; i++) {
         const u32 ref = c->refs[i].form_id;
         if (osk_ref_changed(ref) || app_phys_was_moved(ref)) return 1;
-        if (qs && c->refs[i].flags & (OSK_REFF_DOOR | OSK_REFF_CONTAINER) && osk_quest_ref_lock_moved(qs, ref)) return 1;
+        if (!qs || osk_placed_stays(ref)) continue;
+        if (c->refs[i].flags & (OSK_REFF_DOOR | OSK_REFF_CONTAINER) && (osk_quest_ref_lock_moved(qs, ref) || osk_quest_door_moved(qs, ref))) return 1;
+        if (osk_quest_ref_hears_reset(qs, ref)) return 1;
     }
-    return 0;
+    return qs && c->hdr && osk_quest_people_reset(qs, c->form_id, c->hdr->world_form_id, c->grid_x, c->grid_y, 0);
 }
 static void cell_comes(void *user, const OskCellHeader *h, const OskCellRef *refs) {
     (void)user;
     OskQuestSys *qs = osk_quest_app_sys();
-    u32 zone = 0, n = 0;
+    u32 zone = 0, n = 0, told = 0;
     if (!qs) return;
     const f32 hours = osk_quest_cell_reset_hours(qs, h->form_id, h->world_form_id, h->grid_x, h->grid_y, &zone);
     if (!osk_cell_comes(h->form_id, zone, hours, cell_hours())) return;
@@ -13572,9 +13595,13 @@ static void cell_comes(void *user, const OskCellHeader *h, const OskCellRef *ref
         if (!(fl & (OSK_REFF_PERSISTENT | OSK_REFF_FLORA)) && osk_witems_is_taken(ref) && !osk_placed_stays(ref) && !osk_quest_ref_placed_again(qs, ref)) continue;
         osk_ref_as_new(ref, (fl & OSK_REFF_PERSISTENT) != 0, (fl & OSK_REFF_FLORA) != 0);
         app_phys_put_back(ref);
-        if (fl & (OSK_REFF_DOOR | OSK_REFF_CONTAINER) && !osk_placed_stays(ref)) osk_quest_ref_relock(qs, ref);
+        if (osk_placed_stays(ref)) continue;
+        if (fl & (OSK_REFF_DOOR | OSK_REFF_CONTAINER)) osk_quest_ref_relock(qs, ref);
+        if (fl & OSK_REFF_DOOR) osk_quest_door_as_placed(qs, ref);
+        if (osk_quest_ref_hears_reset(qs, ref)) osk_quest_ref_reset(qs, ref), told++;
     }
-    OSK_LOGI("items: cell %08x is as new after %.0f hours (%u things)", (unsigned)h->form_id, (double)hours, (unsigned)n);
+    told += osk_quest_people_reset(qs, h->form_id, h->world_form_id, h->grid_x, h->grid_y, 1);
+    OSK_LOGI("items: cell %08x is as new after %.0f hours (%u things, %u with scripts)", (unsigned)h->form_id, (double)hours, (unsigned)n, (unsigned)told);
 }
 static void cell_goes(const OskWorldCell *c, int saved) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -14305,6 +14332,7 @@ static void items_activate(void) {
         return;
     }
     osk_ui_set_pickpocket(0, 0, 0, 0, 0);
+    IT.looted = 0;
     memset(&IT.req, 0, sizeof IT.req);
     IT.req.ref = t->ref;
     IT.req.base = t->base;
@@ -14394,6 +14422,8 @@ void osk_app_item_acquired(u32 form, s32 count, u32 container_ref, int stolen) {
     u32 started = 0;
     if (osk_quest_app_sys()) {
         const s32 way = item_way(container_ref, stolen);
+        if (container_ref && (way == 5 || way == 1) && !IT.looted && !osk_quest_ref_is_actor(osk_quest_app_sys(), container_ref))
+            IT.looted = 1, osk_stat_add("Chests Looted", 1); /* once each time it is opened (0x84a9b0) */
         osk_quest_item_owner(osk_quest_app_sys(), way == 3 ? container_ref : way == 1 ? owner_of(container_ref, DR.interior ? DR.interior_cell : 0) : 0);
         started = osk_quest_item_taken(osk_quest_app_sys(), 0, osk_item_base(form), count, container_ref, way);
     }

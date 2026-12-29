@@ -39,6 +39,7 @@ static void storm() {
     for (u32 f : foe) { char t[48]; snprintf(t, sizeof t, "%08x.setav health 4000", f), ig_console(t); }
     for (u32 w : {0x6029Au, 0x6029Bu, 0x6029Cu}) osk_quest_set_word_state(ig_qs(), w, 3);
     osk_quest_add_spell(ig_qs(), IG_PLAYER, STORM, 1), ig_idle(40), app_magic_set_voice_recovery(0.f);
+    const s32 shouted = osk_stat_get("Times Shouted");
     ig_arm(IG_SHOUT, STORM), ig_hold(OSK_BTN_SQUARE, 50);
     int struck[2] = {0, 0};
     f32 hp[2] = {ig_health(foe[0]), ig_health(foe[1])};
@@ -51,6 +52,7 @@ static void storm() {
         return false;
     });
     IG_CHECK(struck[0] >= 4 && struck[1] >= 4, "a storm of a minute strikes both bandits again and again (%d and %d times)", struck[0], struck[1]);
+    IG_CHECK(osk_stat_get("Times Shouted") == shouted + 1, "the statistics count the shout");
     ig_console("killall"), app_magic_dispel(IG_PLAYER, 0), ig_idle(60);
 }
 

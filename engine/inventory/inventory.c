@@ -1,5 +1,6 @@
 /* Inventories, the player's equipment, consumables, poisons, runtime enchantments and the INVT save blob. */
 #include "game/play_perks.h"
+#include "game/stats.h"
 #include "inventory/inventory.h"
 #include "inventory/inv_internal.h"
 #include "core/say.h"
@@ -1529,6 +1530,7 @@ OskResult osk_inv_weapon_recharge(u32 weapon_form, u32 soulgem_form) {
         s_learnt_fn(OSK_AV_ENCHANTING, got * osk_rec_gmst_f32_cached(&c, "fSkillUsageRechargeMult", 0.0002f));
     }
     osk_inv_soulgem_consume(soulgem_form);
+    osk_stat_add("Soul Gems Used", 1);
     P.inv.revision++;
     return OSK_OK;
 }

@@ -467,6 +467,10 @@ void osk_quest_actor_respawned(OskQuestSys *qs, u32 ref); /* another one stands 
 void osk_quest_ref_relock(OskQuestSys *qs, u32 ref);
 int osk_quest_ref_placed_again(OskQuestSys *qs, u32 ref); /* a thing that was taken; 0 = that one does not come back */
 int osk_quest_ref_lock_moved(const OskQuestSys *qs, u32 ref); /* unlocked, locked or broken since it was placed */
+void osk_quest_door_as_placed(OskQuestSys *qs, u32 ref);     /* open or closed again as it was placed */
+int osk_quest_door_moved(const OskQuestSys *qs, u32 ref);
+int osk_quest_ref_hears_reset(OskQuestSys *qs, u32 ref); /* a script of it that ran has an OnReset */
+u32 osk_quest_people_reset(OskQuestSys *qs, u32 cell, u32 world, s32 gx, s32 gy, int say); /* the same for who is placed in a cell; say: tell them */
 int osk_quest_location_cleared(const OskQuestSys *qs, u32 location, int ever); /* ever: it was once */
 int osk_quest_location_clearable(const OskQuestSys *qs, u32 location);         /* the map says so when it is */
 int osk_quest_location_shows_cleared(const OskQuestSys *qs, u32 loc); /* on the map: it can be, and was once */

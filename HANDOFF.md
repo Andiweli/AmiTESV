@@ -2331,6 +2331,12 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   and nothing is simulated. A row = body part, place, turn; the rows are the skeleton .nif's bodies in tree order; matrix Rx(-x) Ry(-y) Rz(-z) in the parent bone, the first one in the
   reference's heading at the reference's place (TESV.exe 0x4895d0, 0x488d60). Left to fall as before: 28 thrown about, 60 in pieces (Dwarven spheres), 60 on skeletons with other
   bodies than the game's own files have (Dwarven spiders, 34 rows). A script's `tai` keeps every corpse unseen for 30 s: do not use it for pictures of them.
+- **OnReset was never sent** (`osk_quest_ref_reset` had no caller; the game: 0x4cb1c0 out of TESObjectCELL::AttachReset). A place as new after 10 / 30 days gave back its things and its dead, but
+  what scripts keep stayed as it was: ore veins mined out for good (561), ambushes that had been sprung (677), traps, trip wires, soul gem traps, triggers. `cell_comes` tells the cell's things and
+  the people placed there (`osk_quest_people_reset`); a cell also counts as changed when somebody in it hears OnReset. Doors stand as placed again (0x44bcf0). 91 levers and gates never come back
+  (REFR flag 0x40000000): stage "records" writes that for ACTI, too. Test: scenario 1 (`OSK_INGAME_ONLY=scripts`, Halldir's Cairn). OnClose is still not sent: five books, whose OnActivate does the same.
+- **The page of statistics**: 25 of its lines never counted (things made, improved and mixed, bounties, murders, assaults, trespasses, jail, words and shouts, souls, training, chests, soul gems
+  used ...). They do where the game counts them. "Favorite Weapon / Spell / School / Shout" don't yet (`osk_stat_used` has no caller).
 - **Perks that cast a spell did nothing** (65 entries: Paralyzing Strike, Bullseye, Warmaster, Trick Shot, Disarming Bash, Hack and Slash, Limbsplitter, Dark Souls, the Falmer's poison,
   torches' and some shields' bash). The converter had the kinds of EPFT one off: 4 is an activate choice's spell, 5 a spell, 6 a text, 7 a localized one (`OSK_PERK_PARAM_*`).
   Stage "records", format 27 (1 s); with data of 1.3.0 the game runs and these perks stay without effect. "verified" in docs/parity means a unit test: these had them.

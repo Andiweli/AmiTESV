@@ -1842,8 +1842,9 @@ static int g_query_stat(OskScriptCall *c, void *u) { (void)u; return ret_i(c, os
 static int g_teach_word(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 word = aform(c, 0);
+    const int is_new = !(osk_quest_word_state(qs, word) & OSK_QWORD_LEARNED);
     osk_quest_set_word_state(qs, word, OSK_QWORD_LEARNED);
-    if (word) osk_q_service(qs, OSK_QSVC_WORD_TAUGHT, word, 0); /* it is told, known before or not (0x8f4140) */
+    if (word) osk_q_service(qs, OSK_QSVC_WORD_TAUGHT, word, is_new); /* it is told, known before or not (0x8f4140) */
     return done(c);
 }
 static int g_unlock_word(OskScriptCall *c, void *u) {
