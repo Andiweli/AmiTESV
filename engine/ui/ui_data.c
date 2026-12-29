@@ -1,6 +1,7 @@
 /* See ui_data.h. */
 #include "ui/ui_data.h"
 
+#include "core/letters.h"
 #include "game/skills.h"
 #include "inventory/inventory.h"
 
@@ -34,6 +35,7 @@ const OskRecLookup *ui_tab(const char type[5]) {
 }
 static struct { const char *name; char text[384]; } s_text[112];
 #include "ui/ui_say.inc.h"
+#include "ui/ui_own.inc.h"
 static char *s_said[OSK_ARRAY_COUNT(k_say)]; /* "" = as in the code */
 static u8 s_say_head[64], s_say_next[OSK_ARRAY_COUNT(k_say)]; /* 1 + index, by length and first letter */
 static int s_say_ready;
@@ -47,6 +49,31 @@ static int same_values(const char *a, const char *b) { /* both take the same val
     }
 }
 static u32 say_slot(const char *s, size_t n) { return (u32)(n * 7u + (u8)s[0] + 3u * (u8)s[n - 1u]) & 63u; }
+static int s_own_lang = -1; /* not looked for yet */
+/* Every letter is there: those of Chinese and Japanese are in a file with the letters the data needs (core/letters.h). */
+static int own_shown(const char *s) {
+    for (const u8 *p = (const u8 *)s; *p; p++)
+        if (*p >= 0xE3u && p[1] && p[2]) { /* U+3000 and up */
+            OskLetterPic pic;
+            if (!osk_letters_get((*p & 15u) << 12 | (p[1] & 63u) << 6 | (p[2] & 63u), 20.f, 20.f, &pic)) return 0;
+            p += 2;
+        }
+    return 1;
+}
+static const char *own_say(const char *en) {
+    u32 i = 0;
+    while (i < OSK_ARRAY_COUNT(k_own) && strcmp(k_own[i][OWN_EN], en)) i++;
+    if (i == OSK_ARRAY_COUNT(k_own)) return en;
+    if (s_own_lang < 0) {
+        if (!ui_tab("GMST")) return en;
+        s_own_lang = OWN_EN;
+        for (int l = OWN_EN + 1; l < OWN_LANGS && !s_own_lang; l++)
+            for (u32 k = 0; k < OSK_ARRAY_COUNT(k_own_known); k++)
+                if (!strcmp(ui_say(k_own_known[k]), k_own_lang[l][k])) s_own_lang = l;
+    }
+    const char *t = k_own[i][s_own_lang];
+    return t && own_shown(t) ? t : en;
+}
 const char *ui_say(const char *en) {
     const size_t n = en ? strlen(en) : 0;
     if (n < 2u || n > 130u) return en;
@@ -77,9 +104,10 @@ const char *ui_say(const char *en) {
         }
         return s_said[k - 1u][0] ? s_said[k - 1u] : en;
     }
-    return en;
+    return own_say(en);
 }
 void ui_data_reset(void) {
+    s_own_lang = -1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_tab); i++) {
         if (s_tab[i].open) osk_rec_lookup_close(&s_tab[i].t);
     }

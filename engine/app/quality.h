@@ -8,7 +8,7 @@
  *   visuals  30 fps (vblank interval 2) with everything seen much farther
  *   battery  m3 at 30 fps: the same picture, the console rests half the time
  *
- * The settings menu chooses between the last three (Settings > Display > Mode; osk_quality_mode).
+ * The settings menu chooses between the last three (Settings > Performance > Graphics Mode; osk_quality_mode).
  *
  * Selection: Vita ux0:data/opensk/quality.txt, host (osk-sim) env OSK_QUALITY. Text = a profile name optionally
  * followed by key=value overrides (separated by whitespace, newlines or ';'), e.g. "m3", "m3 res=720x408 pl=4".
