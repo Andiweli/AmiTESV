@@ -1772,7 +1772,7 @@ static int on_mesh_payload(u32 idx) {
         const u8 sc = mats[i].shader_class;
         const u32 mf = mats[i].flags;
         const int nrm = sc == OSK_SHADER_WATER || (mf & OSK_MAT_WATER) || sc == OSK_SHADER_MAP_CLOUD ||
-                        (sc == OSK_SHADER_LOD && (mf & OSK_MAT_MODEL_SPACE_NORMALS));
+                        (sc == OSK_SHADER_LOD && (mf & (OSK_MAT_MODEL_SPACE_NORMALS | OSK_MAT_LOD_SNOW)));
         const int env = (mf & (OSK_MAT_PALETTE_COLOR | OSK_MAT_PALETTE_ALPHA)) || sc == OSK_SHADER_FACEGEN;
         (void)slot4;
         const u64 keys[RES_MAT_DEPS] = {mats[i].diffuse_key, nrm ? mats[i].normal_key : 0, mats[i].glow_key, env ? slot3 : 0, 0};

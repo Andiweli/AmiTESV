@@ -388,11 +388,50 @@ def write(src, dst, sel, say=print, whole_game=False):
         with open(os.path.join(dst, f), 'wb') as t:
             t.write(b)
         total += len(b)
+    total += distant(src, dst)
     manifest(src, dst)
     if whole_game:
         with open(os.path.join(dst, WHOLE), 'w') as t:
             t.write('1\n')
     return total
+
+
+def distant(src, dst):
+    """lod_tex.osk: the normal maps of the distant mountains. The game takes from them where the snow lies on the rock. A file
+    of its own, so that data made before only needs this one more."""
+    _h, blocks, _n = load(os.path.join(src, 'meshes_lodblk.osk'))
+    keys = set()
+    with open(os.path.join(src, 'meshes_lodblk.osk'), 'rb') as f:
+        for e in blocks:
+            f.seek(e[1])
+            b = f.read(e[2])
+            if b[:4] != b'OSKM':
+                continue
+            count, at = struct.unpack_from('<H', b, 18)[0], struct.unpack_from('<I', b, 92)[0]
+            for i in range(count):
+                normal, flags, cls = struct.unpack_from('<8xQ24xIB', b, at + i * 112)
+                if cls == 8 and not flags & 1 << 16:  # not the land: textures.osk has its maps
+                    keys.add(normal)
+    h, entries, _n = load(os.path.join(src, 'textures.osk'))
+    toc = []
+    with open(os.path.join(src, 'textures.osk'), 'rb') as f, open(os.path.join(dst, 'lod_tex.osk'), 'wb') as w:
+        w.write(h)
+        for e in entries:  # in the order of their keys
+            if e[0] in keys:
+                w.write(b'\0' * (-w.tell() % 64))
+                toc.append(e[:1] + (w.tell(),) + e[2:6] + (0xffffffff,))
+                f.seek(e[1])
+                w.write(f.read(e[2]))
+        w.write(b'\0' * (-w.tell() % 64))
+        o = w.tell()
+        for e in toc:
+            w.write(struct.pack('<QQIIHHI', *e))
+        h = bytearray(h)
+        struct.pack_into('<I', h, 8, len(toc))
+        struct.pack_into('<QQQ', h, 16, o, 0, 0)
+        w.seek(0)
+        w.write(h)
+    return os.path.getsize(os.path.join(dst, 'lod_tex.osk'))
 
 
 def manifest(src, dst):

@@ -581,7 +581,11 @@ static void snow_colour(GlProg *p, const f32 (*mb)[4]) { /* the vertices only br
     for (int i = 0; i < 3; i++) l[i] *= mb[OSK_M_SPEC][i] * (1.f + mb[OSK_M_PARAMS][2]) / m;
     gl_frag4(p, 3, p->uX, l);
 }
+#ifdef OSK_AMIGA
+#define LODBLK_PX 10.f /* its GPU has time to spare: a third more triangles in the mountains, and no bare rock looks out of their snow any more */
+#else
 #define LODBLK_PX 28.f /* OSK_LODBLK_PX, 48, is meant for the Vita: near mountains lose their cliffs; 16 costs 2 to 3 frames a second here, 28 about 1 */
+#endif
 static void eye_uniform(GlProg *p, const f32 M[12]) { /* where the eye is in object space */
     const f32 s2 = M[0] * M[0] + M[4] * M[4] + M[8] * M[8], i2 = s2 > 1e-12f ? -1.f / s2 : -1.f;
     glUniform4f(p->uEye, (M[0] * M[3] + M[4] * M[7] + M[8] * M[11]) * i2, (M[1] * M[3] + M[5] * M[7] + M[9] * M[11]) * i2,
