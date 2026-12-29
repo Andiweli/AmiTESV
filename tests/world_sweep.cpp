@@ -22,8 +22,10 @@
 #include <unistd.h>
 
 extern "C" {
+#include "app/app_physics.h"
 #include "asset/pak.h"
 #include "game/collision.h"
+#include "inventory/inventory.h"
 #include "save/save.h"
 #include "game/player.h"
 #include <osk/actors.h>
@@ -485,6 +487,36 @@ static bool in_view(IgV3 feet, IgV3 at, u32 ref, f32 size) {
     OskRayHit h;
     return !osk_collision_raycast(osk_app_collision(), o, d, l, &h) || owner_ref(h.owner) == ref || h.distance > l - std::fmin(size, 60.f) - 6.f;
 }
+// Points all over a thing where it lies now, and which of them the crosshair would find it at from there: in a heap of
+// sacks only a corner shows.
+static std::vector<IgV3> points_of(u32 ref, u32 cell, u32 index, const f32 m[12]) {
+    std::vector<IgV3> out;
+    f32 mn[3], mx[3];
+    (void)ref;
+    if (!osk_world_ref_bounds(cell, index, mn, mx)) return out;
+    for (f32 z : {0.5f, 0.9f, 0.1f})
+        for (f32 x : {0.5f, 0.12f, 0.88f, 0.3f, 0.7f})
+            for (f32 y : {0.5f, 0.12f, 0.88f, 0.3f, 0.7f}) {
+                const f32 p[3] = {mn[0] + x * (mx[0] - mn[0]), mn[1] + y * (mx[1] - mn[1]), mn[2] + z * (mx[2] - mn[2])};
+                out.push_back({m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7], m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]});
+            }
+    return out;
+}
+static bool picked_from(IgV3 feet, IgV3 at, u32 ref) {
+    const f32 eye[3] = {feet.x, feet.y, feet.z + 112.f};
+    const f32 l = ig_dist({eye[0], eye[1], eye[2]}, at);
+    if (l < 1.f || l > 175.f) return false;
+    const f32 d[3] = {(at.x - eye[0]) / l, (at.y - eye[1]) / l, (at.z - eye[2]) / l};
+    OskRayHit h;
+    OskWorldItemTarget t;
+    return osk_witems_pick(eye, d, 180.f, osk_collision_raycast(osk_app_collision(), eye, d, 244.f, &h) ? h.distance : 1e9f, &t) && t.ref == ref;
+}
+static void quiet();
+static void put(IgV3 at, f32 heading) { // there, with nobody talking to him (a guard who wants his fine, "Halt!")
+    quiet();
+    ig_stand(at, heading);
+    if (osk_dialogue_active()) quiet();
+}
 static bool approach(u32 ref) { // from where one can stand: the navmesh round it, else any floor
     IgV3 at;
     const OskWorldCell *cell;
@@ -494,7 +526,32 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
     f32 m[12];
     IgV3 mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
     if (osk_world_ref_matrix(ref, m)) mid.x += m[3] - at.x, mid.y += m[7] - at.y, mid.z += m[11] - at.z, at = {m[3], m[7], m[11]}; // (it was moved)
+    if (app_phys_pose(ref, m)) mid.x += m[3] - at.x, mid.y += m[7] - at.y, mid.z += m[11] - at.z, at = {m[3], m[7], m[11]}; // (or fell)
     const f32 size = r.sphere[3];
+    const std::vector<IgV3> all = osk_witems_ref_candidate(&r) || r.flags & OSK_REFF_CONTAINER ? points_of(ref, cell->id, index, m) : std::vector<IgV3>();
+    if (getenv("OSK_SWEEP_TRACE") && !all.empty()) {
+        f32 w[12], mn[3], mx[3];
+        osk_world_ref_bounds(cell->id, index, mn, mx);
+        std::printf("  %08X: fell %d, at %.0f %.0f %.0f, middle %.0f %.0f %.0f, bounds %.1f %.1f %.1f to %.1f %.1f %.1f, enabled %d taken %d\n", ref, app_phys_pose(ref, w), (double)at.x, (double)at.y, (double)at.z, (double)all[0].x, (double)all[0].y, (double)all[0].z,
+                    (double)mn[0], (double)mn[1], (double)mn[2], (double)mx[0], (double)mx[1], (double)mx[2], osk_world_ref_enabled(cell->id, index), osk_witems_is_taken(ref));
+    }
+    int found = 0;
+    for (f32 d : {90.f, 60.f, 120.f, 150.f, 35.f})
+        for (int k = 0; k < 16 && found < 6 && !all.empty(); k++) {
+            const f32 h = (f32)k * (f32)M_PI / 8.f;
+            IgV3 from = {mid.x - std::sin(h) * d, mid.y - std::cos(h) * d, at.z};
+            const s32 t = tri_at(from, 24.f);
+            if (t < 0 || std::fabs(s_tri[(size_t)t].mid.z - at.z) > 250.f) continue;
+            from.z = floor_under({from.x, from.y, s_tri[(size_t)t].mid.z}, 60.f, 200.f);
+            if (from.z < -1e8f) continue;
+            for (const IgV3 &a : all) {
+                if (!picked_from(from, a, ref)) continue;
+                found++;
+                put({from.x, from.y, from.z + 4.f}, h);
+                if (ig_aim(a, 30) == ref) return true;
+                break;
+            }
+        }
     int tries = 0;
     for (int mesh = 1; mesh >= 0; mesh--)
         for (f32 d : {90.f, 130.f, 60.f, 165.f})
@@ -511,7 +568,7 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
                 for (const IgV3 &a : {mid, IgV3{at.x, at.y, at.z + 40.f}, IgV3{at.x, at.y, at.z + 5.f}, IgV3{mid.x, mid.y, mid.z + 0.4f * size}}) {
                     if (!in_view(from, a, ref, size)) continue;
                     tries++;
-                    ig_stand({from.x, from.y, from.z + 4.f}, h);
+                    put({from.x, from.y, from.z + 4.f}, h);
                     const u32 got = ig_aim(a, 20);
                     if (got == ref) return true;
                     if (getenv("OSK_SWEEP_TRACE")) {
@@ -524,6 +581,7 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
                     }
                 }
             }
+    if (getenv("OSK_SWEEP_TRACE")) std::printf("  %08X: the pick finds it at %d of %zu points,\n", ref, found, all.size());
     if (getenv("OSK_SWEEP_TRACE")) std::printf("  %08X: nothing after %d tries, at %.0f %.0f %.0f, middle %.0f %.0f %.0f, size %.0f\n", ref, tries, (double)at.x, (double)at.y, (double)at.z, (double)mid.x, (double)mid.y, (double)mid.z, (double)size);
     return false;
 }
@@ -621,6 +679,7 @@ static void check_take() {
         const OskWorldCell *cell;
         u32 i;
         if (t.kind != "item" || !ig_ref(t.ref, &at, &cell, &i) || !osk_world_ref_enabled(cell->id, i)) continue;
+        if (!osk_item_shown(cell->refs[i].base_form_id)) continue; // (without a name, as the plain knife and fork: not for the player)
         if (!here() && !back_in()) break;
         items++;
         if (!approach(t.ref)) { problem("take", t.ref, at, "the crosshair never offers this thing"); continue; }
@@ -650,6 +709,12 @@ static void check_traps() {
             bool any = false;
             ig_stand({at.x, at.y, (z > -1e8f ? z : at.z) + 8.f}, 0.f);
             for (int k = 0; k < 60 && !any; k++) ig_idle(1), any = changed(a, look());
+            if (!any && getenv("OSK_SWEEP_TRACE")) {
+                OskWorldPropState st{};
+                osk_world_prop_state(t.ref, &st);
+                std::printf("  %08X: he stands at %.0f %.0f %.0f, the floor %.0f, it %.0f %.0f %.0f; script %llu, now \"%s\" (animating %d), %u in it\n", t.ref, (double)ig_player().x, (double)ig_player().y, (double)ig_player().z, (double)z,
+                            (double)at.x, (double)at.y, (double)at.z, (unsigned long long)(look().script - a.script), st.anim ? st.anim : "", st.animating, 0u);
+            }
             if (!any) problem("trap", t.ref, at, "stepping on it sets nothing off");
         } else {
             webs++;

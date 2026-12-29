@@ -2285,6 +2285,9 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Drops of blood** on the screen are drawn as fitted octagons, not whole squares (gfx_post.c): 1.1 to 0.6 ms in a fight.
 - **Markers only the editor shows** ("This should not be visible", 1352 pickaxes at ore veins, and the water carriers' spots) could be used:
   579 places offered "Use This should not be visible" beside a vein. `workers_only` in quest_use.c. Check: `hidden` in world_sweep.
+- **What the crosshair is on** (`osk_witems_pick`): things were picked by spheres and the nearest won, so in a heap of sacks, on a set table or a full shelf
+  the neighbour was offered (1000 of the things world_sweep tried). Now the first box (the model's bounds, where it lies now) the ray goes into comes first, then what lies
+  in or on that; spheres only when no box is hit. Things without a name (the plain knife and fork) are not for the player, as in the original.
 - **Stairs placed larger than made** (123, up to 1.5 times) have steps higher than the 32 units he climbs; Bthardamz's workshop held him for good. What he
   climbs grows with the scale, to 38 at most, and only onto a level top of the large thing itself (`large_step_up` in player.c). Test: game_player.
 - **scripts/world_sweep.py** visits 952 places with a player that walks, takes, uses and opens. Run it without a save. One process visits twelve places and what

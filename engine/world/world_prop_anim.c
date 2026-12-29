@@ -774,6 +774,11 @@ int osk_world_ref_matrix(u32 ref_id, f32 out[12]) {
     else memcpy(out, r->world, sizeof r->world);
     return 1;
 }
+int osk_world_ref_bounds(u32 cell_id, u32 ref_index, f32 mn[3], f32 mx[3]) {
+    const OskResMesh h = w_ref_mesh(cell_id, ref_index);
+    if (!h || !osk_res_mesh_bounds(h, mn, mx)) return 0;
+    return mx[0] > mn[0] || mx[1] > mn[1] || mx[2] > mn[2];
+}
 int w_moved_to(u32 form, f32 pos[3]) {
     const Prop *p = prop_find(form);
     f32 rot[3];

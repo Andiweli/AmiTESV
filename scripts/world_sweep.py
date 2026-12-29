@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLATE = re.compile(r"pressureplate|TrapTripwire01$", re.I)
-WEB = re.compile(r"spiderWebKit.*Destructible|FXcobwebRoundWall01ACT|StockadeBarricade01Activator", re.I)
+WEB = re.compile(r"spiderWebKit.*Destructible|StockadeBarricade01Activator", re.I)
 ITEM = {"WEAP", "ARMO", "ALCH", "INGR", "MISC", "SLGM", "SCRL", "KEYM", "AMMO"}
 
 
@@ -223,6 +223,8 @@ def main():
     cells = interiors(data)
     base = references(data, cells)
     places = ([] if a.kind == "markers" else list(cells.values())) + ([] if a.kind == "interiors" else markers(data))
+    # MQ101 is not played here: in its keep it holds the controls, and everywhere after it (scripts/mq_chapters.py plays it)
+    places = [p for p in places if p.edid != "HelgenKeep01"]
     if a.match:
         ms = [m.lower() for m in a.match.split(",")]
         places = [p for p in places if any((m[1:] and p.edid.lower().startswith(m[1:])) if m[0] == "^" else m in f"{p.key} {p.name}".lower() for m in ms)]

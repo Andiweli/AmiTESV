@@ -663,6 +663,9 @@ void osk_witems_ref_sphere(u32 cell_id, u32 ref_index, const f32 sphere[4]);
 void osk_witems_move_ref(u32 cell_id, u32 ref_index, const f32 c[3]);
 /* Kind (OSK_WUSE_*) of a base form the player can use, 0 = not such a thing. Set before cells load. */
 void osk_witems_set_use_fn(u8 (*fn)(u32 base));
+/* The box a reference is in: its bounds in object space and where it is now. 0 = not known (its model is not in yet). The one the
+ * crosshair's ray goes into comes before all that it only passes near. */
+void osk_witems_set_box_fn(int (*fn)(u32 cell_id, u32 ref_index, u32 ref, f32 mn[3], f32 mx[3], f32 world[12]));
 int osk_witems_is_taken(u32 ref);
 /* Taken and no longer in the world. A picked OSK_WUSE_PLANT is taken but stands (known once its cell is indexed). */
 int osk_witems_is_gone(u32 ref);

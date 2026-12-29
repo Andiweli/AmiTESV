@@ -13892,6 +13892,9 @@ void osk_app_items_autoloot(int on) {
     OSK_LOGI("items: autoloot capture script %s", on ? "on" : "off");
 }
 
+static int item_box(u32 cell_id, u32 ref_index, u32 ref, f32 mn[3], f32 mx[3], f32 world[12]) {
+    return osk_world_ref_bounds(cell_id, ref_index, mn, mx) && (app_phys_pose(ref, world) || osk_world_ref_matrix(ref, world));
+}
 static u8 use_kind(u32 base) {
     if (!base) return 0;
     OskRecFurn f;
@@ -14013,6 +14016,7 @@ static void items_init(void) {
     const char *const warm[] = {"UFRN", "UHRV", "UOWN", "ULCK", "UNAM", "UALI", "DAUT", "STRU"}; /* read now, not in a frame */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(warm); i++) ui_tab(warm[i]);
     osk_witems_set_use_fn(use_kind);
+    osk_witems_set_box_fn(item_box);
     osk_items_set_npc_look_fn(osk_actors_npc_look);
     osk_items_set_npc_carries_fn(osk_actors_npc_carries);
     osk_items_init();
