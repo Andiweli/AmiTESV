@@ -27,6 +27,7 @@
 #include "world/idle_motion.h"
 #include "asset/cart_wheels.h"
 #include "asset/claw_door.h"
+#include "asset/lod_holes.h"
 
 #define IDX_BITS 20u
 #define IDX_MASK ((1u << IDX_BITS) - 1u)
@@ -205,6 +206,8 @@ typedef struct ResState {
     void *at_mem;
     const OskAtSolidEntry *at_ents;
     u32 at_count;
+    OskHoleMask holes[2]; /* of the textures of distant objects (asset/lod_holes.h) */
+    u32 hole_count;
     /* T-LODSNOW object-LOD normals + snow (osk/lodsnow.h) */
     void *ls_mem;
     const OskLodSnowEntry *ls_ents;
@@ -1303,30 +1306,6 @@ static void lod_snow_patch_buf(u64 key, u8 *p, u32 size, u32 *verts_out, int *pa
     *verts_out = e->vertex_count;
 }
 
-/* The holes of distant houses (carved gables, fences, scaffolds): the converted blocks do not say that the game cuts them out, and
- * they came out as black plates. Only the blocks that have any (one triangle in 60) get the test: it costs a tiled GPU a lot. A
- * mountain's rock (the shapes with vertex colours) has none. Before lod_snow_patch, which keeps a normal map for untested ones
- * only: no program for distant objects has both. */
-static void lod_holes_patch(u64 key, OskMaterial *mats, u32 nmat) {
-    static const u32 k_blocks[] = {
-#include "asset/lod_holes.inc"
-    };
-    if (!nmat || mats[0].shader_class != OSK_SHADER_LOD) return;
-    u32 lo = 0, hi = OSK_ARRAY_COUNT(k_blocks);
-    while (lo < hi) {
-        const u32 mid = (lo + hi) >> 1;
-        if (k_blocks[mid] < (u32)key) lo = mid + 1;
-        else hi = mid;
-    }
-    if (lo == OSK_ARRAY_COUNT(k_blocks) || k_blocks[lo] != (u32)key) return;
-    for (u32 i = 0; i < nmat; i++) {
-        if (mats[i].shader_class != OSK_SHADER_LOD || mats[i].flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_VERTEX_COLOR)) continue;
-        mats[i].flags = (mats[i].flags & ~(u32)(OSK_MAT_MODEL_SPACE_NORMALS | OSK_MAT_NORMAL_MAP)) | OSK_MAT_ALPHA_TEST;
-        mats[i].normal_key = 0;
-        mats[i].alpha_ref = 128;
-    }
-}
-
 static void lod_snow_apply_stats(int patched, u32 verts, int stale) {
     if (stale && !R.stats.lod_snow_stale++)
         OSK_LOGE("res: lodsnow.osk does not match the mounted mesh paks: distant rocks keep the old light and no snow; "
@@ -1703,7 +1682,6 @@ static int on_mesh_payload(u32 idx) {
         at_solid_apply_stats(s->io_at_mats, s->io_at_stale);
         s->io_patched = 0;
     } else {
-        lod_holes_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         if (R.ls_count) lod_snow_patch(src_key(s), (u8 *)s->dst, size);
         if (R.at_count) at_solid_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         skin_patch(s->look, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
@@ -2033,12 +2011,12 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
              * per-.bto byte-wise uncached CDRAM writes on Core 0). */
             u32 ls_verts = 0, at_mats = 0;
             int ls_patched = 0, ls_stale = 0, at_stale = 0;
-            lod_holes_patch(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             if (R.ls_count) lod_snow_patch_buf(src_key(s), pl, size, &ls_verts, &ls_patched, &ls_stale);
             if (R.at_count) at_solid_patch_buf(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset),
                                                h->material_count, &at_mats, &at_stale);
             skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             layers_patch((OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
+            osk_lod_holes_split(R.holes, R.hole_count, pl, size); /* (after the snow: its entry is told by the header) */
             s->io_ls_verts = ls_verts;
             s->io_at_mats = (u16)at_mats;
             s->io_ls_patched = (u8)ls_patched;
@@ -2882,6 +2860,30 @@ u32 osk_res_load_lodsnow(u32 mode) {
     OSK_LOGI("res: T-LODSNOW lodsnow.osk: %u distant-object meshes, %s", h->entry_count,
              mode >= 3 ? "own normals and snow per pixel" : mode == 2 ? "own normals and snow" : "own normals, no snow");
     return h->entry_count;
+}
+
+u32 osk_res_load_lod_holes(void) {
+    static const char *const worlds[OSK_ARRAY_COUNT(R.holes)] = {"tamriel", "sovngarde"}; /* the ones with houses far away */
+    if (!R.initialized) return 0;
+    u32 n = 0;
+    R.hole_count = 0; /* (before anything streams) */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(worlds); i++) {
+        char path[96];
+        snprintf(path, sizeof path, "textures/terrain/%s/objects/%s.objects.dds", worlds[i], worlds[i]);
+        const u64 key = osk_path_key(path);
+        OskPak *pak;
+        const OskPakEntry *e = osk_assets_find(key, &pak);
+        OskTextureHeader t;
+        if (!e || (e->flags & OSK_PAK_F_LZ4) || e->size < sizeof t || osk_pak_read_sync(pak, e, 0, &t, sizeof t) != (s64)sizeof t || t.magic != OSK_TEXTURE_MAGIC) continue;
+        const u32 k = osk_hole_level(&t), bytes = gfx_tl_level_size(t.format, t.width, t.height, k);
+        if (!bytes || bytes > OSK_HOLE_DIM * OSK_HOLE_DIM || (u64)t.data_offset + t.mip_offset[k] + bytes > e->size) continue;
+        u8 *mem = (u8 *)oskshim_alloc(bytes);
+        if (mem && osk_pak_read_sync(pak, e, t.data_offset + t.mip_offset[k], mem, bytes) == (s64)bytes) n += (u32)osk_hole_mask(&R.holes[n], key, &t, mem);
+        oskshim_free(mem);
+    }
+    R.hole_count = n;
+    OSK_LOGI("res: the holes of distant houses: %u textures", n);
+    return n;
 }
 
 u32 osk_res_load_tails(void) {
