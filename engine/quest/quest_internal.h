@@ -411,6 +411,7 @@ struct OskQuestSys {
     struct { u32 speaker, info; f32 left; } says[OSK_Q_SAYS]; /* lines of Say that are being spoken */
     struct { u32 quest, stack; f32 left; } scene_stop[16]; /* T-QUEST8: "stop quest on end", after the end fragment */
     u32 nscene_stop;
+    struct { u32 scene; f32 left; } scene_upset[4]; /* scenes that ended just now because one of their people died, fights or is talked to */
     u32 upd_us[4];          /* last osk_quest_sys_update: scenes, start queue, AI, script VM (us) */
     /* T-QSPIKE: alias fill speed-ups (quest_cond.c) */
     u32 *actor_rows;        /* REFL row indices of actors (ACHR), table order: actor-only fills scan these */

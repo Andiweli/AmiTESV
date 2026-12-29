@@ -2556,6 +2556,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     qs->once_at = 0;
     qs->nstop_clear = 0;
     qs->nscene_stop = 0;
+    memset(qs->scene_upset, 0, sizeof qs->scene_upset);
     qs->walk_seq = 0;
     memset(qs->emotion, 0, sizeof qs->emotion);
     memset(qs->paths, 0, sizeof qs->paths); /* their threads make the call again (osk_script_load) */

@@ -2288,6 +2288,9 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **What the crosshair is on** (`osk_witems_pick`): things were picked by spheres and the nearest won, so in a heap of sacks, on a set table or a full shelf
   the neighbour was offered (1000 of the things world_sweep tried). Now the first box (the model's bounds, where it lies now) the ray goes into comes first, then what lies
   in or on that; spheres only when no box is hit. Things without a name (the plain knife and fork) are not for the player, as in the original.
+- **Scenes that begin and end every frame** (quest_scene.c): WIDragonKilledScene's end starts it again, and with somebody dead or in a fight it ended at once,
+  every frame for the rest of the quest (`scene_upset_lately`: two seconds of peace first); C04JorrvaskrCommotionActorBlock is empty and repeats: it stays on.
+  Each start had everybody's package chosen anew. Look for such things with a count of the log lines of `scripts/side_quests.py --all`.
 - **Who is hunted keeps looking** (`cb_hunted`, app.c): an animal's prey was asked whether it had noticed only at the moment it was picked.
   Failing that a horse, a goat, a traveller stood by until it was bitten. Asked again now while the hunter is on it.
 - **Where people stroll** (`pick_wander`): a spot on the navmesh needs a floor too (beside a stair the mesh reaches into the wall: Nirya in the
