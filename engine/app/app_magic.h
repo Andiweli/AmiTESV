@@ -195,6 +195,7 @@ f32 app_magic_player_regen_av(s32 skyrim_av);
 /* Player only: app_magic_av_bonus without what stones, shrines, the base diseases and vampire / werewolf abilities give:
  * use this one wherever the OskBlessings bonuses are added as well, else those count twice. */
 f32 app_magic_av_bonus_own(s32 skyrim_av);
+f32 app_magic_ability_bonus(s32 skyrim_av); /* the same of his abilities alone */
 f32 app_magic_time_scale(void);
 f32 app_magic_player_time_scale(void); /* the player's, in his own Slow Time */
 int app_magic_has_status(u32 target, u8 archetype);

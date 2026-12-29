@@ -234,8 +234,7 @@ void ui_swf_player_info(void) {
     swfm_setn(o, "encumbrance", osk_inv_carry_weight(inv, wl_heavy, wl_light));
     OskInvEnchBonuses eb;
     osk_inv_total_bonuses(&eb);
-    const int extra_pockets = ui_has_perk_cb(NULL, OSK_PERK_EXTRA_POCKETS) ? 100 : 0;
-    swfm_setn(o, "maxEncumbrance", 300 + 5 * (W.ctx->skills ? (int)W.ctx->skills->attribute_ups[2] : 0) + extra_pockets +
+    swfm_setn(o, "maxEncumbrance", 300 + 5 * (W.ctx->skills ? (int)W.ctx->skills->attribute_ups[2] : 0) +
               (int)floorf(eb.av_mod[32] + s_ui_bless_carry_bonus + 0.5f));
     swfm_setn(o, "armor", floorf(armor + eb.av_mod[39] + s_ui_armor_bonus));
     swfm_setn(o, "damage", damage);

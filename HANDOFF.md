@@ -2314,6 +2314,14 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   value the strongest counts while it lasts; soups add up. A weak potion used to replace a strong one.
 - **Resistance** (`osk_magic_resist_mult`, `resisted`; 0x6e93d0, 0x59bbc0): magic's (a poison: poison's) and the one the effect names, on all effects of a spell with a hostile one, so
   slowing, fear and staggers too. 85 % at most for the player only; at 100 % nothing takes. A Nord is slowed by frost half as much.
+- **scripts/spells_sweep.py** casts every tome's spell, power, scroll, shout (at three words) and staff of the game and strikes with every enchanted weapon and poison (485) at a
+  bandit; **things_sweep.py** also gives every ability, blessing, disease (`--kinds B`) and perk with an ability (`K`). What a pass leaves out is tried twice more (he can
+  miss), then reported. What still shows is explained: summoned thralls' own effects, wereforms, resistances of the Nord bandit, effects round the caster. They found:
+  - a second shrine's blessing, cloak or mind spell stood beside the first: MGEF flag 0x100 (`OSK_MGEF_F_ONE_OF_KIND`, start_active; TESV.exe 0x664060, 0x663cc0, 0x662c90)
+    dispels what other spells left with a keyword of the new effect;
+  - wards gave their pool as armour on top of the armour effect they have (92 instead of 40);
+  - Extra Pockets counted twice (perk and its ability), in the load and in the menu;
+  - abilities that raise health, magicka or stamina did nothing (`app_magic_ability_bonus`): Highborn worked only through the race's row.
 - **Benches and beds in use** (`sit_use`, `bed_barred`; 0x73aa90, 0x739a90): who only walks to it does not hold it against the player; who works at it gets up for him; a bed with
   somebody in it is refused.
 - **Dragons on a porch, a roof, a bridge** counted as flying (height over the terrain), so they took off as soon as they had landed; Dragonrend on one that had seen nobody yet was

@@ -566,7 +566,6 @@ f32 osk_magic_av_bonus(const OskMagic *m, u32 target, s32 skyrim_av) {
         if (a->remaining > 0.f && a->kind == OSK_MAGIC_ACT_RECOVER && a->target == target && a->skyrim_av == skyrim_av)
             sum += a->rate;
     }
-    if (target == 0 && skyrim_av == 39 && m->ward_active) sum += m->ward_power; /* Ward grants armor rating */
     return sum;
 }
 
@@ -728,6 +727,14 @@ static OskMagicActive *start_active(OskMagic *m, const OskMagicSpell *s, const O
     a->cost = s->base_cost;
     a->keyword_n = e->keyword_n;
     memcpy(a->keywords, e->keywords, sizeof a->keywords);
+    /* TESV.exe 0x664060 -> 0x663cc0, 0x662c90: what another spell left on them with a keyword of this one's is dispelled */
+    for (u32 i = 0; (e->flags & OSK_MGEF_F_ONE_OF_KIND) && i < OSK_MAGIC_MAX_ACTIVE; i++) {
+        OskMagicActive *o = &m->active[i];
+        if (o == a || !(o->remaining > 0.f) || o->target != id || o->spell == a->spell) continue;
+        for (u32 k = 0; k < o->keyword_n; k++)
+            for (u32 j = 0; j < a->keyword_n; j++)
+                if (o->keywords[k] == a->keywords[j]) o->remaining = 1e-5f; /* (its end is told as any other's) */
+    }
     return a;
 }
 

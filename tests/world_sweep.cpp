@@ -17,11 +17,13 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <map>
 #include <queue>
 #include <sstream>
 #include <unistd.h>
 
 extern "C" {
+#include "app/app_magic.h"
 #include "app/app_physics.h"
 #include "asset/pak.h"
 #include "game/collision.h"
@@ -1250,7 +1252,8 @@ static void check_step() {
 }
 
 // ---------------------------------------------------------------- things
-// What comes of drinking, eating and wearing: OSK_SWEEP_THINGS=FILE names them ("A form" eaten or drunk, "W form" worn), in any
+// What comes of drinking, eating and wearing: OSK_SWEEP_THINGS=FILE names them ("A form" eaten or drunk, "W form" worn, "B form"
+// an ability, a blessing or a disease he gets, "K form" a perk), in any
 // one place. THING kind form name tab the values that change and by how much, tab the effects listed, tab what is left when it
 // is off again. scripts/things_sweep.py makes the list and compares with the records.
 struct Values { f32 av[OSK_AV_NAMED_COUNT]; OskInvEnchBonuses b; };
@@ -1293,8 +1296,10 @@ static void check_things(const char *file) {
         if (kind == 'A') for (const char *av : {"Health", "Magicka", "Stamina"}) osk_quest_actor_value_set(ig_qs(), IG_PLAYER, av, OSK_QAV_MOD, -150.f);
         ig_idle(20);
         const Values a = values();
-        osk_inv_add(osk_inv_player(), id, 1, 0);
-        const int r = kind == 'A' ? (int)osk_inv_use(id) : (int)osk_inv_equip(id, 1);
+        const bool given = kind == 'B' || kind == 'K';
+        const auto perk = [&](const char *how) { char l[64]; std::snprintf(l, sizeof l, "player.%s %08x", how, id); return (int)!ig_console(l); };
+        if (!given) osk_inv_add(osk_inv_player(), id, 1, 0);
+        const int r = kind == 'K' ? perk("addperk") : kind == 'B' ? (osk_quest_add_spell(ig_qs(), IG_PLAYER, id, 1), 0) : kind == 'A' ? (int)osk_inv_use(id) : (int)osk_inv_equip(id, 1);
         ig_idle(20);
         const Values b = values();
         OskInvEffect e[32];
@@ -1302,11 +1307,136 @@ static void check_things(const char *file) {
         std::string listed;
         char w[64];
         for (u32 i = 0; i < n; i++) if (e[i].form == id || kind == 'A') std::snprintf(w, sizeof w, "%08X %.1f %.0f s; ", e[i].mgef, (double)e[i].mag, (double)e[i].left), listed += w;
-        if (kind == 'W') (void)osk_inv_equip(id, 0);
+        if (kind == 'K') (void)perk("removeperk");
+        else if (kind == 'B') osk_quest_add_spell(ig_qs(), IG_PLAYER, id, 0);
+        else if (kind == 'W') (void)osk_inv_equip(id, 0);
         else osk_inv_end_effects();
-        osk_inv_remove(osk_inv_player(), id, 1);
+        if (!given) osk_inv_remove(osk_inv_player(), id, 1);
         ig_idle(20);
         std::printf("THING\t%c\t%08X\t%s\t%d\t%s\t%s\t%s\n", kind, id, it.name, r, differ(a, b).c_str(), listed.c_str(), differ(a, values()).c_str());
+    }
+}
+
+// What comes of casting: OSK_SWEEP_SPELLS=FILE names them ("S form" a spell or power, "C form" a scroll, "V form" a shout, "E form" an
+// enchanted weapon he strikes or shoots with, "P form" a poison on his blade, "T form" a staff), each cast by the player at a bandit before him. SPELL kind form tab what happened tab what it took of his magicka tab the most and
+// the least his own values went from before tab the bandit's tab the effects seen on him tab on the bandit. scripts/spells_sweep.py.
+static std::map<std::string, std::pair<f32, f32>> s_span[2];
+static f32 s_av0[2][OSK_AV_NAMED_COUNT];
+static std::map<std::string, std::string> s_eff[2];
+static f32 s_drawn, s_last;
+static void span_look(u32 foe, bool first) {
+    for (int w = 0; w < 2; w++)
+        for (int i = 0; i < OSK_AV_NAMED_COUNT; i++) {
+            f32 v = 0.f;
+            if (!w && i >= 24 && i < 27) v = osk_app_player_get_av(i);
+            else (void)osk_quest_actor_value(ig_qs(), w ? foe : IG_PLAYER, i, 0, &v);
+            if (first) { s_av0[w][i] = v; continue; }
+            const f32 d = v - s_av0[w][i];
+            if (std::fabs(d) < 0.009f) continue;
+            auto &r = s_span[w][osk_av_names[i]];
+            r.first = std::fmin(r.first, d), r.second = std::fmax(r.second, d);
+        }
+    const f32 m = osk_app_player_get_av(25);
+    if (!first && m < s_last) s_drawn += s_last - m;
+    s_last = m;
+    const OskMagic *g = app_magic_state();
+    for (u32 i = 0; g && i < OSK_MAGIC_MAX_ACTIVE; i++) {
+        const OskMagicActive &a = g->active[i];
+        if (!a.kind || (a.target && a.target != foe)) continue;
+        char k[16], t[64];
+        std::snprintf(k, sizeof k, "%08X", (unsigned)a.mgef);
+        std::snprintf(t, sizeof t, "%.1f %.0f s", (double)a.magnitude, (double)a.remaining);
+        s_eff[a.target != 0].emplace(k, t);
+    }
+}
+static std::string span_say(int w) {
+    std::string t;
+    char b[96];
+    for (auto &e : s_span[w]) std::snprintf(b, sizeof b, "%s%s%+.2f/%+.2f", t.empty() ? "" : " ", e.first.c_str(), (double)e.second.first, (double)e.second.second), t += b;
+    return t;
+}
+static std::string eff_say(int w) {
+    std::string t;
+    for (auto &e : s_eff[w]) t += e.first + " " + e.second + "; ";
+    return t;
+}
+static bool bow_of(u32 form) { OskItemInfo it{}; return osk_items_get(form, &it) && (it.anim_type == 7 || it.anim_type == 9 || it.anim_type == 12); }
+static void check_spells(const char *file) {
+    std::ifstream f(file);
+    char kind;
+    std::string form;
+    ig_console("tgm"); // (mortal again)
+    ig_console("tcai"); // (nobody strikes him meanwhile)
+    const IgV3 home = ig_player();
+    f32 hd = 0.f;
+    for (int k = 0; k < 16; k++) { // where he sees farthest
+        const f32 h = (f32)k * 0.3927f;
+        if (ig_ray_clear({home.x, home.y, home.z + 100.f}, {home.x + 900.f * std::sin(h), home.y + 900.f * std::cos(h), home.z + 100.f})) { hd = h; break; }
+    }
+    while (f >> kind >> form) {
+        const u32 id = (u32)std::strtoul(form.c_str(), nullptr, 16);
+        std::printf("  casts %c %08X\n", kind, id);
+        app_magic_time_passes(1e6f);
+        quiet();
+        ig_stand(home, hd);
+        for (int av : {24, 25, 26}) osk_quest_actor_value_set(ig_qs(), IG_PLAYER, osk_av_names[av], OSK_QAV_SET, av == 25 ? 3000.f : 500.f), osk_quest_actor_value_set(ig_qs(), IG_PLAYER, osk_av_names[av], OSK_QAV_MOD, 5000.f);
+        ig_idle(2);
+        for (int av : {24, 26}) osk_quest_actor_value_set(ig_qs(), IG_PLAYER, osk_av_names[av], OSK_QAV_MOD, -300.f);
+        const bool blade = kind == 'P' || (kind == 'E' && !bow_of(id)), item = blade || kind == 'E' || kind == 'T' || kind == 'C';
+        const f32 off = blade ? 95.f : 260.f, p[3] = {home.x + off * std::sin(hd), home.y + off * std::cos(hd), home.z + 20.f};
+        const u32 foe = osk_quest_spawn(ig_qs(), 0x0001BCD8u, p, hd + 3.14159f, 0);
+        const auto body = [&](IgV3 *c) { OskActorState s; if (!osk_actors_get_loaded(foe, &s)) return false; *c = {s.pos[0], s.pos[1], s.pos[2] + 0.55f * (s.cap_height > 0.f ? s.cap_height : 100.f)}; return true; };
+        IgV3 at{};
+        if (!ig_until(600, [&] { return body(&at) && osk_combatant_get(foe); })) { std::printf("SPELL\t%c\t%08X\tnobody to cast at\t0\t\t\t\t\n", kind, id); continue; }
+        if (OskCombatant *c = osk_combatant_get(foe)) c->av.base[OSK_AV_HEALTH] = c->av.cur[OSK_AV_HEALTH] = 20000.f, c->av.base[OSK_AV_MAGICKA] = c->av.cur[OSK_AV_MAGICKA] = c->av.base[OSK_AV_STAMINA] = c->av.cur[OSK_AV_STAMINA] = 5000.f;
+        bool had = app_magic_knows(id) != 0;
+        if (kind == 'V') {
+            osk_quest_add_spell(ig_qs(), IG_PLAYER, id, 1), ig_idle(40); // (its words: OSK_SHOUT_WORDS)
+        } else if (kind == 'S' && !had) app_magic_learn(id);
+        u32 button = OSK_BTN_R;
+        if (item) {
+            const u32 hold = kind == 'P' ? 0x12EB7u : id;
+            ig_lower(), osk_inv_add(osk_inv_player(), hold, 1, 0);
+            if (kind == 'E' && !blade) osk_inv_add(osk_inv_player(), 0x1397Du, 20, 0), osk_inv_equip(0x1397Du, 1);
+            osk_inv_equip(hold, 1), app_magic_weapon_taken(), ig_idle(10);
+            if (kind == 'P') osk_inv_add(osk_inv_player(), id, 1, 0), osk_inv_apply_poison(hold, id);
+            for (int i = 0; i < 3 && !osk_app_combat_info()->weapon_drawn; i++) ig_press(OSK_BTN_SQUARE, 45);
+        }
+        else ig_arm(kind == 'V' ? IG_SHOUT : IG_SPELL, id);
+        if (kind == 'V' || (app_magic_held(1) != id && kind == 'S')) button = OSK_BTN_SQUARE; // (a power: the voice slot)
+                app_magic_set_voice_recovery(0.f);
+        body(&at), ig_aim(at, 12);
+        if (getenv("OSK_SWEEP_TRACE")) {
+            const IgV3 me = ig_player();
+            OskActorState st;
+            osk_actors_get_loaded(foe, &st);
+            std::printf("  he stands %.0f away, %+.0f up, drawn %d, dead %d combat %d\n", (double)std::hypot(at.x - me.x, at.y - me.y), (double)(st.pos[2] - me.z), osk_app_combat_info()->weapon_drawn, st.dead, st.combat);
+        }
+        for (int w = 0; w < 2; w++) s_span[w].clear(), s_eff[w].clear();
+        s_drawn = 0.f;
+        const OskMagic *g = app_magic_state();
+        const u32 casts = g->st.casts, held = item ? id : button == OSK_BTN_SQUARE ? g->shout ? g->shout->form_id : 0u : g->hand[1].spell ? g->hand[1].spell->form_id : 0u;
+        span_look(foe, true);
+        OskInput in{};
+        in.buttons = in.pressed = button;
+        const int n = blade ? 6 : kind == 'V' ? 45 : kind == 'E' ? 55 : (int)(30.f * ((g->hand[1].spell && button == OSK_BTN_R ? g->hand[1].spell->charge_time : 0.f) + 1.5f));
+        for (int i = 0; i < n; i++) body(&at), ig_step_at(at, in), in.pressed = 0, span_look(foe, false);
+        for (int i = 0; i < 75; i++) ig_step(OskInput{}), span_look(foe, false);
+        u32 sum = 0;
+        f32 left = 0.f;
+        bool called = false;
+        for (u32 i = 0; osk_app_player_summon(i, &sum, &left); i++) called |= sum == held || kind == 'V';
+        std::printf("SPELL\t%c\t%08X\theld %08X casts %u%s\t%.1f\t%s\t%s\t%s\t%s\n", kind, id, held, g->st.casts - casts, called ? " summon" : "", (double)s_drawn, span_say(0).c_str(), span_say(1).c_str(), eff_say(0).c_str(), eff_say(1).c_str());
+        std::fflush(stdout);
+        if (kind == 'S' && !had) app_magic_unlearn(id);
+        if (item) for (u32 f : {id, 0x12EB7u}) if (osk_inv_count(osk_inv_player(), f)) osk_inv_remove(osk_inv_player(), f, 1);
+        if (OskCombatant *c = osk_combatant_get(foe)) c->flags |= OSK_CBT_F_DEAD, c->av.cur[OSK_AV_HEALTH] = 0.f;
+        osk_actors_command(foe, OSK_ACTOR_CMD_DIE);
+        ig_idle(5);
+        char line[64];
+        std::snprintf(line, sizeof line, "%08x.disable", (unsigned)foe);
+        ig_console(line);
+        kill_foes();
     }
 }
 
@@ -1328,6 +1458,7 @@ static void visit() {
     }
     std::printf("  %zu navmesh triangles\n", s_tri.size());
     if (const char *things = getenv("OSK_SWEEP_THINGS")) { check_things(things); return; }
+    if (const char *spells = getenv("OSK_SWEEP_SPELLS")) { check_spells(spells); return; }
     if (wants("floor")) check_floor();
     if (wants("spawn")) check_spawns();
     if (wants("island")) check_islands();

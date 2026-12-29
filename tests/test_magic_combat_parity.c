@@ -649,6 +649,18 @@ static void test_peak(void) {
     run(0.7f);
     NEAR(g_moved[0][39], 0.f, 1e-3f);
 
+    /* flag 0x100 (a shrine's blessing, a cloak): what another spell left with a keyword of its own goes, the rest stays */
+    world();
+    OskMagicSpell arkay = peak(0x110u, 0u, 24, 25.f, 60.f), kynareth = peak(0x120u, 0u, 26, 25.f, 60.f), alone = peak(0x130u, 0u, 25, 25.f, 60.f);
+    arkay.effects[0].flags |= OSK_MGEF_F_ONE_OF_KIND, kynareth.effects[0].flags |= OSK_MGEF_F_ONE_OF_KIND;
+    arkay.effects[0].keywords[0] = kynareth.effects[0].keywords[0] = 0xFB98Cu, alone.effects[0].keywords[0] = 0xB62E4u;
+    arkay.effects[0].keyword_n = kynareth.effects[0].keyword_n = alone.effects[0].keyword_n = 1;
+    cast_on(&arkay, 0, 0), cast_on(&alone, 0, 0), cast_on(&arkay, FOE, FOE), cast_on(&kynareth, 0, 0), run(0.1f);
+    CHECK(!osk_magic_actor_has_spell(&M, 0, arkay.form_id) && osk_magic_actor_has_spell(&M, FOE, arkay.form_id));
+    CHECK(osk_magic_actor_has_spell(&M, 0, kynareth.form_id) && osk_magic_actor_has_spell(&M, 0, alone.form_id));
+    cast_on(&kynareth, 0, 0), run(0.1f);
+    CHECK(osk_magic_actor_has_spell(&M, 0, kynareth.form_id));
+
     /* another keyword, value or actor, or no keyword at all: they add up */
     world();
     const OskMagicSpell k2 = peak(0x500u, OTHER, 39, 10.f, 9.f), v2 = peak(0x600u, ARMOR, 40, 7.f, 9.f);

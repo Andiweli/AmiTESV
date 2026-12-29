@@ -1587,6 +1587,7 @@ f32 app_magic_av_bonus(u32 target, s32 skyrim_av) {
     if (target == 0 && skyrim_av >= 0 && skyrim_av < ABILITY_AV_MAX) v += M.ability_av[skyrim_av];
     return v;
 }
+f32 app_magic_ability_bonus(s32 skyrim_av) { return M.ok && skyrim_av >= 0 && skyrim_av < ABILITY_AV_MAX ? M.ability_av[skyrim_av] - M.shared_av[skyrim_av] : 0.f; }
 f32 app_magic_av_bonus_own(s32 skyrim_av) {
     const f32 v = app_magic_av_bonus(0, skyrim_av);
     return M.ok && skyrim_av >= 0 && skyrim_av < ABILITY_AV_MAX ? v - M.shared_av[skyrim_av] : v;

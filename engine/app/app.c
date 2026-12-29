@@ -5198,10 +5198,10 @@ static void cb_apply_skills(void) {
         osk_arrows_set_recovery(&ar);
     }
     /* Blessing & racial vital max bonuses (Health / Magicka / Stamina) applied via tracked delta. */
-    const f32 want_vital[3] = {
-        bbon.health_bonus + eb.av_mod[24],
-        bbon.magicka_bonus + eb.av_mod[25] + (have_rs ? rs.magicka_bonus : 0.f),
-        bbon.stamina_bonus + eb.av_mod[26],
+    const f32 want_vital[3] = { /* (his own abilities: Highborn, which the race's row only tells of; what is on him for a time comes through quest_on_av_mod) */
+        bbon.health_bonus + eb.av_mod[24] + app_magic_ability_bonus(24),
+        bbon.magicka_bonus + eb.av_mod[25] + app_magic_ability_bonus(25) + (have_rs && !app_magic_has_ability(0x00105F16u) ? rs.magicka_bonus : 0.f),
+        bbon.stamina_bonus + eb.av_mod[26] + app_magic_ability_bonus(26),
     };
     for (int k = 0; k < 3; k++) {
         const f32 dv = want_vital[k] - CB.applied_vital_bonus[k];
@@ -8180,7 +8180,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             static f32 had[OSK_ARRAY_COUNT(counts)];
             int new_sum = 0;
             for (u32 k = 0; k < OSK_ARRAY_COUNT(counts); k++) {
-                const f32 v = eb.av_mod[counts[k]] + app_magic_av_bonus_own(counts[k]);
+                const f32 v = eb.av_mod[counts[k]] + (counts[k] < 27 ? app_magic_ability_bonus(counts[k]) : app_magic_av_bonus_own(counts[k]));
                 if (fabsf(v - had[k]) > 1e-3f) had[k] = v, new_sum = 1;
             }
             const f32 bless = frame_bbon.armor_rating_bonus + frame_bbon.magic_resist_pct * 7.f + frame_bbon.fire_resist_pct * 11.f + frame_bbon.frost_resist_pct * 13.f +
@@ -8205,7 +8205,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         mf.unarmored = CB.pc.def.armor_pieces == 0;
         mf.interior = DR.interior;
         mf.free = s_god_mode;
-        mf.absorb_chance = eb.av_mod[OSK_AV_ABSORB_CHANCE] + frame_bbon.spell_absorb_pct + (osk_app_has_perk(OSK_PERK_ATRONACH) ? 30.f : 0.f);
+        mf.absorb_chance = eb.av_mod[OSK_AV_ABSORB_CHANCE] + frame_bbon.spell_absorb_pct + app_magic_av_bonus_own(OSK_AV_ABSORB_CHANCE); /* (the perk Atronach is an ability) */
         memcpy(mf.school_cost_pct, eb.school_cost_pct, sizeof mf.school_cost_pct);
         mf.fade = DR.fade;
         memcpy(mf.feet, A.player.pos, sizeof mf.feet);
@@ -19320,8 +19320,8 @@ static f32 player_carry_cap(void) {
     world_sys_ensure();
     OskBlessingBonuses bbon;
     osk_blessings_compute(&s_bless, 0, &bbon);
-    return 300.f + 5.f * (f32)(sk ? sk->attribute_ups[2] : 0) + (osk_app_has_perk(OSK_PERK_EXTRA_POCKETS) ? 100.f : 0.f) + eb.av_mod[32] +
-           bbon.carry_weight_bonus + app_magic_av_bonus_own(32); /* (potions) */
+    return 300.f + 5.f * (f32)(sk ? sk->attribute_ups[2] : 0) + eb.av_mod[32] +
+           bbon.carry_weight_bonus + app_magic_av_bonus_own(32); /* (potions; Extra Pockets is an ability) */
 }
 static f32 player_carries(void) {
     world_sys_ensure();
