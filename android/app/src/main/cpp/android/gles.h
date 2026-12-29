@@ -210,6 +210,7 @@ u32 gl_sky_statics(const OskSkyStaticDraw **out);
 int gl_ui_init(void);
 void gl_ui_begin(void);
 void gl_ui_flush(void);
+void gl_save_picture(int begins); /* the end of a frame, before anything lies over the world, and the beginning of the next */
 #ifdef OSK_AMIGA
 extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c), or the switch under "Amiga" */
 void gl_ui_smooth(OskGpuTexture t);

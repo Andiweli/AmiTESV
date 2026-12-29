@@ -1,5 +1,19 @@
 # AmiTESV changelog
 
+## 1.3.0c
+
+Coming from 1.3.0b, replace the program. The folders `libs` and `shaders`, the game data and your saved games stay.
+
+### Pictures of saved games
+
+- Saved games have a picture now. The game's menus have a frame for it beside the list of saved games, which used to be empty: in System > Save and Load, and under Load in the title menu
+- It shows the place where you saved, without compass, menus and FPS counter. Quick saves and autosaves have one, too
+- Older saved games load as before, their frame stays empty. A saved game becomes 72 KB larger
+
+### Converter
+
+- The converter has the number 1.3.0c, too. It makes the same data as 1.3.0a and 1.3.0b, so there is nothing to convert again
+
 ## 1.3.0b
 
 Coming from 1.3.0a, replace the program **and** the folder `shaders`. The game data and your saved games stay.

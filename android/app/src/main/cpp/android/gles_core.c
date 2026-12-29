@@ -897,6 +897,7 @@ static int smooth_end(void) {
     if (!SM.now) return 0;
     SM.now = 0;
     gl_ui_keep(); /* as it is here: it comes through FXAA again when it is drawn behind the menu */
+    gl_save_picture(0);
     glDiscardFramebufferEXT(GL_FRAMEBUFFER, 2, k_done);
     osk_am_target(0);
     gl_depth(1, 1);
@@ -922,6 +923,7 @@ static void begin_frame(void *a) {
     if (SC.news) screen_change();
     smooth_begin();
 #endif
+    gl_save_picture(1);
     gl_depth(1, 1);
     glClearColor(g_gl.clear[0], g_gl.clear[1], g_gl.clear[2], 1.f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
@@ -946,6 +948,9 @@ static void end_frame(void *a) {
     (void)a;
 #ifdef OSK_AMIGA
     const int kept = smooth_end();
+    if (!kept) gl_save_picture(0);
+#else
+    gl_save_picture(0);
 #endif
     gl_fx_blood();
     if (s_over[3] > .002f) gl_fill(s_over);

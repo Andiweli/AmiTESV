@@ -1,4 +1,4 @@
-AmiTESV 1.3.0b for AmigaOS 3.x
+AmiTESV 1.3.0c for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,18 @@ This is the real game. What is in it depends on the folder "Data":
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.3.0c
+  - Coming from 1.3.0b, replace the program AmiTESV. Everything else
+    stays. The converter 1.3.0c makes the same data as 1.3.0a and
+    1.3.0b: nothing to convert again.
+  - Saved games have a picture. The game's menus have a frame for it
+    beside the list of saved games, which used to be empty: in Save and
+    Load, and under Load in the title menu. It shows the place where you
+    saved, without compass, menus and FPS counter. Quick saves and
+    autosaves have one, too.
+    Older saved games load as before, their frame stays empty. A saved
+    game becomes 72 KB larger.
 
 New in 1.3.0b
   - Coming from 1.3.0a, replace the program AmiTESV and the folder
