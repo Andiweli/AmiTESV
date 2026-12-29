@@ -708,8 +708,11 @@ static void apply_settings(void) {
                        .fade_actor = st->fade_actor, .fade_item = st->fade_item, .fade_object = st->fade_object, .fov = st->fov};
     osk_app_apply_options(&o);
     osk_gfx_set_shadows(!st->no_shadows);
-    if (!s_q_own && Q.id != (u32)osk_quality_mode(st->mode)) {
-        osk_quality_preset(&Q, osk_quality_mode(st->mode));
+    OskQuality q;
+    osk_quality_preset(&q, osk_quality_mode(st->mode));
+    osk_quality_mountains(&q, !st->plain_mountains);
+    if (!s_q_own && memcmp(&q, &Q, sizeof q)) {
+        Q = q;
         OskGfxConfig gc = {0};
         osk_quality_gfx(&Q, &gc);
         osk_gfx_set_detail(&gc);

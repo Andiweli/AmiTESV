@@ -20,6 +20,7 @@ static const char *const k_own[][OWN_LANGS] = {
     {"Visuals", "Qualität", "Qualité", "Qualità", "Calidad", "Jakość", "Качество", "Kvalita", "画質", "画质"},
     {"Battery", "Akku", "Batterie", "Batteria", "Batería", "Bateria", "Батарея", "Baterie", "バッテリー", "电池"},
     {"Shadows", "Schatten", "Ombres", "Ombre", "Sombras", "Cienie", "Тени", "Stíny", "影", "阴影"},
+    {"Distant Mountains", "Ferne Berge", "Montagnes", "Montagne lontane", "Montañas lejanas", "Dalekie góry", "Дальние горы", "Vzdálené hory", "遠くの山", "远山"},
     {"Field of View", "Sichtfeld", "Champ de vision", "Campo visivo", "Campo de visión", "Pole widzenia", "Поле зрения", "Zorné pole", "視野", "视野"},
     {"HUD Size", "HUD-Größe", "Taille du HUD", "Dimensione HUD", "Tamaño del HUD", "Rozmiar HUD", "Размер HUD", "Velikost HUD", "HUDサイズ", "HUD大小"},
     {"Subtitle Size", "Untertitelgröße", "Taille sous-titres", "Dim. sottotitoli", "Tamaño subtítulos", "Rozmiar napisów", "Размер субтитров", "Velikost titulků", "字幕サイズ", "字幕大小"},

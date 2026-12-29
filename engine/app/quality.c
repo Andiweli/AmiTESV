@@ -175,6 +175,14 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
     }
 }
 
+void osk_quality_mountains(OskQuality *q, int fine) {
+    if (fine ? q->id != OSK_QUALITY_M3 && q->id != OSK_QUALITY_BATTERY : q->id != OSK_QUALITY_VISUALS) return;
+    /* The game has its finest blocks out to 8.5 cells and the coarsest from 17 on. */
+    q->lod_switch_cells[0] = 2.5f, q->lod_switch_cells[1] = 6.f, q->lod_switch_cells[2] = 16.f;
+    q->lodblk_px = 12.f;                       /* (the default 24: ridges and cliffs are cut off) */
+    if (fine) q->lod_obj_radius_cells = 36.f;  /* cliffs as far as the land under them (18: bare hills behind) */
+}
+
 OskQualityId osk_quality_mode(int mode) { return mode == 1 ? OSK_QUALITY_VISUALS : mode == 2 ? OSK_QUALITY_BATTERY : OSK_QUALITY_M3; }
 
 static int parse_res(const char *v, u32 *w, u32 *h) {

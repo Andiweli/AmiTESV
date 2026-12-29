@@ -1372,7 +1372,7 @@ static void settings_page() {
     osk_ui_open(OSK_UI_PAUSE);
     EXPECT(up(OSK_UI_PAUSE));
     display();
-    for (const char *t : {"FPS Counter", "Graphics Mode", "Shadows", "Field of View"}) EXPECT(count(s_rows, t) == 1);
+    for (const char *t : {"FPS Counter", "Graphics Mode", "Shadows", "Distant Mountains", "Field of View"}) EXPECT(count(s_rows, t) == 1);
     leave();
     write_journal_movie(s_dir);
     osk_ui_open(OSK_UI_PAUSE);
@@ -1392,17 +1392,17 @@ static void settings_page() {
     };
     EXPECT(press(1) && s_rows.empty());
     EXPECT(press(3));
-    EXPECT((s_rows == std::vector<std::string>{"FPS Counter", "Graphics Mode", "Shadows"}));
+    EXPECT((s_rows == std::vector<std::string>{"FPS Counter", "Graphics Mode", "Shadows", "Distant Mountains"}));
     auto change = [&](const char *text, double v) {
         const std::string at = std::string(OPTIONS ".entryList.") + std::to_string(row(text));
         ask("OptionChange", {swf_tonum(ui_swf.p, swf_path(ui_swf.p, (at + ".ID").c_str())), v});
         EXPECT(press(3));
         EXPECT(shown((at + ".value").c_str()) == std::to_string((int)v));
     };
-    change("FPS Counter", 1), change("Graphics Mode", 0), change("Shadows", 0);
-    EXPECT(s->fps_counter == 1 && s->mode == 1 && s->no_shadows == 1);
-    change("FPS Counter", 0), change("Graphics Mode", 1), change("Shadows", 1);
-    EXPECT(s->fps_counter == 0 && s->mode == 0 && s->no_shadows == 0);
+    change("FPS Counter", 1), change("Graphics Mode", 0), change("Shadows", 0), change("Distant Mountains", 0);
+    EXPECT(s->fps_counter == 1 && s->mode == 1 && s->no_shadows == 1 && s->plain_mountains == 1);
+    change("FPS Counter", 0), change("Graphics Mode", 1), change("Shadows", 1), change("Distant Mountains", 1);
+    EXPECT(s->fps_counter == 0 && s->mode == 0 && s->no_shadows == 0 && s->plain_mountains == 0);
     leave();
     *s = before;
 }
