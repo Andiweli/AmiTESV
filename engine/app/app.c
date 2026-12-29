@@ -9083,6 +9083,17 @@ static u32 q3_path(void *user, u32 ref, const f32 from[3], const f32 to[3], u32 
     if (osk_nav_cut_count() && osk_nav_locate(from, NULL) && osk_nav_locate(to, NULL)) return 0; /* (that one knows nothing of rubble in the street) */
     return osk_nav_route(from, to, pts, max);
 }
+/* Quest actors strolling about a place: only to where they can walk. */
+static int q3_stroll(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell) {
+    (void)user;
+    static f32 pts[OSK_NAV_MAX_PATH][3];
+    f32 z;
+    if (DR.interior ? cell != DR.interior_cell : cell || world != DR.cur_world) return 1; /* not where the game is */
+    if (!osk_nav_locate(from, &z)) return 1; /* no navmesh there (yet) */
+    if (!osk_nav_locate(to, &z) || fabsf(z - to[2]) > 160.f) return 0;
+    to[2] = z;
+    return !DR.interior || osk_nav_find_path(from, to, pts, OSK_NAV_MAX_PATH) != 0;
+}
 /* Quest actors the actor module walks itself: loaded, on their feet, here. */
 static int q3_walker(void *user, u32 ref, f32 pos[3]) {
     (void)user;
@@ -12864,6 +12875,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.condition = q3_condition;
         wf.has_los = q3_has_los;
         wf.path = q3_path;
+        wf.stroll = q3_stroll;
         wf.set_motion_type = q3_set_motion_type;
         wf.sound_play = q3_sound_play;
         wf.sound_stop = q3_sound_stop;

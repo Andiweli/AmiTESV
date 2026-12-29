@@ -1098,6 +1098,12 @@ static int walker_step(OskQuestSys *qs, AiActor *a, Spot *cur, const f32 to[3], 
     }
     a->walking = 1;
     if (a->stall_t > (w == 2 ? WALK_FIGHT_S : WALK_STUCK_S) || (ax && ax->pace_t > (w == 2 ? WALK_FIGHT_S : WALK_PACE_S))) {
+        if (ax && ax->sub_mode == 1 && w != 2 && (a->proc == OSK_AIPROC_SANDBOX || a->proc == OSK_AIPROC_WANDER)) {
+            /* only strolling: elsewhere then (the logical walk took him there through the walls, seen by the player) */
+            ax->pace_t = ax->sub_timer = a->stall_t = 0.f;
+            a->walking = 0;
+            return 0;
+        }
         a->ghost = 1;
         if (ax) ax->pace_t = 0.f;
         a->walking = 0;
@@ -2557,12 +2563,22 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
                 ax->sub_timer = 4.0f + 6.0f * ai_aux_rng(ax);
                 break;
             }
-            /* Pick a new wander point within radius of anchor */
-            const f32 ang = ai_aux_rng(ax) * 6.2831853f;
-            const f32 r = (0.25f + 0.70f * ai_aux_rng(ax)) * rad;
-            a->goal[0] = ax->anchor[0] + sinf(ang) * r;
-            a->goal[1] = ax->anchor[1] + cosf(ang) * r;
-            a->goal[2] = ax->anchor[2];
+            /* Pick a new wander point within radius of anchor: one that can be walked to (in a house most of the circle
+             * is wall or outside: they walked into the walls and through them) */
+            f32 to[3];
+            Spot from;
+            const int known = qs->wf.stroll && ref_spot(qs, a->ref, &from) && from.world == ax->anchor_world && from.cell == ax->anchor_cell;
+            int found = 0;
+            for (int k = 0; k < 8 && !found; k++) {
+                const f32 ang = ai_aux_rng(ax) * 6.2831853f;
+                const f32 r = (0.25f + 0.70f * ai_aux_rng(ax)) * rad;
+                to[0] = ax->anchor[0] + sinf(ang) * r;
+                to[1] = ax->anchor[1] + cosf(ang) * r;
+                to[2] = ax->anchor[2];
+                found = !known || qs->wf.stroll(qs->wf.user, from.pos, to, ax->anchor_world, ax->anchor_cell);
+            }
+            if (!found) { ax->sub_timer = 2.0f + 2.0f * ai_aux_rng(ax); break; }
+            memcpy(a->goal, to, 12);
             a->goal_world = ax->anchor_world;
             a->goal_cell = ax->anchor_cell;
             a->kind = OSK_QAI_DIR_GOTO;
