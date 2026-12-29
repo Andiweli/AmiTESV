@@ -9,7 +9,8 @@ This is the real game. What is in it depends on the folder "Data":
 
 New in 1.3.0b
   - Coming from 1.3.0a, replace the program AmiTESV and the folder
-    shaders. The game data and your saved games stay.
+    shaders. The game data and your saved games stay. The converter
+    1.3.0b makes the same data as 1.3.0a: nothing to convert again.
   - New switches: Esc, System > Settings > Amiga. All are off at first.
     Anti-Aliasing: FXAA smooths jagged edges in the finished picture,
       leaves and grass included, and makes it a little softer. MSAA
@@ -31,7 +32,7 @@ New in 1.3.0a
   - Coming from 1.3.0, replace the program AmiTESV and the folders libs
     and shaders. The game data and your saved games stay. One new file
     makes the distant mountains look better: Data/lod_tex.osk. The
-    converter 1.3.0a makes it. The game runs without it, too.
+    converter 1.3.0a or newer makes it. The game runs without it, too.
   - Left and right are no longer the wrong way round with AHI's modes for
     Paula. If they are with your sound card, there is a switch: Esc,
     System > Settings > Amiga > Swap Audio L/R.

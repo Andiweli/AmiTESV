@@ -15,10 +15,11 @@ Also new:
 
 - **Far View** has a clearer name in the other languages, for example Hohe Sichtweite instead of Sichtweite in German
 - `Start.txt` names the versions of `VideoCore.card` and `gic400.library`
+- The converter has the number 1.3.0b, too. It makes the same data as 1.3.0a, so there is nothing to convert again
 
 ## 1.3.0a
 
-Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay. The point marked with * needs one new file, `Data/lod_tex.osk`: run the converter 1.3.0a over the old one, it is then in `Data-new-only`.
+Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay. The point marked with * needs one new file, `Data/lod_tex.osk`: run the converter 1.3.0a or newer over the old one, it is then in `Data-new-only`.
 
 **Set AHI's unit 0 to a mode with 14 bits**, for example `Paula: Fast 14 bit stereo++ calibrated`. With 8 bits there is a constant hiss, from the title menu on; with 14 bits it is almost gone.
 
