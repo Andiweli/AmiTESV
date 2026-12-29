@@ -526,8 +526,12 @@ static void make_plugins(void) {
         {
             const u8 e[3] = {OSK_PERK_ENTRY_POINT, 1, 0}, p[3] = {OSK_EP_MODIFY_BUY_PRICES, OSK_EPF_MULTIPLY_1_PLUS_AV_MULT, 2};
             const u32 v[2] = {fbits((f32)OSK_AV_SPEECHCRAFT), fbits(-0.005f)};
-            sub_raw(&b, "PRKE", e, 3); sub_raw(&b, "DATA", p, 3); sub_u8(&b, "EPFT", OSK_PERK_PARAM_AV_FLOAT); sub_raw(&b, "EPFD", v, 8);
+            sub_raw(&b, "PRKE", e, 3); sub_raw(&b, "DATA", p, 3); sub_u8(&b, "EPFT", OSK_PERK_PARAM_FLOAT2); sub_raw(&b, "EPFD", v, 8);
             sub_raw(&b, "PRKF", NULL, 0);
+        }
+        { /* Paralyzing Strike's, byte for byte but for the spell: kind 5 is a spell */
+            const u8 e[3] = {2, 0, 0}, p[3] = {0x33, 0x0A, 3};
+            sub_raw(&b, "PRKE", e, 3); sub_raw(&b, "DATA", p, 3); sub_u8(&b, "EPFT", 5); sub_u32(&b, "EPFD", 0x8D1); sub_raw(&b, "PRKF", NULL, 0);
         }
     }));
     write_file(tmp_path("Test.esm"), &b);
@@ -696,14 +700,15 @@ static void test_converter(void) {
     CHECK_EQ(osk_rec_dobj(0), 0);
 
     OskPerkDef pd;
-    CHECK(osk_perk_def(osk_perk_table(), 0x8E0, &pd) && pd.entry_count == 4 && pd.cond_count == 2 && pd.perk_cond_count == 1 && pd.next_perk == 0x8E1);
-    if (osk_perk_def(osk_perk_table(), 0x8E0, &pd) && pd.entry_count == 4) {
+    CHECK(osk_perk_def(osk_perk_table(), 0x8E0, &pd) && pd.entry_count == 5 && pd.cond_count == 2 && pd.perk_cond_count == 1 && pd.next_perk == 0x8E1);
+    if (osk_perk_def(osk_perk_table(), 0x8E0, &pd) && pd.entry_count == 5) {
         const OskRecPerkEntry *e = pd.entries;
         CHECK(e[0].type == OSK_PERK_ENTRY_QUEST && e[0].form == 0x21 && e[0].stage_or_flags == 60);
         CHECK(e[1].type == OSK_PERK_ENTRY_ABILITY && e[1].form == 0x8D1);
         CHECK(e[2].entry_point == OSK_EP_MOD_ATTACK_DAMAGE && e[2].function == OSK_EPF_MULTIPLY && e[2].cond_tabs == 3 && e[2].priority == 9 && e[2].value[0] == 1.4f && e[2].cond_count == 2);
         CHECK(pd.conds[0].tab == 1 && pd.conds[0].cond.flags == OSK_COND_F_OR && pd.conds[0].cond.param1 == 0x1E711);
-        CHECK(e[3].rank == 1 && e[3].function == OSK_EPF_MULTIPLY_1_PLUS_AV_MULT && e[3].form == fbits(17.f) && e[3].value[0] == -0.005f);
+        CHECK(e[3].rank == 1 && e[3].function == OSK_EPF_MULTIPLY_1_PLUS_AV_MULT && e[3].value[0] == 17.f && e[3].value[1] == -0.005f);
+        CHECK(e[4].function == OSK_EPF_SELECT_SPELL && e[4].form == 0x8D1 && !e[4].label);
     }
     unmount();
 

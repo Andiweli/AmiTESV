@@ -257,15 +257,18 @@ static void alchemy_craft(void) {
     const int makes = brew(&m, &known);
     u32 form = 0;
     char found[900], fx[OSK_NAME_LEN];
-    u32 f = (u32)snprintf(found, sizeof found, "<font color='#999999'>Created %s\n\nDiscovered effects:", makes ? m.name : "");
-    const u32 none = f;
+    u32 f = 0, none = 0;
     if (makes) {
         m.base = bottle(&m);
         form = osk_items_make(&m);
-        if (!form || osk_inv_add(osk_inv_player(), form, 1, 0) <= 0) { /* the ingredients stay */
+        const u32 count = W.ctx && W.ctx->perks ? osk_pperk_potions_made(W.ctx->perks, form) : 1u; /* (Sinderion's Serendipity: two at times) */
+        if (!form || osk_inv_add(osk_inv_player(), form, count, 0) <= 0) { /* the ingredients stay */
             osk_ui_notice("Inventory is full.");
             return;
         }
+        f = count < 2u ? (u32)snprintf(found, sizeof found, "<font color='#999999'>Created %s\n\nDiscovered effects:", m.name)
+                       : (u32)snprintf(found, sizeof found, "<font color='#999999'>Created (%u) %s\n\nDiscovered effects:", (unsigned)count, m.name);
+        none = f;
         for (u32 i = 0; i < A.n; i++) {
             OskItemInfo it, o;
             osk_items_get(A.pick[i], &it);

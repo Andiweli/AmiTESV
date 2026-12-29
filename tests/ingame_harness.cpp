@@ -645,7 +645,7 @@ void ig_arm(IgArm with, u32 form) {
     OskInventory *inv = osk_inv_player();
     if (osk_dialogue_active() || osk_ui_active()) ig_menus_close(); // (somebody has come up to talk: no hands then)
     ig_lower();
-    const u32 w = with == IG_BOW ? BOW : with == IG_SWORD ? SWORD : 0;
+    const u32 w = with == IG_BOW ? BOW : with == IG_SWORD ? form ? form : SWORD : 0;
     if (w) {
         if (!osk_inv_count(inv, w)) osk_inv_add(inv, w, 1, 0);
         if (w == BOW && osk_inv_count(inv, ARROW) < 60) osk_inv_add(inv, ARROW, 100, 0);

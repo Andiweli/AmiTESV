@@ -2331,6 +2331,13 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   and nothing is simulated. A row = body part, place, turn; the rows are the skeleton .nif's bodies in tree order; matrix Rx(-x) Ry(-y) Rz(-z) in the parent bone, the first one in the
   reference's heading at the reference's place (TESV.exe 0x4895d0, 0x488d60). Left to fall as before: 28 thrown about, 60 in pieces (Dwarven spheres), 60 on skeletons with other
   bodies than the game's own files have (Dwarven spiders, 34 rows). A script's `tai` keeps every corpse unseen for 30 s: do not use it for pictures of them.
+- **Perks that cast a spell did nothing** (65 entries: Paralyzing Strike, Bullseye, Warmaster, Trick Shot, Disarming Bash, Hack and Slash, Limbsplitter, Dark Souls, the Falmer's poison,
+  torches' and some shields' bash). The converter had the kinds of EPFT one off: 4 is an activate choice's spell, 5 a spell, 6 a text, 7 a localized one (`OSK_PERK_PARAM_*`).
+  Stage "records", format 27 (1 s); with data of 1.3.0 the game runs and these perks stay without effect. "verified" in docs/parity means a unit test: these had them.
+  - Nobody asked for four others: Green Thumb (`osk_pperk_harvest`), Sinderion's Serendipity (`osk_pperk_potions_made`, 0x855290), what one casts on oneself when beginning to
+    sneak (Shadow Warrior, Nightingales, 0x6abae0) and when struck at (Quick Reflexes, 0x6e3d50). Dark Souls: `also_cast` is given to whom one raises (0x6ecbb0).
+  - Disarming Bash was a sure thing by hand and is the record's one in two now. An ability that raises an NPC's health, magicka or stamina does (`osk_q_actor_ability`).
+  - Test: in-game scenario 24 (`OSK_INGAME_ONLY=perks`).
 - side_quests.py differs from run to run: which job Aela draws (CR10), a Guild member struck in a melee (TGBan, then Delvin says nothing: TGLarceny), a victim killed before it has
   told (DBTorture*). Play such ones alone with an older sim before calling them regressions.
 - **scripts/spells_sweep.py** casts every tome's spell, power, scroll, shout (at three words) and staff of the game and strikes with every enchanted weapon and poison (485) at a

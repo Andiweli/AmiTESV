@@ -737,6 +737,7 @@ void osk_q_slides_step(OskQuestSys *qs, f32 dt);
 void osk_q_los_step(OskQuestSys *qs, f32 dt);
 void osk_q_stats_step(OskQuestSys *qs);
 void osk_q_av_mod(OskQuestSys *qs, u32 actor, int av, f32 by);
+void osk_q_av_mod_max(OskQuestSys *qs, u32 actor, int av, f32 by); /* the maximum, and what is left of it with it */
 u32 osk_q_scene_of(const OskQuestSys *qs, u32 ref); /* the scene it plays in */
 int osk_q_say(OskQuestSys *qs, u32 speaker, u32 topic); /* 1: there was a line */
 int osk_q_saying(const OskQuestSys *qs, u32 speaker);

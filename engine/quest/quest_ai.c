@@ -6996,8 +6996,17 @@ void osk_q_actor_ability(OskQuestSys *qs, u32 actor, u32 spell, int on) {
         (s.type != OSK_SPEL_ABILITY && s.type != OSK_SPEL_DISEASE && s.type != OSK_SPEL_ADDICTION))
         return;
     const u32 n = qs->cb.form_list(qs->cb.user, OSK_FOURCC('S', 'P', 'E', 'L'), s.effects, 4, e, 8);
-    for (u32 i = 0; i < n; i++)
+    for (u32 i = 0; i < n; i++) {
         if (!on || !(s.cond_mask >> i & 1u)) ability_effect(qs, actor, e[4 * i], on);
+        OskRecMgef m;
+        f32 by;
+        if (actor == OSK_PLAYER_REF || s.type != OSK_SPEL_ABILITY || s.cond_mask >> i & 1u ||
+            !qs->cb.form_row(qs->cb.user, OSK_FOURCC('M', 'G', 'E', 'F'), e[4 * i], &m, sizeof m) || m.conditions ||
+            m.archetype != OSK_MGEF_ARCH_PEAK_VALUE_MOD || m.actor_value < 24 || m.actor_value > 26)
+            continue;
+        memcpy(&by, &e[4 * i + 1], 4); /* more health, magicka or stamina for as long as he has it (the player's: app_magic_ability_bonus) */
+        osk_q_av_mod_max(qs, actor, (int)m.actor_value, (m.flags & OSK_MGEF_F_DETRIMENTAL) != 0 ? on ? -by : by : on ? by : -by);
+    }
     if (actor != OSK_PLAYER_REF) qs->looks[qs->nlooks++ % OSK_Q_LOOKS] = actor; /* (the game sees to his look and resistances) */
 }
 u32 osk_quest_looks_changed(OskQuestSys *qs) {

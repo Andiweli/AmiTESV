@@ -3373,7 +3373,7 @@ static void app_on_blast(const f32 pos[3], int area);
 static void app_on_explosion(u32 expl, const f32 pos[3], u32 by);
 static int app_unlock_shout(u32 shout_form, const u32 words[3]);
 static void app_magic_special(u32 target_ref, const OskMagicSpecialEvent *e);
-static void app_disarm(u32 ref);
+static int app_disarm(u32 ref);
 static int cb_cap(u32 ref);
 static void dress_later(u32 ref); /* (items section) */
 static void dress_step(void);
@@ -4146,9 +4146,9 @@ static void summon_fade(AppSummon *m) {
  * count with it, and die when the time is up, one of them more is raised, or whoever raised them is dead. What is left of them then
  * is the affair of the spell's scripts (a pile of ash). */
 #define RAISE_FOR_GOOD_S 86400.f /* Dead Thrall lasts 999 days */
-static struct { u32 ref, owner, spell, serial; f32 left; } s_raised[SUMMON_MAX];
+static struct { u32 ref, owner, spell, serial, gift; f32 left; } s_raised[SUMMON_MAX];
 static void raised_over(u32 i, int dies) {
-    const u32 ref = s_raised[i].ref;
+    const u32 ref = s_raised[i].ref, gift = s_raised[i].gift;
     OskQuestSys *qs = osk_quest_app_sys();
     memset(&s_raised[i], 0, sizeof s_raised[i]);
     osk_actors_follower_cmd(ref, OSK_FOLLOW_CMD_DISMISS);
@@ -4159,6 +4159,7 @@ static void raised_over(u32 i, int dies) {
         quest_on_kill(ref, 0);
     }
     if (qs) osk_quest_set_commander(qs, ref, 0), osk_quest_set_actor_state(qs, ref, OSK_QAS_RAISED | OSK_QAS_THRALL, 0);
+    if (gift) osk_quest_add_spell(qs, ref, gift, 0);
 }
 static u32 raised_slot(u32 ref) {
     u32 i = 0;
@@ -4270,6 +4271,7 @@ static void summon_raise(u32 ref, const OskMagicSpecialEvent *e) {
     s_raised[i].ref = ref, s_raised[i].owner = owner, s_raised[i].spell = e->spell, s_raised[i].serial = ++s_summon.serial;
     s_raised[i].left = e->duration > 0.f ? e->duration : 60.f;
     osk_quest_set_commander(qs, ref, owner);
+    if ((s_raised[i].gift = e->also_cast) != 0) osk_quest_add_spell(qs, ref, e->also_cast, 1); /* what its master's perks give it: Dark Souls (TESV.exe 0x6ecbb0) */
     osk_quest_set_actor_state(qs, ref, OSK_QAS_RAISED | (s_raised[i].left > RAISE_FOR_GOOD_S ? OSK_QAS_THRALL : 0u), 1);
     if (owner == 0x14u) osk_actors_follower_cmd(ref, OSK_FOLLOW_CMD_FOLLOW);
     cb_calm(ref);
@@ -4401,8 +4403,9 @@ static void app_magic_special(u32 target_ref, const OskMagicSpecialEvent *e) {
             if (CB.ok) cb_apply_skills();
         }
     } else if (e->kind == OSK_MSPEC_DISARM && e->active) {
-        if (target_ref) app_disarm(target_ref);
-        else app_disarm_player();
+        if (target_ref) {
+            if (app_disarm(target_ref) && !e->caster) osk_stat_add("Weapons Disarmed", 1);
+        } else app_disarm_player();
     } else if (e->kind == OSK_MSPEC_COMMAND && target_ref && !e->caster) { /* obeys the player while it lasts */
         if (qs) osk_quest_set_commander(qs, target_ref, e->active ? 0x14u : 0u);
         osk_actors_follower_cmd(target_ref, e->active ? OSK_FOLLOW_CMD_FOLLOW : OSK_FOLLOW_CMD_DISMISS);
@@ -5223,7 +5226,6 @@ static void cb_apply_skills(void) {
     CB.pc.perk_bullseye = (u8)osk_app_has_perk(OSK_PERK_BULLSEYE);
     CB.pc.perk_power_bash = (u8)osk_app_has_perk(OSK_PERK_POWER_BASH);
     CB.pc.perk_deadly_bash = 0; /* ("Mod Bashing Damage") */
-    CB.pc.perk_disarming_bash = (u8)osk_app_has_perk(OSK_PERK_DISARM_BASH);
     CB.pc.perk_shield_charge = (u8)osk_app_has_perk(OSK_PERK_SHIELD_CHARGE);
     CB.pc.perk_cushioned = (u8)osk_app_has_perk(OSK_PERK_CUSHIONED);
     CB.pc.perk_power_stance = (u8)((CB.weapon_skill_av == OSK_AV_ONE_HANDED && osk_app_has_perk(OSK_PERK_FIGHTING_STANCE)) ||
@@ -5452,15 +5454,16 @@ static u32 weapon_falls(u32 ref) {
     if (pile) memcpy(s_fall_m[pile - 1u], m, sizeof m), s_fall_new[pile - 1u] = 1;
     return pile ? form : 0;
 }
-static void app_disarm(u32 ref) {
+static int app_disarm(u32 ref) {
     OskCombatant *c = osk_combatant_get(ref);
-    if (!c || c->flags & OSK_CBT_F_DEAD) return;
+    if (!c || c->flags & OSK_CBT_F_DEAD) return 0;
     const u32 form = weapon_falls(ref);
     osk_actors_command(ref, OSK_ACTOR_CMD_STAGGER);
-    if (!form) return;
+    if (!form) return 0;
     osk_actors_disarm(ref, CB.caps[cb_cap(ref)].feet, form, 0);
     cb_arm(c, 0);
     OSK_LOGI("combat: %08x is disarmed of %08x", (unsigned)ref, (unsigned)form);
+    return 1;
 }
 static void app_disarm_player(void) {
     const OskInventory *inv = osk_inv_player();
@@ -5849,6 +5852,11 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
         const OskCsndWeapon *w = o.armed && o.weapon ? osk_strike_weapon(o.weapon) : NULL;
         if (w) osk_strike_play(w->swing, at, 1.f);
         cb_shout(ref, OSK_FOURCC('A', 'T', 'C', 'K'));
+        const OskCombatant *c = osk_combatant_get(ref); /* what the perks of whom it strikes at do then: Quick Reflexes (TESV.exe 0x6e3d50) */
+        const u32 at_whom = !c || c->flags & OSK_CBT_F_DEAD ? 0u : c->target == 1 ? 0x14u : c->target == 2 ? c->foe : 0u;
+        const OskBlow b = app_blow(ref, at_whom, o.weapon);
+        const u32 spell = at_whom && b.target ? osk_cperk_swing_spell(&b) : 0u;
+        if (spell) app_magic_spell_reaches(at_whom, spell, at_whom, script_spell_hit);
     } else if (!strcmp(e, "weaponDraw") || !strcmp(e, "weaponSheathe")) {
         const OskCsndWeapon *w = o.weapon ? osk_strike_weapon(o.weapon) : NULL;
         if (w) osk_strike_play(e[6] == 'D' ? w->draw : w->sheathe, at, 1.f);
@@ -7052,7 +7060,6 @@ static int cb_player_strikes(u32 i, OskHit h, int power) {
             if (c->flags & OSK_CBT_F_DEAD) return 1;
         }
     }
-    if (r.disarmed) app_disarm(c->ref_id);
     if (!r.dodged && !r.reflected && h.bleed_dps > 0.f && r.damage > 0.f)
         osk_combatant_apply_bleed(c, h.bleed_dps, 6.f);
     /* what the weapon is enchanted and poisoned with, where the blow went in */
@@ -11875,6 +11882,12 @@ static void people_frame(f32 dt) {
     default: break;
     }
     const int casts = app_magic_casting();
+    static u8 s_sneaks;
+    if (A.player.sneaking && !s_sneaks && !CB.pc.dead) { /* he begins to sneak: Shadow Warrior, the Nightingales' cloak (TESV.exe 0x6abae0) */
+        const u32 spell = app_player_perks() ? osk_cperk_sneak_spell(app_player_perks()) : 0u;
+        if (spell) app_magic_spell_reaches(0x14u, spell, 0x14u, script_spell_hit);
+    }
+    s_sneaks = A.player.sneaking;
     quest_streams(qs, A.frame.dt);
     motion_tell(qs, 0x14u, m | (casts ? OSK_QMOT_CASTING : 0u) | (casts > 1 ? OSK_QMOT_DUAL_CASTING : 0u));
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_motion); i++) /* gone with their cell */
@@ -14271,7 +14284,7 @@ static void items_activate(void) {
             u32 seed = osk_loot_seed(t->ref);
             osk_inv_init(&got, st, 8);
             if (!ui_row("UHRV", t->base, &h, sizeof h)) return;
-            osk_loot_add_entry(h.item, 1, &seed, osk_loot_level(), &got);
+            osk_loot_add_entry(h.item, osk_pperk_harvest(app_player_perks(), h.item, 1), &seed, osk_loot_level(), &got); /* (Green Thumb: two) */
             osk_witems_set_taken(t->ref, 1);
             for (u32 i = 0; i < got.n; i++) {
                 OskItemInfo it;

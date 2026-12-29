@@ -6,9 +6,13 @@
 //   - a blow blurs the screen, and with little health it pulses
 #include "ingame_harness.h"
 #include "app/imod.h"
+extern "C" {
+#include "game/stats.h"
+}
 
 namespace {
 constexpr u32 WOLF = 0x23ABEu, BANDIT = 0x1BCD8u, SPIDER = 0x23AABu, ICE_WRAITH = 0x23AB3u;
+constexpr u32 BOW = 0x13985u;
 constexpr u32 SOUL_TRAP = 0x4DBA4u, PETTY = 0x2E4E2u, PETTY_FULL = 0x2E4E3u, BLACK = 0x2E500u, BLACK_FULL = 0x2E504u, PARALYSIS = 0xACBBAu, TRAPS = 0x5B45Fu, AURA = 0x7097Bu, ALAIN = 0x1B074u;
 constexpr u32 GET_HIT = 0x162u, LOW_HEALTH = 0x10C445u;
 constexpr IgV3 AT = {4000.f, -20000.f, -5170.f};
@@ -50,12 +54,134 @@ static void storm() {
     ig_console("killall"), app_magic_dispel(IG_PLAYER, 0), ig_idle(60);
 }
 
+// Perks that do something at a moment of their own: two plants instead of one, unseen the moment he crouches, time that slows
+// as a power attack comes at a raised guard.
+static void perks() {
+    constexpr u32 FLOWERS[] = {0xE4395u, 0xE4394u}, FLOWER = 0x77E1Du, GREEN_THUMB = 0x105F2Eu;
+    OskInventory *inv = osk_inv_player();
+    ig_stand({5354.f, -15100.f, -5240.f}, 0.f), ig_until(600, ig_arrived), ig_idle(60);
+    char t[64];
+    for (int i = 0; i < 2; i++) {
+        const s32 had = osk_inv_count(inv, FLOWER);
+        if (i) snprintf(t, sizeof t, "player.addperk %x", GREEN_THUMB), ig_console(t);
+        IG_CHECK(ig_approach(FLOWERS[i]), "a mountain flower to pick (%s)", ig_prompt().c_str());
+        ig_press(OSK_BTN_CROSS, 20);
+        IG_CHECK(osk_inv_count(inv, FLOWER) - had == 1 + i, "%s Green Thumb it gives %d", i ? "with" : "without", osk_inv_count(inv, FLOWER) - had);
+    }
+
+    ig_stand(AT, 0.f), ig_until(600, ig_arrived);
+    const u32 foe = spawn(BANDIT, 300.f);
+    snprintf(t, sizeof t, "%08x.setav health 4000", foe), ig_console(t);
+    IG_CHECK(ig_until(600, [] { return osk_app_combat_info()->in_combat != 0; }), "a bandit fights him");
+    const auto unseen = [] { return app_magic_has_status(0, OSK_MGEF_ARCH_INVISIBILITY) != 0; };
+    const auto crouch = [&] { bool was = false; ig_press(OSK_BTN_DOWN, 0); for (int i = 0; i < 20; i++) ig_idle(1), was |= unseen(); ig_press(OSK_BTN_DOWN, 40); return was; };
+    IG_CHECK(!crouch(), "he crouches and is seen");
+    ig_console("player.addperk 58214");
+    IG_CHECK(crouch(), "with Shadow Warrior he is not, for a moment");
+    ig_idle(60);
+    IG_CHECK(!unseen(), "only for a moment");
+
+    ig_arm(IG_SWORD);
+    ig_console("player.addperk d8c33"), ig_console("player.setav health 5000");
+    f32 slowest = 1.f;
+    OskInput guard{};
+    guard.buttons = OSK_BTN_L;
+    ig_until(30 * 90, [&] { slowest = std::fmin(slowest, app_magic_time_scale()); return slowest < 1.f; }, guard);
+    IG_CHECK(slowest < 1.f, "with Quick Reflexes time slows as a power attack comes at his guard (%.2f)", (double)slowest);
+    ig_idle(150);
+    IG_CHECK(app_magic_time_scale() == 1.f, "and goes on");
+    ig_console("killall"), ig_idle(30);
+}
+
+// The spells perks put on whom one strikes: blow after blow with the weapon until it is seen on him (none named: until he is thrown down or his weapon falls).
+static bool carried(u32 perk, u32 weapon, std::initializer_list<u32> spells, OskInput how, int *blows) {
+    char t[64];
+    ig_console("killall"), ig_idle(30);
+    ig_stand(AT, 0.f);
+    const u32 foe = spawn(BANDIT, 260.f);
+    snprintf(t, sizeof t, "%08x.setav health 9000", foe), ig_console(t);
+    if (perk) snprintf(t, sizeof t, "player.addperk %x", perk), ig_console(t);
+    const bool bow = weapon == BOW;
+    ig_arm(bow ? IG_BOW : IG_SWORD, weapon), ig_idle(60);
+    const s32 fallen = osk_stat_get("Weapons Disarmed");
+    bool seen = false;
+    for (*blows = 0; !seen && *blows < 70; ++*blows) {
+        OskActorState s;
+        if (!osk_actors_get_loaded(foe, &s) || s.dead) break;
+        const IgV3 p = ig_player();
+        if (*blows % 4 == 0 || std::hypot(s.pos[0] - p.x, s.pos[1] - p.y) > (bow ? 500.f : 160.f)) ig_stand({s.pos[0], s.pos[1] - (bow ? 300.f : 110.f), s.pos[2] + 10.f}, 0.f);
+        ig_aim({s.pos[0], s.pos[1], s.pos[2] + 70.f}, 12);
+        u32 held = 0;
+        for (int i = 0; i < (bow ? 100 : 75) && !seen; i++) {
+            OskInput in{};
+            if (how.buttons & OSK_BTN_L) in.buttons = OSK_BTN_L;
+            if (i >= 6 && i < (how.ly != 0.f || how.buttons & OSK_BTN_L ? 40 : bow ? 60 : 7)) in.buttons |= OSK_BTN_R, in.ly = how.ly;
+            in.pressed = in.buttons & ~held, held = in.buttons;
+            ig_step(in);
+            for (const OskMagicActive &a : app_magic_state()->active)
+                for (u32 sp : spells) seen |= a.target == foe && a.spell == sp && a.remaining > 0.f;
+            if (!spells.size()) seen = osk_actors_is_getting_up(foe) || osk_stat_get("Weapons Disarmed") > fallen;
+        }
+    }
+    ig_note("%x: %d blows, health %.0f", perk, *blows, (double)ig_health(foe));
+    if (perk) snprintf(t, sizeof t, "player.removeperk %x", perk), ig_console(t);
+    return seen;
+}
+static void perk_spells() {
+    OskInput bash{};
+    bash.buttons = OSK_BTN_L;
+    constexpr u32 AXE = 0x13980u, SWORD = 0x12EB7u, HAMMER = 0x13981u;
+    OskInput blow{}, back{};
+    back.ly = -1.f;
+    int n = 0;
+    IG_CHECK(!carried(0, AXE, {0xC367Bu, 0xC5BE4u}, blow, &n), "without a perk a battleaxe leaves no bleeding wound (%d blows)", n);
+    IG_CHECK(carried(0xC5C05u, AXE, {0xC367Bu, 0xC5BE4u}, blow, &n), "with Limbsplitter it does (blow %d)", n);
+    IG_CHECK(carried(0x3FFFAu, 0x13790u, {0xC367Bu, 0xC5BE4u}, blow, &n), "with Hack and Slash a war axe does (blow %d)", n);
+    IG_CHECK(carried(0x3AFA6u, SWORD, {0xC1E99u}, back, &n), "Paralyzing Strike paralyses with a power attack backwards (blow %d)", n);
+    IG_CHECK(carried(0x3AFA7u, HAMMER, {}, back, &n), "Warmaster throws him down (blow %d)", n);
+    ig_console("player.addperk 58f67"); // Power Bash
+    IG_CHECK(!carried(0, SWORD, {}, bash, &n), "a power bash alone leaves him his weapon (%d)", n);
+    IG_CHECK(carried(0x58F66u, SWORD, {}, bash, &n), "Disarming Bash does not (bash %d)", n);
+    ig_console("player.removeperk 58f67");
+    IG_CHECK(carried(0x58F64u, BOW, {0xCD086u}, blow, &n), "Bullseye paralyses with an arrow (shot %d)", n);
+    IG_CHECK(carried(0x105F1Au, BOW, {}, blow, &n), "Trick Shot shoots the weapon out of his hand (shot %d)", n);
+
+    // Dark Souls: who is raised has more health
+    f32 health[2] = {0.f, 0.f};
+    for (int i = 0; i < 2; i++) {
+        ig_console("killall"), ig_idle(60), ig_stand({AT.x + 700.f + 500.f * (f32)i, AT.y, AT.z + 60.f}, 0.f), ig_lower(), ig_idle(60); // (away from the bodies)
+        const u32 body = spawn(BANDIT, 260.f);
+        char t[48];
+        snprintf(t, sizeof t, "%08x.kill", body), ig_console(t), ig_idle(120);
+        if (i) ig_console("player.addperk 581de");
+        OskActorState b;
+        if (!osk_actors_get_loaded(body, &b)) continue;
+        const f32 from[3] = {b.pos[0], b.pos[1] - 160.f, b.pos[2] + 60.f}, dir[3] = {0.f, 0.95f, -0.31f};
+        app_magic_thing_cast(0x14u, 0x14u, 0x7E8E1u, from, dir, 1); // Raise Zombie
+        IG_CHECK(ig_until(300, [&] { return osk_actors_get_loaded(body, &b) && !b.dead; }), "a bandit rises from the dead");
+        ig_idle(60), health[i] = ig_health(body);
+    }
+    ig_console("player.removeperk 581de");
+    IG_CHECK(health[1] > health[0] + 90.f, "with Dark Souls he has 100 more health (%.0f, %.0f)", (double)health[0], (double)health[1]);
+
+    ig_console("killall"), ig_idle(30), ig_stand(AT, 0.f);
+    ig_console("player.setav health 5000");
+    spawn(0x23A99u, 300.f); // a Falmer with a sword
+    const auto poisoned = [] {
+        for (const OskMagicActive &a : app_magic_state()->active) if (!a.target && a.spell == 0x109D7Bu && a.remaining > 0.f) return true;
+        return false;
+    };
+    IG_CHECK(ig_until(30 * 60, poisoned), "a Falmer's blade is poisoned");
+    ig_console("killall"), ig_idle(30);
+}
+
 void ig_effects(const std::string &data) { // 24
     if (!ig_boot(data, IG_TAMRIEL, AT, 0.f, 13.f)) { IG_CHECK(false, "the game starts in the hills"); return; }
     ig_until(900, ig_arrived), ig_idle(60);
     ig_console("tgm"), ig_console("killall"), ig_read_boxes(true);
     const char *only = std::getenv("OSK_INGAME_ONLY");
     if (only && !strcmp(only, "storm")) { storm(); return; }
+    if (only && !strcmp(only, "perks")) { perks(), perk_spells(); return; }
     OskInventory *inv = osk_inv_player();
 
     // ---- a soul
@@ -126,4 +252,5 @@ void ig_effects(const std::string &data) { // 24
     ig_console("player.restoreav health 1000"), ig_idle(75);
     IG_CHECK(!ig_until(150, [] { return osk_imod_live(LOW_HEALTH) > 0; }), "healed: no more");
     storm();
+    perks(), perk_spells();
 }

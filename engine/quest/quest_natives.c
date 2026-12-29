@@ -973,6 +973,7 @@ static void av_force(OskQuestSys *qs, u32 actor, int av, const char *name, f32 v
 }
 
 void osk_q_av_mod(OskQuestSys *qs, u32 actor, int av, f32 by) { if (actor) av_set(qs, actor, av, NULL, OSK_QAV_MOD, by); }
+void osk_q_av_mod_max(OskQuestSys *qs, u32 actor, int av, f32 by) { if (actor) av_set(qs, actor, av, NULL, OSK_QAV_MOD_MAX, by); }
 
 void osk_quest_actor_value_take(OskQuestSys *qs, u32 actor, int av, f32 *base, f32 *damage) {
     *damage = 0.f;
