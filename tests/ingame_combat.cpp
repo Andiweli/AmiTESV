@@ -393,7 +393,7 @@ void ig_combat(const std::string &data) {
     f32 blow[OSK_DIFF_COUNT] = {};
     for (int t = 0; t < OSK_DIFF_COUNT; t++) {
         osk_combat_set_difficulty(t, &g);
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 9; k++) {
             alone_with(b);
             c->av.cur[0] = 5000.f;
             const u32 hits = me()->npc_hits;
@@ -410,7 +410,7 @@ void ig_combat(const std::string &data) {
     const f32 plain = blow[OSK_DIFF_ADEPT];
     const auto best_blow = [&] {
         f32 most = 0.f;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 9; k++) {
             alone_with(b);
             c->av.cur[0] = 5000.f;
             const u32 hits = me()->npc_hits;
