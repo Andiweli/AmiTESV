@@ -396,9 +396,12 @@ void osk_ui_open_inventory(void); /* from the game (CIRCLE returns to the game) 
  * Elder Scroll at the Time-Wound). 0 = there is nothing to read (a spell tome is used up). NULL = no hook. */
 void osk_ui_set_book_hook(int (*fn)(u32 form));
 int osk_ui_book_pages(int *at);
+const char *osk_ui_book_text(u32 *lost); /* of the open book, its pictures as letters; *lost: how many it has not got */
 int osk_ui_read_book(u32 form); /* one he carries; 1 = it is open (a spell tome is learnt and gone) */
 /* Reads a book: ref = it lies in the world (take: the player may take it). 0 = it has no text. */
 int osk_ui_open_book(u32 form, u32 ref, int take, int steal);
+/* The names in its text (<Alias=...>): what comes back is allocated with malloc; NULL = the text as it is. */
+void osk_ui_set_book_text(char *(*fn)(u32 form, u32 ref, const char *text));
 void osk_ui_set_equip_hook(void (*fn)(u32 form)); /* T-QUEST8: the player equipped an item */
 /* Opens the transfer screen for a container/corpse ref (osk_loot_open). owned: taking marks items stolen (marker
  * only, no crime system). auto_close_s > 0 (captures): take everything and close after that many seconds.

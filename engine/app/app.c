@@ -12966,6 +12966,35 @@ static const char *q3_form_name(void *user, u32 form) {
     }
     return buf[0] ? buf : NULL;
 }
+/* Letters and notes speak of a quest's people and places ("the bandits at <Alias=BountyLocation>"), two are called so ("Letter from
+ * <Alias=Enemy>"): the names are filled in when they are looked at. */
+static char *book_text_raw(u32 form) {
+    OskRecBook r;
+    const OskRecLookup *t = ui_tab("STRL");
+    char *raw = t && ui_row("BOOK", form, &r, sizeof r) && r.text ? malloc(96u << 10) : NULL;
+    if (raw && !osk_rec_lookup_str(t, r.text, raw, 96u << 10)) free(raw), raw = NULL;
+    return raw;
+}
+static int q3_names_aliases(void *user, u32 base) {
+    (void)user;
+    char *raw = book_text_raw(base);
+    const int yes = raw && (strstr(raw, "<Alias") || strstr(raw, "<Global"));
+    free(raw);
+    return yes;
+}
+static char *book_names(u32 form, u32 ref, const char *text) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    const u32 cap = (u32)strlen(text) + 4096u;
+    char *out = qs && (strstr(text, "<Alias") || strstr(text, "<Global")) ? malloc(cap) : NULL;
+    if (out) osk_quest_subst_text(qs, osk_quest_note_quest(qs, form, ref), 0, text, out, cap);
+    return out;
+}
+static void item_names(u32 form, char *name, u32 cap) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    char in[OSK_NAME_LEN];
+    snprintf(in, sizeof in, "%s", name);
+    if (qs) osk_quest_subst_text(qs, osk_quest_note_quest(qs, form, 0), 0, in, name, cap);
+}
 static u32 q3_edid_form(void *user, const char *edid) {
     (void)user;
     u32 f = 0;
@@ -13025,6 +13054,9 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.push_actor_away = q3_push_actor_away;
         wf.form_name = q3_form_name;
         wf.edid_form = q3_edid_form;
+        wf.names_aliases = q3_names_aliases;
+        osk_ui_set_book_text(book_names);
+        osk_items_set_name_fn(item_names);
         vendors_read();
         OskQuestSys *qs = osk_quest_app_sys();
         osk_quest_sys_set_world_fns(qs, &wf);
@@ -14086,6 +14118,7 @@ static void app_item_left(u32 form, s32 count, u32 to) {
     osk_quest_item_left(osk_quest_app_sys(), osk_item_base(form), count, to);
     OSK_LOGI("items: %08x x%d left the player, to %08x", (unsigned)form, (int)count, (unsigned)to);
 }
+static int app_quest_place(u32 base, u32 container) { return osk_quest_container_takes(osk_quest_app_sys(), container, base); }
 static int app_quest_item(u32 base) { return osk_quest_item_is_quest_object(osk_quest_app_sys(), OSK_FORM_PLAYER, base); }
 
 static void items_init(void) {
@@ -14094,6 +14127,7 @@ static void items_init(void) {
     osk_loot_set_global_fn(app_loot_global);
     osk_inv_set_perk_fn(osk_app_has_perk);
     osk_inv_set_quest_item_fn(app_quest_item);
+    osk_inv_set_quest_place_fn(app_quest_place);
     osk_inv_set_left_fn(app_item_left);
     osk_inv_set_skill_fn(app_skill_value);
     osk_inv_set_learnt_fn(app_skills_use);

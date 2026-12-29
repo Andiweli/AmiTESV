@@ -361,6 +361,7 @@ void ui_inv_activate_stack_hand(u32 idx, int hand) {
     }
 }
 int ui_inv_container_owned(void) { return I.owned; }
+u32 ui_inv_container_ref(void) { return I.ref; }
 void ui_inv_drop_stack(u32 idx, s32 count) {
     const OskInventory *p = osk_inv_player();
     if (idx >= p->n) return;
@@ -377,7 +378,7 @@ void ui_inv_drop_stack(u32 idx, s32 count) {
 static s32 move_stack(OskInventory *src, u32 idx, OskInventory *dst, int to_player, s32 count) {
     if (idx >= src->n) return 0;
     OskInvStack s = src->s[idx];
-    if (!to_player && osk_inv_quest_item(&s)) { msgf("Quest Items cannot be removed from your Inventory."); return 0; }
+    if (!to_player && osk_inv_stays(&s, I.ref)) { msgf("Quest Items cannot be removed from your Inventory."); return 0; }
     u16 add = (u16)((to_player && I.owned) ? OSK_INVF_STOLEN : 0);
     s32 n = osk_inv_transfer(src, idx, count > 0 && count < s.count ? count : s.count, dst, add);
     if (n <= 0) { msgf("There is no room for that."); return 0; }

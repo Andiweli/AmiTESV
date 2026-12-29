@@ -5906,8 +5906,8 @@ static void break_damage(OskQuestSys *qs, u32 k, const OskRecDest *d, f32 damage
     OskScriptValue a[2]; /* OnDestructionStageChanged(aiOldStage, aiCurrentStage) */
     memset(a, 0, sizeof a);
     a[0].type = a[1].type = OSK_SCR_T_INT;
-    a[0].v.i = was == 0xFF ? 0 : d->stage[was].index;
-    a[1].v.i = d->stage[st].index;
+    a[0].v.i = was == 0xFF ? 0 : (s32)was + 1; /* how many of its stages it has passed (0x448260): the pawnbroker's urn wants to hear 3 */
+    a[1].v.i = (s32)st + 1;
     osk_q_ref_event(qs, ref, osk_script_name(qs->vm, "ondestructionstagechanged"), a, 2);
 }
 static u32 break_slot(OskQuestSys *qs, u32 ref) {
@@ -5938,12 +5938,12 @@ static void break_step(OskQuestSys *qs, f32 dt) {
         if (d) break_damage(qs, k, d, (f32)d->stage[qs->breaks[k].stage].dps * dt);
     }
 }
-/* ObjectReference.GetCurrentDestructionStage (-1 = whole) / ClearDestruction */
+/* ObjectReference.GetCurrentDestructionStage (0x448260: -1 untouched, else how many of its stages it has passed) / ClearDestruction */
 int osk_q_destruction_stage(const OskQuestSys *qs, u32 ref) {
     const OskRecDest *d = dest_of(qs, ref);
     const u32 k = d ? break_slot((OskQuestSys *)qs, ref) : OSK_Q_BREAK;
-    const u32 st = k < OSK_Q_BREAK ? qs->breaks[k].stage : d ? dest_first(d) : 0xFF;
-    return d && st != 0xFF ? (int)d->stage[st].index : -1;
+    if (k == OSK_Q_BREAK) return -1;
+    return qs->breaks[k].stage == 0xFF ? 0 : (int)qs->breaks[k].stage + 1;
 }
 int osk_q_destroyed(const OskQuestSys *qs, u32 ref) { /* its stage is one that destroys it, or a script said so (SetDestroyed) */
     const OskRecDest *d = dest_of(qs, ref);
@@ -6615,6 +6615,24 @@ int osk_q_ref_is_quest_item(const OskQuestSys *qs, u32 ref) {
         for (u32 i = 0; i < q->aliases.count; i++)
             if (a[i].kind == OSK_QALIAS_REF && (a[i].flags & OSK_QALIAS_F_QUEST_OBJECT) && qs->alias_fill[q->aliases.first + i] == ref)
                 return 1;
+    }
+    return 0;
+}
+/* A quest's item may be put into a container that the same quest holds as an object of its own (0x47d070): Klimmek's supplies go
+ * into the chest on High Hrothgar, and into no other. */
+int osk_quest_container_takes(const OskQuestSys *qs, u32 container, u32 base) {
+    const u32 ref = qs && container && base ? osk_q_carried_ref(qs, OSK_PLAYER_REF, base) : 0;
+    if (!ref || !ref_in_running_alias(qs, ref) || !ref_in_running_alias(qs, container)) return 0;
+    for (u32 qi = 0; qi < qs->nquest; qi++) {
+        if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
+        const OskRecQust *q = &qs->qrows[qi];
+        const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
+        u32 got = 0;
+        for (u32 i = 0; i < q->aliases.count; i++) {
+            const u32 fill = qs->alias_fill[q->aliases.first + i];
+            if (a[i].kind == OSK_QALIAS_REF && a[i].flags & OSK_QALIAS_F_QUEST_OBJECT) got |= (fill == ref ? 1u : 0u) | (fill == container ? 2u : 0u);
+        }
+        if (got == 3u) return 1;
     }
     return 0;
 }

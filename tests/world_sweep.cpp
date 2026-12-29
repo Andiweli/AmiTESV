@@ -1468,6 +1468,8 @@ static void check_books(const char *file) {
         ig_idle(3);
         std::string gain[2];
         int open = 0, pages = 0, turns = 0, shut = 1;
+        u32 lost = 0;
+        bool blank = false, names = false;
         s32 has = 0;
         for (int again = 0; again < 2; again++) {
             const std::vector<int> a = skills();
@@ -1476,6 +1478,11 @@ static void check_books(const char *file) {
             ig_idle(20);
             if (!again) {
                 open = up, pages = 0;
+                const std::string text = up ? osk_ui_book_text(&lost) : "";
+                names = text.find("<Alias.") != std::string::npos || text.find("<Alias=Player") != std::string::npos || text.find("<Global") != std::string::npos;
+                int in = 0, seen = 0;
+                for (char c : text) in += c == '<' ? 1 : 0, seen += !in && (unsigned char)c > ' ', in -= c == '>' && in ? 1 : 0;
+                blank = up && !seen;
                 for (int left = -1; up && turns < 200; turns++) {
                     int at = left;
                     pages = osk_ui_book_pages(&at);
@@ -1493,7 +1500,7 @@ static void check_books(const char *file) {
             if (again || !has) break;
         }
         osk_inv_remove(osk_inv_player(), id, has);
-        std::printf("BOOK\t%08X\t%d\t%d\t%d\t%s\t%d\t%d\t%s\n", id, open, pages, turns, gain[0].c_str(), (int)has, shut, gain[1].c_str());
+        std::printf("BOOK\t%08X\t%d\t%d\t%d\t%s\t%d\t%d\t%s\t%u\t%d\t%d\n", id, open, pages, turns, gain[0].c_str(), (int)has, shut, gain[1].c_str(), (unsigned)lost, blank, names);
         std::fflush(stdout);
     }
 }

@@ -42,7 +42,7 @@ def main():
     n = bad = 0
     for line in open(out / "log.txt", errors="replace"):
         if not line.startswith("BOOK\t"): continue
-        _, form, up, pages, turns, gain, has, shut, again = line.rstrip("\n").split("\t")
+        _, form, up, pages, turns, gain, has, shut, again, lost, blank, tags = line.rstrip("\n").split("\t")
         flags, teaches, text, scripts, ed = books[int(form, 16)]
         n += 1
         say = []
@@ -53,6 +53,9 @@ def main():
             if text and not int(up): say.append("does not open")
             if int(up) and not int(pages): say.append("no pages")
             if int(has) != 1: say.append(f"has {has}")
+        if int(lost): say.append(f"{lost} pictures missing")
+        if int(blank): say.append("nothing on its pages")
+        if int(tags): say.append("names not filled in")
         if not int(shut): say.append("stays open")
         want = f"{names[teaches]}+1" if flags & 1 else ""
         if gain != want: say.append(f"skill {want or 'none'}, got {gain or 'none'}")

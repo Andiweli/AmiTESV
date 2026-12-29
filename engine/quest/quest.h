@@ -234,6 +234,7 @@ int osk_quest_objective_state(const OskQuestSys *qs, u32 quest, u32 objective); 
 int osk_quest_ref_dead(const OskQuestSys *qs, u32 actor);
 /* What scripts added to (> 0) or took from a container or actor whose contents the game does not keep itself. */
 u32 osk_quest_held_items(const OskQuestSys *qs, u32 ref, u32 *items, s32 *counts, u32 cap);
+int osk_quest_container_takes(const OskQuestSys *qs, u32 container, u32 base); /* the player's quest item belongs in there */
 int osk_quest_is_quest_item(const OskQuestSys *qs, u32 ref); /* a running quest's "Quest Object" alias holds it */
 u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id);        /* filled form, 0 = empty */
 void osk_quest_alias_force(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form);
@@ -243,6 +244,7 @@ const char *osk_quest_name(const OskQuestSys *qs, u32 quest);   /* FULL or edito
 /* Text replacement for journal / objective / dialogue text: <Alias=X> (and <Alias.ShortName=X>...), <Global=X>,
  * <BribeCost>, <BaseName> (speaker: the actor talking, 0 = none). Unknown tags stay as written. */
 void osk_quest_subst_text(const OskQuestSys *qs, u32 quest, u32 speaker, const char *in, char *out, u32 cap);
+u32 osk_quest_note_quest(OskQuestSys *qs, u32 base, u32 ref); /* whose letter or note this is, for the names in it; 0 = nobody's */
 const char *osk_quest_edid(const OskQuestSys *qs, u32 quest);
 /* Journal: DNAM quest type (0 none, 1 main, 2 mages, 3 thieves, 4 dark brotherhood, 5 companions, 6 misc, 7 daedric,
  * 8 side, 9 civil war, 10/11 add-ons), the entry of the last stage reached (offset into 'STRL', 0 none), the player's
@@ -581,6 +583,8 @@ typedef struct OskQuestWorldFns {
      * halfway: 1 = its day takes over from that place, and the quest forgets the place. 0: it has no day, and stays.
      * Optional. */
     int (*let_go)(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell);
+    /* The text or the name of this thing (a base form) has names of a quest in it (<Alias=...>). Optional. */
+    int (*names_aliases)(void *user, u32 base);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 

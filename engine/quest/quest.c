@@ -13,6 +13,7 @@
 #include "core/log.h"
 #include "core/mem.h"
 #include "core/profile.h"
+#include "core/say.h"
 
 #define CELL_SIZE 4096.0f
 
@@ -1137,12 +1138,22 @@ static void send_oninit(OskQuestSys *qs, int qi) {
 /* T-QUEST8: the alias fills of a stopped quest go a moment after it stopped, not at once: its last fragments (the shut
  * down stage, the fragment that called Stop) still run and use them. */
 #define STOP_CLEAR_SECONDS 5.f
+/* A quest whose letter or note speaks of its aliases ("the bandits at <Alias=BountyLocation>"): he may read it any time later. */
+static int has_note(const OskQuestSys *qs, u32 qi) {
+    const OskRecQust *q = &qs->qrows[qi];
+    for (u32 i = 0; qs->wf.names_aliases && i < q->aliases.count; i++) {
+        const u32 f = qs->alias_fill[q->aliases.first + i], base = f ? osk_q_ref_base(qs, f) : 0;
+        if (base && qs->wf.names_aliases(qs->wf.user, base)) return 1;
+    }
+    return 0;
+}
 static void clear_fills(OskQuestSys *qs, u32 qi) {
     const OskRecQust *q = &qs->qrows[qi];
-    const int shown = *osk_q_str(qs, q->name) != 0;
+    const int shown = *osk_q_str(qs, q->name) != 0 || has_note(qs, qi);
     for (u32 i = 0; i < q->aliases.count; i++) {
         u32 *f = &qs->alias_fill[q->aliases.first + i], *was = shown && *f ? osk_q_kv(qs, KV_WASALIAS, qs->qkeys[qi], i, 1) : NULL;
-        if (was) *was = *f;
+        const u32 base = was && *f >= OSK_DYN_REF_BASE ? osk_q_ref_base(qs, *f) : 0; /* (what a quest made may be gone by then) */
+        if (was) *was = base ? base : *f;
         *f = 0;
     }
     qs->alias_gen++;
@@ -1825,8 +1836,39 @@ const char *osk_quest_display_name(const OskQuestSys *qs, u32 ref) {
     const char *n = best ? alias_calls(qs, quest, best, ref) : NULL;
     return n ? n : "";
 }
-static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *alias_name, u32 len) {
-    if (tok_ieq(alias_name, len, "player")) return ref_name(qs, OSK_PLAYER_REF, 0); /* in every quest, with or without such an alias (TESV.exe 0x551440) */
+/* <Alias.WORD=...>: how the text speaks of whoever fills the alias (TESV.exe 0x560f90): he/she, his/hers, the race, the short
+ * name; any other word (<Alias.Cap=...>) is the plain name, without what the alias calls it. */
+static const char *spoken_of(const OskQuestSys *qs, u32 ref, const char *word, u32 len) {
+    static const struct { const char *word, *en[2]; } k[] = {
+        {"Pronoun", {"he", "she"}}, {"PronounObj", {"him", "her"}}, {"PronounPos", {"his", "hers"}}, {"PronounPosObj", {"his", "her"}},
+        {"PronounRef", {"himself", "herself"}}, {"PronounInt", {"himself", "herself"}}, {"Gender", {"male", "female"}}};
+    const int player = ref == OSK_PLAYER_REF;
+    const OskRecNpc *n = osk_q_traits_npc(qs, ref);
+    if (!n && !player && qs->t.npc) n = (const OskRecNpc *)osk_rec_find(qs->t.npc, ref); /* (gone: who it was) */
+    if (tok_ieq(word, len, "Race")) {
+        const u32 *set = osk_q_kv((OskQuestSys *)qs, KV_RACE, ref, 0, 0), race = set && *set ? *set : player && qs->cfg.player_race ? qs->cfg.player_race : n ? n->race : 0;
+        return race && qs->wf.form_name ? qs->wf.form_name(qs->wf.user, race) : NULL;
+    }
+    if (tok_ieq(word, len, "ShortName")) {
+        const u32 base = player ? 0 : osk_q_ref_base(qs, ref);
+        const OskRecNpc *who = base && qs->t.npc ? (const OskRecNpc *)osk_rec_find(qs->t.npc, base) : NULL;
+        if (who && who->short_name && *osk_q_str(qs, who->short_name)) return osk_q_str(qs, who->short_name);
+    }
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) {
+        if (!tok_ieq(word, len, k[i].word) || !(player || n)) continue;
+        const int she = player ? qs->cfg.player_female != 0 : (int)(n->acbs_flags & 1u);
+        char key[32];
+        snprintf(key, sizeof key, "s%s%s", k[i].word, she ? "Female" : "Male");
+        const char *said = osk_say(key);
+        return strcmp(said, key) ? said : k[i].en[she];
+    }
+    return NULL;
+}
+static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *alias_name, u32 len, const char *word, u32 wlen) {
+    if (tok_ieq(alias_name, len, "player")) { /* in every quest, with or without such an alias (TESV.exe 0x551440) */
+        const char *s = word ? spoken_of(qs, OSK_PLAYER_REF, word, wlen) : NULL;
+        return s ? s : ref_name(qs, OSK_PLAYER_REF, 0);
+    }
     const OskRecQust *q = qrow(qs, quest, NULL);
     if (!q) return NULL;
     const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
@@ -1847,7 +1889,7 @@ static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *a
         u32 f = qs->alias_fill[q->aliases.first + i];
         const u32 *was = f || osk_quest_is_running(qs, quest) ? NULL : osk_q_kv((OskQuestSys *)qs, KV_WASALIAS, quest, i, 0);
         if (was) f = *was;
-        const char *dn = alias_calls(qs, quest, &a[i], f);
+        const char *dn = word ? (a[i].kind == OSK_QALIAS_REF && f ? spoken_of(qs, f, word, wlen) : NULL) : alias_calls(qs, quest, &a[i], f);
         if (dn && *dn) return dn;
         if (a[i].kind == OSK_QALIAS_REF && f) {
             const char *rn = ref_name(qs, f, 0);
@@ -1896,8 +1938,9 @@ static const char *ref_name(const OskQuestSys *qs, u32 ref, int base_only) {
     return n && *n ? n : NULL;
 }
 
-/* <Global=Name>: the quest's instance copy (UpdateCurrentInstanceGlobal), else the global itself */
-static int global_text(const OskQuestSys *qs, u32 quest, const char *name, u32 len, char *buf, u32 cap) {
+/* <Global=Name>: the quest's instance copy (UpdateCurrentInstanceGlobal), else the global itself; <Global.WORD=...>: a number of
+ * days since the game began as a date (TESV.exe 0x68d720) */
+static int global_text(const OskQuestSys *qs, u32 quest, const char *name, u32 len, const char *word, u32 wlen, char *buf, u32 cap) {
     char e[96];
     if (!qs->wf.edid_form || len + 1 > sizeof e) return 0;
     memcpy(e, name, len);
@@ -1907,13 +1950,29 @@ static int global_text(const OskQuestSys *qs, u32 quest, const char *name, u32 l
     f32 v = osk_quest_global(qs, g);
     const u32 *k = quest ? osk_q_kv((OskQuestSys *)qs, KV_INSTGLOB, quest, g, 0) : NULL;
     if (k) memcpy(&v, k, 4);
-    snprintf(buf, cap, "%d", (int)(v >= 0 ? v + 0.0001f : v - 0.0001f));
+    static const char *const month[] = {"Morning Star", "Sun's Dawn", "First Seed", "Rain's Hand", "Second Seed", "Midyear",
+                                        "Sun's Height", "Last Seed", "Hearthfire", "Frostfall", "Sun's Dusk", "Evening Star"};
+    static const char *const week[] = {"Sundas", "Morndas", "Tirdas", "Middas", "Turdas", "Fredas", "Loredas"};
+    static const u8 days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const u32 passed = v > 0 ? (u32)v : 0;
+    u32 d = 17u + passed, m = 7u, y = 201u; /* it begins on the 17th of Last Seed, 4E 201 */
+    while (d > days[m]) {
+        d -= days[m];
+        if (++m == 12u) m = 0, y++;
+    }
+    if (word && tok_ieq(word, wlen, "Day")) snprintf(buf, cap, "%u", (unsigned)d);
+    else if (word && tok_ieq(word, wlen, "Month")) snprintf(buf, cap, "%u", (unsigned)m + 1u);
+    else if (word && tok_ieq(word, wlen, "MonthWord")) snprintf(buf, cap, "%s", osk_say(month[m]));
+    else if (word && tok_ieq(word, wlen, "Weekday")) snprintf(buf, cap, "%s", osk_say(week[passed % 7u]));
+    else if (word && tok_ieq(word, wlen, "Year")) snprintf(buf, cap, "%u", (unsigned)y);
+    else snprintf(buf, cap, "%.0f", (double)v);
     return 1;
 }
 
 /* Text replacement tags in journal / objective / dialogue text (Creation Kit "text replacement"):
- *   <Alias=Name> <Alias.ShortName=Name> ...  the alias fill's name (ALDN display name first), a location's name
- *   <Global=Name>                            a global's value (the quest's instance copy)
+ *   <Alias=Name>                             the alias fill's name (ALDN display name first), a location's name
+ *   <Alias.ShortName=Name> <Alias.PronounObj=Name> ...  see spoken_of
+ *   <Global=Name> <Global.MonthWord=Name>    a global's value (the quest's instance copy), or a date
  *   <BribeCost>                              the speaker's bribe price
  *   <BaseName>                               the speaker's base name
  * Unknown tags are kept as written. */
@@ -1926,12 +1985,15 @@ void osk_quest_subst_text(const OskQuestSys *qs, u32 quest, u32 speaker, const c
             const char *end = strchr(in, '>');
             const char *eq = end ? memchr(in, '=', (size_t)(end - in)) : NULL;
             const char *rep = NULL;
-            char num[24];
+            char num[48];
+            int cap1 = 0;
             if (end && eq) {
-                const u32 klen = (u32)(eq - in - 1), vlen = (u32)(end - eq - 1);
-                if (klen >= 5 && tok_ieq(in + 1, 5, "alias") && (klen == 5 || in[6] == '.'))
-                    rep = alias_display(qs, quest, eq + 1, vlen);
-                else if (tok_ieq(in + 1, klen, "global") && global_text(qs, quest, eq + 1, vlen, num, sizeof num))
+                const char *dot = memchr(in, '.', (size_t)(eq - in)), *word = dot ? dot + 1 : NULL;
+                const u32 klen = (u32)((dot ? dot : eq) - in - 1), vlen = (u32)(end - eq - 1);
+                u32 wlen = word ? (u32)(eq - word) : 0;
+                if (wlen >= 3 && !strncmp(word + wlen - 3, "Cap", 3)) wlen -= 3, cap1 = 1; /* begins with a capital */
+                if (tok_ieq(in + 1, klen, "alias")) rep = alias_display(qs, quest, eq + 1, vlen, word, wlen);
+                else if (tok_ieq(in + 1, klen, "global") && global_text(qs, quest, eq + 1, vlen, word, wlen, num, sizeof num))
                     rep = num;
             } else if (end) {
                 const u32 klen = (u32)(end - in - 1);
@@ -1943,6 +2005,7 @@ void osk_quest_subst_text(const OskQuestSys *qs, u32 quest, u32 speaker, const c
                 }
             }
             if (rep) {
+                if (cap1 && *rep >= 'a' && *rep <= 'z' && o + 1 < cap) out[o++] = (char)(*rep++ - 32);
                 while (*rep && o + 1 < cap) out[o++] = *rep++;
                 in = end + 1;
                 continue;
@@ -1951,6 +2014,31 @@ void osk_quest_subst_text(const OskQuestSys *qs, u32 quest, u32 speaker, const c
         out[o++] = *in++;
     }
     out[o] = 0;
+}
+
+/* The quest a letter or note belongs to (0 = none), for the names in it: the one that holds this very thing in an alias, one that
+ * holds another of its kind, one that did when it ended, one that would make it. */
+u32 osk_quest_note_quest(OskQuestSys *qs, u32 base, u32 ref) {
+    u32 best = 0;
+    int rank = 0;
+    if (!qs || !base) return 0;
+    if (!ref) ref = osk_q_carried_ref(qs, OSK_PLAYER_REF, base);
+    for (u32 qi = 0; qi < qs->nquest && rank < 4; qi++) {
+        const OskRecQust *q = &qs->qrows[qi];
+        const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
+        for (u32 i = 0; a && i < q->aliases.count; i++) {
+            if (a[i].kind != OSK_QALIAS_REF) continue;
+            const u32 f = qs->alias_fill[q->aliases.first + i];
+            int r = a[i].create_obj == base ? 1 : 0;
+            if (f) r = f == ref ? 4 : osk_q_ref_base(qs, f) == base ? 3 : r;
+            else {
+                const u32 *was = osk_q_kv(qs, KV_WASALIAS, qs->qkeys[qi], i, 0);
+                if (was && (*was == base || (ref && *was == ref))) r = 2;
+            }
+            if (r > rank) rank = r, best = qs->qkeys[qi];
+        }
+    }
+    return best;
 }
 
 void osk_q_subst_aliases(const OskQuestSys *qs, u32 quest, const char *in, char *out, u32 cap) {

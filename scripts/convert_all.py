@@ -286,7 +286,7 @@ def stage_outs(s, extra_voices=True):
             o += [m + ".oswf", m + ".oswz"]
         return o
     return {
-        "records": "records.osk actor_records.osk actors_meshes_needed.txt actors_static_needed.txt actors_variants.txt wardrobe_needed.txt",
+        "records": "records.osk actor_records.osk bookpics.osk actors_meshes_needed.txt actors_static_needed.txt actors_variants.txt wardrobe_needed.txt",
         "scripts": "scripts.osk",
         "questai": "quest_ai.osk",
         "env": "env.osk roomenv.osk sky.osk stars.osk stars_tex.osk skyfx.osk env_textures_needed.txt",
@@ -555,6 +555,9 @@ class Converter:
         # records.osk + actor_records.osk (+ actors_meshes_needed.txt, actors_static_needed.txt): a full rewrite
         self.run(self.t("osk-records"), "--lang", self.lang, "--data", self.data, "--out", self.o("records.osk"),
                  "--no-keep-existing", "--allow-drop")
+        # the pictures in the books and notes (treasure maps, painted letters)
+        self.run(self.t("osk-hud"), "bookpics", self.data, self.o("bookpics.osk.tmp"))
+        self.publish("bookpics.osk")
 
     def stage_scripts(self):
         self.run(self.t("osk-script"), "convert", "--data", self.data, "--out", self.o("scripts.osk.tmp"))

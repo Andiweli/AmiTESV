@@ -322,6 +322,7 @@ static void layout(P *p, Text *t, float k) {
             OskLetterPic lp;
             const int wide = !g && osk_letters_get(c, fs, fs, &lp);
             if (!g && !wide) g = glyph(p, sz, c == 0xA0 ? ' ' : '?');
+            if (wide && lp.rise > l->asc) l->asc = lp.rise;
             float adv = (wide ? lp.advance : (g ? wf(g[1]) : 0) * ks) + f->spacing;
             if (osk_letter_break(prev, c)) { /* between two letters of a language without spaces */
                 brk = at;
@@ -459,6 +460,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         float k = gp->size / wf(sz[0]), gx, gy, gw, gh; /* the picture, from the pen */
         float bx = t->x0 + gp->x, by = oy + gp->y;
         SwfQuad q;
+        int own = 0;
         if (g) {
             gx = wf(g[2]), gy = wf(g[3]), gw = wf(g[4]), gh = wf(g[5]);
             q.img = (int)(page + g[10]);
@@ -471,6 +473,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
             gx = lp.x, gy = lp.y, gw = lp.w, gh = lp.h;
             q.img = SWF_LETTERS - lp.image;
             q.u0 = lp.u0, q.v0 = lp.v0, q.u1 = lp.u1, q.v1 = lp.v1;
+            own = lp.own;
         }
         if (gw <= 0) continue;
         const float v0 = q.v0, v1 = q.v1;
@@ -496,7 +499,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         }
         u32 col = 0;
         for (int j = 0; j < 3; j++) {
-            float v = (float)(gp->rgb >> (j * 8) & 255u) / 255.f * mul[j] + add[j];
+            float v = (own ? 1.f : (float)(gp->rgb >> (j * 8) & 255u) / 255.f) * mul[j] + add[j];
             v = v < 0 ? 0 : v > 1 ? 1 : v;
             col |= (u32)(v * 255.f + 0.5f) << (j * 8);
         }

@@ -326,7 +326,7 @@ bool ig_boot(const std::string &data, u32 world, IgV3 at, f32 heading, f32 hour)
     osk_hud_on_message(on_said);
     osk_ui_swf_init(root.c_str(), &host);
     osk_ui_map_load(root.c_str());
-    static const OskUiItemListener il = {item_acquired, nullptr};
+    static const OskUiItemListener il = {item_acquired, nullptr, [](void *, u32 form, s32 n, u32 to) { osk_app_item_stored(form, n, to); }};
     osk_ui_set_item_listener(&il);
     osk_console_init();
     osk_app_install_console_callbacks();

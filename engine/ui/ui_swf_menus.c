@@ -403,7 +403,7 @@ static void fill_list(void) {
         swfm_setn(e, "equipState", eq_state);
         const int fav = !V.cont && osk_favorite(s->form);
         swfm_setn(e, "filterFlag", (item_flag(it.kind) | (fav ? F_FAV : 0)) << (V.cont && !cont ? PLAYER_SHIFT : 0));
-        swfm_setb(e, "enabled", cont || !V.cont || !osk_inv_quest_item(s));
+        swfm_setb(e, "enabled", cont || !V.cont || !osk_inv_stays(s, ui_inv_container_ref()));
         swfm_setb(e, "favorite", fav);
         swfm_setb(e, "bestInClass", !cont && best(inv, V.row[i].idx));
         swfm_setb(e, "isStealing", (cont && !V.barter && (ui_inv_container_owned() || V.pickpocket)) || (!cont && (s->flags & OSK_INVF_STOLEN)));

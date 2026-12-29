@@ -2046,13 +2046,14 @@ static void town_things(void) {
     N("objectreference", "ignorefriendlyhits", ANNA, B(0));
     EXPECT(!N0b("objectreference", "isignoringfriendlyhits", ANNA));
     EXPECT(N0f("objectreference", "getitemhealthpercent", SWORD_R) == 1.2f && is(723, 0, 0, SWORD_R, 1.2f) && is(723, 0, 0, CRATE, 1.f));
-    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 0);
+    /* how many of its stages it has passed (TESV.exe 0x448260), -1 untouched; the first of these is at 100 % */
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == -1);
     N("objectreference", "damageobject", CRATE, F(60.f));
-    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 1 && is(470 /* GetDestructionStage */, 0, 0, CRATE, 1.f) && is(203 /* GetDestroyed */, 0, 0, CRATE, 0.f));
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 2 && is(470 /* GetDestructionStage */, 0, 0, CRATE, 2.f) && is(203 /* GetDestroyed */, 0, 0, CRATE, 0.f));
     N("objectreference", "damageobject", CRATE, F(60.f));
-    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 2 && is(203, 0, 0, CRATE, 1.f));
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 3 && is(203, 0, 0, CRATE, 1.f));
     CALL0("objectreference", "cleardestruction", CRATE);
-    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 0 && is(203, 0, 0, CRATE, 0.f));
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == -1 && is(203, 0, 0, CRATE, 0.f));
     /* the map, a place to sit, a trap */
     N("objectreference", "addtomap", EXT, B(0));
     EXPECT(H.marker == 1 && H.a == EXT);

@@ -116,6 +116,7 @@ int osk_items_is_npc(u32 base_form);       /* NPC_ */
 /* Row data (cached; the first lookup of a form reads one row + its name). Returns 1 when the form is a known item;
  * unknown forms still fill a MISC placeholder and return 0. */
 int osk_items_get(u32 form, OskItemInfo *out);
+void osk_items_set_name_fn(void (*fn)(u32 form, char *name, u32 cap)); /* a name with a quest's in it ("Letter from <Alias=Enemy>") */
 int osk_item_shown(u32 form); /* 0 = not playable: in no list, nobody can take it. Scripts may still give it to the player (cuffs) */
 const char *osk_item_kind_name(u8 kind);
 const char *osk_item_category_name(u32 cat);
@@ -284,6 +285,8 @@ void osk_inv_set_perk_fn(int (*fn)(u32 perk));
  * is free again when the quest ends. osk_inv_quest_item: can't be dropped, stored, sold or given away. */
 void osk_inv_set_quest_item_fn(int (*fn)(u32 base));
 int osk_inv_quest_item(const OskInvStack *s);
+void osk_inv_set_quest_place_fn(int (*fn)(u32 base, u32 container));
+int osk_inv_stays(const OskInvStack *s, u32 container); /* a quest item, and not one that belongs into this container */
 /* Told when the player sold something to a merchant (`to`: the chest or person that has it now) or dropped it (0). */
 void osk_inv_set_left_fn(void (*fn)(u32 form, s32 count, u32 to));
 void osk_inv_left(u32 form, s32 count, u32 to);

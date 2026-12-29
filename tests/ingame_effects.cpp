@@ -177,14 +177,78 @@ static void perk_spells() {
     ig_console("killall"), ig_idle(30);
 }
 
+// Two things players could not do: break the pawnbroker's urn (its script counts the stages it has passed, 0x448260), and leave
+// Klimmek's supplies in the chest on High Hrothgar (a quest's item may go into a container of the same quest, 0x47d070).
+// Letters and notes: the pictures in them, and the names of their quest, also when that has ended.
+static void notes() {
+    const auto read = [](u32 form, u32 *lost) {
+        IG_CHECK(osk_ui_open_book(form, 0, 0, 0), "%08X opens", form);
+        std::string t = osk_ui_book_text(lost);
+        ig_idle(30), ig_menus_close();
+        return t;
+    };
+    u32 lost = 0;
+    for (u32 form : {0xC2BE4u, 0xEF07Au}) { // the Dark Brotherhood's hand, a treasure map: nothing but a picture
+        const std::string t = read(form, &lost);
+        IG_CHECK(!lost && t.find("\xEE\xA0\x80") != std::string::npos, "%08X shows its picture", form);
+    }
+    IG_CHECK(read(0x42396, &lost).find("17th of Last Seed") != std::string::npos || read(0x42396, &lost).find("Last Seed") != std::string::npos, "the invitation has a date");
+    IG_CHECK(ig_travel(0, 0x165A3u, {-448.f, -128.f, -320.f}, 0.f), "Dragonsreach loads"); // (a hold with bounties, so that the quest finds its people)
+    // It begins when one comes to a place (which of the radiant quests do is chance), and has the place from that event.
+    for (int tries = 0; tries < 60 && !osk_quest_is_running(ig_qs(), 0x95125u); tries++) {
+        osk_quest_player_changed_location(ig_qs(), 0x1F871u, 0x18A56u), ig_idle(60); // Whiterun
+        osk_quest_player_changed_location(ig_qs(), 0x18A56u, 0x1F871u), ig_idle(60);
+    }
+    ig_idle(120);
+    const std::string bounty = read(0x95129, &lost);
+    IG_CHECK(bounty.find("<Alias") == std::string::npos && bounty.find("Balgruuf") != std::string::npos && bounty.find("Whiterun") != std::string::npos, "a bounty letter names the hold and the place: %.200s", bounty.c_str());
+    ig_console("stopquest BQ01"), ig_idle(900);
+    IG_CHECK(read(0x95129, &lost) == bounty, "and still does when its quest is over");
+}
+
+static void quest_things() {
+    constexpr u32 TG01 = 0x1F326u, PRAWN = 0x16BD9u, URN = 0xA0306u, SUPPLIES = 0xDAB04u, CHEST = 0x9C614u, ANY_CHEST = 0x99D87u;
+    IG_CHECK(ig_travel(0, PRAWN, {-80.f, -230.f, 70.f}, 3.14f), "the Pawned Prawn loads");
+    ig_console("setstage TG01 10"), ig_console("a0306.enable"), ig_idle(90);
+    ig_arm(IG_SWORD);
+    IgV3 at{};
+    IG_CHECK(ig_ref(URN, &at), "the urn stands there");
+    int blows = 0;
+    for (; blows < 60 && ig_var(TG01, "pTG01SmashUrn") != 3; blows++) {
+        ig_approach(URN);
+        ig_press(OSK_BTN_R, 45);
+    }
+    IG_CHECK(ig_var(TG01, "pTG01SmashUrn") == 3, "%d blows with a sword break it, and the quest knows (%d)", blows, ig_var(TG01, "pTG01SmashUrn"));
+    ig_lower();
+
+    ig_console("setstage FreeformIvarstead04 20"), ig_idle(60);
+    IG_CHECK(osk_inv_count(osk_inv_player(), SUPPLIES) == 1, "Klimmek's supplies are carried");
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {51480.f, -36095.f, 22830.f}, 1.57f), "High Hrothgar loads");
+    ig_idle(120);
+    const auto put = [&](u32 ref) {
+        osk_ui_open_container(ref, ANY_CHEST, OSK_CONT_KIND_CONTAINER, 0, "Chest", 0.f);
+        IG_CHECK(ig_menu_up(OSK_UI_CONTAINER), "a chest is open");
+        const bool found = ig_pick_all("Supplies");
+        if (found) ig_press(OSK_BTN_SQUARE, 60); // (on one's own side CROSS equips, SQUARE stores)
+        ig_menus_close(), ig_idle(60);
+        return found && osk_inv_count(osk_inv_player(), SUPPLIES) == 0;
+    };
+    IG_CHECK(!put(0x99D88u), "no other chest takes them");
+    IG_CHECK(put(CHEST), "the chest of the Greybeards does");
+    IG_CHECK(osk_quest_objective_state(ig_qs(), 0xD9B66u, 10) & OSK_QOBJ_COMPLETED, "the quest goes on");
+}
+
 void ig_effects(const std::string &data) { // 24
     if (!ig_boot(data, IG_TAMRIEL, AT, 0.f, 13.f)) { IG_CHECK(false, "the game starts in the hills"); return; }
     ig_until(900, ig_arrived), ig_idle(60);
     ig_console("tgm"), ig_console("killall"), ig_read_boxes(true);
     const char *only = std::getenv("OSK_INGAME_ONLY");
     if (only && !strcmp(only, "storm")) { storm(); return; }
+    if (only && !strcmp(only, "things")) { quest_things(), notes(); return; }
     if (only && !strcmp(only, "perks")) { perks(), perk_spells(); return; }
     OskInventory *inv = osk_inv_player();
+
+    quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
 
     // ---- a soul
     ig_console("player.additem 2e4e2 1");

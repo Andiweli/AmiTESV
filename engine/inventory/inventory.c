@@ -405,6 +405,11 @@ static int (*s_perk_fn)(u32 perk);
 void osk_inv_set_perk_fn(int (*fn)(u32 perk)) { s_perk_fn = fn; }
 static int (*s_quest_item_fn)(u32 base);
 void osk_inv_set_quest_item_fn(int (*fn)(u32 base)) { s_quest_item_fn = fn; }
+static int (*s_quest_place_fn)(u32 base, u32 container);
+void osk_inv_set_quest_place_fn(int (*fn)(u32 base, u32 container)) { s_quest_place_fn = fn; }
+int osk_inv_stays(const OskInvStack *s, u32 container) {
+    return osk_inv_quest_item(s) && !(container && s_quest_place_fn && s_quest_place_fn(osk_item_base(s->form), container));
+}
 int osk_inv_quest_item(const OskInvStack *s) {
     return s && (s->flags & OSK_INVF_QUEST || (s_quest_item_fn && s_quest_item_fn(osk_item_base(s->form))));
 }

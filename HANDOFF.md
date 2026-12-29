@@ -2366,6 +2366,16 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **scripts/world_sweep.py** visits 952 places with a player that walks, takes, uses and opens. Run it without a save. One process visits twelve places and what
   happened in one can follow him to the next: repeat a find alone (`--match PLACE --only CHECK`) before believing it. The mill lever of MG02 that seems to do
   nothing does the same in the original.
+- **How broken a thing is** (`osk_q_destruction_stage`, `break_damage`; TESV.exe 0x448260): scripts get how many of its stages it has passed (-1: untouched),
+  not the number the stage carries in its record. The pawnbroker's urn waits for 3 and heard 2, so his quest stood still.
+- **A quest's item goes into a container of the same quest** (`osk_quest_container_takes`, 0x47d070), and into no other: Klimmek's supplies, the chest on High
+  Hrothgar. The side-quest player stores things without the menu, so it never saw this; `quest_things` in tests/ingame_effects.cpp uses the menu.
+- **Pictures in books and notes** were not drawn at all: the Dark Brotherhood's hand, every treasure map and some twenty more were empty pages. They are in
+  bookpics.osk now (shared/include/osk/bookpics.h, `osk-hud bookpics`, stage "records"), read when a page shows them. The game swaps red and blue in its PNGs,
+  so the converter does too. Without the file a painted letter is a big letter, as before.
+- **Names in what one reads** (`spoken_of`, `global_text` in quest.c): `<Alias=…>`, the pronouns, races and dates in letters, and names of things ("Letter
+  from …"). A letter keeps its names when its quest is over (`has_note`, KV_WASALIAS). `scripts/books_sweep.py` lists pages with nothing on them, pictures that
+  are missing and names not filled in.
 - **Contributions**: #205 and #211 went in with limits (what they add costs time in every frame; both are bounded now), #210 not. Compare speeds with AI off:
   with it two runs of the same build differ by more than most changes do.
 - **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows
