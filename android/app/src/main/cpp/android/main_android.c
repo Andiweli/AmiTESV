@@ -717,18 +717,6 @@ static void far_view(int on) {
     osk_app_set_quality(&q);
 }
 #endif
-#ifdef OSK_AMIGA
-/* V-Sync and MSAA belong to the screen, which opens before anything else (amiga/screen_amiga.c). */
-extern int osk_am_vsync, osk_am_msaa;
-static void say_restart(void) {
-    static int vsync = -1, msaa;
-    const OskUiSettings *st = osk_ui_settings();
-    if (vsync < 0) vsync = osk_am_vsync, msaa = osk_am_msaa;
-    const int v = st->vsync != 0, m = st->edges == 2, news = (v != vsync && v != osk_am_vsync) || (m != msaa && m != osk_am_msaa);
-    vsync = v, msaa = m;
-    if (news) osk_app_message("Start the game again for this change.");
-}
-#endif
 static void apply_settings(void) {
     const OskUiSettings *st = osk_ui_settings();
     OskAppOptions o = {.timescale = st->timescale, .invert_y = st->invert_y, .music_volume = st->music_volume, .effects_volume = st->effects_volume,
@@ -750,6 +738,7 @@ static void apply_settings(void) {
     osk_gfx_set_thing_shadows(shade);
     osk_actors_set_sun_at(shade ? osk_gfx_sun_at : NULL);
     osk_gfx_set_smooth(st->edges == 1);
+    osk_gfx_set_screen(st->vsync != 0, st->edges == 2);
 #endif
 }
 
@@ -985,9 +974,6 @@ static void handle_event(OskUiEvent ev, const OskUiContext *c) {
     case OSK_UI_ACT_EXIT: osk_android_exit(0); break;
     case OSK_UI_ACT_OPTIONS_CHANGED:
         apply_settings();
-#ifdef OSK_AMIGA
-        say_restart();
-#endif
         S.settings_dirty = 1;
         break;
     default: break;
@@ -2427,6 +2413,10 @@ int osk_android_main(void) {
             if (!map && s_backdrop != 2 && !osk_ui_model_alone() && !s_under_local)
                 osk_gfx_shadow_prepare(&F->view, &F->draws);
             osk_gfx_begin_frame();
+#ifdef OSK_AMIGA
+            const int no = osk_gfx_screen_failed(); /* V-Sync or MSAA */
+            if (no) osk_app_message(no == 1 ? "Start the game again for this change." : "The graphics library does not offer this.");
+#endif
         } else {
             osk_gfx_set_sunmap(smv.pixels, smv.width, smv.height, smv.origin_x, smv.origin_y, smv.world_span, smv.strength, smv.generation);
         }

@@ -42,10 +42,11 @@ struct Library *CyberGfxBase;
 static struct Screen *s_scr;
 static struct Window *s_win;
 static void *s_ctx;
+static struct BitMap *s_keep; /* see osk_am_screen */
 static UWORD *s_pointer;
 static int s_gl, s_w, s_h, s_vx, s_vy, s_vw, s_vh;
 static int s_off; /* drawing into a framebuffer object of the game picture's size */
-int osk_am_vsync, osk_am_msaa; /* what the settings said at the start: both are the context's, and stay as they are till the end */
+int osk_am_vsync, osk_am_msaa; /* what the context has now */
 
 struct Window *am_window(void) { return s_win; }
 
@@ -53,7 +54,6 @@ struct Window *am_window(void) { return s_win; }
  * first picture is drawn. No file, no picture; "splash = 0" in Settings.txt: our screen comes first, black. */
 static struct Window *s_splash;
 static int s_front; /* our screen is before the Workbench */
-static int s_plain; /* the library refused V-Sync and MSAA: one picture */
 static void splash_open(void) {
     char name[300];
     if (!am_setting("splash", 1)) return;
@@ -116,6 +116,7 @@ static int usable(struct Screen *s) {
 #define SWAP_PRESERVED 0x3094
 #define SWAP_DESTROYED 0x3095
 #define SCREEN_BUFFERS (OGLES3_CCT_PISTORM_MIN + 8) /* release 1.0.3 and later; older ones ignore it */
+#define ONE_TASK (OGLES3_CCT_PISTORM_MIN + 9) /* release 1.1: no semaphore at every call only because two contexts share */
 static ULONG gl_file(const char *path) { /* version << 16 | revision */
     static const char tag[] = "$VER: ogles3.library ";
     char b[1024];
@@ -154,6 +155,7 @@ static int gl_open(void) {
 #define SWAP_PRESERVED 0
 #define SWAP_DESTROYED 0
 #define SCREEN_BUFFERS TAG_IGNORE
+#define ONE_TASK TAG_IGNORE
 static int gl_open(void) { return OGLES3Open() != 0; }
 #endif
 
@@ -181,7 +183,15 @@ static void say_card(void) {
     Forbid();
     for (int i = 0; i < 2; i++) {
         const struct Library *l = (struct Library *)FindName(&SysBase->LibList, (CONST_STRPTR)names[i]);
-        if (l) v[i] = (ULONG)l->lib_Version << 16 | l->lib_Revision;
+        if (!l) continue;
+        v[i] = (ULONG)l->lib_Version << 16 | l->lib_Revision;
+        for (const char *t = (const char *)l->lib_IdString; t && *t; t++) { /* 2.0 calls itself 1.0 but for its text, "VideoCore 2.0 (...)" */
+            char *e;
+            if (*t != ' ' || t[1] < '0' || t[1] > '9') continue;
+            const ULONG ver = strtoul(t + 1, &e, 10), rev = *e == '.' ? strtoul(e + 1, NULL, 10) : 0;
+            if ((ver << 16 | rev) > v[i] && ver < 100) v[i] = ver << 16 | rev;
+            break;
+        }
     }
     Permit();
     for (int i = 0; i < 2; i++)
@@ -191,11 +201,12 @@ static void say_card(void) {
 }
 /* V-Sync: the GPU draws into one of three pictures that are out of sight, and the display changes to it between two of its own:
  * no tearing, and nobody waits as long as the game is slower than the display. OGLES3_CCT_VSYNC would let the processor wait. */
-static void *new_context(ULONG *err, ULONG *w, ULONG *h, int vsync, int msaa) {
+static void *new_context(ULONG *err, ULONG *w, ULONG *h, int vsync, int msaa, void *share) {
     return aglCreateContextTags2(err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, msaa ? 4 : 0,
                                  OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE, vsync ? SCREEN_BUFFERS : TAG_IGNORE, 3,
                                  /* with one picture the black bars are drawn once; three would each have to be copied to the next */
                                  SWAP_BEHAVIOR, vsync ? SWAP_DESTROYED : SWAP_PRESERVED,
+                                 ONE_TASK, TRUE, share ? OGLES3_CCT_SHARE_WITH : TAG_IGNORE, (ULONG)share,
                                  OGLES3_CCT_GET_WIDTH, (ULONG)w, OGLES3_CCT_GET_HEIGHT, (ULONG)h, TAG_DONE);
 }
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
@@ -219,11 +230,11 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
         for (int again = 0; again < 2 && !s_ctx; again++) {
             if (again && s_front) break;
             if (again) ScreenToFront(s_scr), ActivateWindow(s_win), s_front = 1, Delay(50); /* not while it is behind the Workbench, then */
-            s_ctx = new_context(&err, &w, &h, osk_am_vsync, osk_am_msaa);
+            s_ctx = new_context(&err, &w, &h, osk_am_vsync, osk_am_msaa, NULL);
             if (s_ctx || (!osk_am_vsync && !osk_am_msaa)) continue;
             am_say("    not with V-Sync or MSAA: error %lu\n", (unsigned long)err);
-            s_ctx = new_context(&err, &w, &h, 0, 0);
-            s_plain = s_ctx != NULL;
+            s_ctx = new_context(&err, &w, &h, 0, 0, NULL);
+            if (s_ctx) osk_am_vsync = osk_am_msaa = 0;
         }
 #ifdef OSK_AMIGA_NULLGL
         w = 960, h = 544;
@@ -275,6 +286,57 @@ static void draw_bars(void) { /* into this picture: each of the three needs its 
     }
     glScissor(s_vx, s_vy, s_vw, s_vh);
 }
+static void free_keep(void) { if (s_keep) FreeBitMap(s_keep); s_keep = NULL; }
+static void step(const char *what) { OSK_LOGI("screen: %s", what); osk_log_flush(); } /* a crash in here shows where */
+/* V-Sync or MSAA switched on or off in the game. Both are the context's from its birth, so there is a new one, which takes over
+ * all textures, buffers and programs. In between a third one keeps them, which draws nowhere: the old one has to be gone
+ * first, for with V-Sync the screen may show one of the pictures that go with it. 1: done, and the new context knows no state
+ * yet; 2: likewise, but the library refused the change; 0: nothing to do; -1: not possible, all is as before. */
+int osk_am_screen(int vsync, int msaa) {
+    ULONG err = 0, w = 0, h = 0;
+    if (vsync == osk_am_vsync && msaa == osk_am_msaa) return 0;
+    step("a new context is wanted");
+    struct BitMap *const like = s_win->RPort->BitMap;
+    s_keep = AllocBitMap(64, 64, GetBitMapAttr(like, BMA_DEPTH), BMF_DISPLAYABLE | BMF_MINPLANES, like);
+    glFinish();
+    void *const keep = s_keep ? aglCreateContextTags2(&err, OGLES3_CCT_BITMAP, (ULONG)s_keep, OGLES3_CCT_SHARE_WITH, (ULONG)s_ctx, ONE_TASK, TRUE,
+                                                  OGLES3_CCT_PISTORM_MSAA, 0, OGLES3_CCT_PISTORM_ES_VERSION, 20, TAG_DONE) : NULL;
+    if (!keep) {
+        OSK_LOGE("screen: no context to keep the objects (%s, error %lu)", s_keep ? "bitmap made" : "no bitmap", (unsigned long)err);
+        free_keep();
+        return -1;
+    }
+    aglMakeCurrent(keep);
+    step("objects kept");
+    aglDestroyContext(s_ctx);
+    step("old one gone");
+    s_ctx = new_context(&err, &w, &h, vsync, msaa, keep);
+    const int ok = s_ctx != NULL;
+    if (ok) osk_am_vsync = vsync, osk_am_msaa = msaa;
+    else {
+        OSK_LOGE("screen: refused, error %lu", (unsigned long)err);
+        s_ctx = new_context(&err, &w, &h, osk_am_vsync, osk_am_msaa, keep);
+        if (!s_ctx) s_ctx = new_context(&err, &w, &h, osk_am_vsync = 0, osk_am_msaa = 0, keep);
+        if (!s_ctx) {
+            s_ctx = keep;
+            am_screen_close();
+            am_fail("The screen could not be set up again.\nPlease start the game again.");
+            osk_android_exit(20);
+        }
+    }
+    aglMakeCurrent(s_ctx);
+    aglDestroyContext(keep);
+    free_keep();
+    s_off = 0;
+    if (bars()) {
+        clear_pictures();
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(s_vx, s_vy, s_vw, s_vh);
+    }
+    osk_am_viewport(0, 0, s_vw, s_vh);
+    OSK_LOGI("screen: V-Sync %s, MSAA %s", osk_am_vsync ? "on" : "off", osk_am_msaa ? "4x" : "off");
+    return ok ? 1 : 2;
+}
 int am_screen_open(void) {
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
@@ -313,6 +375,7 @@ int am_screen_open(void) {
 void am_screen_close(void) {
     am_splash_close();
     if (s_ctx) { glFinish(); aglDestroyContext(s_ctx); s_ctx = NULL; }
+    free_keep();
     if (s_win) {
         struct Message *m;
         ClearPointer(s_win);
@@ -372,7 +435,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) {
         am_splash_close();
         am_say("  8 first picture\n");
     }
-    if (osk_am_vsync && !s_plain && bars()) draw_bars();
+    if (osk_am_vsync && bars()) draw_bars();
     aglSwapBuffers();
     am_picture();
     return 1;

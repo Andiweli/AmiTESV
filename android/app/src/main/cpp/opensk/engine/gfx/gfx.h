@@ -308,6 +308,8 @@ void osk_gfx_shadow_area(OskFrameView *view);
 f32 osk_gfx_sun_at(const f32 p[3]);
 void osk_gfx_set_thing_shadows(int on);
 void osk_gfx_set_smooth(int on); /* Amiga: the edges in the finished picture of the world smoothed (FXAA), below the texts */
+void osk_gfx_set_screen(int vsync, int msaa); /* Amiga: from the next picture on; the first call only says how it began */
+int osk_gfx_screen_failed(void); /* once after a change that was not carried out: 1 it needs a new start, 2 the library refused it */
 void osk_gfx_set_shadow_quality(u32 quality);
 void osk_gfx_set_shadows(int on); /* the settings menu's switch: off, or the quality it started with */
 

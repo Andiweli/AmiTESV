@@ -12,15 +12,16 @@ New in 1.3.0b
     shaders. The game data and your saved games stay.
   - New switches: Esc, System > Settings > Amiga. All are off at first.
     Anti-Aliasing: FXAA smooths jagged edges in the finished picture,
-      leaves and grass included, and makes it a little softer. You can
-      change it while you play. MSAA smooths the edges of models and
-      keeps the rest sharp. Start the game again for it.
+      leaves and grass included, and makes it a little softer. MSAA
+      smooths the edges of models and keeps the rest sharp.
     V-Sync: no more breaks in the picture when you turn quickly
-      (tearing). Start the game again for it. It needs VideoCore.card
-      2.0 and gic400.library 1.3 or newer to be fast. With an older
-      card driver the processor waits for the display at every picture,
-      and the frame rate falls to the next step: 30, 20 or 15 at 60 Hz.
-      Start.txt names the versions you have.
+      (tearing). It needs VideoCore.card 2.0 and gic400.library 1.3 or
+      newer to be fast. With an older card driver the processor waits
+      for the display at every picture, and the frame rate falls to the
+      next step: 30, 20 or 15 at 60 Hz. Start.txt names the versions
+      you have.
+    You can change all of them while you play. The picture stops for a
+    moment when MSAA or V-Sync goes on or off.
 
 New in 1.3.0a
   - Coming from 1.3.0, replace the program AmiTESV and the folders libs

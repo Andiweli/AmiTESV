@@ -6,8 +6,10 @@ Coming from 1.3.0a, replace the program **and** the folder `shaders`. The game d
 
 New switches under System > Settings > Amiga, all off at first:
 
-- **Anti-Aliasing** smooths jagged edges. FXAA works on the finished picture: it also smooths leaves and grass, makes the picture a little softer and can be changed while you play. MSAA (4x) smooths the edges of models and leaves everything else sharp, but not leaves and grass; it starts with the next start of the game
-- **V-Sync** ends tearing, the horizontal breaks in the picture when you turn quickly. The game then draws into one of three pictures that are out of sight, so it is not slowed down as long as it is slower than the display. It starts with the next start of the game. It needs `VideoCore.card` 2.0 or newer for that: older ones keep the processor busy until the display's next picture, and the frame rate falls to the next step of 30, 20 or 15 (at 60 Hz). `Start.txt` names the version you have
+- **Anti-Aliasing** smooths jagged edges. FXAA works on the finished picture: it also smooths leaves and grass and makes the picture a little softer. MSAA (4x) smooths the edges of models and leaves everything else sharp, but not leaves and grass
+- **V-Sync** ends tearing, the horizontal breaks in the picture when you turn quickly. The game then draws into one of three pictures that are out of sight, so it is not slowed down as long as it is slower than the display. It needs `VideoCore.card` 2.0 or newer for that: older ones keep the processor busy until the display's next picture, and the frame rate falls to the next step of 30, 20 or 15 (at 60 Hz). `Start.txt` names the version you have
+
+Both can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off.
 
 ## 1.3.0a
 

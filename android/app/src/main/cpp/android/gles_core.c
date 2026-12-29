@@ -802,6 +802,12 @@ static void warm_programs(void) {
 }
 #endif
 
+static void first_state(void) { /* of a new context */
+    gl_state_forget();
+    glDepthFunc(GL_LEQUAL);
+    glPolygonOffset(-1.f, -2.f);
+    glFrontFace(g_gl.cfg.flags & OSK_GFX_F_FRONT_CW ? GL_CW : GL_CCW);
+}
 OskResult osk_gfx_init(const OskGfxConfig *cfg) {
     g_gl.cfg = *cfg;
     s_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -825,10 +831,7 @@ OskResult osk_gfx_init(const OskGfxConfig *cfg) {
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &nt);
     OSK_LOGI("gles: s3tc %d half float %d vertex uniforms %d texture units %d", g_gl.has_s3tc, g_gl.has_hf, nu, nt);
     if (!g_gl.has_s3tc || !g_gl.has_hf) OSK_LOGE("gles: a needed extension is missing");
-    gl_state_forget();
-    glDepthFunc(GL_LEQUAL);
-    glPolygonOffset(-1.f, -2.f);
-    glFrontFace(cfg->flags & OSK_GFX_F_FRONT_CW ? GL_CW : GL_CCW);
+    first_state();
     g_gl.block_gen = 1;
     if (gl_res_init() < 0 || gl_ui_init() < 0 || gl_sky_init() < 0) return OSK_ERR_GENERIC;
 #ifdef OSK_AMIGA
@@ -848,18 +851,34 @@ void osk_gfx_shutdown(void) {}
  * over it (blood, fades, texts) comes after that and stays sharp. */
 static struct { volatile int on; int made, bad, now; GLuint fbo, zs; OskGpuTexture tex; } SM;
 void osk_gfx_set_smooth(int on) { SM.on = on != 0; }
+/* V-Sync and MSAA: the wish of the settings, carried out before the next picture (amiga/screen_amiga.c). */
+int osk_am_screen(int vsync, int msaa);
+static struct { int known, news, vsync, msaa, failed; } SC;
+void osk_gfx_set_screen(int vsync, int msaa) {
+    SC.news |= SC.known && (vsync != SC.vsync || msaa != SC.msaa);
+    SC.known = 1, SC.vsync = vsync, SC.msaa = msaa;
+}
+int osk_gfx_screen_failed(void) { const int f = SC.failed; SC.failed = 0; return f; }
+static void screen_change(void) {
+    SC.news = 0;
+    const int r = osk_am_screen(SC.vsync, SC.msaa);
+    if (r > 0) first_state(), SM.made = 0;
+    SC.failed = r < 0 ? 1 : r == 2 ? 2 : 0;
+}
 static void smooth_begin(void) {
     SM.now = 0;
     if (!SM.on || SM.bad) return;
     if (!SM.made) {
         SM.made = 1;
-        SM.tex = gl_tex_make(NULL, (u32)g_gl.w, (u32)g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, 1);
+        if (!SM.tex) { /* these outlive the context, framebuffer objects do not */
+            SM.tex = gl_tex_make(NULL, (u32)g_gl.w, (u32)g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, 1);
+            glGenRenderbuffers(1, &SM.zs);
+            glBindRenderbuffer(GL_RENDERBUFFER, SM.zs);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, g_gl.w, g_gl.h);
+            glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        }
         const GlTex *t = gl_tex_get(SM.tex);
         glGenFramebuffers(1, &SM.fbo);
-        glGenRenderbuffers(1, &SM.zs);
-        glBindRenderbuffer(GL_RENDERBUFFER, SM.zs);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, g_gl.w, g_gl.h);
-        glBindRenderbuffer(GL_RENDERBUFFER, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, SM.fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t ? t->id : 0, 0);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, SM.zs);
@@ -900,6 +919,7 @@ static void begin_frame(void *a) {
     g_gl.st.gpu_frame_ms = -1.f;
     s_t_begin = now_us();
 #ifdef OSK_AMIGA
+    if (SC.news) screen_change();
     smooth_begin();
 #endif
     gl_depth(1, 1);

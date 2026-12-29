@@ -107,9 +107,11 @@ What belongs to the Amiga only has its own page in the game, **System > Settings
 | **Character Shadows** | People and animals throw shadows. They cost frame rate | off |
 | **Object Shadows** | Houses, trees, rocks and other things around you throw shadows on the ground. They cost frame rate | off |
 | **Particles** | Off, there are no sparks, smoke, spray, dust and blown snow. That gives some frame rate, most of all in the snowy mountains. Flames, candles and magic stay | on |
-| **Anti-Aliasing** | Smooths jagged edges. **FXAA** works on the finished picture, leaves and grass included, and makes it a little softer. **MSAA** (4x) smooths the edges of models and keeps the rest sharp; it needs a restart of the game | off |
-| **V-Sync** | No more breaks in the picture when you turn quickly (tearing). Needs a restart of the game. It also needs `VideoCore.card` 2.0 or newer to be fast, see below | off |
+| **Anti-Aliasing** | Smooths jagged edges. **FXAA** works on the finished picture, leaves and grass included, and makes it a little softer. **MSAA** (4x) smooths the edges of models and keeps the rest sharp | off |
+| **V-Sync** | No more breaks in the picture when you turn quickly (tearing). It needs `VideoCore.card` 2.0 or newer to be fast, see below | off |
 | **Swap Audio L/R** | For sound cards that have left and right the wrong way round | off |
+
+All of them can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off.
 
 **V-Sync and `VideoCore.card`:** up to version 1.5 this driver of Picasso96 has the processor wait for the display at every
 picture. On a 60 Hz display the game then runs at 30, 20 or 15 pictures per second and nothing in between: 24 become 20. Version 2.0
