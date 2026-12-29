@@ -7,6 +7,8 @@ static const struct { const char *en, *in[SAY_LANGS]; } k_say_lang[] = {
     {"Object Shadows", {"Ombres des objets", "Ombre degli oggetti", "Sombras de objetos", "Cienie obiektów", "Stíny objektů", "Тени объектов", "物體陰影", "物の影"}},
     {"Far View", {"Distance d'affichage", "Distanza visiva", "Distancia de visión", "Zasięg widzenia", "Dohled", "Дальность обзора", "視野距離", "遠くの表示"}},
     {"Clouds", {"Nuages", "Nuvole", "Nubes", "Chmury", "Mraky", "Облака", "雲", "雲"}},
+    {"Clouds and Fog", {"Nuages et brouillard", "Nuvole e nebbia", "Nubes y niebla", "Chmury i mgła", "Mraky a mlha", "Облака и туман", "雲與霧", "雲と霧"}},
+    {"Particles", {"Particules", "Particelle", "Partículas", "Cząsteczki", "Částice", "Частицы", "粒子效果", "パーティクル"}},
     {"Shadows", {"Ombres", "Ombre", "Sombras", "Cienie", "Stíny", "Тени", "陰影", "影"}},
     {"FPS Counter", {"Compteur FPS", "Contatore FPS", "Contador de FPS", "Licznik FPS", "Počítadlo FPS", "Счётчик FPS", "FPS顯示", "FPS表示"}},
     {"Swap Audio L/R", {"Inverser audio G/D", "Inverti audio S/D", "Invertir audio I/D", "Zamień audio L/P", "Prohodit zvuk L/P", "Поменять звук Л/П", "聲道互換 左/右", "音声の左右入替"}},

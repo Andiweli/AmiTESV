@@ -281,7 +281,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR, OPT_SIDES, OPT_THINGS
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR, OPT_SIDES, OPT_THINGS, OPT_PARTICLES
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -333,6 +333,7 @@ static double opt_get(int id) {
     case OPT_FAR: return !s->near_view;
     case OPT_SIDES: return s->swap_sides != 0;
     case OPT_THINGS: return s->thing_shadows != 0;
+    case OPT_PARTICLES: return !s->no_particles;
 #endif
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
@@ -375,6 +376,7 @@ static void opt_set(int id, double v) {
     case OPT_FAR: s->near_view = v == 0; break;
     case OPT_SIDES: s->swap_sides = v != 0; break;
     case OPT_THINGS: s->thing_shadows = v != 0; break;
+    case OPT_PARTICLES: s->no_particles = v == 0; break;
 #endif
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
@@ -484,9 +486,10 @@ static SwfVal page_chosen(SwfPlayer *p, SwfVal self, int argc, const SwfVal *arg
         SwfVal list = swf_array(p);
         ensure_opt(list, "FPS Counter", 2, OPT_FPS, 0);
         ensure_opt(list, "Far View", 2, OPT_FAR, 1);
-        ensure_opt(list, "Clouds", 2, OPT_CLOUDS, 0);
+        ensure_opt(list, "Clouds and Fog", 2, OPT_CLOUDS, 0);
         ensure_opt(list, "Character Shadows", 2, OPT_SHADOWS, 0);
         ensure_opt(list, "Object Shadows", 2, OPT_THINGS, 0);
+        ensure_opt(list, "Particles", 2, OPT_PARTICLES, 1);
         ensure_opt(list, "Swap Audio L/R", 2, OPT_SIDES, 0);
         swf_set(p, swf_path(p, ROWS), "entryList", list);
     }

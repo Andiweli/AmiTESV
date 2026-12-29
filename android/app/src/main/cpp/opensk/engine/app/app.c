@@ -2620,6 +2620,10 @@ static void particles_init_from_pak(void) {
 }
 
 static void emit_frame(void) {
+#ifdef OSK_AMIGA
+    osk_world_leave_out((g_osk_app_leave_out & OSK_LEAVE_CLOUDS ? OSK_WORLD_FOG : 0u) | (g_osk_app_leave_out & OSK_LEAVE_LOOSE ? OSK_WORLD_BLOWN : 0u));
+    osk_particles_flames_only((g_osk_app_leave_out & OSK_LEAVE_LOOSE) != 0);
+#endif
     if (A.env_ok) {
         const OskEnvState *s = &A.env_state;
         osk_world_clouds_update(g_osk_app_leave_out & OSK_LEAVE_CLOUDS ? 0u : s->weather_form_id, g_osk_app_leave_out & OSK_LEAVE_CLOUDS ? 0u : s->previous_weather_form_id, s->previous_weather_form_id ? s->transition : 1.f, s->colors[OSK_WC_SKY_STATICS]);

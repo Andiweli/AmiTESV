@@ -74,6 +74,8 @@
     {"FPS Counter", "=FPS-Anzeige"},
     {"Far View", "=Sichtweite"},
 #ifdef OSK_AMIGA
+    {"Clouds and Fog", "=Wolken und Nebel"},
+    {"Particles", "=Partikel"},
     {"Character Shadows", "=Personenschatten"},
     {"Object Shadows", "=Objektschatten"},
     {"Swap Audio L/R", "=Audio L/R tauschen"},

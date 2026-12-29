@@ -731,6 +731,7 @@ static void apply_settings(void) {
     osk_mover_shadows_set(!st->no_shadows || file_present("ux0:data/opensk/body_shadows.txt")); /* (no shadow map here: bodies alone) */
     g_osk_app_leave_out = st->no_clouds ? g_osk_app_leave_out | OSK_LEAVE_CLOUDS : g_osk_app_leave_out & ~OSK_LEAVE_CLOUDS;
 #ifdef OSK_AMIGA
+    g_osk_app_leave_out = st->no_particles ? g_osk_app_leave_out | OSK_LEAVE_LOOSE : g_osk_app_leave_out & ~OSK_LEAVE_LOOSE;
     far_view(!st->near_view);
     osk_am_swap_sides = st->swap_sides != 0;
     const int shade = st->thing_shadows || file_present("ux0:data/opensk/thing_shadows.txt");
