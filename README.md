@@ -124,9 +124,10 @@ Measured on an Amiga 1200 with a CM4, in frames per second:
 |---|---|---|
 | V-Sync off (`VideoCore.card` 1.5) | 35 to 40 | 22 to 32 |
 | V-Sync on, `VideoCore.card` 1.5 | 25 to 30 | 16 to 25 |
-| V-Sync on, `VideoCore.card` 2.0 | 34 to 39 | 23 to 36 |
+| V-Sync on, `VideoCore.card` 2.0 | 33 to 38 | 22 to 38 |
+| V-Sync and FXAA on, `VideoCore.card` 2.0 | 34 to 39 | 23 to 36 |
 
-At the end of December 2026 there is no finished download of version 2.0 yet, only its
+FXAA costs nothing that can be measured. At the end of December 2026 there is no finished download of version 2.0 yet, only its
 [source code](https://github.com/michalsc/VideoCore.card).
 
 The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.

@@ -20,8 +20,9 @@ New in 1.3.0b
       for the display at every picture, and the frame rate falls to the
       next step: 30, 20 or 15 at 60 Hz. Measured on an Amiga 1200 with
       a CM4: 35 to 40 frames per second without V-Sync, 25 to 30 with
-      it and version 1.5, 34 to 39 with it and version 2.0. At the end
-      of December 2026 version 2.0 is not out as a download yet.
+      it and version 1.5, 33 to 38 with it and version 2.0. FXAA costs
+      nothing that can be measured. At the end of December 2026 version
+      2.0 is not out as a download yet.
       Start.txt names the versions you have.
     You can change all of them while you play. The picture stops for a
     moment when MSAA or V-Sync goes on or off.
