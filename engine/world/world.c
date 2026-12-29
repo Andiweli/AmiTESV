@@ -4195,7 +4195,11 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
             if (la->entry < OA.lod_cap && oa_hidden(OA.lod_hid[la->entry])) {
                 st->lod_culled++;
                 st->occ_draws_culled++;
-                continue;
+                if (!W.cfg.occlusion_measure) continue;
+                if (WO.dbg_world && WO.dbg_n < OCC_CAND_MAX) { /* HOST oracle: drawn, and reported */
+                    WO.dbg_world[WO.dbg_n] = la->world;
+                    WO.dbg_mesh[WO.dbg_n++] = (u32)osk_res_mesh_gpu(la->mesh);
+                }
             }
         }
         st->lod_waiting += !osk_res_mesh_gpu(la->mesh) && osk_res_state(la->mesh) != OSK_RES_FAILED;

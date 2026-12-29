@@ -1865,6 +1865,7 @@ static void env_enter(void) {
     }
 }
 
+static void sit_forget(void);
 /* Performs the switch (screen is black). Returns 0 if the destination is not converted. */
 static void load_check_switch(void); /* the load check's arrival half (osk_app_load_check) */
 static int travel_switch(const Travel *d) {
@@ -1894,6 +1895,7 @@ static int travel_switch(const Travel *d) {
     if (r != OSK_OK) OSK_LOGE("app: location switch failed (%d)", (int)r);
     osk_world_set_fade_context(DR.interior ? OSK_FADE_CTX_INTERIOR : OSK_FADE_CTX_DEFAULT);
     env_enter();
+    sit_forget(); /* on his way to a grindstone when a script or the law took him elsewhere, he was put beside it over there */
     osk_player_place(&A.player, d->pos, d->heading);
     A.camera.yaw = d->heading;
     A.camera.pitch = 0;

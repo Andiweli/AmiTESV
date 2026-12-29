@@ -1092,7 +1092,10 @@ static void build_frame_block(OskShFrame *f, const OskFrameView *v) {
     lod_light(f, v);
     for (int i = 0; i < 3; i++) f->v[OSK_F_WATER][i] = v->env_valid ? v->water_mult[i] : 1.0f;
     for (int i = 0; i < 3; i++) f->v[OSK_F_EFFECT_LIGHT][i] = v->env_valid ? v->effect_light[i] : 1.0f;
-    f->v[OSK_F_EFFECT_LIGHT][3] = 0.0f;
+    f32 mirror = 0.0f; /* (osk_unpack_rgb) */
+    if (v->env_valid)
+        for (int i = 0; i < 3; i++) mirror = mirror * 256.0f + floorf(fminf(fmaxf(v->room_mirror[i], 0.0f), 1.0f) * 255.0f + 0.5f);
+    f->v[OSK_F_EFFECT_LIGHT][3] = mirror;
     { /* where the light is between the places the vertices' shares were made for */
         static const f32 kx[OSK_SUNVERT_KNOTS] = OSK_SUNVERT_X;
         const f32 x = v->sun_dir[2] > 0.05f ? v->sun_dir[0] / v->sun_dir[2] * 150.0f : 0.0f;
@@ -1102,7 +1105,7 @@ static void build_frame_block(OskShFrame *f, const OskFrameView *v) {
         t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
         for (u32 i = 0; i < OSK_SUNVERT_KNOTS; i++) f->v[OSK_F_SUNVERT][i] = i == k ? 1.0f - t : i == k + 1u ? t : 0.0f;
     }
-    f->v[OSK_F_WATER][3] = (v->interior || v->sky_mode == OSK_SKY_NONE) ? 0.0f : 1.0f; /* no sky to reflect indoors */
+    f->v[OSK_F_WATER][3] = (v->interior || v->sky_mode == OSK_SKY_NONE) && !(mirror > 0.0f) ? 0.0f : 1.0f; /* no sky to reflect indoors */
     f->v[OSK_F_SCREEN][0] = 2.0f / GFX_W;
     f->v[OSK_F_SCREEN][1] = -2.0f / GFX_H;
     f->v[OSK_F_SCREEN][2] = -1.0f;
@@ -4401,6 +4404,14 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
                 if (s_pi[ii].nm && at_phase == 0) g_gfx_extra_building.nm_far_draws++;
                 if (s_pi[ii].nospec && !s_pi[ii].nm && at_phase == 0) g_gfx_extra_building.spec_dropped_draws++;
                 if (at_solid_on(ii, d)) g_gfx_extra_building.at_solid_draws++;
+                /* Cut-out decals write no depth and come last of all that is solid (band 7): the sky goes before them, or it
+                 * would draw over those with nothing behind (the bars of a skylight, roots and moss that hang free). */
+                if (!sky_done && pc.at_bands && frame_ub && at_phase != 1 && (d->state & GFX_ST_NO_ZWRITE) && (u32)(skeys[k] >> 57) == ((u32)OSK_PASS_ALPHA_TEST << 3 | 7u)) {
+                    stencil_body(0u);
+                    draw_sky(view, frame_ub);
+                    sky_done = 1;
+                    stencil_body(it->snow == OSK_DRAW_BODY ? GFX_STENCIL_BODY : 0u);
+                }
                 if (s_stencil_on && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY) draw_shadows(shadow);
                 /* decals: after every opaque / alpha-test / terrain draw, before sky, water and translucent (interiors too) */
                 if (!decals_done && frame_ub && (it->sort_key >> OSK_SORT_PASS_SHIFT) >= OSK_PASS_SKY && at_phase != 1) { draw_shine(list, order, n, view, frame_ub), draw_lichen(list, order, n, view, frame_ub), draw_decals(view, frame_ub), draw_membranes(list, view, frame_ub, -1); decals_done = 1; }

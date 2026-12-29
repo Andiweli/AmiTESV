@@ -773,7 +773,9 @@ NATIVE(t_charbounds) {
     Text *t = self_text(self);
     if (!t) return V_undef();
     if (t->dirty) swfi_text_layout(p, t);
-    u32 at = t_bytes(t, swfi_int(p, ARG(0)));
+    const s32 letter = swfi_int(p, ARG(0));
+    if (letter < 0 || t_bytes(t, letter) >= t->len) return V_undef(); /* no such letter: how the book finds its last page */
+    const u32 at = t_bytes(t, letter);
     for (u32 i = 0; i < t->nln; i++)
         if (at < t->ln[i].at + t->ln[i].len || i + 1 == t->nln) {
             Obj *o = swfi_newobj(p);
