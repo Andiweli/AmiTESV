@@ -1952,12 +1952,19 @@ void osk_q_subst_aliases(const OskQuestSys *qs, u32 quest, const char *in, char 
 
 u32 osk_quest_journal_gen(const OskQuestSys *qs) { return qs->journal_gen; }
 
+/* A quest steers the player (markers, the HUD line) while it runs and is neither completed nor failed. A completed
+ * quest often runs on, to let its script finish; an objective of a stage the player walked past is never completed by
+ * any fragment, and it used to keep its marker and its line with no dialogue left to answer them (the Golden Claw). */
+static int q_steering(const OskQuestSys *qs, int qi) {
+    return qi >= 0 && (qs->qstate[qi].flags & (QS_RUNNING | QS_COMPLETED | QS_FAILED)) == QS_RUNNING;
+}
+int osk_quest_steers(const OskQuestSys *qs, u32 quest) { return q_steering(qs, osk_q_index(qs, quest)); }
 void osk_q_open_objectives(OskQuestSys *qs) {
     if (qs->open_gen == qs->journal_gen + 1) return;
     qs->open_gen = qs->journal_gen + 1;
     qs->nopen = 0;
     for (u32 qi = 0; qi < qs->nquest; qi++) {
-        if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
+        if (!q_steering(qs, (int)qi)) continue;
         const OskRecQust *q = &qs->qrows[qi];
         for (u32 i = 0; i < q->objectives.count; i++) {
             u8 s = qs->obj_state[q->objectives.first + i];
@@ -1972,7 +1979,7 @@ void osk_q_open_objectives(OskQuestSys *qs) {
 int osk_quest_active_objective(const OskQuestSys *qs, char *buf, u32 cap, u32 *quest_out) {
     u32 quest = qs->hud_quest, obj = qs->hud_obj;
     int st = quest ? osk_quest_objective_state(qs, quest, obj) : -1;
-    if (st < 0 || !(st & OSK_QOBJ_DISPLAYED) || (st & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED)) || !osk_quest_is_running(qs, quest)) {
+    if (st < 0 || !(st & OSK_QOBJ_DISPLAYED) || (st & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED)) || !osk_quest_steers(qs, quest)) {
         quest = 0;
         /* fall back: any running quest with a displayed open objective (highest priority wins) */
         int best_pri = -1;

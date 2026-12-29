@@ -229,6 +229,9 @@ int osk_quest_get_stage(const OskQuestSys *qs, u32 quest);
 int osk_quest_stage_done(const OskQuestSys *qs, u32 quest, u32 stage);
 int osk_quest_is_running(const OskQuestSys *qs, u32 quest);
 int osk_quest_is_completed(const OskQuestSys *qs, u32 quest);
+/* It still points the player somewhere: running, and neither completed nor failed. A completed quest often runs
+ * on so its script can finish, and must not keep a marker or a HUD line for an objective nothing completed. */
+int osk_quest_steers(const OskQuestSys *qs, u32 quest);
 enum { OSK_QOBJ_DISPLAYED = 1, OSK_QOBJ_COMPLETED = 2, OSK_QOBJ_FAILED = 4 };
 int osk_quest_objective_state(const OskQuestSys *qs, u32 quest, u32 objective); /* OSK_QOBJ_* bits, -1 unknown */
 int osk_quest_ref_dead(const OskQuestSys *qs, u32 actor);
