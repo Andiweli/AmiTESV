@@ -475,6 +475,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     static f32 about_t; /* (he steps back from it again and again and never has it in his hand: the stone of the College's gate, MG01 30) */
     about_t = SIDE.t <= dt * 2.f ? 0.f : about_t + (here && d < 1500.f && !bot_foe() ? dt : 0.f);
     if (g->how == OSK_SIDE_USE && about_t > 240.f && !SIDE.hit && !SIDE.used) { side_done("not for his hand"); return; }
+    if (g->how == OSK_SIDE_TAKE && about_t > 300.f) { side_done("not for his hand"); return; } /* (it lies on the floor below, right under him: TGRNT's loot in Windhelm) */
     if (side_thief(g) && here && d < 1500.f && !A.player.sneaking) A.player.sneaking = 1;
     if (SIDE.kill) {
         OskActorState mark; /* (with the bow out the way leads to a spot he sees him from: near that spot is not near him, Fort Hraggstad's last bandit) */
