@@ -183,7 +183,9 @@ SwfVal ui_swf_item_card(const OskItemInfo *info, s32 count, u16 flags) {
 SwfVal ui_swf_item_info(const OskInvStack *s) {
     OskItemInfo it;
     osk_items_get(s->form, &it);
-    return ui_swf_item_card(&it, s->count, s->flags);
+    SwfVal o = ui_swf_item_card(&it, s->count, s->flags);
+    if (it.kind == OSK_ITEM_SOULGEM) swfm_sets(o, "soulLVL", ui_soul_name[osk_inv_stack_soul(s) % 6u]); /* (else the card keeps the movie's sample text) */
+    return o;
 }
 
 static f32 s_ui_bless_barter_bonus;
@@ -387,6 +389,7 @@ static void fill_list(void) {
         SwfVal e = swf_object(W.p);
         swfm_sets(e, "text", it.name);
         swfm_setn(e, "count", s->count);
+        if (it.kind == OSK_ITEM_SOULGEM && osk_inv_stack_soul(s)) swfm_sets(e, "soulLVL", ui_soul_name[osk_inv_stack_soul(s) % 6u]); /* "Petty Soul Gem (Petty)": a filled one */
         int eq_state = 0;
         if (!cont && (s->flags & OSK_INVF_EQUIPPED)) {
             if (it.kind == OSK_ITEM_WEAPON && it.anim_type >= 1 && it.anim_type <= 4) {

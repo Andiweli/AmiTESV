@@ -1139,7 +1139,12 @@ static void send_oninit(OskQuestSys *qs, int qi) {
 #define STOP_CLEAR_SECONDS 5.f
 static void clear_fills(OskQuestSys *qs, u32 qi) {
     const OskRecQust *q = &qs->qrows[qi];
-    for (u32 i = 0; i < q->aliases.count; i++) qs->alias_fill[q->aliases.first + i] = 0;
+    const int shown = *osk_q_str(qs, q->name) != 0;
+    for (u32 i = 0; i < q->aliases.count; i++) {
+        u32 *f = &qs->alias_fill[q->aliases.first + i], *was = shown && *f ? osk_q_kv(qs, KV_WASALIAS, qs->qkeys[qi], i, 1) : NULL;
+        if (was) *was = *f;
+        *f = 0;
+    }
     qs->alias_gen++;
     qs->qstate[qi].flags &= (u16)~QS_CLEARING;
 }
@@ -1840,6 +1845,8 @@ static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *a
             if (j != len) continue;
         }
         u32 f = qs->alias_fill[q->aliases.first + i];
+        const u32 *was = f || osk_quest_is_running(qs, quest) ? NULL : osk_q_kv((OskQuestSys *)qs, KV_WASALIAS, quest, i, 0);
+        if (was) f = *was;
         const char *dn = alias_calls(qs, quest, &a[i], f);
         if (dn && *dn) return dn;
         if (a[i].kind == OSK_QALIAS_REF && f) {

@@ -312,7 +312,7 @@ static struct {
     int slider;          /* it is up */
     char custom_name[44];
 } E;
-static const char *const k_soul[] = {"", "Petty", "Lesser", "Common", "Greater", "Grand"};
+const char *const ui_soul_name[6] = {"", "Petty", "Lesser", "Common", "Greater", "Grand"};
 static const f32 k_charge[] = {0, 250, 500, 1000, 2000, 3000};
 
 void craft_enchant_set_name(const char *name) {
@@ -378,7 +378,7 @@ static void enchant_rows(void) {
             const u8 slv = osk_inv_soulgem_soul_level(s->form);
             OskItemInfo it;
             osk_items_get(s->form, &it);
-            snprintf(r->name, sizeof r->name, "%s (%s)", it.name, ui_say(k_soul[slv < 6 ? slv : 5]));
+            snprintf(r->name, sizeof r->name, "%s (%s)", it.name, ui_say(ui_soul_name[slv < 6 ? slv : 5]));
         }
         state(r);
     }
@@ -602,7 +602,7 @@ static void enchant_show(const CraftRow *r) {
         swfm_sets(o, "skillText", swf_tostr(W.p, swf_get(W.p, card, "skillText")));
     } else if (r->what == SOUL || E.pick[SOUL]) {
         const u8 slv = osk_inv_soulgem_soul_level(E.pick[SOUL] ? E.pick[SOUL] : r->form);
-        if (slv > 0) swfm_sets(o, "soulLVL", k_soul[slv < 6 ? slv : 5]);
+        if (slv > 0) swfm_sets(o, "soulLVL", ui_soul_name[slv < 6 ? slv : 5]);
     }
     swfm_sets(o, "effects", fx);
     if (E.pick[ITEM] && E.pick[ENCH] && osk_items_kind(E.pick[ITEM]) == OSK_ITEM_WEAPON) { /* how often it can be used (0x851380) */
