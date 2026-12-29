@@ -118,6 +118,17 @@ picture. On a 60 Hz display the game then runs at 30, 20 or 15 pictures per seco
 lets the processor go on; it needs `gic400.library` 1.3 or newer, which newer versions of Emu68 bring along. `Start.txt` names the
 versions you have. With an older one, leave V-Sync off if frame rate matters more to you than tearing.
 
+Measured on an Amiga 1200 with a CM4, in frames per second:
+
+| | Standing | Moving |
+|---|---|---|
+| V-Sync off (`VideoCore.card` 1.5) | 35 to 40 | 22 to 32 |
+| V-Sync on, `VideoCore.card` 1.5 | 25 to 30 | 16 to 25 |
+| V-Sync on, `VideoCore.card` 2.0 | 34 to 39 | 23 to 36 |
+
+At the end of December 2026 there is no finished download of version 2.0 yet, only its
+[source code](https://github.com/michalsc/VideoCore.card).
+
 The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
 **Icons > Information** and remove the brackets.
