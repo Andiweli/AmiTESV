@@ -527,7 +527,7 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
     IgV3 mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
     if (osk_world_ref_matrix(ref, m)) mid.x += m[3] - at.x, mid.y += m[7] - at.y, mid.z += m[11] - at.z, at = {m[3], m[7], m[11]}; // (it was moved)
     if (app_phys_pose(ref, m)) mid.x += m[3] - at.x, mid.y += m[7] - at.y, mid.z += m[11] - at.z, at = {m[3], m[7], m[11]}; // (or fell)
-    const f32 size = r.sphere[3];
+    const f32 size = r.sphere[3] > 0.f ? r.sphere[3] : 40.f; // (a volume: no model, so no sphere)
     const std::vector<IgV3> all = osk_witems_ref_candidate(&r) || r.flags & OSK_REFF_CONTAINER ? points_of(ref, cell->id, index, m) : std::vector<IgV3>();
     if (getenv("OSK_SWEEP_TRACE") && !all.empty()) {
         f32 w[12], mn[3], mx[3];
@@ -971,9 +971,10 @@ static void check_doors() {
                 if (!(k % 8)) quiet(), ig_idle(k ? 90 : 1);
                 ig_stand(p, 0.f);
                 const f32 h = (f32)k * (f32)M_PI / 4.f;
-                ig_walk_to({p.x + std::sin(h) * 200.f, p.y + std::cos(h) * 200.f, p.z}, 40.f, 25);
+                ig_walk_to({p.x + std::sin(h) * 200.f, p.y + std::cos(h) * 200.f, p.z}, 40.f, 45);
                 if (ig_frame()->transition != OSK_APP_TRANSITION_NONE) break;
                 most = std::fmax(most, std::hypot(ig_player().x - p.x, ig_player().y - p.y));
+                if (getenv("OSK_SWEEP_TRACE")) std::printf("  away %d: at %.0f %.0f %.0f\n", k, (double)ig_player().x, (double)ig_player().y, (double)ig_player().z);
             }
             if (most < 60.f && ig_frame()->transition == OSK_APP_TRANSITION_NONE) problem("door", d.first, pos, "behind it, at %.0f %.0f %.0f of %08X, he cannot walk away (%.0f units at most, menu %d, talk %d)", (double)p.x, (double)p.y, (double)p.z, there, (double)most, (int)osk_ui_active(), (int)osk_dialogue_active());
         }
@@ -1038,7 +1039,7 @@ static void check_step() {
         if (k == 8) quiet(), ig_idle(90);
         ig_stand({p.x, p.y, p.z + 4.f}, 0.f);
         const f32 h = (f32)k * (f32)M_PI / 4.f;
-        ig_walk_to({p.x + std::sin(h) * 200.f, p.y + std::cos(h) * 200.f, p.z}, 40.f, 25);
+        ig_walk_to({p.x + std::sin(h) * 200.f, p.y + std::cos(h) * 200.f, p.z}, 40.f, 45);
         if (ig_frame()->transition != OSK_APP_TRANSITION_NONE) { ig_settle(ig_frame()->transitions_done); return; }
         most = std::fmax(most, std::hypot(ig_player().x - p.x, ig_player().y - p.y));
     }
