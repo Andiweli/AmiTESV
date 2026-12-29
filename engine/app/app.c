@@ -18383,26 +18383,29 @@ static void player_fell_out(f32 dt) {
     osk_app_teleport((const f32[3]){s_trod.pos[0], s_trod.pos[1], s_trod.pos[2] + 10.f}, A.player.heading);
     t = 0.f;
 }
-/* In a hole he cannot leave (between two rocks under Fort Hraggstad: he fell in, and no leap took him out): pushed about for twelve seconds
- * and leapt three times, off every path, and tried here, a way each frame, that no way leads out: back to the last path he stood on. */
-#define TRAP_S 12.f
+/* In a hole he cannot leave (between two rocks under Fort Hraggstad: he fell in, and no leap took him out): pushed about for ten seconds
+ * and leapt three times, off every path, and no way leads out: back to the last path he stood on. */
+#define TRAP_S 10.f
 #define TRAP_FAR 160.f
 static void player_trapped(const OskInput *in, int busy, f32 dt) {
     static f32 at[3], t;
-    static int leaps, way;
+    static int leaps;
+    static OskWayOut out;
     f32 z;
     const f32 *p = A.player.pos;
     const u32 w = DR.interior ? 0 : DR.cur_world, c = DR.interior ? DR.interior_cell : 0;
     if (busy || !in || !A.col || w != s_trod.world || c != s_trod.cell || A.player.swimming || hypotf(p[0] - at[0], p[1] - at[1]) > TRAP_FAR * 0.6f || fabsf(p[2] - at[2]) > 250.f ||
         (A.player.grounded && osk_nav_locate(p, &z) && fabsf(z - p[2]) < 64.f)) {
-        memcpy(at, p, sizeof at), t = 0.f, leaps = way = 0;
+        memcpy(at, p, sizeof at), t = 0.f, leaps = 0, out.way = out.step = 0;
         return;
     }
     if (in->lx * in->lx + in->ly * in->ly > 0.36f) t += dt;
     leaps += (in->pressed & A.settings.btn_jump) != 0;
-    if (t < TRAP_S || leaps < 3 || !A.player.grounded || dt <= 0.f) return;
-    if (osk_player_way_out(&A.player, A.col, way, TRAP_FAR)) { t = 0.f, leaps = way = 0; return; }
-    if (++way < OSK_PLAYER_WAYS) return;
+    if (t < TRAP_S || leaps < 3 || (!A.player.grounded && !out.way && !out.step) || dt <= 0.f) return;
+    const int is = osk_player_way_out(&out, &A.player, A.col, 3, TRAP_FAR);
+    if (is < 0) return;
+    t = 0.f, leaps = 0, out.way = out.step = 0;
+    if (is) return;
     f32 off = hypotf(p[0] - s_trod.pos[0], p[1] - s_trod.pos[1]);
     for (int k = 0; k < 256 && (off <= TRAP_FAR * 0.6f || off >= 4000.f); k++) { /* (a game saved down there: the nearest path) */
         const f32 r = 128.f * (f32)(k / 16 + 1), a = 0.3926991f * (f32)(k % 16), q[3] = {p[0] + r * sinf(a), p[1] + r * cosf(a), p[2]};
@@ -18411,7 +18414,6 @@ static void player_trapped(const OskInput *in, int busy, f32 dt) {
     OSK_LOGW("player: trapped at (%.0f %.0f %.0f), the last path (%.0f %.0f %.0f), %.0f away", (double)p[0], (double)p[1], (double)p[2], (double)s_trod.pos[0], (double)s_trod.pos[1],
              (double)s_trod.pos[2], (double)off);
     if (off > TRAP_FAR * 0.6f && off < 4000.f) osk_app_teleport((const f32[3]){s_trod.pos[0], s_trod.pos[1], s_trod.pos[2] + 10.f}, A.player.heading);
-    t = 0.f, leaps = way = 0;
 }
 
 static void player_no_clip(const OskInput *in, f32 dt) {

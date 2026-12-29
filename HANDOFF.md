@@ -2289,7 +2289,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   the neighbour was offered (1000 of the things world_sweep tried). Now the first box (the model's bounds, where it lies now) the ray goes into comes first, then what lies
   in or on that; spheres only when no box is hit. Things without a name (the plain knife and fork) are not for the player, as in the original.
 - **Holes nobody can leave** (`player_trapped`, app.c): between two cliff rocks under Fort Hraggstad (-114830 113745) the test player walked about for half an
-  hour. `player_held_log` frees only who cannot move a pace. Pushed about for 12 s, leapt three times, off every path, and no way out in 32 tried ones: back to the
+  hour. `player_held_log` frees only who cannot move a pace. Pushed about for 10 s, leapt three times, off every path, and no way out in 16 tried ones (three steps a frame): back to the
   last path he stood on (`s_trod`).
 - **Scenes that begin and end every frame** (quest_scene.c): WIDragonKilledScene's end starts it again, and with somebody dead or in a fight it ended at once,
   every frame for the rest of the quest (`scene_upset_lately`: two seconds of peace first); C04JorrvaskrCommotionActorBlock is empty and repeats: it stays on.

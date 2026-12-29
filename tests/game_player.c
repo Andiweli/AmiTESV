@@ -425,9 +425,10 @@ static void test_trapped(void) {
         }
         OskPlayer p = spawn(origin, w);
         CHECK(!osk_player_held(&p, w, 0.f)); /* (he moves: that one sees nothing) */
-        int out = 0;
-        for (int k = 0; k < OSK_PLAYER_WAYS; k++) out += osk_player_way_out(&p, w, k, 160.f);
-        CHECK((out > 0) == (sides == 3));
+        OskWayOut o = {0};
+        int out, calls = 1;
+        for (; (out = osk_player_way_out(&o, &p, w, 3, 160.f)) < 0; calls++) {}
+        CHECK(out == (sides == 3) && calls <= 240);
     }
 }
 
