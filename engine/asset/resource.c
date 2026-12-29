@@ -208,8 +208,6 @@ typedef struct ResState {
     void *at_mem;
     const OskAtSolidEntry *at_ents;
     u32 at_count;
-    OskHoleMask holes[2]; /* of the textures of distant objects (asset/lod_holes.h) */
-    u32 hole_count;
     /* T-LODSNOW object-LOD normals + snow (osk/lodsnow.h) */
     void *ls_mem;
     const OskLodSnowEntry *ls_ents;
@@ -1842,6 +1840,11 @@ static void actor_lod_attach(u32 idx, u32 lod_size) {
     R.stats.actor_lod_bytes += s->pend_bytes - e->size;
 }
 
+static OskHoleMask s_holes[2]; /* of the textures of distant objects (asset/lod_holes.h); not in R, whose tables are read all the time */
+static u32 s_hole_count;
+#define HOLES_WIDEST 24000.f /* a block of 4 x 4 cells and what hangs over its edge. In the wider ones, 8 cells off and more, a hole is no
+                              * larger than a pixel, and their coarsest detail level would have to go for it */
+
 /* IO-thread hooks (run on writable cached S.bounce BEFORE copying to uncached CDRAM -> 0.00 ms main-thread CDRAM read!).
  * Only touch the dedicated R.occ_reader and the in-flight slot's io_* fields (never freed while in flight). */
 static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
@@ -1864,7 +1867,8 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
                                                h->material_count, &at_mats, &at_stale);
             skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             layers_patch((OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
-            osk_lod_holes_split(R.holes, R.hole_count, pl, size); /* (after the snow: its entry is told by the header) */
+            if (h->bounds_max[0] - h->bounds_min[0] < HOLES_WIDEST && h->bounds_max[1] - h->bounds_min[1] < HOLES_WIDEST)
+                osk_lod_holes_split(s_holes, s_hole_count, pl, size); /* (after the snow: its entry is told by the header) */
             s->io_ls_verts = ls_verts;
             s->io_at_mats = (u16)at_mats;
             s->io_ls_patched = (u8)ls_patched;
@@ -2723,10 +2727,10 @@ u32 osk_res_load_lodsnow(u32 mode) {
 }
 
 u32 osk_res_load_lod_holes(void) {
-    static const char *const worlds[OSK_ARRAY_COUNT(R.holes)] = {"tamriel", "sovngarde"}; /* the ones with houses far away */
+    static const char *const worlds[OSK_ARRAY_COUNT(s_holes)] = {"tamriel", "sovngarde"}; /* the ones with houses far away */
     if (!R.initialized) return 0;
     u32 n = 0;
-    R.hole_count = 0; /* (before anything streams) */
+    s_hole_count = 0; /* (before anything streams) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(worlds); i++) {
         char path[96];
         snprintf(path, sizeof path, "textures/terrain/%s/objects/%s.objects.dds", worlds[i], worlds[i]);
@@ -2738,10 +2742,10 @@ u32 osk_res_load_lod_holes(void) {
         const u32 k = osk_hole_level(&t), bytes = gfx_tl_level_size(t.format, t.width, t.height, k);
         if (!bytes || bytes > OSK_HOLE_DIM * OSK_HOLE_DIM || (u64)t.data_offset + t.mip_offset[k] + bytes > e->size) continue;
         u8 *mem = (u8 *)oskshim_alloc(bytes);
-        if (mem && osk_pak_read_sync(pak, e, t.data_offset + t.mip_offset[k], mem, bytes) == (s64)bytes) n += (u32)osk_hole_mask(&R.holes[n], key, &t, mem);
+        if (mem && osk_pak_read_sync(pak, e, t.data_offset + t.mip_offset[k], mem, bytes) == (s64)bytes) n += (u32)osk_hole_mask(&s_holes[n], key, &t, mem);
         oskshim_free(mem);
     }
-    R.hole_count = n;
+    s_hole_count = n;
     OSK_LOGI("res: the holes of distant houses: %u textures", n);
     return n;
 }

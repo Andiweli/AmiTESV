@@ -2200,7 +2200,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
-## 1.3.1 (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
+## 1.4 (first meant as 1.3.1) (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
 
 - **What had made 1.3 slow** (each measured on the Vita, none of it paid for with quality):
   - *Clouds around the mountains*: up to four layers over the whole picture. The triangles whose texture is clear everywhere are left out

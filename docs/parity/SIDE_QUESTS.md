@@ -14,17 +14,17 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**349 of 360 are played to the end**, 11 more with a hand, 0 are not; 25 are cut.
+**348 of 360 are played to the end**, 12 more with a hand, 0 are not; 25 are cut.
 
-## Companions: 21 of 22
+## Companions: 19 of 22
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | C00 | yes | 150 |  |
 | C01 | yes | 200 |  |
 | C02 | yes | 200 |  |
-| C03 | yes | 200 |  |
-| C04 | yes | 200 |  |
+| C03 | helped | 200 | set down behind the door 1252 units on: no way there on foot |
+| C04 | helped | 200 | helped in a fight: 0004072b out of his reach 25 s, killed |
 | C05 | yes | 200 |  |
 | C06 | yes | 200 |  |
 | CR01 | yes | 20 |  |
@@ -168,7 +168,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DBTortureTreasureMiscObjective3 | yes | 255 |  |
 | DBTortureTreasureMiscObjective4 | yes | 200 |  |
 
-## Daedric: 23 of 24
+## Daedric: 24 of 24
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -176,7 +176,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DA02 | yes |  |  |
 | DA03 | yes | 200 |  |
 | DA04 | yes | 200 |  |
-| DA05 | helped | 200 | set down behind the door 559 units on: no way there on foot |
+| DA05 | yes | 200 |  |
 | DA06 | yes | 200 |  |
 | DA07 | yes | 100 |  |
 | DA08 | yes | 60 |  |
