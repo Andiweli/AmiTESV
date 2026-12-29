@@ -1181,6 +1181,7 @@ u32 app_magic_powers(u32 *out, u32 cap) {
 }
 
 const f32 *app_magic_player_resist(void) { return M.player_res; }
+f32 app_magic_player_resists(s32 av) { return osk_magic_resist_mult(M.player_res, 0, av, 1, &M.m.gmst); } /* (of what he eats: no poison) */
 
 static u32 race_bonus_spell(u32 race) {
     switch (race) {
@@ -1897,7 +1898,7 @@ u32 app_magic_script_cast(u32 caster, u32 spell, u32 target, AppMagicHitFn hit) 
 static void item_spell(OskMagicSpell *s, u32 item, const u32 *e, u32 n, u32 conds) {
     memset(s, 0, sizeof *s);
     s->form_id = item, s->cast_type = OSK_CAST_FIRE_AND_FORGET, s->delivery = OSK_DELIVERY_CONTACT, s->skill = -1;
-    s->flags = OSK_SPEL_F_NO_ABSORB;
+    s->flags = OSK_SPEL_F_NO_ABSORB, s->type = osk_items_kind(item) == OSK_ITEM_POISON ? OSK_SPEL_POISON : 0;
     for (u32 i = 0; i < n && s->effect_count < OSK_MAGIC_MAX_EFFECTS; i++) {
         OskMagicEffect *fx = &s->effects[s->effect_count];
         OskRecMgef m;

@@ -264,18 +264,19 @@ static void merchants() {
     ig_console("prid 00013487");
     ig_console("moveto 00013486");
     ig_console("prid");
-    IG_CHECK(!serves(LUCAN), "nor in the inn");
+    // (the first time counts: out of sight he is soon back where his day has him)
+    IG_CHECK(ig_until(60, [] { return !serves(LUCAN); }), "nor in the inn");
     ig_console("prid 00013487");
     ig_console("moveto 00013488");
     ig_console("prid");
-    IG_CHECK(serves(LUCAN), "but in his shop again");
+    IG_CHECK(ig_until(60, [] { return serves(LUCAN); }), "but in his shop again");
     std::vector<u32> before;
     for (const OskActorState &a : ig_actors()) before.push_back(a.ref_id);
     ig_console("player.placeatme 00073FBD 1");
     u32 hunter = 0;
     ig_until(120, [&] {
         for (const OskActorState &a : ig_actors())
-            if (std::find(before.begin(), before.end(), a.ref_id) == before.end()) hunter = a.ref_id;
+            if (a.ref_id >= 0xFF000000u && std::find(before.begin(), before.end(), a.ref_id) == before.end()) hunter = a.ref_id; // (not Lucan, just back)
         return hunter != 0;
     });
     OskMerchantInfo mi{};
@@ -322,6 +323,16 @@ static void smith() {
     }
     ig_menus_close();
     need(IRON, 2), need(DAGGER, 1);
+    // Alvor sits at it: no menu, but he gets up for the player (TESV.exe 0x73aa90); who is only on his way does not count
+    const u32 alvor = 0x13482, stone = 0x1C785;
+    char what[200];
+    if (ig_approach(stone)) {
+        const bool sat = ig_until(1200, [&] { return osk_actors_test_furniture(alvor, stone, osk_app_collision(), what, sizeof what) == 2; });
+        IG_CHECK(sat && !osk_actors_furn_free(stone, 0), "Alvor sits at the grindstone (%s)", what);
+        if (ig_approach(stone)) ig_press(OSK_BTN_CROSS, 60);
+        IG_CHECK(osk_ui_screen() != OSK_UI_CRAFT, "the player cannot use it now");
+        IG_CHECK(ig_until(600, [&] { return osk_actors_furn_free(stone, 0) != 0; }), "but Alvor gets up for him");
+    }
     if (bench(0x1C785, 0, "grindstone")) {
         const s32 iron = have(IRON), plain = have(DAGGER);
         OskItemInfo was;
@@ -899,8 +910,8 @@ void ig_town(const std::string &data) {
         IG_CHECK(ig_frame()->location_form == TRADER, "in the Riverwood Trader (%08X)", (unsigned)ig_frame()->location_form);
         apart("the trader's", 18.f);
         trade();
-        merchants();
         sneak_and_steal();
+        merchants();
         back_out(TRADER_EXIT, {22022.2f, -45713.1f, 50.f}, "the trader's way out");
     }
     ig_budget("Riverwood");

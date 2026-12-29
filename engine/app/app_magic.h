@@ -226,6 +226,7 @@ u32 app_magic_race(void); /* whose abilities the player has (app_magic_set_race)
 u32 app_magic_abilities(u32 *out, u32 cap);
 int app_magic_has_power(u32 form);
 u32 app_magic_powers(u32 *out, u32 cap);
+f32 app_magic_player_resists(s32 av); /* what is left of something harmful he eats that `av` (40..45, -1: magic alone) resists */
 const f32 *app_magic_player_resist(void); /* OSK_MAGIC_RES_COUNT floats: Fire, Shock, Frost, Magic (%) */
 int app_magic_is_soul_trapped(u32 ref); /* a Soul Trap is on them now */
 int app_magic_outlasts_death(u32 mgef);

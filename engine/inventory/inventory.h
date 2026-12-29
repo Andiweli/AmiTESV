@@ -78,7 +78,8 @@ typedef struct OskItemEffect {
     u32 duration;        /* seconds (0 = instant) */
 } OskItemEffect;
 
-#define OSK_ITEM_EFFECTS 4
+#define OSK_ITEM_EFFECTS 8 /* the Archmage's robes have seven */
+#define OSK_MADE_EFFECTS 4 /* of what the player made; in saved games */
 typedef struct OskItemInfo {
     u32 form;
     u32 fourcc;          /* record type ('WEAP', ...), 0 unknown */
@@ -149,7 +150,7 @@ typedef struct OskMadeItem { /* compared as bytes: clear it first */
     u8 quality;          /* 0 as bought, 1 fine .. 6 legendary; on */
     u8 n, pad;           /* effects */
     s32 value;           /* 0 = the base's */
-    OskItemEffect fx[OSK_ITEM_EFFECTS];
+    OskItemEffect fx[OSK_MADE_EFFECTS];
     u32 ench;            /* ENCH put on it, 0 = the base's */
     u32 ench2;           /* second ENCH (Extra Effect perk), 0 = none */
     f32 max_charge;      /* weapon enchantment max charge (0 = default from ENCH) */
@@ -296,6 +297,7 @@ void osk_inv_set_charge_fn(u32 (*fn)(u32 weapon_base));
 /* Optional skill value callback (Skyrim AV index -> effective skill) for weapon enchantment charge drain scaling. */
 void osk_inv_set_skill_fn(f32 (*fn)(int av));
 /* Told what eating a raw ingredient teaches (Alchemy, base skill use). */
+void osk_inv_set_resist_fn(f32 (*fn)(s32 av)); /* how much of a harmful effect gets through the player's resistance to it */
 void osk_inv_set_learnt_fn(void (*fn)(int av, f32 xp));
 
 typedef struct OskInvEquipStats {

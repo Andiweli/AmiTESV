@@ -2304,6 +2304,20 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   Test: `merchants` in ingame_town. Not done: a shop with a chest lists the merchant's own pack and what lies about in it as well (0x43d7e0, 0x43d150).
 - **`world_sweep --only talk`** speaks to everybody in the game (4 minutes; `OSK_SWEEP_HOUR=20` for the evening): no empty, double or unfilled line is left. Without a talk are
   only those whom a script (`defaultBlockActivation`), a scene or a fight keeps from it. Trainers of the College refuse who is no member: that is the original's.
+- **`world_sweep --only lines`** asks everybody every question (1,278, 4 minutes) and rents every bed; **scripts/things_sweep.py** eats, drinks and wears every
+  potion, food, ingredient and enchantment (771) and compares the actor values with the records. They found:
+  - an enchantment's fifth effect and later ones were cut (`OSK_ITEM_EFFECTS` 8 now, `OSK_MADE_EFFECTS` 4 for what he makes himself, as saves have it): Archmage's robes,
+    Diadem of the Savant, Saarthal Amulet;
+  - what is harmful in food and raw ingredients did nothing (Jarrin Root). It hurts now, he can die of it;
+  - HealRate / MagickaRate / StaminaRate of things eaten (Spriggan Sap) did not reach the regeneration.
+- **Two potions of a kind** (inventory.c `effect_slot`, `outdone`; TESV.exe 0x664060, 0x667300): only the same thing taken again replaces itself; of those that share a keyword and a
+  value the strongest counts while it lasts; soups add up. A weak potion used to replace a strong one.
+- **Resistance** (`osk_magic_resist_mult`, `resisted`; 0x6e93d0, 0x59bbc0): magic's (a poison: poison's) and the one the effect names, on all effects of a spell with a hostile one, so
+  slowing, fear and staggers too. 85 % at most for the player only; at 100 % nothing takes. A Nord is slowed by frost half as much.
+- **Benches and beds in use** (`sit_use`, `bed_barred`; 0x73aa90, 0x739a90): who only walks to it does not hold it against the player; who works at it gets up for him; a bed with
+  somebody in it is refused.
+- **Dragons on a porch, a roof, a bridge** counted as flying (height over the terrain), so they took off as soon as they had landed; Dragonrend on one that had seen nobody yet was
+  lost in the same frame (`dragon_behave`).
 - `quest_50_full` replays journals without fighting; MQ204, MQ206 and CR02 stay red there and are finished by mq_chapters.py and side_quests.py. Yngol Barrow: the side bot's own
   jump lands behind a wall; nobody falls there on foot. Viola Giordano's and the Clan Cruel-Sea's ice stain (`whicedecal01.dds`) is missing in the original's archives too.
 - `dunRebelsCairnQST` is the one side quest the bot does not play: it wants Red Eagle's Fury carried to its slot. By hand (sword, `use a05c0`) it ends.

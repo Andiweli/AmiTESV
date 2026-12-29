@@ -173,7 +173,7 @@ static int brew(OskMadeItem *m, int *known) {
     names_of(out[0].mgef, name, sizeof name);
     memset(m, 0, sizeof *m);
     m->kind = bad ? OSK_ITEM_POISON : OSK_ITEM_POTION;
-    m->n = (u8)(n < OSK_ITEM_EFFECTS ? n : OSK_ITEM_EFFECTS);
+    m->n = (u8)(n < OSK_MADE_EFFECTS ? n : OSK_MADE_EFFECTS);
     for (u32 i = 0; i < m->n; i++) {
         m->fx[i].mgef = out[i].mgef;
         m->fx[i].magnitude = out[i].mag;
@@ -475,9 +475,9 @@ static int enchanted(OskMadeItem *m) {
     m->base = osk_item_base(E.pick[ITEM]);
     m->ench = E.pick[ENCH];
     m->ench2 = craft_perk(OSK_PERK_EXTRA_EFFECT) ? E.pick_ench2 : 0;
-    u32 n = effects_of_cap(m->ench, str, m->fx, OSK_ITEM_EFFECTS);
-    if (m->ench2 && n < OSK_ITEM_EFFECTS)
-        n += effects_of_cap(m->ench2, str, m->fx + n, OSK_ITEM_EFFECTS - n);
+    u32 n = effects_of_cap(m->ench, str, m->fx, OSK_MADE_EFFECTS);
+    if (m->ench2 && n < OSK_MADE_EFFECTS)
+        n += effects_of_cap(m->ench2, str, m->fx + n, OSK_MADE_EFFECTS - n);
     m->n = (u8)n;
     if (E.custom_name[0]) snprintf(m->name, sizeof m->name, "%s", E.custom_name);
     if (weapon) m->max_charge = soul_cap;
@@ -581,7 +581,7 @@ static void enchant_show(const CraftRow *r) {
     UiEffect e[OSK_ITEM_EFFECTS];
     OskItemEffect f[OSK_ITEM_EFFECTS];
     u32 n = 0;
-    if (enchanted(&m)) memcpy(f, m.fx, sizeof f), n = m.n;
+    if (enchanted(&m)) memcpy(f, m.fx, sizeof m.fx), n = m.n;
     else if ((E.pick[ENCH] || r->what == ENCH) && r != &none)
         n = effects_of_cap(E.pick[ENCH] ? E.pick[ENCH] : r->form, enchanting_strength(), f, OSK_ITEM_EFFECTS);
     for (u32 i = 0; i < n; i++) e[i] = (UiEffect){f[i].mgef, f[i].magnitude, 0, f[i].duration};

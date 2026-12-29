@@ -845,8 +845,10 @@ void osk_actors_set_dead_fn(int (*fn)(u32 ref_id));
 
 /* ---- A1 (T-A1 actors): queries, dialogue presence, persistence, armour. All main thread. ---- */
 
-/* Furniture places (a chair's, a bench's three): nobody uses it or walks to it; the player takes one (ref 0: gives it up). */
+/* Furniture places (a chair's, a bench's three): nobody uses it (who only walks to it does not count); the player takes one
+ * (ref 0: gives it up); who is at it is to get up. */
 int osk_actors_furn_free(u32 ref, u32 marker);
+void osk_actors_furn_vacate(u32 ref);
 /* Idle markers for animals: where they sleep, graze or squat. The app knows the placed things: it gives those of
  * osk_actors_beast_spot() within `radius` that are there now. NULL: animals idle where they stand. */
 typedef struct OskActorSpot { u32 ref, base; f32 pos[3], heading; } OskActorSpot;

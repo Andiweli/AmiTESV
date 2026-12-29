@@ -1142,7 +1142,7 @@ static void test_more_settings(void) {
     CHECK(when[2] > when[0] + 0.8f);
 }
 
-/* Resistances: fire, frost and shock up to 85 %, then magic's 85 % on what is left; poison and disease their own, whole. */
+/* Resistances (TESV.exe 0x6e93d0): magic's or, for a poison, poison's, and the one the effect names. */
 static void test_resistances(void) {
     OskMagicGmst g;
     osk_magic_gmst_defaults(&g);
@@ -1152,17 +1152,21 @@ static void test_resistances(void) {
     for (u32 i = 0; i < 6; i++) CHECK(osk_magic_resist_index(k[i].av) == k[i].i);
     CHECK(osk_magic_resist_index(39) == -1 && osk_magic_resist_index(46) == -1);
     r[OSK_MAGIC_RES_FIRE] = 50.f, r[OSK_MAGIC_RES_MAGIC] = 20.f, r[OSK_MAGIC_RES_POISON] = 30.f;
-    NEAR(osk_magic_resist_mult(r, 41, &g), 0.5f * 0.8f, 1e-5f);
-    NEAR(osk_magic_resist_mult(r, 40, &g), 0.7f, 1e-5f);
-    NEAR(osk_magic_resist_mult(r, 45, &g), 1.f, 1e-5f);
-    r[OSK_MAGIC_RES_FIRE] = 200.f, r[OSK_MAGIC_RES_POISON] = r[OSK_MAGIC_RES_DISEASE] = 100.f;
-    NEAR(osk_magic_resist_mult(r, 41, &g), 0.15f * 0.8f, 1e-5f);
-    NEAR(osk_magic_resist_mult(r, 40, &g), 0.f, 1e-5f);
-    NEAR(osk_magic_resist_mult(r, 45, &g), 0.f, 1e-5f);
+    NEAR(osk_magic_resist_mult(r, 0, 41, 1, &g), 0.5f * 0.8f, 1e-5f);
+    NEAR(osk_magic_resist_mult(r, 1, 40, 1, &g), 0.7f, 1e-5f);        /* a poison */
+    NEAR(osk_magic_resist_mult(r, 1, -1, 1, &g), 0.7f, 1e-5f);        /* one that names no resistance (paralysis) is a poison still */
+    NEAR(osk_magic_resist_mult(r, 0, 40, 1, &g), 0.7f * 0.8f, 1e-5f); /* a chaurus spits a spell */
+    NEAR(osk_magic_resist_mult(r, 0, -1, 1, &g), 0.8f, 1e-5f);
+    r[OSK_MAGIC_RES_FIRE] = 200.f, r[OSK_MAGIC_RES_POISON] = 100.f;
+    NEAR(osk_magic_resist_mult(r, 0, 41, 1, &g), 0.15f * 0.8f, 1e-5f); /* the player's: 85 at most */
+    NEAR(osk_magic_resist_mult(r, 1, 40, 1, &g), 0.15f, 1e-5f);
+    NEAR(osk_magic_resist_mult(r, 0, 41, 0, &g), 0.f, 1e-5f);          /* others can be immune */
+    NEAR(osk_magic_resist_mult(r, 1, 40, 0, &g), 0.f, 1e-5f);
     /* and in a spell: a poison does not care about magic resistance, a weakness makes it worse */
     OskMagicEffect e = effect(OSK_MGEF_ARCH_VALUE_MOD, OSK_AVI_HEALTH, 20.f, 0.f, HOSTILE);
     e.resist_av = 40;
-    const OskMagicSpell s = spell(e, OSK_CAST_FIRE_AND_FORGET, OSK_DELIVERY_AIMED);
+    OskMagicSpell s = spell(e, OSK_CAST_FIRE_AND_FORGET, OSK_DELIVERY_AIMED);
+    s.type = OSK_SPEL_POISON;
     static const struct { f32 poison, magic, took; } w[] = {{0.f, 50.f, 20.f}, {50.f, 0.f, 10.f}, {-50.f, 0.f, 30.f}, {100.f, 0.f, 0.f}};
     for (u32 i = 0; i < 4; i++) {
         world();

@@ -3793,12 +3793,44 @@ static s16 reserve_take(u32 ref, u8 m, u32 actor) {
     return -1;
 }
 
+/* Who has the place; one still on his way to it is nobody to the player (TESV.exe 0x73aa90 asks 0x4ec6c0 without the reserved
+ * ones), *comes = him. */
+static Actor *furn_holder(u32 ref, u32 marker, Actor **comes) {
+    const int r = reserve_find(ref, (u8)marker);
+    if (r < 0) return NULL;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(G.actors); i++) {
+        Actor *a = &G.actors[i];
+        if (!a->active || a->furn_res != r || a->ref_id != G.reserve[r].actor_ref) continue;
+        if (a->furn_state != FS_GOTO && a->furn_state != FS_ALIGN) return a;
+        if (comes) *comes = a;
+        return NULL;
+    }
+    return NULL;
+}
+static void furn_cancel(Actor *a);
+static void furn_start_exit(Actor *a);
 /* The player's own place (actor 0x14): one at a time; ref 0 gives it up. */
-int osk_actors_furn_free(u32 ref, u32 marker) { return reserve_find(ref, (u8)marker) < 0; }
+int osk_actors_furn_free(u32 ref, u32 marker) {
+    const int r = reserve_find(ref, (u8)marker);
+    return r < 0 || (G.reserve[r].actor_ref != 0x14u && !furn_holder(ref, marker, NULL));
+}
 int osk_actors_furn_take(u32 ref, u32 marker) {
+    Actor *comes = NULL;
     for (int i = 0; i < MAX_RESERVE; i++)
         if (G.reserve[i].furn_ref && G.reserve[i].actor_ref == 0x14u) memset(&G.reserve[i], 0, sizeof(Reserve));
-    return !ref || reserve_take(ref, (u8)marker, 0x14u) >= 0;
+    if (!ref) return 1;
+    if (furn_holder(ref, marker, &comes)) return 0;
+    if (comes) furn_cancel(comes), comes->mode = MODE_IDLE, comes->timer = 2.f; /* he finds something else to do */
+    const int r = reserve_find(ref, (u8)marker);
+    if (r >= 0) memset(&G.reserve[r], 0, sizeof(Reserve)); /* (of one who is gone) */
+    return reserve_take(ref, (u8)marker, 0x14u) >= 0;
+}
+/* Whoever is at it gets up (0x73aa90: at a workbench the player wants). */
+void osk_actors_furn_vacate(u32 ref) {
+    for (int r = 0; r < MAX_RESERVE; r++) {
+        Actor *a = G.reserve[r].furn_ref == ref ? furn_holder(ref, G.reserve[r].marker, NULL) : NULL;
+        if (a && (a->furn_state == FS_ENTER || a->furn_state == FS_LOOP)) furn_start_exit(a);
+    }
 }
 const void *osk_actors_anim_props(void) { return G.aobj; }
 
@@ -4537,6 +4569,11 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
     int gok = 0;
     f32 tz = d_terrain(col, a->pos[0], a->pos[1], a->pos[2]);
     int air = a->pos[2] - tz > 64.f;
+    if (air && !a->combat_dead) { /* a porch, a roof, a bridge is ground as well: one that had landed there took off at once */
+        int on = 0;
+        if (d_on_ground(a->dstate)) air = 0;
+        else if (a->dstate == DS_NONE && fabsf(ground_any(col, a->pos[0], a->pos[1], a->pos[2] + 32.f, &on) - a->pos[2]) < 64.f && on) air = 0;
+    }
     if (a->combat_dead) {
         a->combat = 2;
         f32 known, kn[3];
@@ -4589,8 +4626,8 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
              * closed (its OnTriggerEnter wants him grounded, and he never entered again) */
             int near_t = 0;
             u8 how = DS_LAND;
-            if (a->combat_reach > 0.f) {
-                const f32 *T = a->combat_target;
+            { /* (whom it fights, or who shouted at it before it had seen anybody) */
+                const f32 *T = a->combat_reach > 0.f ? a->combat_target : player;
                 f32 fm[3];
                 /* (a landing place the quest gave him comes first, as for a landing of his own) */
                 if (d_forced_landing(a, T, fm)) {
@@ -4624,9 +4661,10 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
         }
     }
     const int target = a->combat_reach > 0.f;
-    const f32 *T = a->combat_target;
+    const int lands = !target && a->d_rend > 0.f && (a->dstate == DS_APPROACH || a->dstate == DS_LAND); /* rent with nobody to fight: down all the same */
+    const f32 *T = lands ? a->d_land : a->combat_target;
     f32 tdx = T[0] - a->pos[0], tdy = T[1] - a->pos[1], td = sqrtf(tdx * tdx + tdy * tdy);
-    if (!target) {
+    if (!target && !lands) {
         if (a->dstate == DS_NONE || d_on_ground(a->dstate)) { /* grounded, no fight: ground idle */
             if (a->dstate != DS_NONE) d_state(a, DS_NONE);
             if (air && a->q_dir != 1) { d_state(a, DS_PATROL); memcpy(a->d_home, a->pos, sizeof a->d_home); return 1; }

@@ -187,7 +187,7 @@ class Runner:
                         if m and m[1] not in missing and int(m[1], 16) not in self.absent:
                             missing.add(m[1])
                             self.report("missing", f"{cur.key} \"{cur.name}\"", "00000000", "- - -", f"asset {m[1]} (type {m[2]}): {m[3]}", results)
-                        elif re.search(r"cell table full|collision heap|refused|not fully loaded", line):
+                        elif not line.startswith("LINE\t") and re.search(r"cell table full|collision heap|refused|not fully loaded", line):
                             self.report("load", f"{cur.key} \"{cur.name}\"", "00000000", "- - -", line.strip()[:200], results)
             if cur is not None and places:
                 why = "hangs the game" if p.returncode == -9 else f"ends the game (exit {p.returncode})"

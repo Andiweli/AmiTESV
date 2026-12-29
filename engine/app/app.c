@@ -3430,6 +3430,7 @@ static void orders_forget(void); /* app_orders.inc.h */
 static void orders_service(u32 ref, int on);
 static u32 orders_directive(OskActorDirective *d);
 static int sit_use(u32 ref, u32 base); /* app_sit.inc.h */
+static int bed_barred(u32 ref, u32 base, int owned);
 /* app_killmove.inc.h */
 static int km_active(void);
 static int km_has(u32 ref);
@@ -5075,7 +5076,7 @@ static void cb_player_regen(const OskInvEnchBonuses *eb, const OskBlessingBonuse
     const f32 *cb = CB.con_regen_base, *cm = CB.con_regen_mod; /* the console's base values and modifiers */
     for (int k = 0; k < 3; k++) {
         const f32 rb = cb[k] > -1e8f ? cb[k] : base3[k], mb = cb[3 + k] > -1e8f ? cb[3 + k] - 100.f : 0.f;
-        CB.pc.av.rate[k] = fmaxf(0.f, rb + cm[k] + app_magic_player_regen_av(27 + k));
+        CB.pc.av.rate[k] = fmaxf(0.f, rb + cm[k] + eb->av_mod[27 + k] + app_magic_player_regen_av(27 + k));
         CB.pc.av.rate_mult_add[k] = mb + cm[3 + k] + eb->regen_mult_pct[k] + bless3[k] + app_magic_player_regen_av(155 + k);
     }
     /* CombatHealthRegenMult: 0 at base; the player's ability PCHealRateCombat raises it to 0.7 */
@@ -14042,6 +14043,7 @@ static void items_init(void) {
     osk_inv_set_left_fn(app_item_left);
     osk_inv_set_skill_fn(app_skill_value);
     osk_inv_set_learnt_fn(app_skills_use);
+    osk_inv_set_resist_fn(app_magic_player_resists);
     osk_inv_set_used_fn(quest_on_consumed);
     osk_inv_set_charge_fn(osk_quest_app_enchant_amount);
     app_magic_set_soul_capture_fn(osk_inv_soul_trap_capture);
@@ -14264,15 +14266,7 @@ static void items_activate(void) {
             }
             osk_stat_add("Ingredients Harvested", 1);
         } else if (app_jail_bed(t->base)) {
-        } else if (t->owned) {
-            OskRecFurn fu;
-            if (ui_row("UFRN", t->base, &fu, sizeof fu) && fu.sleep) osk_app_message("You cannot sleep in an owned bed.");
-            else {
-                IT.last_bed_owned = (u8)(DR.interior != 0);
-                IT.use_req = t->base, s_bench_ref = t->ref;
-                osk_quest_ref_used(osk_quest_app_sys(), t->ref, t->base);
-            }
-        } else {
+        } else if (!bed_barred(t->ref, t->base, t->owned != 0)) {
             IT.last_bed_owned = (u8)(DR.interior != 0);
             osk_quest_ref_used(osk_quest_app_sys(), t->ref, t->base);
             s_bench_ref = t->ref;
@@ -14597,9 +14591,7 @@ static void use_frame(const OskFrameView *v) {
             if (goes) (void)0; /* what is made at it comes once he stands there */
             else if (u.base && ui_row("UFRN", u.base, &fu, sizeof fu)) {
                 if (app_jail_bed(u.base)) {
-                } else if (fu.sleep && is_owned(u.ref, DR.interior ? DR.interior_cell : 0)) {
-                    osk_app_message("You cannot sleep in an owned bed.");
-                } else {
+                } else if (!bed_barred(u.ref, u.base, is_owned(u.ref, DR.interior ? DR.interior_cell : 0))) {
                     IT.last_bed_owned = (u8)(DR.interior != 0);
                     IT.use_req = u.base;
                 }
@@ -14637,11 +14629,8 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     if (osk_inv_equip_revision() != IT.equip_rev) items_apply_equipment();
     f32 d[3] = {0.f, 0.f, 0.f};
     osk_inv_effects_tick(dt, d);
-    if (CB.ok && (d[0] > 0.f || d[1] > 0.f || d[2] > 0.f) && !CB.pc.dead)
-        for (int k = 0; k < 3; k++) {
-            CB.pc.av.cur[k] += d[k];
-            if (CB.pc.av.cur[k] > CB.pc.av.base[k]) CB.pc.av.cur[k] = CB.pc.av.base[k];
-        }
+    for (int k = 0; k < 3; k++) if (d[k] != 0.f) (void)live_av_set(0x14u, OSK_AV_IDX_HEALTH + k, OSK_QAV_MOD, d[k]); /* (nightshade eaten raw: he can die of it) */
+    if (d[0] < 0.f && CB.ok) flash_pain();
     if (osk_witems_revision() != IT.witems_rev) {
         IT.witems_rev = osk_witems_revision();
         osk_world_ref_state_changed(); /* taken refs vanish on the next world update */

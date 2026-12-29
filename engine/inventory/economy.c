@@ -276,7 +276,7 @@ u32 osk_staff_enchant(u32 blank, u32 ench, u32 stone, s32 stones) {
     OskMadeItem m;
     u32 n = 0;
     memset(&m, 0, sizeof m);
-    if (!osk_staff_is_blank(blank) || !inv_read_ench(ench, &e, m.fx, OSK_ITEM_EFFECTS, &n) || !n) return 0;
+    if (!osk_staff_is_blank(blank) || !inv_read_ench(ench, &e, m.fx, OSK_MADE_EFFECTS, &n) || !n) return 0;
     m.base = osk_item_base(blank);
     m.n = (u8)n;
     m.ench = ench;
