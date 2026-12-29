@@ -622,6 +622,7 @@ typedef struct OskWorldItemTarget {
     u16 pad;
     s32 count;
     f32 dist;            /* along the ray */
+    f32 met;             /* where the ray goes into the thing itself, -1 = it passes beside it */
     f32 pos[3];
     u32 cell;            /* CELL form the ref is in, 0 unknown */
     u32 owner;           /* the NPC_ / FACT it belongs to when known (the app): kept as extra data of what is stolen */

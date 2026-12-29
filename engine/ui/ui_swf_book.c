@@ -147,3 +147,8 @@ int osk_ui_open_book(u32 form, u32 ref, int take, int steal) {
     else osk_ui_open(OSK_UI_BOOK);
     return 1;
 }
+int osk_ui_book_pages(int *at) { /* how many it has so far (they are laid out as he turns); *at: the left one */
+    if (!B.s.p) return 0;
+    if (at) *at = (int)swf_tonum(B.s.p, swf_path(B.s.p, "BookMenu_mc.iLeftPageNumber"));
+    return (int)swf_tonum(B.s.p, swf_path(B.s.p, "BookMenu_mc.PageInfoA.length"));
+}

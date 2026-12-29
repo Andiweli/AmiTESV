@@ -2321,6 +2321,13 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     `osk_combat_stands_off` decides (TESV.exe 0x7be7a0, 0x7ba520, 0x837de0): scores of blade (damage x skill x speed x style) and spell (magnitude x duration x style);
     the better one alone when the other is worth < 0.1 of it, else it closes in when its target is within its own attack range + 512, or when the blade is worth 1.5 to 2.5 times
     the spell (fCombatInventoryDesiredRangeScoreMult*). A spell that reaches under 1024 never stands off. `cb_stand`, `app_magic_npc_combat`.
+- **scripts/books_sweep.py** reads all 821 books (pages, skill, tomes learnt and gone); **scripts/walls_sweep.py** stands before all 43 word walls (one more word each; what still
+  shows is the maze's, which has no floor where the test looks, and Bleak Falls when Fus is known). world_sweep's `take` knows books too. They found:
+  - a spell tome lying in the world was opened as a book: it is taken (TESV.exe 0x4a36f0, `readable`), and a dropped book can be read where it lies;
+  - what lies on a dead body (skill books in Alftand and High Gate Ruins, notes) could hardly be picked: the limbs are met 6 units early and a thing was measured at its middle.
+    `OskWorldItemTarget.met` is where the ray goes into the thing itself (`items_target`).
+- Known gap: ACHR's XRGD (the pose a placed body was settled in) is not converted: such bodies fall from the default pose and may cover what lies by them (Frostflow Abyss note 3,
+  Nchuand-Zel's last book).
 - side_quests.py differs from run to run: which job Aela draws (CR10), a Guild member struck in a melee (TGBan, then Delvin says nothing: TGLarceny), a victim killed before it has
   told (DBTorture*). Play such ones alone with an older sim before calling them regressions.
 - **scripts/spells_sweep.py** casts every tome's spell, power, scroll, shout (at three words) and staff of the game and strikes with every enchanted weapon and poison (485) at a

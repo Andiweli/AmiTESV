@@ -395,6 +395,8 @@ void osk_ui_open_inventory(void); /* from the game (CIRCLE returns to the game) 
 /* T-QUEST6: reading a book from the inventory (the app passes it to the quest scripts: OnRead / OnEquipped -- MQ206's
  * Elder Scroll at the Time-Wound). 0 = there is nothing to read (a spell tome is used up). NULL = no hook. */
 void osk_ui_set_book_hook(int (*fn)(u32 form));
+int osk_ui_book_pages(int *at);
+int osk_ui_read_book(u32 form); /* one he carries; 1 = it is open (a spell tome is learnt and gone) */
 /* Reads a book: ref = it lies in the world (take: the player may take it). 0 = it has no text. */
 int osk_ui_open_book(u32 form, u32 ref, int take, int steal);
 void osk_ui_set_equip_hook(void (*fn)(u32 form)); /* T-QUEST8: the player equipped an item */

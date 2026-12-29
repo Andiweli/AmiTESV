@@ -844,7 +844,7 @@ static void check_use() {
 
 // ---------------------------------------------------------------- take
 static void check_take() {
-    int boxes = 0, items = 0;
+    int boxes = 0, items = 0, books = 0;
     std::vector<std::pair<u32, IgV3>> cont;
     each_ref([&](const OskWorldCell &, u32, const OskCellRef &r) {
         if (r.flags & OSK_REFF_CONTAINER && !(r.flags & OSK_REFF_MARKER) && !osk_quest_parent_only(ig_qs(), r.form_id)) cont.push_back({r.form_id, {r.pos[0], r.pos[1], r.pos[2]}});
@@ -875,11 +875,21 @@ static void check_take() {
         if (!here() && !back_in()) break;
         items++;
         if (!approach(t.ref)) { problem("take", t.ref, at, "the crosshair never offers this thing"); continue; }
+        const bool tome = ig_prompt().find("Spell Tome") != std::string::npos; // (taken, never read where it lies)
+        const u32 base = cell->refs[i].base_form_id;
+        const s32 had = osk_inv_count(osk_inv_player(), base);
+        const auto gone = [&] { return !osk_world_ref_enabled(cell->id, i); };
         ig_press(OSK_BTN_CROSS, 0);
-        if (!ig_until(40, [&] { return !osk_world_ref_enabled(cell->id, i) || osk_ui_active(); })) problem("take", t.ref, at, "CROSS does not take it (\"%s\", %s)", ig_prompt().c_str(), ig_notices().c_str());
+        if (!ig_until(40, [&] { return gone() || osk_ui_active(); })) problem("take", t.ref, at, "CROSS does not take it (\"%s\", %s)", ig_prompt().c_str(), ig_notices().c_str());
+        else if (osk_ui_screen() == OSK_UI_BOOK) { // read, and taken out of the menu
+            books++;
+            if (tome) problem("take", t.ref, at, "a spell tome is opened");
+            ig_idle(20), ig_press(OSK_BTN_CROSS, 0);
+            if (!ig_until(40, [&] { return gone() && !osk_ui_active(); }) || osk_inv_count(osk_inv_player(), base) <= had) problem("take", t.ref, at, "CROSS does not take the open book (gone %d, menu %d, has %d of %d)", (int)gone(), (int)osk_ui_active(), (int)osk_inv_count(osk_inv_player(), base), (int)had);
+        } else if (tome && osk_inv_count(osk_inv_player(), base) <= had) problem("take", t.ref, at, "a spell tome, not taken");
         quiet();
     }
-    std::printf("  take: %d containers of %zu, %d things\n", boxes, cont.size(), items);
+    std::printf("  take: %d containers of %zu, %d things, %d books read\n", boxes, cont.size(), items, books);
 }
 
 // ---------------------------------------------------------------- trap
@@ -1440,6 +1450,97 @@ static void check_spells(const char *file) {
     }
 }
 
+// Every book: OSK_SWEEP_BOOKS=FILE, a BOOK a line. He has it and reads it from his pack: BOOK form tab open, pages, how often he
+// could turn, the skills that rose, whether he still has it, whether CIRCLE closes it, the same skills the second time.
+static void check_books(const char *file) {
+    std::ifstream f(file);
+    std::string form;
+    const auto skills = [] { std::vector<int> v; for (int i = 6; i < 24; i++) v.push_back([&] { f32 x = 0.f; (void)osk_quest_actor_value(ig_qs(), IG_PLAYER, i, 0, &x); return (int)std::lround(x); }()); return v; };
+    const auto rose = [](const std::vector<int> &a, const std::vector<int> &b) {
+        std::string s;
+        for (size_t i = 0; i < a.size(); i++) if (a[i] != b[i]) s += std::string(s.empty() ? "" : " ") + osk_av_names[i + 6] + (b[i] > a[i] ? "+" : "") + std::to_string(b[i] - a[i]);
+        return s;
+    };
+    while (f >> form) {
+        const u32 id = (u32)std::strtoul(form.c_str(), nullptr, 16);
+        std::printf("  book %08X\n", id);
+        osk_inv_add(osk_inv_player(), id, 1, 0);
+        ig_idle(3);
+        std::string gain[2];
+        int open = 0, pages = 0, turns = 0, shut = 1;
+        s32 has = 0;
+        for (int again = 0; again < 2; again++) {
+            const std::vector<int> a = skills();
+            const int up = osk_ui_read_book(id);
+            if (up) osk_app_pause(1);
+            ig_idle(20);
+            if (!again) {
+                open = up, pages = 0;
+                for (int left = -1; up && turns < 200; turns++) {
+                    int at = left;
+                    pages = osk_ui_book_pages(&at);
+                    if (at == left) break;
+                    left = at, ig_press(OSK_BTN_RIGHT, 8);
+                }
+            }
+            for (int k = 0; k < 5 && osk_ui_active(); k++) ig_press(OSK_BTN_CIRCLE, 12);
+            ig_menus_close();
+            shut = shut && !osk_ui_active();
+            if (up) osk_app_pause(0);
+            ig_idle(10);
+            gain[again] = rose(a, skills());
+            has = osk_inv_count(osk_inv_player(), id);
+            if (again || !has) break;
+        }
+        osk_inv_remove(osk_inv_player(), id, has);
+        std::printf("BOOK\t%08X\t%d\t%d\t%d\t%s\t%d\t%d\t%s\n", id, open, pages, turns, gain[0].c_str(), (int)has, shut, gain[1].c_str());
+        std::fflush(stdout);
+    }
+}
+
+// Every word wall: OSK_SWEEP_WALLS=FILE, "trigger three-words I|W cell-or-world three-look-targets trigger" a line. He stands before it. WALL trigger
+// tab what he knew of the word, what he knows then, seconds, how near he stood, what he was told.
+static void check_walls(const char *file) {
+    std::ifstream f(file);
+    std::string ref, word[3], kind, place;
+    IgV3 look3[3], at;
+    while (f >> ref >> word[0] >> word[1] >> word[2] >> kind >> place >> look3[0].x >> look3[0].y >> look3[0].z >> look3[1].x >> look3[1].y >> look3[1].z >> look3[2].x >> look3[2].y >> look3[2].z >> at.x >> at.y >> at.z) {
+        const u32 trigger = (u32)std::strtoul(ref.c_str(), nullptr, 16), where = (u32)std::strtoul(place.c_str(), nullptr, 16);
+        std::printf("  wall %08X\n", trigger);
+        const auto knows = [&] { std::string s; for (const std::string &w : word) s += (char)('0' + (int)osk_quest_word_state(ig_qs(), (u32)std::strtoul(w.c_str(), nullptr, 16))); return s; };
+        const std::string before = knows();
+        IgV3 look = look3[0]; // of the word that is next
+        for (size_t k = 0; k < 2 && before[k] != '0'; k++) look = look3[k + 1];
+        const f32 away = std::hypot(at.x - look.x, at.y - look.y), h = std::atan2(look.x - at.x, look.y - at.y);
+        // from where its trigger is, 150 units before what he looks at
+        IgV3 p = away > 150.f ? IgV3{look.x - 150.f * std::sin(h), look.y - 150.f * std::cos(h), at.z} : at;
+        if (!ig_travel(kind == "I" ? 0 : where, kind == "I" ? where : 0, IgV3{at.x, at.y, at.z + 20.f}, h, true)) { std::printf("WALL\t%08X\t%s\t%s\t0\t0\tnever there\n", trigger, before.c_str(), before.c_str()); continue; }
+        ig_idle(60);
+        char line[64];
+        for (const OskActorState &a : ig_actors()) std::snprintf(line, sizeof line, "%08x.disable", (unsigned)a.ref_id), ig_console(line);
+        quiet();
+        const f32 z = floor_under({p.x, p.y, std::fmax(at.z, look.z)}, 300.f, 900.f);
+        if (z > -1e8f) p.z = z;
+        std::string told;
+        int i = 0;
+        for (int k = 0; k < 24 && knows() == before && i < 1500; k++) { // the first place there is where he keeps standing near it
+            const f32 u = h + (f32)((k % 8 + 1) / 2) * (k & 1 ? 0.8f : -0.8f), off = 130.f - 40.f * (f32)(k / 8);
+            const IgV3 at_ = {look.x - off * std::sin(u), look.y - off * std::cos(u), look.z};
+            const f32 low = floor_under({at_.x, at_.y, look.z}, 20.f, 260.f);
+            if (low < -1e8f) continue;
+            ig_stand({at_.x, at_.y, low + 8.f}, u);
+            ig_idle(10);
+            if (ig_dist(ig_player(), look) > 198.f) continue;
+            for (int s = 0; s < 450 && knows() == before; s++, i++) ig_step(OskInput{});
+        }
+        ig_idle(150);
+        told = ig_notices();
+        std::printf("WALL\t%08X\t%s\t%s\t%.1f\t%.0f\t%s\n", trigger, before.c_str(), knows().c_str(), (double)((f32)i / 30.f), (double)ig_dist(ig_player(), look), told.c_str());
+        std::fflush(stdout);
+        quiet();
+    }
+}
+
 // Every kind of foe: OSK_SWEEP_FOES=FILE, a base (NPC_) a line. Each comes up 600 units before the player, who stands there and has
 // all the health he needs. FOE base name tab hostile by nature, seconds until it fights, until he is hurt for the first time, how near
 // it came, how much he lost in the time it had, what his blows took from it, whether it died of having no health left, how high the body lies.
@@ -1546,6 +1647,8 @@ static void visit() {
     std::printf("  %zu navmesh triangles\n", s_tri.size());
     if (const char *things = getenv("OSK_SWEEP_THINGS")) { check_things(things); return; }
     if (const char *spells = getenv("OSK_SWEEP_SPELLS")) { check_spells(spells); return; }
+    if (const char *books = getenv("OSK_SWEEP_BOOKS")) { check_books(books); return; }
+    if (const char *walls = getenv("OSK_SWEEP_WALLS")) { check_walls(walls); return; }
     if (const char *foes = getenv("OSK_SWEEP_FOES")) { check_foes(foes); return; }
     if (wants("floor")) check_floor();
     if (wants("spawn")) check_spawns();

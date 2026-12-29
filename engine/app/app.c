@@ -14143,8 +14143,10 @@ static void items_target(const OskFrameView *v) {
         IT.target.owned = (u8)is_owned(IT.target.ref, IT.target.cell);
     OskActorPick pk;
     u32 ref = osk_actors_pick(eye, fwd, reach, OSK_ACTOR_PICK_DEAD, &pk);
+    /* what lies on the body (the skill book in a dead mage's lap) is met first; the limbs are picked a little larger than they are */
+    const f32 on = (IT.target.type == OSK_WTARGET_ITEM || IT.target.type == OSK_WTARGET_DROPPED) && IT.target.met >= 0.f ? IT.target.met - 12.f : IT.target.dist;
     if (ref && osk_actors_is_dead(ref) && !(summon_find(ref) && summon_find(ref)->fading) && pk.dist <= occluder + 16.f &&
-        (IT.target.type == OSK_WTARGET_NONE || pk.dist < IT.target.dist)) {
+        (IT.target.type == OSK_WTARGET_NONE || pk.dist < on)) {
         memset(&IT.target, 0, sizeof IT.target);
         IT.target.type = OSK_WTARGET_CORPSE;
         IT.target.ref = ref;
@@ -14184,7 +14186,8 @@ static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap) {
 static OskWorldItemTarget s_book; /* the book in the world that is being read */
 static int s_read;
 static int readable(const OskWorldItemTarget *t) {
-    return s_lock_ui && t->type == OSK_WTARGET_ITEM && osk_items_kind(t->base) == OSK_ITEM_BOOK;
+    OskRecBook b; /* (a spell tome is taken, TESV.exe 0x4a36f0: read it is from the pack) */
+    return s_lock_ui && (t->type == OSK_WTARGET_ITEM || t->type == OSK_WTARGET_DROPPED) && osk_items_kind(t->base) == OSK_ITEM_BOOK && !(ui_row("BOOK", t->base, &b, sizeof b) && b.flags & 4);
 }
 static int take_item(const OskWorldItemTarget *t, const char *name) {
     u64 t0 = osk_time_us();
@@ -14217,7 +14220,7 @@ int osk_app_take_book_request(u32 *form, u32 *ref, int *take, int *steal) {
     s_read = 0;
     *form = s_book.base, *ref = s_book.ref, *steal = s_book.owned;
     *take = !(ui_row("BOOK", s_book.base, &b, sizeof b) && b.flags & 2);
-    if (!book_read(s_book.base, s_book.ref)) return 0;
+    if (!book_read(s_book.base, s_book.type == OSK_WTARGET_DROPPED ? osk_quest_item_dropped_ref(osk_quest_app_sys(), s_book.base) : s_book.ref)) return 0;
     return 1;
 }
 void osk_app_take_book(u32 ref) {

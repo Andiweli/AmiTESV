@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLATE = re.compile(r"pressureplate|TrapTripwire01$", re.I)
 WEB = re.compile(r"spiderWebKit.*Destructible|StockadeBarricade01Activator", re.I)
-ITEM = {"WEAP", "ARMO", "ALCH", "INGR", "MISC", "SLGM", "SCRL", "KEYM", "AMMO"}
+ITEM = {"WEAP", "ARMO", "ALCH", "INGR", "MISC", "SLGM", "SCRL", "KEYM", "AMMO", "BOOK"}
 
 
 class Place:

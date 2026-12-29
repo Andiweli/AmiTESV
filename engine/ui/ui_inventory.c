@@ -241,6 +241,7 @@ static void msgf(const char *fmt, ...) {
 
 static int (*g_book_hook)(u32 form);
 void osk_ui_set_book_hook(int (*fn)(u32 form)) { g_book_hook = fn; }
+int osk_ui_read_book(u32 form) { return (!g_book_hook || g_book_hook(form)) && osk_ui_open_book(form, 0, 0, 0); }
 
 static void (*g_equip_hook)(u32 form);
 void osk_ui_set_equip_hook(void (*fn)(u32 form)) { g_equip_hook = fn; }
@@ -308,7 +309,7 @@ static void inv_activate_hand(const OskInvStack *s, int hand) {
         break;
     case OSK_ITEM_POISON: poison_ask(s->form); break;
     case OSK_ITEM_BOOK:
-        if (!g_book_hook || g_book_hook(s->form)) osk_ui_open_book(s->form, 0, 0, 0);
+        osk_ui_read_book(s->form);
         break;
     default: break;
     }

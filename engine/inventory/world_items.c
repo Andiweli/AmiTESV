@@ -401,6 +401,9 @@ int osk_witems_pick(const f32 eye[3], const f32 dir[3], f32 reach, f32 occluder,
         const f32 d[3] = {on.pos[0] - in[0], on.pos[1] - in[1], on.pos[2] - in[2]};
         if (on.dist <= out->dist || d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= in[3] * in[3]) *out = on;
     }
+    out->met = -1.f;
+    for (u32 i = 0; i < boxes; i++)
+        if (box[i].t.type == out->type && box[i].t.ref == out->ref) out->met = box[i].at;
     W.st.last_pick_us = (u32)(osk_time_us() - t0);
     return out->type != OSK_WTARGET_NONE;
 }
