@@ -49,6 +49,8 @@
 #define SH_LIT_A_FRAME 1u        /* 1 lit tile blurred per frame: avoids 2-scene blur GPU bursts (0.26s total) */
 #define SH_LIVE_BLURS  6u        /* quality 4: lit tiles a frame for the movers; with 2 raw ones that is all of rt_tile's 8 scenes */
 #define SH_LIVE_NEAR   300.0f    /* quality 4: tiles of movers this much farther than the nearest go first with it ... */
+#define SH_LIVE_BUSY   12.0f     /* quality 4: once the governor leaves out things this small (px) the movers go at quality 2's pace ... */
+#define SH_LIVE_FREE   4.0f      /* ... until it is down to these again */
 #define SH_LIVE_FIRST  4000.0f   /* ... as if they were this much nearer (10 passes of waiting outweigh it) */
 #define SH_ST_AT_MAX   700u      /* alpha-tested ones (they discard) among the static casters */
 #define SH_RECENTER    300.0f    /* the box's centre may be this far from where the camera wants it */
@@ -132,6 +134,7 @@ static struct {
     int own_quality;       /* shadow_quality.txt's, whatever the mode; -1 = no file */
     u32 quality;           /* 0 = off, 1 = low, 2 = med, 3 = high (movers as often as they can be),
                             * 4 = live (movers drawn and blurred every frame; for 30 fps) */
+    int live;              /* quality 4 and the graphics chip has the time for it: movers in every frame now */
     u32 res, tile;         /* map and tile width in texels */
     f32 far;               /* where the shadows end now */
     int allow_at;          /* cast alpha-tested foliage/trees into shadow map */
@@ -221,6 +224,16 @@ static struct {
 enum { SH_PUB_NEVER = 0, SH_PUB_ALWAYS = 1, SH_PUB_CADENCE = 2 };
 static atomic_ullong s_pub;
 
+/* The movers' quality now: live ones step back while the graphics chip has more than it can do (Ustengrav's marsh: 26 of 60
+ * frames were late). Only between two passes, when neither way has left anything half done. */
+static u32 mover_quality(void) { return S.quality >= 4u && !S.live ? 2u : S.quality; }
+static void live_or_not(void) {
+    const int was = S.live;
+    if (S.quality < 4u) S.live = 0;
+    else if (S.stage == SH_IDLE && !S.mv_n && !S.mv_clear) S.live = g_gfx_extra.gov.cull_px < (S.live ? SH_LIVE_BUSY : SH_LIVE_FREE);
+    if (S.live != was) GFX_LOGI("shadow: people's in every frame: %s", S.live ? "yes" : "no");
+}
+
 static void shadow_publish(void) {
     u32 mv_mode = SH_PUB_NEVER, mv_gap = 0u, want_st = 0u;
     if (S.ready && S.rt_full && S.quality != 0u) {
@@ -229,14 +242,14 @@ static void shadow_publish(void) {
             want_st = 1u;
         } else {
             if (S.stage == SH_IDLE && (g_gfx.frame - S.st_frame) + 2u >= SH_ST_MIN_GAP) want_st = 1u;
-            if (S.quality >= 4u) {
+            if (mover_quality() >= 4u) {
                 mv_mode = SH_PUB_ALWAYS;
             } else if (S.mv_n || S.mv_clear) {
                 mv_mode = SH_PUB_NEVER;
             } else if (S.stage == SH_MOVERS) {
                 mv_mode = SH_PUB_ALWAYS;
             } else {
-                mv_gap = S.quality >= 3u ? 2u : (S.mv_behind ? 4u : 6u);
+                mv_gap = mover_quality() >= 3u ? 2u : (S.mv_behind ? 4u : 6u);
                 mv_mode = SH_PUB_CADENCE;
             }
         }
@@ -1263,10 +1276,10 @@ static void mover_scene(const OskFrameView *view, u32 b, const OskDrawItem *item
     S.mv_clear = S.mv_tiles[b] & ~touched;
     S.mv_n = 0;
     S.mv_blur_i = 0;
-    const u32 max_slots = (all_now || S.quality >= 3u) ? SH_SLOTS : 2u;
+    const u32 max_slots = (all_now || mover_quality() >= 3u) ? SH_SLOTS : 2u;
     /* live: the player and who stands by him are in every pass, however long the others have waited */
     f32 near_cut = -1e30f;
-    if (S.quality >= 4u) {
+    if (mover_quality() >= 4u) {
         near_cut = 1e30f;
         for (u32 t = 0; t < SH_TILES; t++) near_cut = fminf(near_cut, rank[t]);
         near_cut += SH_LIVE_NEAR;
@@ -1506,14 +1519,15 @@ static void shadow_render(void) {
         S.last_render_frame = g_gfx.frame;
         goto done;
     }
-    const int live = S.quality >= 4u;
+    live_or_not();
+    const int live = S.live;
     if (S.stage == SH_READY && !live) goto done; /* the GPU is still on the next box's map */
     if ((S.mv_n || S.mv_clear) && !live) {
         mover_blur(SH_LIT_A_FRAME);
         if (S.stage == SH_MOVERS && S.mv_box != S.cur && !S.mv_n && !S.mv_clear) S.stage = SH_READY;
         goto done;
     }
-    const u32 mv_gap = S.quality >= 3u ? 2u : (S.mv_behind ? 4u : 6u);
+    const u32 mv_gap = mover_quality() >= 3u ? 2u : (S.mv_behind ? 4u : 6u);
     int begun = 0;
     if (S.stage == SH_IDLE) {
         int rebuild = off2 > SH_RECENTER * SH_RECENTER || N->radius != osk_shadow_radius(view) || dsun > SH_SUN_STEP;
@@ -1546,7 +1560,7 @@ static void shadow_render(void) {
         hurry = osk_shadow_hurry(sqrtf(dot3(d, d)), speed, steps, mv_gap, N->radius) && g_gfx.frame - S.last_render_frame < 24u;
     }
     if (S.stage != SH_IDLE && !hurry &&
-        have && (S.stage == SH_MOVERS || g_gfx.frame - S.last_render_frame >= (S.quality >= 3u ? 3u : mv_gap))) {
+        have && (S.stage == SH_MOVERS || g_gfx.frame - S.last_render_frame >= (mover_quality() >= 3u ? 3u : mv_gap))) {
         /* Never starve SH_RAW/SH_LIT background rebuilds even at quality 3 (wait >=3 frames between mover passes). */
         goto movers;
     }
