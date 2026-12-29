@@ -8406,6 +8406,13 @@ const OskShadowCap *osk_actors_shadows(u32 *n) {
     return s_shadow;
 }
 
+static f32 mesh_size(OskResMesh m) { /* half its longest way across; unknown: large */
+    f32 mn[3], mx[3], d = 0.f;
+    if (!osk_res_mesh_bounds(m, mn, mx)) return 1e6f;
+    for (int i = 0; i < 3; i++) d = fmaxf(d, mx[i] - mn[i]);
+    return 0.5f * d;
+}
+
 u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
     if (!G.ok || !out) return 0;
     struct {
@@ -8502,13 +8509,17 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
         }
         const f32 h_px_act = a->dist > 1.f ? (128.f * a->scale * k_px / a->dist) : 9999.f;
         const int far = s_detail_px > 0.f && h_px_act < (s_detail_px > 165.f ? s_detail_px : 165.f);
-        const int skip_att = !a->combat && !a->talking && h_px_act < 100.f;
+        /* What it carries, once it is far off: by what each thing still measures there. (All of it went at 100 px of the body:
+         * a guard's shield, as big as his chest, vanished at 550 units.) */
+        const f32 att_px = a->combat || a->talking || h_px_act >= 100.f ? 0.f : s_far_cull_px > 30.f ? 16.f : 6.f;
+        const f32 att_k = 2.f * a->scale * k_px / (a->dist > 1.f ? a->dist : 1.f);
         /* beheaded: the head's submeshes are drawn where the loose head is (or not at all without one) */
         const struct Sever *hsv = a->beheaded && a->sever ? &G.sever[a->sever - 1] : NULL;
         const f32 *hw = hsv ? sever_world(a) : NULL;
         const int stump = hsv && hsv->neck_m && a->pal[hsv->neck_m - 1]; /* the game's neck stump replaces the head's neck */
-        /* Far silhouette LOD (< 25 px tall, non-combat/non-dialogue/non-dragon): skip tiny hands/feet/jewelry/hair
-         * detail meshes so far NPCs cost 1-2 draws instead of 6-8 draws while staying visible from much farther away. */
+        /* Far silhouette LOD (< 25 px tall, non-combat/non-dialogue/non-dragon): skip tiny hands/feet/jewelry
+         * detail meshes so far NPCs cost 2-4 draws instead of 6-8 draws while staying visible from much farther away.
+         * The head and its hair or helmet stay: without them one sees that somebody is headless. */
         const int far_sil = !a->combat && !a->talking && !(G.sets[a->set].set_flags & OSK_ASET_DRAGON) && h_px_act < 25.f;
         for (u32 m = 0; m < a->mesh_count; m++) {
             if (!a->pal[m]) continue;
@@ -8530,7 +8541,7 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
                 u32 sm = subs[k].submesh;
                 if (sm >= sk->submesh_count || sk->subs[sm].palette_count == 0) continue;
                 if (m >= a->head_first && m < a->head_end && osk_head_part_hidden(sk->subs[sm].body_part, a->covered)) continue;
-                if (far && (subs[k].shader == OSK_SHADER_EYE || subs[k].pass == OSK_PASS_TRANSLUCENT)) {
+                if (far && (subs[k].shader == OSK_SHADER_EYE || (subs[k].pass == OSK_PASS_TRANSLUCENT && subs[k].shader != OSK_SHADER_HAIR))) {
                     G.stats.detail_skipped++;
                     continue;
                 }
@@ -8540,10 +8551,9 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
                 }
                 if (stump && sk->subs[sm].body_part == 230) continue;
                 if (far_sil && m > 0) {
-                    /* Below 22 px height: torso/primary mesh only (1 draw per distant NPC -> 5x fewer draws!). */
                     const u16 bp = sk->subs[sm].body_part;
-                    const int keep_part = (h_px_act >= 22.f) && (bp == 30 || bp == 130 || bp == 230);
-                    if (!keep_part) {
+                    const int head = (m >= a->head_first && m < a->head_end) || bp == 30 || bp == 31 || bp == 42 || bp == 130 || bp == 131 || bp == 142 || bp == 230;
+                    if (!head) {
                         G.stats.detail_skipped++;
                         continue;
                     }
@@ -8556,7 +8566,8 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
         /* rigid attachments: world = actor_world * model[bone] (skip tiny distant sheathed gear on non-combat NPCs) */
         u8 wba = 0; /* issue #4: its weapon's blood, while it lasts */
         if (a->wblood_at > 0.f && !(wba = osk_weapon_blood_alpha(G.clock - a->wblood_at))) a->wblood_at = 0.f;
-        for (u32 k = 0; k < a->attach_count && !bare(a) && !skip_att; k++) {
+        for (u32 k = 0; k < a->attach_count && !bare(a); k++) {
+            if (att_px > 0.f && a->att_res[k] && mesh_size(a->att_res[k]) * att_k < att_px) continue;
             const OskResSubmeshInfo *subs = NULL;
             u32 n = 0;
             const f32 *bend = NULL;
@@ -8597,7 +8608,8 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
             }
         }
         s_emit_kind = OSK_LAYER_GEAR;
-        for (u32 k = 0; k < a->prop_n && !skip_att; k++) {
+        for (u32 k = 0; k < a->prop_n; k++) {
+            if (att_px > 0.f && mesh_size(a->prop_res[k]) * att_k < att_px) continue;
             const OskResSubmeshInfo *subs = NULL;
             u32 n = 0;
             const f32 *aw = NULL;
