@@ -370,6 +370,23 @@ static const char k_ui_fs[] =
     "precision mediump float;varying vec2 vUv;varying vec4 vC;varying vec3 vA;uniform sampler2D uT0;\n"
     "void main(){vec4 t=texture2D(uT0,vUv)*vC;gl_FragColor=vec4(t.rgb+vA,t.a);}\n";
 
+/* PF_SMOOTH (FXAA, after Timothy Lottes): where the four corners around a pixel and the pixel itself differ enough, a blend along
+ * the edge through it. Elsewhere, so in most textures, the pixel stays as it is. uX: one over the picture's size. */
+static const char k_smooth_vs[] =
+    "attribute vec4 aPos;attribute vec2 aUv;varying vec2 vUv;\n"
+    "void main(){gl_Position=vec4(aPos.x/480.0-1.0,1.0-aPos.y/272.0,0.0,1.0);vUv=aUv;}\n";
+static const char k_smooth_fs[] =
+    "precision highp float;varying vec2 vUv;uniform sampler2D uT0;uniform vec4 uX;\n"
+    "float lum(vec2 o){return dot(texture2D(uT0,vUv+o*uX.xy).rgb,vec3(0.299,0.587,0.114));}\n"
+    "vec3 at(vec2 d){return texture2D(uT0,vUv+d).rgb;}\n"
+    "void main(){vec3 m=texture2D(uT0,vUv).rgb;float l=dot(m,vec3(0.299,0.587,0.114));\n"
+    "float a=lum(vec2(-1.0,-1.0));float b=lum(vec2(1.0,-1.0));float c=lum(vec2(-1.0,1.0));float d=lum(vec2(1.0,1.0));\n"
+    "float lo=min(l,min(min(a,b),min(c,d)));float hi=max(l,max(max(a,b),max(c,d)));\n"
+    "if(hi-lo<max(0.0625,hi*0.166)){gl_FragColor=vec4(m,1.0);return;}\n"
+    "vec2 r=vec2(c+d-a-b,a+c-b-d);r=clamp(r/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03125,0.0078125)),-8.0,8.0)*uX.xy;\n"
+    "vec3 p=0.5*(at(r*-0.1666667)+at(r*0.1666667));vec3 q=0.5*p+0.25*(at(r*-0.5)+at(r*0.5));\n"
+    "float t=dot(q,vec3(0.299,0.587,0.114));gl_FragColor=vec4(t<lo||t>hi?p:q,1.0);}\n";
+
 static const char k_shadow_vs[] = "void main(){gl_Position=uD[0].w>1e8?vec4(aPos.xyz,1.0):outp(clipp(aPos.xyz));}\n";
 static const char k_shadow_fs[] = "uniform vec4 uX;void main(){gl_FragColor=uX;}\n";
 
@@ -554,6 +571,7 @@ GlProg *gl_prog(u32 key) {
         fs = edited(ftext, sizeof ftext, fs, k_thin_fs, OSK_ARRAY_COUNT(k_thin_fs));
     } else if (k == K_LIT && (key & (PF_LODSNOW | PF_SNOWPX | PF_AT)) == (PF_LODSNOW | PF_SNOWPX | PF_AT))
         fs = edited(ftext, sizeof ftext, fs, k_snow_cut_fs, OSK_ARRAY_COUNT(k_snow_cut_fs));
+    else if (k == K_UI && (key & PF_SMOOTH)) vs = k_smooth_vs, fs = k_smooth_fs;
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
     const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, fs, key);
 #ifdef OSK_AMIGA /* without its file in shaders/ the library starts a compiler of 19 MB here and waits for it: the picture stands still */
@@ -825,6 +843,51 @@ OskResult osk_gfx_init(const OskGfxConfig *cfg) {
 }
 void osk_gfx_shutdown(void) {}
 
+#ifdef OSK_AMIGA
+/* FXAA: the world goes into a texture of the size of the picture, which then is drawn to the screen (gl_ui_smooth). What lies
+ * over it (blood, fades, texts) comes after that and stays sharp. */
+static struct { volatile int on; int made, bad, now; GLuint fbo, zs; OskGpuTexture tex; } SM;
+void osk_gfx_set_smooth(int on) { SM.on = on != 0; }
+static void smooth_begin(void) {
+    SM.now = 0;
+    if (!SM.on || SM.bad) return;
+    if (!SM.made) {
+        SM.made = 1;
+        SM.tex = gl_tex_make(NULL, (u32)g_gl.w, (u32)g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, 1);
+        const GlTex *t = gl_tex_get(SM.tex);
+        glGenFramebuffers(1, &SM.fbo);
+        glGenRenderbuffers(1, &SM.zs);
+        glBindRenderbuffer(GL_RENDERBUFFER, SM.zs);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, g_gl.w, g_gl.h);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, SM.fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t ? t->id : 0, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, SM.zs);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, SM.zs);
+        const GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        SM.bad = !t || st != GL_FRAMEBUFFER_COMPLETE;
+        OSK_LOGI("gles: FXAA %s, %dx%d (0x%x)", SM.bad ? "is not possible" : "is on", g_gl.w, g_gl.h, (unsigned)st);
+        if (SM.bad) return;
+    }
+    SM.now = 1;
+    osk_am_target(SM.fbo);
+}
+static int smooth_end(void) {
+    static const GLenum k_done[2] = {GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT};
+    if (!SM.now) return 0;
+    SM.now = 0;
+    gl_ui_keep(); /* as it is here: it comes through FXAA again when it is drawn behind the menu */
+    glDiscardFramebufferEXT(GL_FRAMEBUFFER, 2, k_done);
+    osk_am_target(0);
+    gl_depth(1, 1);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); /* so that nothing of the last picture is fetched back */
+    gl_ui_smooth(SM.tex);
+    return 1;
+}
+#endif
+
 static u64 s_t_begin;
 static u32 s_us_submit;
 static void begin_frame(void *a) {
@@ -836,6 +899,9 @@ static void begin_frame(void *a) {
     memset(&g_gl.st, 0, sizeof g_gl.st);
     g_gl.st.gpu_frame_ms = -1.f;
     s_t_begin = now_us();
+#ifdef OSK_AMIGA
+    smooth_begin();
+#endif
     gl_depth(1, 1);
     glClearColor(g_gl.clear[0], g_gl.clear[1], g_gl.clear[2], 1.f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
@@ -858,6 +924,9 @@ void osk_gfx_black(void) {
 
 static void end_frame(void *a) {
     (void)a;
+#ifdef OSK_AMIGA
+    const int kept = smooth_end();
+#endif
     gl_fx_blood();
     if (s_over[3] > .002f) gl_fill(s_over);
     if (s_fade > .002f) {
@@ -866,6 +935,7 @@ static void end_frame(void *a) {
     }
     s_over[3] = s_fade = 0.f;
 #ifdef OSK_AMIGA
+    if (!kept) gl_ui_keep();
     gl_ui_fps(now_us());
 #endif
     gl_ui_flush();

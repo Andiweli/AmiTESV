@@ -1120,7 +1120,6 @@ void osk_ui_draw(const OskUiDraw *d, const OskUiContext *c) {
 }
 
 /* ------------------------------------------------------------------ settings file */
-#define CHUNK_SETTINGS OSK_FOURCC('S', 'E', 'T', 'T')
 
 void osk_ui_settings_from_ini(const OskIniOverrides *ini) {
     OskUiSettings *s = &U.settings;
@@ -1133,7 +1132,7 @@ void osk_ui_settings_from_ini(const OskIniOverrides *ini) {
 u32 osk_ui_settings_image(void *buf, u32 cap) {
     OskSaveWriter w;
     osk_save_writer_init(&w, buf, cap);
-    osk_save_put(&w, CHUNK_SETTINGS, 1, &U.settings, sizeof U.settings);
+    osk_save_put(&w, OSK_UI_SETTINGS_CHUNK, 1, &U.settings, sizeof U.settings);
     OskSaveMeta m;
     memset(&m, 0, sizeof m);
     m.label = "settings";
@@ -1144,7 +1143,7 @@ int osk_ui_settings_from_image(const void *data, u32 size) {
     OskSaveImage img;
     if (osk_save_parse(data, size, &img) != OSK_OK) return 0;
     u32 n = 0;
-    const void *p = osk_save_find(&img, CHUNK_SETTINGS, &n, NULL);
+    const void *p = osk_save_find(&img, OSK_UI_SETTINGS_CHUNK, &n, NULL);
     if (!p || n < 16) return 0;
     OskUiSettings s = U.settings; /* a file from before the newer settings keeps their defaults */
     memcpy(&s, p, n < sizeof s ? n : sizeof s);
@@ -1162,6 +1161,9 @@ int osk_ui_settings_from_image(const void *data, u32 size) {
     if (!(s.voice_volume >= 0.f && s.voice_volume <= 1.f)) s.voice_volume = 1.f;
     s.dialogue_font_scale = dialogue_scale(s.dialogue_font_scale);
     if (!(s.fov >= OSK_FOV_MIN && s.fov <= OSK_FOV_MAX)) s.fov = 0.f;
+#ifdef OSK_AMIGA
+    if (s.edges < 0 || s.edges > 2) s.edges = 0;
+#endif
     if (s.quantity_threshold < 2) s.quantity_threshold = 5;
     if (s.autosave_minutes < 1 || s.autosave_minutes > 1440) s.autosave_minutes = 15;
     {

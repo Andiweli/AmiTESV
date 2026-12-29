@@ -717,6 +717,18 @@ static void far_view(int on) {
     osk_app_set_quality(&q);
 }
 #endif
+#ifdef OSK_AMIGA
+/* V-Sync and MSAA belong to the screen, which opens before anything else (amiga/screen_amiga.c). */
+extern int osk_am_vsync, osk_am_msaa;
+static void say_restart(void) {
+    static int vsync = -1, msaa;
+    const OskUiSettings *st = osk_ui_settings();
+    if (vsync < 0) vsync = osk_am_vsync, msaa = osk_am_msaa;
+    const int v = st->vsync != 0, m = st->edges == 2, news = (v != vsync && v != osk_am_vsync) || (m != msaa && m != osk_am_msaa);
+    vsync = v, msaa = m;
+    if (news) osk_app_message("Start the game again for this change.");
+}
+#endif
 static void apply_settings(void) {
     const OskUiSettings *st = osk_ui_settings();
     OskAppOptions o = {.timescale = st->timescale, .invert_y = st->invert_y, .music_volume = st->music_volume, .effects_volume = st->effects_volume,
@@ -737,6 +749,7 @@ static void apply_settings(void) {
     const int shade = st->thing_shadows || file_present("ux0:data/opensk/thing_shadows.txt");
     osk_gfx_set_thing_shadows(shade);
     osk_actors_set_sun_at(shade ? osk_gfx_sun_at : NULL);
+    osk_gfx_set_smooth(st->edges == 1);
 #endif
 }
 
@@ -972,6 +985,9 @@ static void handle_event(OskUiEvent ev, const OskUiContext *c) {
     case OSK_UI_ACT_EXIT: osk_android_exit(0); break;
     case OSK_UI_ACT_OPTIONS_CHANGED:
         apply_settings();
+#ifdef OSK_AMIGA
+        say_restart();
+#endif
         S.settings_dirty = 1;
         break;
     default: break;

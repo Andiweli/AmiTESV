@@ -79,6 +79,9 @@
     {"Character Shadows", "=Personenschatten"},
     {"Object Shadows", "=Objektschatten"},
     {"Swap Audio L/R", "=Audio L/R tauschen"},
+    {"Anti-Aliasing", "=Kantenglättung"},
+    {"Off", "=Aus"},
+    {"Start the game again for this change.", "=Die Änderung gilt ab dem nächsten Start des Spiels."},
 #endif
     {"HUD Size", "=HUD-Größe"},
     {"Subtitle Size", "=Untertitelgröße"},

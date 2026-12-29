@@ -131,8 +131,11 @@ typedef struct OskUiSettings {
     s32 swap_sides;              /* left and right the other way round than amiga/audio_amiga.c finds right */
     s32 thing_shadows;           /* the switch "Object Shadows": what stands around throws shadows on the ground (0 = off) */
     s32 no_particles;            /* the switch "Particles" is off: no sparks, smoke, spray and snow in the wind (flames stay) */
+    s32 vsync;                   /* the switch "V-Sync": the picture is drawn out of sight and shown at the display's next one (from the next start on) */
+    s32 edges;                   /* "Anti-Aliasing": 0 = off, 1 = FXAA, 2 = MSAA (from the next start on) */
 #endif
 } OskUiSettings;
+#define OSK_UI_SETTINGS_CHUNK OSK_FOURCC('S', 'E', 'T', 'T') /* where settings.oss has it */
 #ifdef OSK_AMIGA
 extern int osk_am_fps; /* from the start with the tooltype FPS (amiga/main_amiga.c) */
 /* amiga/keys_amiga.c: the game's keys. A key is its raw code or a button of the mouse. */

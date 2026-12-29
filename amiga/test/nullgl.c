@@ -128,3 +128,12 @@ void glStencilOpSeparate(GLenum f, GLenum a, GLenum b, GLenum c) { (void)f; (voi
 void glStencilOp(GLenum a, GLenum b, GLenum c) { (void)a; (void)b; (void)c; }
 void glStencilMask(GLuint m) { (void)m; }
 void glFinish(void) {}
+void glGenFramebuffers(GLsizei n, GLuint *o) { while (n--) *o++ = 1; }
+void glGenRenderbuffers(GLsizei n, GLuint *o) { while (n--) *o++ = 1; }
+void glBindFramebuffer(GLenum t, GLuint b) { (void)t; (void)b; }
+void glBindRenderbuffer(GLenum t, GLuint b) { (void)t; (void)b; }
+void glRenderbufferStorage(GLenum t, GLenum i, GLsizei w, GLsizei h) { (void)t; (void)i; (void)w; (void)h; }
+void glFramebufferTexture2D(GLenum t, GLenum a, GLenum tt, GLuint x, GLint l) { (void)t; (void)a; (void)tt; (void)x; (void)l; }
+void glFramebufferRenderbuffer(GLenum t, GLenum a, GLenum rt, GLuint r) { (void)t; (void)a; (void)rt; (void)r; }
+GLenum glCheckFramebufferStatus(GLenum t) { (void)t; return GL_FRAMEBUFFER_COMPLETE; }
+void glDiscardFramebufferEXT(GLenum t, GLsizei n, const GLenum *a) { (void)t; (void)n; (void)a; }

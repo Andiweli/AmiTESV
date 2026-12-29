@@ -58,6 +58,7 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 #define PF_LICHEN PF_GLOW    /* K_EFFECT: lichen_v.cg / lichen_f.cg */
 #define PF_VEIL PF_LODSNOW   /* K_EFFECT: the clouds around the mountains, with a formula for their palette */
 #define PF_SHADE PF_ADD      /* K_TERRAIN, K_LIT: the shadows of things lie on it (gles_shade.c) */
+#define PF_SMOOTH PF_SNOW    /* K_UI: a picture of the size of the screen with smoother edges (FXAA) */
 #define PF_THIN PF_ADD       /* K_GRASS: every plant fades in at a distance of its own */
 #define PF_LAYERS(n) ((u32)(n) << 23) /* terrain, 1..5 */
 
@@ -211,6 +212,8 @@ void gl_ui_begin(void);
 void gl_ui_flush(void);
 #ifdef OSK_AMIGA
 extern int osk_am_fps;  /* the tooltype FPS (amiga/main_amiga.c), or the switch under "Amiga" */
+void gl_ui_smooth(OskGpuTexture t);
+void gl_ui_keep(void); /* a copy of the picture for the menu that is about to open */
 extern u32 osk_am_mark; /* frame << 4 | 0 play, 1 loading, 2 menu */
 void gl_ui_fps(u64 now_us);
 const f32 *gl_land(int gx, int gy); /* a cell's 33 x 33 heights, or NULL */

@@ -1,4 +1,4 @@
-AmiTESV 1.3.0a for AmigaOS 3.x
+AmiTESV 1.3.0b for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,20 @@ This is the real game. What is in it depends on the folder "Data":
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.3.0b
+  - Coming from 1.3.0a, replace the program AmiTESV and the folder
+    shaders. The game data and your saved games stay.
+  - New switches: Esc, System > Settings > Amiga. All are off at first.
+    Anti-Aliasing: FXAA smooths jagged edges in the finished picture,
+      leaves and grass included, and makes it a little softer. You can
+      change it while you play. MSAA smooths the edges of models and
+      keeps the rest sharp. Start the game again for it.
+    V-Sync: no more breaks in the picture when you turn quickly
+      (tearing). Start the game again for it. VideoCore.card 2.0 or
+      newer is recommended. In a shell,
+      Version LIBS:Picasso96/VideoCore.card
+      shows yours.
 
 New in 1.3.0a
   - Coming from 1.3.0, replace the program AmiTESV and the folders libs

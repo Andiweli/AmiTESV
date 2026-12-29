@@ -123,8 +123,8 @@ int gl_ui_init(void) {
 }
 void gl_ui_begin(void) { s_q = 0; }
 
-static void ui_state(void) {
-    gl_use(gl_prog(K_UI));
+static void ui_state(GlProg *p) {
+    gl_use(p);
     gl_attribs(g_gl.prog->attribs);
     gl_vbo(s_vb);
     gl_ibo(s_ib);
@@ -147,7 +147,7 @@ static void ui_draw(u32 first, u32 quads, OskGpuTexture t) {
 
 void gl_ui_flush(void) {
     if (!s_q) return;
-    ui_state();
+    ui_state(gl_prog(K_UI));
     ui_send(s_v, s_q);
     for (u32 a = 0; a < s_q;) {
         u32 b = a + 1;
@@ -173,10 +173,28 @@ static void full_quad(OskGpuTexture t, u32 c, int solid) {
         const f32 x = i & 1, y = i >> 1;
         v[i] = (TV){x * UI_W, y * UI_H, solid ? k_su : x, solid ? k_sv : y, c, 0};
     }
-    ui_state();
+    ui_state(gl_prog(K_UI));
     ui_send(v, 1);
     ui_draw(0, 1, t);
 }
+#ifdef OSK_AMIGA
+void gl_ui_smooth(OskGpuTexture t) {
+    TV v[4];
+    for (u32 i = 0; i < 4; i++) {
+        const f32 x = i & 1, y = i >> 1;
+        v[i] = (TV){x * UI_W, y * UI_H, x, 1.f - y, ~0u, 0}; /* what was drawn stands on its head */
+    }
+    GlProg *p = gl_prog(K_UI | PF_SMOOTH); /* an old folder "shaders" has it not, and K_UI alone copies the picture */
+    gl_use(p);
+    const f32 px[4] = {1.f / (f32)g_gl.w, 1.f / (f32)g_gl.h, 0.f, 0.f};
+    if (p->uX >= 0) glUniform4fv(p->uX, 1, px);
+    ui_state(p);
+    gl_blend(-1);
+    ui_send(v, 1);
+    ui_draw(0, 1, t);
+    gl_bind_tex(0, g_gl.white_h, 0, 3); /* the next frame draws into it */
+}
+#endif
 void gl_fill(const f32 c[4]) { full_quad(s_img[0], rgba8(c), 1); }
 
 static TV *emit(int img, f32 x, f32 y, f32 w, f32 h, f32 u0, f32 v0, f32 u1, f32 v1, u32 c) {
@@ -334,7 +352,18 @@ void osk_gfx_ui_image_free(int i) {
     ImgCall c = {.a8 = i, .kind = 2};
     gl_call(img_run, &c);
 }
+#ifdef OSK_AMIGA
+/* The world behind a menu. With several pictures (V-Sync) there is no last one to read after the swap. */
+static volatile int s_arm;
+static u32 *s_kept;
+void osk_gfx_backdrop_arm(int on) { s_arm = on; }
+void gl_ui_keep(void) {
+    if (!s_arm || (!s_kept && !(s_kept = (u32 *)malloc((u32)g_gl.w * (u32)g_gl.h * 4)))) return;
+    glReadPixels(0, 0, g_gl.w, g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, s_kept);
+}
+#else
 void osk_gfx_backdrop_arm(int on) { (void)on; }
+#endif
 int osk_gfx_backdrop_grab(f32 z_near, f32 z_far) {
     (void)z_near, (void)z_far;
     ImgCall c = {.kind = 3, .r = -1};
@@ -382,9 +411,15 @@ static void blur(u32 *d, const u32 *s, int hz) {
 static int backdrop_grab(void) {
     static u32 t[2][BD_W * BD_H];
     if (g_gl.in_frame || g_gl.frame < 3) return -1;
+#ifdef OSK_AMIGA
+    u32 *p = s_kept;
+    s_kept = NULL, s_arm = 0;
+    if (!p) return -1;
+#else
     u32 *p = (u32 *)malloc((u32)g_gl.w * (u32)g_gl.h * 4);
     if (!p) return -1;
     glReadPixels(0, 0, g_gl.w, g_gl.h, GL_RGBA, GL_UNSIGNED_BYTE, p); /* after a swap: an earlier frame, which will do */
+#endif
     for (u32 y = 0; y < BD_H; y++)
         for (u32 x = 0; x < BD_W; x++) {
             const u32 *r = p + (u32)(g_gl.h - 1 - (int)((y * 4 + 1) * (u32)g_gl.h / UI_H)) * (u32)g_gl.w + (x * 4 + 1) * (u32)g_gl.w / UI_W;

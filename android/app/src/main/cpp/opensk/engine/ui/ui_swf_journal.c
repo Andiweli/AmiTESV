@@ -281,7 +281,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR, OPT_SIDES, OPT_THINGS, OPT_PARTICLES
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_CLOUDS, OPT_FAR, OPT_SIDES, OPT_THINGS, OPT_PARTICLES, OPT_VSYNC, OPT_EDGES
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -334,6 +334,8 @@ static double opt_get(int id) {
     case OPT_SIDES: return s->swap_sides != 0;
     case OPT_THINGS: return s->thing_shadows != 0;
     case OPT_PARTICLES: return !s->no_particles;
+    case OPT_VSYNC: return s->vsync != 0;
+    case OPT_EDGES: return s->edges;
 #endif
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     default: return 0;
@@ -377,6 +379,8 @@ static void opt_set(int id, double v) {
     case OPT_SIDES: s->swap_sides = v != 0; break;
     case OPT_THINGS: s->thing_shadows = v != 0; break;
     case OPT_PARTICLES: s->no_particles = v == 0; break;
+    case OPT_VSYNC: s->vsync = v != 0; break;
+    case OPT_EDGES: s->edges = v < 0.5 ? 0 : v < 1.5 ? 1 : 2; break;
 #endif
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     default: return;
@@ -411,7 +415,7 @@ static void ensure_opt(SwfVal list, const char *text, int movie_type, int id, do
     swfm_setn(e, "defaultVal", def);
     swf_push(W.p, list, e);
 }
-#ifndef OSK_ANDROID
+#if !defined(OSK_ANDROID) || defined(OSK_AMIGA)
 /* One that steps through the words of `step` (the movie's list has an entry's own "options" shown). */
 static void ensure_steps(SwfVal list, const char *text, const char *const *step, u32 n, int id, double def) {
     if (list_has_text(list, text)) return;
@@ -490,6 +494,9 @@ static SwfVal page_chosen(SwfPlayer *p, SwfVal self, int argc, const SwfVal *arg
         ensure_opt(list, "Character Shadows", 2, OPT_SHADOWS, 0);
         ensure_opt(list, "Object Shadows", 2, OPT_THINGS, 0);
         ensure_opt(list, "Particles", 2, OPT_PARTICLES, 1);
+        static const char *const edges[] = {"Off", "FXAA", "MSAA"}; /* one or the other: FXAA draws into a texture, where MSAA does nothing */
+        ensure_steps(list, "Anti-Aliasing", edges, OSK_ARRAY_COUNT(edges), OPT_EDGES, 0);
+        ensure_opt(list, "V-Sync", 2, OPT_VSYNC, 0);
         ensure_opt(list, "Swap Audio L/R", 2, OPT_SIDES, 0);
         swf_set(p, swf_path(p, ROWS), "entryList", list);
     }

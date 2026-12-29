@@ -6,8 +6,10 @@
 #include <proto/ogles3.h>
 #else
 void glDrawRangeElements(GLenum mode, GLuint lo, GLuint hi, GLsizei count, GLenum type, const void *indices);
+void glDiscardFramebufferEXT(GLenum target, GLsizei n, const GLenum *attachments);
 #endif
 void osk_am_viewport(int x, int y, int w, int h);
+void osk_am_target(unsigned fbo);
 void osk_am_read_pixels(int x, int y, int w, int h, unsigned format, unsigned type, void *p);
 #ifndef OSK_AMIGA_SCREEN
 #undef glViewport

@@ -4,6 +4,8 @@
 #include "amiga.h"
 #include "png_amiga.h"
 #include "core/log.h"
+#include "save/save.h"
+#include "ui/ui.h"
 #include <EGL/egl.h>
 #ifdef OSK_AMIGA_NULLGL
 #include "test/nullgl.h"
@@ -42,6 +44,8 @@ static struct Window *s_win;
 static void *s_ctx;
 static UWORD *s_pointer;
 static int s_gl, s_w, s_h, s_vx, s_vy, s_vw, s_vh;
+static int s_off; /* drawing into a framebuffer object of the game picture's size */
+int osk_am_vsync, osk_am_msaa; /* what the settings said at the start: both are the context's, and stay as they are till the end */
 
 struct Window *am_window(void) { return s_win; }
 
@@ -49,6 +53,7 @@ struct Window *am_window(void) { return s_win; }
  * first picture is drawn. No file, no picture; "splash = 0" in Settings.txt: our screen comes first, black. */
 static struct Window *s_splash;
 static int s_front; /* our screen is before the Workbench */
+static int s_plain; /* the library refused V-Sync and MSAA: one picture */
 static void splash_open(void) {
     char name[300];
     if (!am_setting("splash", 1)) return;
@@ -109,6 +114,8 @@ static int usable(struct Screen *s) {
 #define OWN_GL "PROGDIR:libs/ogles3.library"
 #define SWAP_BEHAVIOR (OGLES3_CCT_PISTORM_MIN + 7) /* release 1.0.2 and later; older ones ignore it and keep the picture anyway */
 #define SWAP_PRESERVED 0x3094
+#define SWAP_DESTROYED 0x3095
+#define SCREEN_BUFFERS (OGLES3_CCT_PISTORM_MIN + 8) /* release 1.0.3 and later; older ones ignore it */
 static ULONG gl_file(const char *path) { /* version << 16 | revision */
     static const char tag[] = "$VER: ogles3.library ";
     char b[1024];
@@ -145,9 +152,35 @@ static int gl_open(void) {
 #else
 #define SWAP_BEHAVIOR TAG_IGNORE
 #define SWAP_PRESERVED 0
+#define SWAP_DESTROYED 0
+#define SCREEN_BUFFERS TAG_IGNORE
 static int gl_open(void) { return OGLES3Open() != 0; }
 #endif
 
+/* The two settings the context is made with, long before the game reads its settings. */
+static void look_up_settings(void) {
+    enum { CAP = 64 << 10 };
+    u8 *b = (u8 *)malloc(CAP);
+    const s64 n = b ? osk_save_read_file("ux0:data/opensk/saves/settings.oss", b, CAP) : -1;
+    OskSaveImage img;
+    OskUiSettings s;
+    u32 have = 0;
+    const void *p = n > 0 && osk_save_parse(b, (u32)n, &img) == OSK_OK ? osk_save_find(&img, OSK_UI_SETTINGS_CHUNK, &have, NULL) : NULL;
+    memset(&s, 0, sizeof s);
+    if (p) memcpy(&s, p, have < sizeof s ? have : sizeof s); /* a file from before them: both off */
+    free(b);
+    osk_am_vsync = s.vsync != 0, osk_am_msaa = s.edges == 2;
+    am_say("V-Sync: %s, MSAA: %s\n", osk_am_vsync ? "on" : "off", osk_am_msaa ? "4x" : "off");
+}
+/* V-Sync: the GPU draws into one of three pictures that are out of sight, and the display changes to it between two of its own:
+ * no tearing, and nobody waits as long as the game is slower than the display. OGLES3_CCT_VSYNC would let the processor wait. */
+static void *new_context(ULONG *err, ULONG *w, ULONG *h, int vsync, int msaa) {
+    return aglCreateContextTags2(err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, msaa ? 4 : 0,
+                                 OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE, vsync ? SCREEN_BUFFERS : TAG_IGNORE, 3,
+                                 /* with one picture the black bars are drawn once; three would each have to be copied to the next */
+                                 SWAP_BEHAVIOR, vsync ? SWAP_DESTROYED : SWAP_PRESERVED,
+                                 OGLES3_CCT_GET_WIDTH, (ULONG)w, OGLES3_CCT_GET_HEIGHT, (ULONG)h, TAG_DONE);
+}
 static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     ULONG err = 0, w = 0, h = 0;
     s_front = s_splash == NULL;
@@ -169,10 +202,11 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
         for (int again = 0; again < 2 && !s_ctx; again++) {
             if (again && s_front) break;
             if (again) ScreenToFront(s_scr), ActivateWindow(s_win), s_front = 1, Delay(50); /* not while it is behind the Workbench, then */
-        s_ctx = aglCreateContextTags2(&err, OGLES3_CCT_WINDOW, (ULONG)s_win, OGLES3_CCT_DEPTH, 24, OGLES3_CCT_STENCIL, 8, OGLES3_CCT_PISTORM_MSAA, 0,
-                                      OGLES3_CCT_PISTORM_ES_VERSION, 20, OGLES3_CCT_VSYNC, FALSE,
-                                      SWAP_BEHAVIOR, SWAP_PRESERVED, /* the black bars are drawn once, and menus read the last picture */
-                                      OGLES3_CCT_GET_WIDTH, (ULONG)&w, OGLES3_CCT_GET_HEIGHT, (ULONG)&h, TAG_DONE);
+            s_ctx = new_context(&err, &w, &h, osk_am_vsync, osk_am_msaa);
+            if (s_ctx || (!osk_am_vsync && !osk_am_msaa)) continue;
+            am_say("    not with V-Sync or MSAA: error %lu\n", (unsigned long)err);
+            s_ctx = new_context(&err, &w, &h, 0, 0);
+            s_plain = s_ctx != NULL;
         }
 #ifdef OSK_AMIGA_NULLGL
         w = 960, h = 544;
@@ -211,6 +245,19 @@ static int open_screen(void) {
     return 0;
 }
 
+static int bars(void) { return s_vw != s_w || s_vh != s_h; }
+static void draw_bars(void) { /* into this picture: each of the three needs its own */
+    glClearColor(0, 0, 0, 1);
+    if (s_vx) {
+        glScissor(0, 0, s_vx, s_h), glClear(GL_COLOR_BUFFER_BIT);
+        glScissor(s_vx + s_vw, 0, s_w - s_vx - s_vw, s_h), glClear(GL_COLOR_BUFFER_BIT);
+    }
+    if (s_vy) {
+        glScissor(0, 0, s_w, s_vy), glClear(GL_COLOR_BUFFER_BIT);
+        glScissor(0, s_vy + s_vh, s_w, s_h - s_vy - s_vh), glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glScissor(s_vx, s_vy, s_vw, s_vh);
+}
 int am_screen_open(void) {
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
@@ -221,6 +268,7 @@ int am_screen_open(void) {
     if (!IntuitionBase || !GfxBase || !CyberGfxBase) { am_fail("cybergraphics.library is missing (Picasso96 / RTG)."); return 0; }
 #endif
     if (!(s_gl = gl_open())) { am_fail("ogles3.library is missing: it must be in LIBS:\nor in the folder libs next to the program."); return 0; }
+    look_up_settings();
     splash_open();
     if (!open_screen()) {
         am_splash_close();
@@ -239,7 +287,7 @@ int am_screen_open(void) {
         am_say("  6 first pictures shown\n");
     }
     if ((s_pointer = (UWORD *)AllocMem(16, MEMF_CHIP | MEMF_CLEAR))) SetPointer(s_win, s_pointer, 1, 16, 0, 0);
-    if (s_vw != s_w || s_vh != s_h) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
+    if (bars()) { glEnable(GL_SCISSOR_TEST); glScissor(s_vx, s_vy, s_vw, s_vh); }
     am_say("%s, %s\nScreen %dx%d, game picture %dx%d\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), s_w, s_h, s_vw, s_vh);
     am_say("  7 loading the game (continued in Saves/log.txt)\n");
     return 1;
@@ -263,8 +311,17 @@ void am_screen_close(void) {
     if (IntuitionBase) CloseLibrary((struct Library *)IntuitionBase), IntuitionBase = NULL;
 }
 
-void osk_am_viewport(int x, int y, int w, int h) { glViewport(s_vx + x, s_vy + y, w, h); }
-void osk_am_read_pixels(int x, int y, int w, int h, unsigned format, unsigned type, void *p) { glReadPixels(s_vx + x, s_vy + y, w, h, format, type, p); }
+void osk_am_viewport(int x, int y, int w, int h) { glViewport(s_off ? x : s_vx + x, s_off ? y : s_vy + y, w, h); }
+void osk_am_target(unsigned fbo) { /* what is drawn next goes into this framebuffer object, as large as the game's picture; 0: the screen */
+    s_off = fbo != 0;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    if (bars()) {
+        if (fbo) glDisable(GL_SCISSOR_TEST);
+        else glEnable(GL_SCISSOR_TEST);
+    }
+    osk_am_viewport(0, 0, s_vw, s_vh);
+}
+void osk_am_read_pixels(int x, int y, int w, int h, unsigned format, unsigned type, void *p) { glReadPixels(s_off ? x : s_vx + x, s_off ? y : s_vy + y, w, h, format, type, p); }
 
 /* ---- EGL ---- */
 #define ONE ((void *)1)
@@ -297,6 +354,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay d, EGLSurface s) {
         am_splash_close();
         am_say("  8 first picture\n");
     }
+    if (osk_am_vsync && !s_plain && bars()) draw_bars();
     aglSwapBuffers();
     am_picture();
     return 1;

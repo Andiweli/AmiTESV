@@ -307,6 +307,7 @@ int osk_gfx_shadow_wants_casters(void); /* bitmask: OSK_SH_WANT_MOVERS | OSK_SH_
 void osk_gfx_shadow_area(OskFrameView *view);
 f32 osk_gfx_sun_at(const f32 p[3]);
 void osk_gfx_set_thing_shadows(int on);
+void osk_gfx_set_smooth(int on); /* Amiga: the edges in the finished picture of the world smoothed (FXAA), below the texts */
 void osk_gfx_set_shadow_quality(u32 quality);
 void osk_gfx_set_shadows(int on); /* the settings menu's switch: off, or the quality it started with */
 
