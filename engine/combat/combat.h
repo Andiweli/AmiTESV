@@ -462,6 +462,8 @@ typedef struct OskCombatant {
     f32 lost_t, far_t;       /* how long it has not noticed the player it fights / been too far from (osk_combat_lost) */
     f32 last_seen[3];        /* where the player was when it last did */
     u8 searches;             /* it is searching */
+    u8 area_on, area_back;   /* `area` is set; it left the area and is on its way back */
+    f32 area[3];             /* where its fight is (osk_combat_area) */
     u8 flees;                /* runs from whom it is in a fight with */
     u8 mood;                 /* OSK_MOOD_*: what an illusion spell has it do */
     u8 brawls;               /* a fist fight */
@@ -506,6 +508,16 @@ enum { OSK_LOST_FIGHTS = 0, OSK_LOST_SEARCHES, OSK_LOST_GIVES_UP };
 #define OSK_LOST_FAR 4096.f     /* fCombatDetectionLostRemoveDistance: farther than that ... */
 #define OSK_LOST_FAR_S 60.f     /* ... for fCombatDetectionLostRemoveDistanceTime it gives up as well */
 int osk_combat_lost(OskCombatant *c, int notices, f32 dist, const f32 player[3], f32 dt);
+/* Nobody hunts for ever: a fight has its place, round where the fighter stood when it began, when it was last struck, or when whom
+ * it fights last had it in view near by. It does not leave that for a target that has: it stops at its edge, or comes back. */
+enum { OSK_AREA_FREE = 0, OSK_AREA_HOLDS, OSK_AREA_BACK };
+#define OSK_AREA_RADIUS 4096.f          /* fCombatAreaStandardRadius */
+#define OSK_AREA_STRUCK_RADIUS 8192.f   /* fCombatAreaStandardAttackedRadius ... */
+#define OSK_AREA_STRUCK_S 1000.f        /* ... for fCombatAreaStandardAttackedTime after a blow */
+#define OSK_AREA_VIEW_NEAR 1024.f       /* fCombatAreaStandardCheckViewConeDistanceMin: at the edge of the target's view */
+#define OSK_AREA_VIEW_FAR 4096.f        /* .._Max: straight ahead of it */
+/* heading: the target's, radians; view_cone: fDetectionViewCone, degrees. BACK: to c->area. Forget it (c->area_on = 0) when the fight ends. */
+int osk_combat_area(OskCombatant *c, const f32 self[3], const f32 target[3], f32 heading, f32 view_cone);
 
 void osk_combatants_reset(void);
 OskCombatant *osk_combatant_get(u32 ref_id);             /* NULL when not registered */

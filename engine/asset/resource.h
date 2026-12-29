@@ -210,6 +210,8 @@ void osk_res_release(OskResHandle h);
  * Never cached or evicted; freed on its last release. `key` must be unused (e.g. a synthetic key per build).
  * Returns 0 when over budget (never at OSK_RES_PRIORITY_MUST and up) / out of slots / bad payload. */
 #define OSK_RES_PRIORITY_MUST 1e5f
+/* What a menu shows (a model, the map): memory of its own beside the world's, and no texture larger than it needs. */
+#define OSK_RES_PRIORITY_MENU 1e9f
 OskResMesh osk_res_mesh_from_memory(u64 key, const void *payload, u32 size, f32 priority);
 /* Marks the resource as wanted this frame with `priority` (max over the frame is kept). */
 void osk_res_touch(OskResHandle h, f32 priority);
@@ -226,7 +228,12 @@ typedef struct OskResMeshOcc {
     u16 vert_count, tri_count;
     f32 area_score;
 } OskResMeshOcc;
-/* Runtime conservative opaque triangle occluder built from static meshes (0 if unavailable). */
+/* Makes, from now on, of every static mesh that arrives a simple shape for the test of what is hidden, on a thread of the
+ * lowest priority on these cores (0 = no more). waiting: 0 when all of them are made. */
+void osk_res_set_occluders(u32 core_mask);
+void osk_res_move_occluders(void); /* to the ordinary cores: theirs is closed */
+u32 osk_res_occluders_waiting(void);
+/* The simple shape of a mesh, a little inside it (0 = none, or not made yet). */
 int osk_res_mesh_occ(OskResMesh h, OskResMeshOcc *out);
 /* Conservative 5x5 coarse occlusion heightfield built from the terrain payload when resident (NULL if unavailable). */
 const f32 *osk_res_terrain_occ(OskResTerrain h, f32 *z_min, f32 *z_max);
@@ -298,6 +305,7 @@ typedef struct OskResMeshIoHint {
     struct OskFxTrim **fx_ptr;     /* asset/fx_trim.h: haze that is partly transparent (NULL = none); claimed the same way */
     const struct OskMeshLevels *levels; /* asset/mesh_brim.h: the detail levels' index lists to take in place of the payload's (NULL = those are
                                            fine). runs_ptr goes with them */
+    const f32 *edges;        /* asset/mesh_edge.h: f32[submeshes] (NULL = nothing in it is a lit effect) */
     struct OskMeshRuns **runs_ptr; /* asset/mesh_runs.h: the mesh's index lists cut into runs (NULL = none); claimed like skin_vb_ptr */
 } OskResMeshIoHint;
 const OskResMeshIoHint *osk_res_mesh_io_hint(void);

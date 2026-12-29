@@ -13,7 +13,8 @@
 #include "world/world.h"
 
 #define KINDS 16u     /* different sets of lists a base is in (Skyrim.esm: 3) */
-#define MODELS 256u
+#define MODELS W_CLOUD_MODELS
+#define REFS 1024u    /* placements of one world whose spheres are kept (Skyrim.esm: 775) */
 #define KEEP 600u     /* frames a model stays after it was last wanted */
 
 static struct {
@@ -25,6 +26,9 @@ static struct {
     u32 world, first, n, frame;
     struct { u64 key; OskResMesh mesh; u32 used; f32 c[3], r; } m[MODELS];
     u32 nm;
+    /* of refs[first + i] */
+    f32 ball[REFS][4];  /* its sphere in the world, [3] = 0: not known yet */
+    u8 kind[REFS], slot[REFS]; /* slot: where its model was last */
 } C;
 
 static u32 find(const u32 *pairs, u32 n, u32 form) { /* {form, value} sorted by form */
@@ -127,42 +131,56 @@ u32 w_clouds_draws(u32 world, const f32 cam[3], f32 far_plane, const OskFrustum 
     if (world != C.world) {
         C.world = world, C.n = 0;
         for (C.first = 0; C.first < C.ref_count && C.refs[C.first].world_form_id != world;) C.first++;
-        while (C.first + C.n < C.ref_count && C.refs[C.first + C.n].world_form_id == world) C.n++;
+        while (C.first + C.n < C.ref_count && C.n < REFS && C.refs[C.first + C.n].world_form_id == world) C.n++;
+        memset(C.ball, 0, sizeof C.ball), memset(C.slot, 0, sizeof C.slot);
+        for (u32 i = 0; i < C.n; i++) C.kind[i] = (u8)kind_of(C.refs[C.first + i].base);
     }
     C.frame++;
     u32 n = 0;
-    for (u32 i = C.first; i < C.first + C.n && n < max; i++) {
-        const OskEnvCloudRef *r = &C.refs[i];
-        const u8 *tint = C.cur[kind_of(r->base)];
+    for (u32 i = 0; i < C.n && n < max; i++) {
+        const u8 *tint = C.cur[C.kind[i]];
         if (!tint[3]) continue;
-        const u32 k = model(r->mesh_key);
-        if (!C.m[k].mesh) {
-            const f32 dx = r->world[3] - cam[0], dy = r->world[7] - cam[1], dz = r->world[11] - cam[2];
-            C.m[k].mesh = osk_res_mesh_acquire(r->mesh_key, osk_res_priority(sqrtf(dx * dx + dy * dy + dz * dz), 8000.f, 500.f, 1.f));
-        }
+        const OskEnvCloudRef *r = &C.refs[C.first + i];
+        u32 k = C.slot[i];
+        if (k >= C.nm || C.m[k].key != r->mesh_key) C.slot[i] = (u8)(k = model(r->mesh_key));
         C.m[k].used = C.frame;
-        if (!C.m[k].mesh) continue;
-        if (!(C.m[k].r > 0.f)) {
-            f32 lo[3], hi[3];
-            if (!osk_res_mesh_bounds(C.m[k].mesh, lo, hi)) continue;
-            f32 q = 0.f;
-            for (int a = 0; a < 3; a++) C.m[k].c[a] = 0.5f * (lo[a] + hi[a]), q += 0.25f * (hi[a] - lo[a]) * (hi[a] - lo[a]);
-            C.m[k].r = sqrtf(q);
+        f32 *b = C.ball[i];
+        if (!(b[3] > 0.f) || !C.m[k].mesh) {
+            if (!C.m[k].mesh) {
+                const f32 dx = r->world[3] - cam[0], dy = r->world[7] - cam[1], dz = r->world[11] - cam[2];
+                C.m[k].mesh = osk_res_mesh_acquire(r->mesh_key, osk_res_priority(sqrtf(dx * dx + dy * dy + dz * dz), 8000.f, 500.f, 1.f));
+            }
+            if (!C.m[k].mesh) continue;
+            if (!(C.m[k].r > 0.f)) {
+                f32 lo[3], hi[3];
+                if (!osk_res_mesh_bounds(C.m[k].mesh, lo, hi)) continue;
+                f32 q = 0.f;
+                for (int a = 0; a < 3; a++) C.m[k].c[a] = 0.5f * (lo[a] + hi[a]), q += 0.25f * (hi[a] - lo[a]) * (hi[a] - lo[a]);
+                C.m[k].r = sqrtf(q);
+            }
+            const f32 *w = r->world, *c = C.m[k].c;
+            for (int a = 0; a < 3; a++) b[a] = w[a * 4] * c[0] + w[a * 4 + 1] * c[1] + w[a * 4 + 2] * c[2] + w[a * 4 + 3];
+            b[3] = C.m[k].r * sqrtf(w[0] * w[0] + w[4] * w[4] + w[8] * w[8]);
         }
-        const f32 *w = r->world, *c = C.m[k].c;
-        f32 p[3];
-        for (int a = 0; a < 3; a++) p[a] = w[a * 4] * c[0] + w[a * 4 + 1] * c[1] + w[a * 4 + 2] * c[2] + w[a * 4 + 3];
-        const f32 rad = C.m[k].r * sqrtf(w[0] * w[0] + w[4] * w[4] + w[8] * w[8]);
-        const f32 dx = p[0] - cam[0], dy = p[1] - cam[1], dz = p[2] - cam[2], dist = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (dist - rad > far_plane || osk_frustum_sphere(fr, p, rad) == OSK_CULL_OUT) continue;
-        out[n].mesh = C.m[k].mesh, out[n].world = w, out[n].tint = tint, out[n].dist = dist, out[n].radius = rad;
+        const f32 dx = b[0] - cam[0], dy = b[1] - cam[1], dz = b[2] - cam[2], dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (dist - b[3] > far_plane || osk_frustum_sphere(fr, b, b[3]) == OSK_CULL_OUT) continue;
+        out[n].mesh = C.m[k].mesh, out[n].world = r->world, out[n].tint = tint, out[n].dist = dist, out[n].radius = b[3], out[n].model = k, out[n].id = i;
         n++;
     }
     for (u32 i = 0; i < C.nm;) { /* what this weather does not show */
         if (C.m[i].used + KEEP >= C.frame) { i++; continue; }
         if (C.m[i].mesh) osk_res_release(C.m[i].mesh);
         C.m[i] = C.m[--C.nm];
+        memset(C.slot, 0, sizeof C.slot); /* (they are looked for again: the last one has moved) */
     }
+    /* back to front (Shell's: 300 of them) */
+    for (u32 gap = n / 2u; gap; gap /= 2u)
+        for (u32 i = gap; i < n; i++) {
+            const WCloudDraw d = out[i];
+            u32 j = i;
+            for (; j >= gap && out[j - gap].dist < d.dist; j -= gap) out[j] = out[j - gap];
+            out[j] = d;
+        }
     return n;
 }
 

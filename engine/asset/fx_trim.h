@@ -24,6 +24,7 @@ typedef struct OskFxTrimList { /* one submesh; vertices == 0: draw it as it is *
 typedef struct OskFxTrim {
     u32 bytes; /* of the whole block */
     u32 submeshes, vertices; /* OskFxTrimList list[submeshes], then the vertices, then the indices */
+    u32 clear; /* 1 = a cloud bank: an OskFxClear (fx_clear.h) follows instead, submeshes = 0 */
 } OskFxTrim;
 
 static inline const OskFxTrimList *osk_fx_trim_list(const OskFxTrim *t, u32 sub) {
@@ -38,6 +39,9 @@ OskFxTrim *osk_fx_trim_build(const void *payload, u32 size);
 /* The triangles of `l` that can be seen from `eye` (the mesh's own space) into out[l->indices]; returns the number of
  * indices. */
 u32 osk_fx_trim(const OskFxTrim *t, const OskFxTrimList *l, const f32 eye[3], u16 *out);
+
+struct OskFxClear;
+static inline struct OskFxClear *osk_fx_trim_clear(OskFxTrim *t) { return t && t->clear ? (struct OskFxClear *)(void *)(t + 1) : (struct OskFxClear *)0; }
 
 #ifdef __cplusplus
 }

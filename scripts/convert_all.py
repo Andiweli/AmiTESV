@@ -155,8 +155,9 @@ OPTIONAL_STAGES = ["pvs"]
 #   actors v13 (the frost atronach's ice: both layers of its material in one texture, tools/oskc/subspec.h).
 #   effects v21 (snow.osk: ice, moss, sulfur and the lichen of Falmer caves on what lies there; snow_tex.osk: that lichen, and ice walls,
 #   glaciers and windows with both layers of their material).
+#   anims v13 (anims_turn.osk: how bears, sabre cats and dogs lie, cows graze and Falmer squat; the storm atronach steps out of its portal).
 STAGE_FORMAT = {"env": 4, "records": 26, "scripts": 3, "doors": 13, "questai": 11, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 12, "collision": 5, "effects": 21, "ui": 9, "audio": 5, "voices": 4,
+                "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 21, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
 

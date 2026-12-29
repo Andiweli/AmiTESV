@@ -115,6 +115,7 @@ typedef struct OskGfxExtraStats {
     u32 mat_block_refs;      /* submeshes referencing them (unique < refs = blocks deduplicated) */
     u32 sort_us, draw_us;    /* osk_gfx_submit split: key build + sort, draw loop (sceKernelGetProcessTimeWide,
                                 1 us resolution; per-draw CPU cost = (sort_us + draw_us) / draw_calls on HARDWARE) */
+    u32 step_us[8];          /* steps of sort_us: items, their order, governor, keys, what is kept, sorting, runs of one kind, waiting for the blocks */
     u32 prep_us;             /* T-V3b: the key-build passes of sort_us (LOD, governor, keys, per-ref blocks); the rest of
                                 sort_us is the radix sort + terrain greedy order */
     u32 blk_builds;          /* T-V3b: per-draw vertex blocks built this frame (block cache: one per (world, mesh) run;
@@ -198,6 +199,7 @@ typedef struct OskGfxExtraStats {
     u32 fp_draws;        /* 1st-person depth-isolated draw runs (osk_gfx_set_first_person) */
     u32 decal_draws;     /* dynamic decal draws (osk_gfx_decal_add) */
     u32 precip_draws;    /* rain / snow batch draws (osk_gfx_set_weather) */
+    u32 unseen;          /* cloud banks left out: something stands before them (gfx_unseen.h) */
     u32 membrane_draws;  /* effect shaders over bodies (OskDrawList.membranes) */
     u32 shine_draws;     /* metals that mirror their surroundings */
 } OskGfxExtraStats;

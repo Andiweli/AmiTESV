@@ -726,13 +726,14 @@ static f32 flash_alpha(f32 *fr, const f32 *tab, int n, f32 frames) {
     return a;
 }
 
-static void compass_marker(OskHudList *o, const OskHudSprite *ms, f32 mx, f32 wx0, f32 wx1, f32 alpha) {
+static void compass_marker(OskHudList *o, const OskHudSprite *ms, f32 mx, f32 wx0, f32 wx1, f32 alpha, f32 s) {
     if (!ms || !ms->w) return;
-    f32 x = floorf(mx + ms->aux[0] + 0.5f), sx0 = 0.f, sx1 = ms->w;
+    const f32 w = ms->w * s, h = ms->h * s, y = ms->y + (ms->h - h) * 0.5f;
+    f32 x = s == 1.f ? floorf(mx + ms->aux[0] + 0.5f) : mx + ms->aux[0] * s, sx0 = 0.f, sx1 = w;
     if (x < wx0) sx0 = wx0 - x; /* DirectionRect is masked by CompassMask_mc */
-    if (x + ms->w > wx1) sx1 = wx1 - x;
+    if (x + w > wx1) sx1 = wx1 - x;
     if (sx1 <= sx0) return;
-    quad(o, ms->image, x + sx0, ms->y, sx1 - sx0, ms->h, ms->u + sx0, ms->v, sx1 - sx0, ms->h, alpha_mul(0xFFFFFFFFu, alpha));
+    quad(o, ms->image, x + sx0, y, sx1 - sx0, h, ms->u + sx0 / s, ms->v, (sx1 - sx0) / s, ms->h, alpha_mul(0xFFFFFFFFu, alpha));
 }
 
 /* Item info line (SetCrosshairTarget): "WEIGHT <b>w</b>      VALUE <b>v</b>", the numbers in $EverywhereBoldFont 24. */
@@ -815,7 +816,7 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
                     if (!quest) continue;
                     mx = mx < wx0 ? wx0 : wx1;
                 }
-                compass_marker(o, sprite(nm), mx, wx0, wx1, mk->alpha ? mk->alpha / 255.f : 1.f);
+                compass_marker(o, sprite(nm), mx, wx0, wx1, mk->alpha ? mk->alpha / 255.f : 1.f, mk->size ? mk->size / 100.f : 1.f);
             }
     }
     /* shout meter (ShoutMeter.SetPercent): < 100 % shows frame lerp(Empty 2, Full 149); the 8 baked steps are

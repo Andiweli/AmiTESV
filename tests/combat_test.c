@@ -810,7 +810,45 @@ static void test_threat(void) { /* a giant: 1024, 750, 375 */
     CHECK(osk_combat_threat(&c, 601.f, 1, 0, sees_yes, &looks, 0.1f) == OSK_THREAT_NONE && osk_combat_threat(&c, 599.f, 1, 0, sees_yes, &looks, 0.1f) == OSK_THREAT_ATTACKS);
 }
 
+/* A mammoth after someone who runs, faster than him by half: it lets him be at the edge of its fight, as the original does. */
+static f32 hunt(OskCombatant *c, f32 looks_back, f32 hit_t, int *held) {
+    f32 self[3] = {0, 0, 0}, he[3] = {0, 600, 0}, far = 0.f;
+    memset(c, 0, sizeof *c);
+    c->last_hit_t = hit_t;
+    *held = 0;
+    for (int i = 0; i < 600; i++) { /* a minute */
+        he[1] += 35.f;
+        const int a = osk_combat_area(c, self, he, looks_back, 190.f);
+        *held += a != OSK_AREA_FREE;
+        if (a == OSK_AREA_FREE && he[1] - self[1] > 150.f) self[1] += 50.f;
+        if (a == OSK_AREA_BACK) self[1] -= 50.f;
+        if (self[1] > far) far = self[1];
+        c->last_hit_t += 0.1f;
+    }
+    return far;
+}
+static void test_area(void) {
+    OskCombatant c;
+    int held;
+    f32 far = hunt(&c, 0.f, 1e9f, &held);
+    CHECK(far > 3800.f && far <= 4096.f + 50.f && held > 400);
+    far = hunt(&c, 0.f, 5.f, &held); /* he struck it */
+    CHECK(far > 7900.f && far <= 8192.f + 50.f && held > 300);
+    far = hunt(&c, 3.14159f, 1e9f, &held); /* he looks at it all the time: it stays with him */
+    CHECK(far > 20000.f && held == 0);
+    /* pushed out of it: back until it is well inside; and free at once when he comes back in */
+    memset(&c, 0, sizeof c);
+    c.last_hit_t = 1e9f;
+    const f32 o[3] = {0, 0, 0}, out[3] = {0, 4200, 0}, edge[3] = {0, 3900, 0}, in[3] = {0, 3700, 0}, he[3] = {0, 9000, 0}, near[3] = {0, 3000, 0};
+    CHECK(osk_combat_area(&c, o, he, 0.f, 190.f) == OSK_AREA_FREE);
+    CHECK(osk_combat_area(&c, edge, he, 0.f, 190.f) == OSK_AREA_HOLDS);
+    CHECK(osk_combat_area(&c, out, he, 0.f, 190.f) == OSK_AREA_BACK && osk_combat_area(&c, edge, he, 0.f, 190.f) == OSK_AREA_BACK);
+    CHECK(osk_combat_area(&c, in, he, 0.f, 190.f) == OSK_AREA_FREE && osk_combat_area(&c, edge, he, 0.f, 190.f) == OSK_AREA_HOLDS);
+    CHECK(osk_combat_area(&c, out, near, 3.14159f, 190.f) == OSK_AREA_FREE);
+}
+
 int main(void) {
+    test_area();
     test_threat();
     test_friend_slips();
     test_ghost_unhurt();

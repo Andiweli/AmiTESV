@@ -332,6 +332,8 @@ int osk_ui_map_off(const OskUiMarker *m);
  * Discovers markers within the radius (Skyrim-like: walking near a location reveals it). Cheap (call per frame). */
 void osk_ui_map_update(const f32 player_pos[3], u32 place, int interior);
 u32 osk_ui_map_markers(const OskUiMarker **out);
+/* The places within `range` (3D) of p in this world, known or not, the nearest first. */
+u32 osk_ui_map_near(const f32 p[3], u32 world, f32 range, const OskUiMarker **out, u32 cap);
 const OskUiMarker *osk_ui_map_nearest(const f32 pos[3], u32 world, int discovered_only, f32 *dist);
 void osk_ui_map_travel(u32 ref, int on); /* can one travel there fast (as after having been there)? */
 int osk_ui_map_hear_of(u32 ref);   /* it is on the map from now on; 1 = it was not */

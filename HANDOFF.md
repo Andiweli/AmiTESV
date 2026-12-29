@@ -2200,6 +2200,31 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
+## 1.3.1 (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
+
+- **What had made 1.3 slow** (each measured on the Vita, none of it paid for with quality):
+  - *Clouds around the mountains*: up to four layers over the whole picture. The triangles whose texture is clear everywhere are left out
+    (engine/asset/fx_clear.h, fx_trim.c), and banks the graphics chip counted no pixel of are only asked about now and then (engine/gfx/gfx_unseen.h).
+    How long their edges are is worked out on the IO thread (engine/asset/mesh_edge.h): read back from graphics memory it held the game up 2 to 4 ms a bank.
+  - *Strips along the open edges* (mesh_brim.c) were laid on every distant mountain too; now only where another piece can meet the edge.
+  - *Mountains that never go out of range*: drawn in full behind hills and walls. See "What hides" below.
+  - Small bone palettes, shared blocks for animated materials, and the detail control's cut rule: gfx_submit.c.
+- **Menus**: the map, the lock and the books share a memory of their own again (`extra_mem_mb` 48 in quality.c, resource.c); 1.3 gave it to the world,
+  so the map came late and half white and locks and books not at all. `scripts/menu_load_test.py` and the script words `want` and `menu` measure how long
+  each takes. #195: ui_swf_menus.c.
+- **What hides**: a mesh's hiding shape is made from its own triangles as it is loaded (engine/asset/mesh_occluder.h) and is never larger than the mesh.
+  The table of 1.0 knew few walls: on top of Ustengrav everything below was drawn, 16 frames a second in Visuals. The IO thread only copies the points
+  (0.01 ms), the thread "osk_shapes" does the rest (0.2 ms, 5 ms at most); grass chunks are tested as well. Without a fourth core the test runs on cores
+  0 to 2 below everything else (`core3.txt`: 0 = off). Check: 74 views against an exact test, 20 % of the triangles hidden where 30 % are possible.
+  A tour of 26 places in Visuals has 0 to 2 late frames in nine seconds of turning, with or without the fourth core.
+- **Gates and saved games** (#184): a game saved while a gate moved loaded with gate and script at odds (`load_late` in quest_ai.c: OnLoad waits until the
+  script of the move is through). `trap_right_step` lets down Saarthal's bars in games saved like that. Test: scenario 35.
+  The number of part sets that 1.3.0 raised for this issue had nothing to do with it.
+- **Enemies give up** 4096 units from where they are (combat.c). **Bodies** are picked by how they lie, not by where they stood.
+- **Animals at idle markers** sleep, graze and lie (`kBeastSpots` in actor.c; clips in anims_turn.osk, stage "anims" 13). The game takes data of 1.3.0
+  (12) as well, animals then stand as before: a new entry of data_check.c has `since`.
+- **Compass** shows places not found yet; the **local map** has its cursor.
+
 ## 1.3.0 (2026-12-28; branch lead/1.2.1, began as 1.2.1)
 
 - **People who came back for ever** (Falkreath's priest after the funeral): a script's MoveTo held for good, so whoever walked home stood at the
@@ -2240,7 +2265,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   (`osk_res_mesh_emit_info`): the distant blocks never were. `tex PATH` in a test script prints it all.
 - **Menus as bare text** after hours of play: what a menu could not load is asked for again (`UiSwf`), so are tables, water, shadows and camera tracks
   (`osk_rec_lookup_need`).
-- **Saarthal** (#184): its spikes stay down. **Map**: travel to a place a quest marked needs that place found, as in the original.
+- **Saarthal** (#184): not mended here, see 1.3.1. **Map**: travel to a place a quest marked needs that place found, as in the original.
 - **The dead** lie there when a room comes into view (PR #187). **Claw doors** (PR #188): the claw goes into the keyhole, turns and is gone.
 - **Weather of another world**: a region counts in the world it names and nowhere else (TESV.exe 0x7537e0; `find_region`). The parent world's region at the same
   numbers gave Shor's Hall Skyrim's snow clouds; every walled town, Blackreach and Skuldafn have regions of their own.
@@ -2252,8 +2277,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Effects with a light source of their own** (XEMI: window beams, fog, waterfalls; 4,446 placements) take its colour and no lamps or room light at all
   (TESV.exe 0xc75700 clears Effect_Lighting; `osk_draw_emittance`). Effects without one are lit as before.
 - **Clouds around the mountains** (env 4, `env/clouds.bin`, world_clouds.c): each weather's cloud banks, drawn at any distance. docs/env/WEATHER_NOTES.md.
-  They cost up to 3 ms of GPU time (all of it pixels: up to four layers over the picture); leaving out their faint
-  triangles (opacity up to 0.08) saved 0.2 ms, so it isn't done.
+  They cost up to 3 ms of GPU time (all of it pixels: up to four layers over the picture); 1.3.1 leaves out what is clear in them.
 - **"Loaded" comes before anything else that happens to a thing** (`osk_q_ref_load`, quest_ai.c). Load events are handed out a few an
   update, and whoever arrived inside a trigger's volume set that off first: the word wall of the Dark Brotherhood's sanctuary keeps
   itself in a variable on OnLoad and stayed dead. Now a script hears OnLoad once a visit, before the event that touches it; also when its

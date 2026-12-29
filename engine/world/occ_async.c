@@ -11,7 +11,7 @@
 
 #define MAX_PICKS 256u
 #define MAX_OCCLUDERS 80u
-#define MAX_TRIS 3584u
+#define MAX_TRIS 7168u
 
 enum { ST_IDLE = 0, ST_RUNNING, ST_DONE };
 
@@ -144,8 +144,8 @@ OskOccAsync *osk_occ_async_start(u32 core_mask) {
     atomic_store(&S.state, ST_IDLE);
     atomic_store(&S.quit, 0);
     osk_sem_init(&S.wake, 0);
-    /* the lowest user priority: whatever the system runs on that core comes first */
-    S.thread = osk_thread_create("osk_occ", thread_main, NULL, 31, core_mask, 32u * 1024u);
+    /* below everything else of the game but the thread that makes the shapes (osk_res_set_occluders) */
+    S.thread = osk_thread_create("osk_occ", thread_main, NULL, 30, core_mask, 32u * 1024u);
     if (!S.thread) {
         osk_sem_destroy(&S.wake);
         oskshim_free(S.b);

@@ -5386,6 +5386,13 @@ int osk_q_ref_load(OskQuestSys *qs, u32 ref) {
         osk_q_ref_told(qs, ref, 1);
         return 1;
     }
+    /* Saved while it moved: its script waits for the end of that and only then writes down which way it stands. OnLoad before
+     * it put a gate back the old way round, the script took it for the new one, and from then on its lever did the opposite
+     * (the spikes of Saarthal stayed up for good). It hears that it loaded once it stands. */
+    if (r->flags & RS_LOADED && qs->nload_late < OSK_ARRAY_COUNT(qs->load_late) && osk_script_latent_on(qs->vm, OSK_QL_ANIM, ref)) {
+        qs->load_late[qs->nload_late++] = ref;
+        return 0;
+    }
     const u32 ev[3] = {qs->n_oncellload, osk_quest_ref_disabled(qs, ref) ? OSK_SCR_NONE : qs->n_onload, qs->n_oncellattach};
     for (u32 k = 0; k < 3; k++) {
         if (ev[k] == OSK_SCR_NONE) continue;
@@ -5429,6 +5436,32 @@ static int cell_pass_scripted(const OskQuestSys *qs, u32 ref, const OskRecRefLoc
     const OskScrBindAttach *at = b ? (const OskScrBindAttach *)((const u8 *)qs->bind + b->attach_off) : NULL;
     for (u32 k = 0; b && b->kind == OSK_SCR_BK_REFR && k < b->attach_count; k++) if (at[k].alias == 0) return 1;
     return l->base && !(l->flags & OSK_REFL_ACTOR) && osk_script_bindings_find(qs->bind, l->base) != NULL;
+}
+static void load_late_step(OskQuestSys *qs) {
+    for (u32 i = 0; i < qs->nload_late;) {
+        const u32 ref = qs->load_late[i];
+        if (osk_script_latent_on(qs->vm, OSK_QL_ANIM, ref)) { i++; continue; }
+        qs->load_late[i] = qs->load_late[--qs->nload_late];
+        if (osk_q_ref_loaded(qs, ref)) osk_q_ref_load(qs, ref);
+    }
+}
+/* A trap that a saved game of an older version holds the wrong way round (see load_late): its bars are up though the quest has
+ * not sprung it yet, or has let the player go. The lever that works all of them is thrown once more. */
+static void trap_right_step(OskQuestSys *qs, f32 dt) {
+    enum { MG02 = 0x1F252, CELL = 0x15220, LEVER = 0xBC8B8 };
+    static const u32 bars[2] = {0xB9759, 0xB9755}; /* one in each way into the room of Saarthal's amulet */
+    int up = qs->player_cell == CELL && !qs->cl_active && !qs->nload_late && !qs->nxact;
+    for (u32 i = 0; up && i < 2; i++) {
+        const RefState *r = osk_q_ref(qs, bars[i], 0);
+        up = r && (r->flags & (RS_LOADED | RS_OPEN_SET | RS_OPEN)) == (RS_LOADED | RS_OPEN_SET);
+    }
+    /* (he has the amulet, and has not used it on the wall: so it should be) */
+    if (up && osk_quest_stage_done(qs, MG02, 40) && osk_quest_objective_state(qs, MG02, 40) <= 0) up = 0;
+    if (!up) { qs->trap_t = 0.f; return; }
+    if ((qs->trap_t += dt) < 6.f) return; /* (longer than they take, with what throws the lever) */
+    qs->trap_t = 0.f;
+    OSK_LOGI("quest: the bars of Saarthal were left up: down with them");
+    osk_quest_activate(qs, LEVER, LEVER);
 }
 static void cell_pass_step(OskQuestSys *qs) {
     if (qs->player_cell != qs->cl_cell) {
@@ -5859,6 +5892,8 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     carriage_onload_step(qs);
     if (!qs->t.pkai && !qs->t.trig && !qs->t.actv && !qs->ai_st.anim_regs && !qs->nriders && !qs->ntethers) return;
     u64 t0 = osk_time_us();
+    if (qs->nload_late) load_late_step(qs);
+    trap_right_step(qs, dt);
     cell_pass_step(qs);
     fx_onload_step(qs);
     if (qs->place_unknown) qs->unknown_t += dt;
@@ -8307,6 +8342,7 @@ void osk_q_ai_reset(OskQuestSys *qs) {
     /* the place the save is in loads with its scripts, as after a start of the game: an autosave made at the door comes
      * before the pass is through, and dying in the same place left the rest of its gates and levers without it */
     qs->cl_cell = 0;
+    qs->nload_late = 0, qs->trap_t = 0.f;
     memset(g_fx.loaded, 0, sizeof g_fx.loaded);
     memset(g_carriage.loaded, 0, sizeof g_carriage.loaded), g_carriage.valid_cell = 0;
     qs->sleep_stop = 0;

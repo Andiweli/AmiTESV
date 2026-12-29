@@ -17,10 +17,12 @@
 #include "gfx/gfx_governor.h"
 #include "gfx/gfx_lightset.h"
 #include "gfx/gfx_meshlod.h"
+#include "asset/fx_clear.h"
 #include "asset/fx_trim.h"
 #include "asset/mesh_runs.h"
 #include "asset/skin_view.h"
 #include "gfx/gfx_sort.h"
+#include "gfx/gfx_unseen.h"
 #include "shaders/shader_abi.h"
 #include "world/synth_mesh.h"
 
@@ -37,6 +39,7 @@ const OskGfxExtraStats *osk_gfx_extra_stats(void) {
     out.decal_draws = g_gfx_extra_pub.decal_draws;
     out.precip_draws = g_gfx_extra_pub.precip_draws;
     out.membrane_draws = g_gfx_extra_pub.membrane_draws;
+    out.unseen = g_gfx_extra_pub.unseen;
     out.shine_draws = g_gfx_extra_pub.shine_draws;
     out.sky_draws = g_gfx_extra_pub.sky_draws;
     out.skinned_draws = g_gfx_extra_pub.skinned_draws;
@@ -55,6 +58,7 @@ const OskGfxExtraStats *osk_gfx_extra_stats(void) {
     gfx_matblock_stats(&out.mat_blocks_unique, &out.mat_block_refs, NULL, NULL);
     out.sort_us = g_gfx_extra_pub.sort_us;
     out.prep_us = g_gfx_extra_pub.prep_us;
+    memcpy(out.step_us, g_gfx_extra_pub.step_us, sizeof out.step_us);
     out.blk_builds = g_gfx_extra_pub.blk_builds;
     out.inst_draws = g_gfx_extra_pub.inst_draws;
     out.inst_items = g_gfx_extra_pub.inst_items;
@@ -227,7 +231,7 @@ static f32 s_nm_lod_px;
 static OskRunSpan s_draw_span[DRAW_SPANS_MAX]; /* the index ranges of the draw abi_draw is about to make (asset/mesh_runs.h) */
 static u32 s_draw_spans;                       /* 0 = all of it */
 static OskRunView s_sides;                     /* this frame's view */
-static u8 s_cut_off;                           /* the last frame was held up by the CPU, not by the GPU: everything as without cutting */
+static u8 s_cut_off;                           /* the last frames were held up by the CPU, not by the GPU: everything as without cutting */
 static u16 s_draw_fade = 255;     /* active dither fade value for abi_draw */
 static u8 s_gov_drop[GFX_MAX_DRAWS];
 static u8 s_gov_fade[GFX_MAX_DRAWS];
@@ -843,6 +847,7 @@ static inline void set_vb(unsigned idx, const void *vb) {
 
 /* ---- clear ------------------------------------------------------------------------------------ */
 
+static void unseen_test(u32 id);
 void gfx_clear_screen(void) {
     GfxProgram *p = gfx_program(g_gfx.prog_clear);
     gfx_set_program(g_gfx.prog_clear);
@@ -853,7 +858,9 @@ void gfx_clear_screen(void) {
     float col[4] = {(c & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, ((c >> 16) & 0xFF) / 255.0f, (c >> 24) / 255.0f};
     gfx_uniform_write(fb, &p->fu[GFX_UF_CLEAR_COLOR], col, 4);
     set_vb(0, g_gfx.clear_tri);
+    unseen_test(OSK_UNSEEN_SURE);
     sceGxmDraw(g_gfx.ctx, GFX_TRIS, SCE_GXM_INDEX_FORMAT_U16, (const u16 *)g_gfx.clear_tri + 12, 3);
+    unseen_test(OSK_UNSEEN_IDS);
     s_frag_dirty = 1;
 }
 
@@ -1475,6 +1482,126 @@ static void frag_default(int prog, u32 off, const f32 *v, u32 n) {
     s_fdef.prog = prog, s_fdef.off = off, s_fdef.n = n;
 }
 
+static const u16 *fx_seen(const OskDrawItem *it, const GfxMeshObj *m, const OskFrameView *view, u32 lod, u32 *n);
+/* gfx_unseen.h's numbers in the chip's visibility buffer: each slot has OSK_UNSEEN_IDS of them, each core all slots. */
+#define UNSEEN_STRIDE (OSK_UNSEEN_SLOTS * OSK_UNSEEN_IDS)
+static OskUnseen s_unseen;
+static GfxMem s_unseen_mem;
+static int s_unseen_on; /* 0 = not asked for yet, -1 = no memory */
+static f32 s_unseen_dir[3], s_unseen_at[3];
+static int s_unseen_turns, s_unseen_jumps;
+
+void gfx_unseen_begin(void) { /* before the picture's scene */
+    if (!s_unseen_on) {
+        s_unseen_on = gfx_mem_alloc(OSK_UNSEEN_CORES * UNSEEN_STRIDE * sizeof(u32), 256, GFX_POOL_MAIN, &s_unseen_mem) ? -1 : 1;
+        if (s_unseen_on > 0) {
+            memset(s_unseen_mem.ptr, 0, OSK_UNSEEN_CORES * UNSEEN_STRIDE * sizeof(u32));
+            if (sceGxmSetVisibilityBuffer(g_gfx.ctx, s_unseen_mem.ptr, UNSEEN_STRIDE * sizeof(u32)) < 0) s_unseen_on = -1;
+        }
+        s_unseen.read = g_gfx.frame - 1u, s_unseen.blind = 1;
+        GFX_LOGI("visibility test: %s", s_unseen_on > 0 ? "on" : "not to be had");
+    }
+    if (s_unseen_on < 0) return;
+    u32 *base = (u32 *)s_unseen_mem.ptr;
+    for (u32 f = s_unseen.read + 1u; (s32)(g_gfx.completed - f) >= 0 && f != g_gfx.frame; f++)
+        osk_unseen_answer(&s_unseen, f, base + (f % OSK_UNSEEN_SLOTS) * OSK_UNSEEN_IDS, UNSEEN_STRIDE);
+    osk_unseen_begin(&s_unseen, g_gfx.frame);
+    for (u32 c = 0; c < OSK_UNSEEN_CORES; c++)
+        memset(base + c * UNSEEN_STRIDE + (g_gfx.frame % OSK_UNSEEN_SLOTS) * OSK_UNSEEN_IDS, 0, OSK_UNSEEN_IDS * sizeof(u32));
+}
+static void unseen_test(u32 id) { /* what is drawn from here on counts for this number; OSK_UNSEEN_IDS = no more */
+    SceGxmContext *ctx = g_gfx.ctx;
+    if (s_unseen_on <= 0) return;
+    if (id == OSK_UNSEEN_IDS) {
+        sceGxmSetFrontVisibilityTestEnable(ctx, SCE_GXM_VISIBILITY_TEST_DISABLED);
+        return;
+    }
+    sceGxmSetFrontVisibilityTestIndex(ctx, (g_gfx.frame % OSK_UNSEEN_SLOTS) * OSK_UNSEEN_IDS + id);
+    sceGxmSetFrontVisibilityTestOp(ctx, SCE_GXM_VISIBILITY_TEST_OP_SET);
+    sceGxmSetFrontVisibilityTestEnable(ctx, SCE_GXM_VISIBILITY_TEST_ENABLED);
+}
+static void unseen_view(const OskFrameView *v) { /* once a frame: does the view turn (0.2 degrees a frame), does it jump */
+    f32 dot = 0.0f, d2 = 0.0f;
+    for (int a = 0; a < 3; a++) {
+        const f32 f = v->view[8 + a], d = v->cam_pos[a] - s_unseen_at[a];
+        dot += f * s_unseen_dir[a], d2 += d * d;
+        s_unseen_dir[a] = f, s_unseen_at[a] = v->cam_pos[a];
+    }
+    s_unseen_turns = dot < 0.999994f;
+    s_unseen_jumps = d2 > 100.0f * 100.0f;
+}
+/* How much of 1/OSK_UNSEEN_FULL of it to draw. */
+static u32 unseen_ask(const OskManyOne *o, const GfxMeshObj *m) {
+    int fresh = s_unseen_jumps;
+    if (s_unseen_on <= 0) return OSK_UNSEEN_FULL;
+    if (s_unseen_turns && !fresh) {
+        f32 c[3];
+        const f32 r = osk_draw_world_sphere(o->world, m->sphere, c);
+        fresh = osk_run_sphere(&s_sides, c, r) != 1;
+    }
+    return osk_unseen_ask(&s_unseen, o->id, o->world, g_gfx.frame, fresh);
+}
+
+/* OSK_DRAW_MANY, after the first one's program, state, texture and frame block are set (abi_draw). */
+static void many_draw(const OskDrawItem *it, const GfxSubDraw *d, int prog, const GfxProgram *p, const OskFrameView *view) {
+    struct { const void *from, *ub; u32 tint; } mat[4]; /* the last tinted copies of the material block (they have one between them) */
+    u32 mat_next = 0;
+    SceGxmContext *ctx = g_gfx.ctx;
+    OskRenderStats *st = &g_gfx.stats_building;
+    const OskManyDraw *l = it->many;
+    const int plain = d->eff_plain && osk_draw_emittance(it), unlit = d->eff_lit && osk_draw_emittance(it);
+    const int in_v = (p->v_ub_mask & (1u << OSK_UB_MATERIAL)) != 0, in_f = (p->f_ub_mask & (1u << OSK_UB_MATERIAL)) != 0;
+    OskDrawItem t = *it;
+    t.many = NULL, t.snow = 0;
+    memset(mat, 0, sizeof mat);
+    for (u32 i = 0; i < l->count; i++) {
+        const OskManyOne *o = &l->one[i];
+        const GfxMeshObj *m = gfx_mesh_fast(o->mesh);
+        if (!m || o->submesh >= m->sub_count || o->model >= OSK_MANY_MODELS) continue;
+        const GfxSubDraw *s = &m->subs[o->submesh];
+        if (s->program != d->program || s->state != d->state || s->diffuse != d->diffuse || !s->mat_ub || !s->index_count) continue; /* (never: one material) */
+        t.mesh = o->mesh, t.submesh = o->submesh, t.world = o->world;
+        memcpy(t.tint, o->tint, 4);
+        const u32 show = o->tint[3] && !plain ? unseen_ask(o, m) : OSK_UNSEEN_FULL;
+        if (!show) continue;
+        if (show < OSK_UNSEEN_FULL) t.tint[3] = (u8)(o->tint[3] * show / OSK_UNSEEN_FULL), t.tint[3] += !t.tint[3];
+        u32 n = 0;
+        const u16 *ib = m->fx ? fx_seen(&t, m, view, 0, &n) : NULL;
+        if (!ib || n + (m->fx->clear ? 0u : 48u) >= s->index_count) ib = s->ib, n = s->index_count;
+        else g_gfx_extra_building.fx_tris_skipped += (s->index_count - n) / 3u;
+        if (!n) continue;
+        const f32 (*own)[4];
+        const void *ub = gfx_sub_block(s, &own);
+        if (o->tint[3] && !plain) {
+            u32 tv, c = 0;
+            memcpy(&tv, t.tint, 4);
+            while (c < 4u && !(mat[c].from == ub && mat[c].tint == tv)) c++;
+            OskShMaterial *copy = c < 4u ? NULL : (OskShMaterial *)gfx_frame_alloc(sizeof(OskShMaterial), 16);
+            if (copy) { /* as abi_bind */
+                OskShMaterial tmp;
+                memcpy(&tmp, own, sizeof tmp);
+                for (int k = 0; k < 3; k++) tmp.v[OSK_M_EMIT][k] *= (f32)t.tint[k] * (1.0f / 255.0f);
+                tmp.v[OSK_M_EMIT][3] *= (f32)t.tint[3] * (1.0f / 255.0f);
+                if (unlit) tmp.v[OSK_M_PARAMS][2] = 0.0f;
+                memcpy(copy, &tmp, sizeof tmp);
+                c = mat_next++ & 3u;
+                mat[c].from = ub, mat[c].tint = tv, mat[c].ub = copy;
+            }
+            if (c < 4u) ub = mat[c].ub;
+        }
+        if (in_v && ub != g_gfx.cur_vmat_ub) sceGxmSetVertexUniformBuffer(ctx, OSK_UB_MATERIAL, ub), g_gfx.cur_vmat_ub = ub;
+        if (in_f && ub != g_gfx.cur_fmat_ub) sceGxmSetFragmentUniformBuffer(ctx, OSK_UB_MATERIAL, ub), g_gfx.cur_fmat_ub = ub;
+        write_vertex_default(&t, m, s, p, view, NULL);
+        set_vb(0, s->vb);
+        unseen_test(o->id < OSK_UNSEEN_SURE ? o->id : OSK_UNSEEN_IDS);
+        sceGxmDraw(ctx, GFX_TRIS, SCE_GXM_INDEX_FORMAT_U16, ib, n);
+        st->draw_calls++;
+        st->triangles += n / 3;
+    }
+    unseen_test(OSK_UNSEEN_IDS);
+    g_gfx_extra_building.unseen = s_unseen.hidden;
+    (void)prog;
+}
 static void abi_draw(const OskDrawItem *it, const GfxMeshObj *m, const GfxSubDraw *d, int prog, const OskFrameView *view,
                      const OskShFrame *frame_ub, const f32 *blk) {
     SceGxmContext *ctx = g_gfx.ctx;
@@ -1496,6 +1623,10 @@ static void abi_draw(const OskDrawItem *it, const GfxMeshObj *m, const GfxSubDra
         frame_ub = pl1_frame(frame_ub, s_draw_pl_mask, shade); /* T-NEON2 (Plan #5) */
     s_draw_lset_eff = (ls_ub && ls_ub != orig_ub) ? s_draw_lset : 0u;
     GfxProgram *p = abi_bind(d, prog, frame_ub, d->eff_plain && osk_draw_emittance(it) ? NULL : it->tint, d->eff_lit && osk_draw_emittance(it));
+    if (it->snow == OSK_DRAW_MANY) {
+        many_draw(it, d, prog, p, view);
+        return;
+    }
     if (p->bones.param || is_skinned_item(it, m)) g_gfx_extra_building.skinned_draws++;
     write_vertex_default(it, m, d, p, view, blk);
     if (p->fade.param) { /* IGN cross-fade (positive = incoming fade-in, negative = complementary outgoing LOD fade-out) */
@@ -1605,7 +1736,49 @@ static inline int run_item(const OskDrawItem *it, const GfxSubDraw *d) {
 }
 
 /* Haze (asset/fx_trim.h): the triangles with any opacity from here, in the frame's ring; NULL = drawn as it is. */
+/* A cloud bank (asset/fx_clear.h): its triangles that show, one list a frame for all its places. */
+static const u16 *clear_seen(const GfxMeshObj *m, const GfxSubDraw *d, u32 *n) {
+    enum { MOST = 64 * 512, A_FRAME = 2 };
+    static u8 *map[2];
+    static struct { OskGpuTexture tex; const void *data; const u8 *most; u32 id, w, h; } at;
+    static u32 frame, done;
+    OskFxClear *c = osk_fx_trim_clear(m->fx);
+    if (d->program_pal < 0 || !d->layer[0] || d->index_count != c->tris * 3u) return NULL; /* (its palette is not there yet: another program) */
+    if (c->frame == g_gfx.frame && c->ib) { *n = c->n; return c->ib; }
+    if (frame != g_gfx.frame) {
+        frame = g_gfx.frame, done = 0;
+        const SceGxmTexture *t = gfx_texture_get(d->diffuse);
+        const void *data = t ? sceGxmTextureGetData(t) : NULL;
+        if (at.tex != d->diffuse || at.data != data) { /* it came, or came larger: once, about a millisecond */
+            at.tex = d->diffuse, at.data = data, at.most = NULL;
+            for (int i = 0; i < 2; i++)
+                if (!map[i]) map[i] = (u8 *)malloc(MOST);
+            u8 *a = (u8 *)malloc(MOST);
+            u8 *to = map[++at.id & 1u];
+            if (a && to && gfx_texture_alpha(d->diffuse, a, MOST, &at.w, &at.h)) osk_fx_clear_map(a, to, at.w, at.h), at.most = to;
+            free(a);
+        }
+    }
+    if (!at.most || at.tex != d->diffuse) return NULL;
+    const f32 (*b)[4];
+    gfx_sub_block(d, &b);
+    const f32 *fo = b[OSK_M_EXTRA0], k = b[OSK_M_EMIT][3] * (fo[2] > fo[3] ? fo[2] : fo[3]);
+    if (!osk_fx_clear_holds(c, at.id, at.w, at.h, b[OSK_M_UV], k)) {
+        if (done >= A_FRAME) return NULL; /* the others in the next frames: whole until then */
+        done++;
+        osk_fx_clear_update(c, at.id, at.most, at.w, at.h, b[OSK_M_UV], k);
+    }
+    const u32 bytes = c->left * 6u;
+    if (OSK_ALIGN_UP(g_gfx.ring_used, 16u) + bytes + GFX_INST_RING_RESERVE > g_gfx.ring_seg_size) return NULL;
+    u16 *out = (u16 *)gfx_frame_alloc(bytes ? bytes : 2u, 16);
+    if (!out) return NULL;
+    *n = c->n = osk_fx_clear_list(c, out);
+    c->ib = out, c->frame = g_gfx.frame;
+    return out;
+}
+
 static const u16 *fx_seen(const OskDrawItem *it, const GfxMeshObj *m, const OskFrameView *view, u32 lod, u32 *n) {
+    if (m->fx->clear) return lod || !(g_gfx.mesh_runs & 8u) ? NULL : clear_seen(m, &m->subs[it->submesh], n);
     if (!m->fx || lod || !(g_gfx.mesh_runs & 8u) || it->bones || it->particles || fp_item(it)) return NULL;
     const OskFxTrimList *l = osk_fx_trim_list(m->fx, it->submesh);
     if (!l) return NULL;
@@ -3698,24 +3871,35 @@ static void par_blk(void *vc, u32 b, u32 e) {
 #define PREP_GRAIN 32u
 #define PREP_BLK_GRAIN 16u
 /* Parallel prep up to the block builds; the caller starts them (osk_jobs_par_begin(par_blk, ...)) and sorts meanwhile. */
+static u64 step_took(u32 k, u64 since) {
+    const u64 now = gfx_time_us();
+    g_gfx_extra_building.step_us[k] += (u32)(now - since);
+    return now;
+}
 static u32 prep_parallel(const PrepCtx *c, u32 *nblk, u32 *ncskin) {
     const u32 n = c->n;
+    u64 t = gfx_time_us();
     osk_lset_table_begin(&s_lst);
     osk_lcap_begin(&s_lcap);
     osk_jobs_par_for_r(1, par_a, (void *)c, n, PREP_GRAIN, 2);
+    t = step_took(0, t);
     PrepWorldCache wc = {.mesh = ~0u};
     for (u32 i = 0; i < n; i++) {
         if (s_pi[i].pf & PF_DEF_A) prep_a_item(c, i, 1, 0, &wc);
         prep_a_finish(c, i);
     }
+    t = step_took(1, t);
     osk_gov_resolve(&s_gov);
     gov_fade_update(c);
+    t = step_took(2, t);
     osk_jobs_par_for_r(1, par_b, (void *)c, n, PREP_GRAIN, 2);
+    t = step_took(3, t);
     PrepRun r = {0};
     for (u32 i = 0; i < n; i++) {
         if (s_pi[i].pf & PF_DEF_B) prep_b_item(c, i, 1);
         prep_b_finish(c, i, &r, 0);
     }
+    step_took(4, t);
     *nblk = r.nblk;
     *ncskin = r.ncskin;
     return r.kept;
@@ -3874,6 +4058,7 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
      * it and defer items whose variant was never built (shader patcher = game thread). Before, any g_gfx.dbg bit forced
      * the serial prep (+2 ms CPU in the city), which skewed every frame-pacing A/B run with a dbg flag. */
     osk_run_sides(&s_sides, view->view_proj);
+    unseen_view(view);
     gfx_dbg_remap_sync();
     pcache_sync_globals(pc.zero_sun);
     const int par = g_gfx.par_prep && (osk_jobs_worker_count() || g_gfx.par_prep == 2);
@@ -3966,12 +4151,16 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
     n = kept;
     /* T-CPU60: the workers build the cached blocks while this thread sorts */
     if (blocks_pending) osk_jobs_par_begin_r(1, par_blk, &pc, nblk, PREP_BLK_GRAIN, 2);
+    u64 t_step = gfx_time_us();
     const int sorted = osk_sort_keys(s_keys[0], s_keys[1], s_idx[0], s_idx[1], n);
     u16 *order = s_idx[sorted];
+    t_step = step_took(5, t_step);
     if (rekey && !legacy) terrain_greedy(s_keys[sorted], order, n);
     if (pc.inst_max && rekey && !legacy && n >= 3u)
         inst_group_runs(list, s_keys[sorted], order, s_keys[sorted ^ 1], s_idx[sorted ^ 1], n, pc.at_bands);
+    t_step = step_took(6, t_step);
     if (blocks_pending) osk_jobs_par_end_r(1);
+    step_took(7, t_step);
     /* T-NEON: skin all eligible skinned submeshes across job workers + main thread (grain 1 for load balance) */
     if (ncskin) {
         u64 t_cs = gfx_time_us();
@@ -4603,12 +4792,14 @@ void osk_gfx_submit(const OskFrameView *view, OskDrawList *list) {
     st->visible_objects += n_all;
     const u32 took = (u32)(gfx_time_us() - t0);
     st->cpu_submit_ms += (float)took / 1000.0f;
-    if (!localmap) { /* of the 16.7 ms a frame has: off after three such frames running, and tried again every two seconds
-                      * (a place that always takes 11 ms would never get its cutting back, and the GPU draw all of it) */
+    if (!localmap) { /* of the 16.7 ms a frame has: off after three such frames running, and tried again every two seconds. Only
+                      * while the GPU had nothing left to do: where it is the late one, all of the large meshes would make it later
+                      * still (up to 100,000 triangles more for a second after every cell border, in 1.3.0) */
         static u8 slow, off;
-        slow = took > 12500u ? (u8)(slow < 3u ? slow + 1u : 3u) : 0u;
+        const int gpu_late = g_gfx_extra_building.gpu_busy_at_submit != 0;
+        slow = took > 12500u && !gpu_late ? (u8)(slow < 3u ? slow + 1u : 3u) : 0u;
         if (!s_cut_off) s_cut_off = slow == 3u, off = 0;
-        else if (took < 10500u || ++off >= 120u) s_cut_off = slow = 0;
+        else if (took < 10500u || gpu_late || ++off >= 120u) s_cut_off = slow = 0;
     }
     if (lbox_pending) osk_jobs_par_end_r(1);
 }

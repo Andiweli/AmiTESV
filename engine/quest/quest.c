@@ -2402,6 +2402,10 @@ void osk_quest_set_save_extra(OskQuestSys *qs, u32 (*save)(void *user, void *out
 /* A reference state: which of its words are not 0 (bit 0 = form), then those. Most say little more than "its scripts run". */
 #define REF_WORDS (u32)(sizeof(RefState) / 4u)
 OSK_STATIC_ASSERT(sizeof(RefState) / 4u <= 16u, "RefState words");
+/* RS_UNLOADED for a placed reference with scripts that has not been here since they began: they are told when it is. */
+static u32 ref_untold(const OskQuestSys *qs, const RefState *s) {
+    return !(s->flags & RS_LOADED) && s->flags & 1u << 31 && !(s->flags & (RS_DYNAMIC | RS_DELETED)) && ref_placed(qs, s->form) ? RS_UNLOADED : 0u;
+}
 static void qw_ref(QW *w, const RefState *s) {
     u32 v[REF_WORDS];
     u16 set = 0;
@@ -2459,7 +2463,12 @@ u32 osk_quest_save(OskQuestSys *qs, void *out, u32 cap) {
         if (qs->glob_val[i] != g[i].value) { qw32(&w, gk[i]); qw(&w, &qs->glob_val[i], 4); }
     /* reference states and key-values (raw) */
     qw32(&w, qs->ref_used);
-    for (u32 i = 0; i < qs->ref_cap; i++) if (qs->refs[i].form) qw_ref(&w, &qs->refs[i]);
+    for (u32 i = 0; i < qs->ref_cap; i++)
+        if (qs->refs[i].form) {
+            RefState rs = qs->refs[i];
+            rs.flags |= ref_untold(qs, &rs); /* (as it is loaded: the same game saved again is the same save) */
+            qw_ref(&w, &rs);
+        }
     qw32(&w, qs->kv_used);
     for (u32 i = 0; i < qs->kv_cap; i++) if (qs->kv[i].kind) qw(&w, &qs->kv[i], sizeof(KvSlot));
     /* VM blob */
@@ -2627,7 +2636,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
         if (d) {
             if (rs.flags & RS_LOADED) rs.flags |= RS_LOADED_SAVE;
             /* scripts that began while it was away, in a version that did not note that they have to be told */
-            else if (rs.flags & 1u << 31 && !(rs.flags & (RS_DYNAMIC | RS_DELETED)) && ref_placed(qs, rs.form)) rs.flags |= RS_UNLOADED;
+            else rs.flags |= ref_untold(qs, &rs);
             *d = rs;
         }
         else if (!r.bad) nlost++;

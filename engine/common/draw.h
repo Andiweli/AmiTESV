@@ -54,6 +54,22 @@ typedef struct OskParticleDraw { /* sprites: of the item's world matrix only the
     u32 nverts, nidx;
 } OskParticleDraw;
 
+/* One submesh of the same material in many models at many places, in this order (the cloud banks, world_clouds.c): the item
+ * is the first of them; the renderer sets everything up once and changes only place and geometry. Frame memory. */
+#define OSK_MANY_MODELS 256u
+typedef struct OskManyOne {
+    OskGpuMesh mesh;
+    const f32 *world;
+    u8 tint[4];           /* as OskDrawItem.tint */
+    u16 model;            /* < OSK_MANY_MODELS: the same for the same mesh */
+    u16 submesh;
+    u16 id;               /* its own number, the same in every frame (gfx/gfx_unseen.h) */
+} OskManyOne;
+typedef struct OskManyDraw {
+    const OskManyOne *one;
+    u32 count;
+} OskManyDraw;
+
 typedef struct OskDrawItem {
     u64 sort_key;
     OskGpuMesh mesh;      /* mesh or terrain handle */
@@ -69,6 +85,7 @@ typedef struct OskDrawItem {
                                * Non-NULL items are never instanced (the !bones tests of the instancing paths). */
         const OskParticleDraw *particles; /* T-PARTICLES: items of an OSK_SYNTH_PARTICLE mesh (translucent pass, world
                                * NULL, lod 0): the emitter's live particles; NULL = nothing drawn */
+        const OskManyDraw *many; /* snow = OSK_DRAW_MANY */
     };
     u8 tint[4];           /* external emittance (osk/emittance.h): [3] = 0 none; else the material's EMIT rgb
                            * (emissive / effect base colour) is multiplied by tint[0..2] / 255 and its alpha by
@@ -96,6 +113,7 @@ typedef struct OskDrawItem {
                            * OSK_DRAW_BODY = not snow: a body, on which OskDrawList.shadow does not fall */
 } OskDrawItem;            /* 40 B on Vita (v1.9); all producers initialize every field. */
 #define OSK_DRAW_BODY 255u
+#define OSK_DRAW_MANY 254u
 /* The tint is the colour of a placement's external emittance (not a body's or a sky model's fade): Skyrim then leaves the
  * room's light and every lamp off the effect (TESV.exe 0xc75700 clears Effect_Lighting). */
 #define osk_draw_emittance(it) ((it)->tint[3] && (it)->snow != OSK_DRAW_BODY && (it)->pass != OSK_PASS_SKY)

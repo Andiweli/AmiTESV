@@ -845,6 +845,12 @@ void osk_actors_set_dead_fn(int (*fn)(u32 ref_id));
 
 /* Furniture places (a chair's, a bench's three): nobody uses it or walks to it; the player takes one (ref 0: gives it up). */
 int osk_actors_furn_free(u32 ref, u32 marker);
+/* Idle markers for animals: where they sleep, graze or squat. The app knows the placed things: it gives those of
+ * osk_actors_beast_spot() within `radius` that are there now. NULL: animals idle where they stand. */
+typedef struct OskActorSpot { u32 ref, base; f32 pos[3], heading; } OskActorSpot;
+typedef u32 (*OskActorSpotsFn)(const f32 around[3], f32 radius, OskActorSpot *out, u32 cap);
+void osk_actors_set_spots_fn(OskActorSpotsFn fn);
+int osk_actors_beast_spot(u32 base);
 /* Tests: the person takes this piece of furniture (0 = the nearest person to it who has none). 2 = has it, 1 = on the way, 0 = cannot. */
 int osk_actors_test_furniture(u32 actor, u32 ref, const struct OskCollisionWorld *col, char *what, u32 cap);
 int osk_actors_furn_take(u32 ref, u32 marker);
@@ -852,7 +858,7 @@ const void *osk_actors_anim_props(void); /* the 'AOBJ' table (anim/anim_props.h)
 /* Picking: the nearest loaded actor whose body capsule (from its animated bones; feet .. top, radius from the widest
  * bone, refreshed when the pose is evaluated) the ray origin + t*dir (dir need not be normalised) hits for
  * 0 < t <= range. OSK_ACTOR_PICK_CONE also accepts actors within +-25 degrees (horizontal) of dir, ranked by distance
- * (talk prompt: forgiving aim). Dead actors are skipped unless OSK_ACTOR_PICK_DEAD. Returns the ref (0 = none). */
+ * (talk prompt: forgiving aim). Who lies on the ground, dead or knocked down, is met where the limbs are. Dead actors are skipped unless OSK_ACTOR_PICK_DEAD. Returns the ref (0 = none). */
 enum { OSK_ACTOR_PICK_CONE = 1u << 0, OSK_ACTOR_PICK_DEAD = 1u << 1 };
 typedef struct OskActorPick {
     u32 ref_id, npc_id;

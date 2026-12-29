@@ -958,6 +958,7 @@ void osk_gfx_begin_frame(void) {
     g_gfx.begin_scene_us = gfx_time_us();
     g_gfx.shadow_wait = 0;
     gfx_shadow_render();
+    gfx_unseen_begin();
     /* a same-frame shadow blur (FRAGMENT_SET_DEPENDENCY): this scene's vertex shaders sample it, so they wait for it */
     const unsigned scene_flags = g_gfx.shadow_wait ? SCE_GXM_SCENE_VERTEX_WAIT_FOR_DEPENDENCY : 0u;
     g_gfx.shadow_wait = 0;

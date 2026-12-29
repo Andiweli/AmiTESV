@@ -999,7 +999,17 @@ static int script_other(const char *cmd, const char *arg, const OskAppFrame *F, 
     if (!strcmp(cmd, "mem")) { /* what is held now, for long runs: engine memory, the C heap, the GPU pools */
         OskGfxAudit ga;
         osk_gfx_audit(&ga, 0);
-        const size_t heap = mallinfo().uordblks;
+        const struct mallinfo mi = mallinfo();
+        const size_t heap = mi.uordblks;
+        size_t lo = 0, hi = (size_t)_newlib_heap_size_user; /* the largest piece one could still ask for */
+        while (hi - lo > 4096u) {
+            const size_t mid = lo + (hi - lo) / 2u;
+            void *volatile p = malloc(mid);
+            if (p) free(p), lo = mid;
+            else hi = mid;
+        }
+        OSK_LOGI("script: MEM heap has %u KB of %u KB from the system, %u KB of it free in pieces, largest piece one gets %u KB", (unsigned)(mi.arena >> 10),
+                 (unsigned)(_newlib_heap_size_user >> 10), (unsigned)(mi.fordblks >> 10), (unsigned)(lo >> 10));
         OSK_LOGI("script: MEM engine %u KB, heap %u KB, cdram %u of %u KB (largest gap %u), main %u of %u KB (gap %u), %u textures %u meshes %u terrains, ui %u KB, ring peak %u failed %u",
                (unsigned)(osk_mem_total_used() >> 10), (unsigned)(heap >> 10), ga.pool_used_kb[0], ga.pool_kb[0], ga.pool_largest_free_kb[0], ga.pool_used_kb[1], ga.pool_kb[1],
                ga.pool_largest_free_kb[1], ga.textures, ga.meshes, ga.terrains, ga.ui_kb, ga.frame_ring_peak_kb, ga.frame_ring_fail);

@@ -37,15 +37,19 @@ static u32 item_flag(u8 kind) {
     default: return F_MISC;
     }
 }
-static int item_card(u8 kind) { /* InventoryDefines.ICT_* */
-    switch (kind) {
+static u32 taught_spell(const OskItemInfo *it) { /* the spell a spell tome teaches, 0 = no such book */
+    OskRecBook b;
+    return it->kind == OSK_ITEM_BOOK && it->flags & 4u && ui_row("BOOK", osk_item_base(it->form), &b, sizeof b) ? b.teaches : 0;
+}
+static int item_card(const OskItemInfo *it) { /* InventoryDefines.ICT_*, as 0x86cfe0 gives them */
+    switch (it->kind) {
     case OSK_ITEM_WEAPON: case OSK_ITEM_AMMO: return 2;
     case OSK_ITEM_ARMOR: return 1;
     case OSK_ITEM_POTION: case OSK_ITEM_POISON: return 6;
-    case OSK_ITEM_SCROLL: return 7;
+    case OSK_ITEM_SCROLL: return 6;
     case OSK_ITEM_FOOD: return 5;
     case OSK_ITEM_INGREDIENT: return 8;
-    case OSK_ITEM_BOOK: return 4;
+    case OSK_ITEM_BOOK: return taught_spell(it) ? 6 : 4;
     case OSK_ITEM_KEY: return 9;
     case OSK_ITEM_SOULGEM: return 12;
     default: return 3;
@@ -90,6 +94,11 @@ static void effects_text(const OskItemInfo *it, char *out, u32 cap) {
         ui_effects_text(e, ui_ench_effects(ui_item_ench(it->form), e, OSK_ARRAY_COUNT(e)), out, cap);
         return;
     }
+    const u32 spell = it->kind == OSK_ITEM_SCROLL ? osk_item_base(it->form) : taught_spell(it);
+    if (spell) {
+        ui_effects_text(e, ui_spell_effects(spell, e, OSK_ARRAY_COUNT(e)), out, cap);
+        return;
+    }
     for (u32 i = 0; i < it->effect_count; i++) e[i] = (UiEffect){it->effects[i].mgef, it->effects[i].magnitude, 0, it->effects[i].duration};
     ui_effects_text(e, it->effect_count, out, cap);
 }
@@ -108,9 +117,10 @@ static f32 worn_armor(u32 biped) { /* rating of what wearing this would replace 
 SwfVal ui_swf_item_card(const OskItemInfo *info, s32 count, u16 flags) {
     const OskItemInfo it = *info;
     SwfVal o = swf_object(W.p);
+    UiEffect e[OSK_ITEM_EFFECTS];
     char fx[400];
     effects_text(&it, fx, sizeof fx);
-    swfm_setn(o, "type", item_card(it.kind));
+    swfm_setn(o, "type", item_card(&it));
     swfm_sets(o, "name", it.name);
     swfm_setn(o, "count", count);
     swfm_setn(o, "weight", tenth(it.weight));
@@ -159,7 +169,14 @@ SwfVal ui_swf_item_card(const OskItemInfo *info, s32 count, u16 flags) {
             swfm_sets(o, k[i], name);
         }
     } else if (it.kind == OSK_ITEM_BOOK) {
-        swfm_sets(o, "description", "");
+        const u32 spell = taught_spell(&it), n = spell ? ui_spell_effects(spell, e, OSK_ARRAY_COUNT(e)) : 0;
+        char school[64] = "";
+        for (u32 i = 0; i < n && !school[0]; i++) {
+            OskRecMgef m;
+            if (ui_row("MGEF", e[i].mgef, &m, sizeof m) && osk_av_is_skill(m.skill)) swfm_skill_name(m.skill - OSK_AV_FIRST_SKILL, school, sizeof school);
+        }
+        if (spell) swfm_sets(o, "skillName", school);
+        else swfm_sets(o, "description", "");
     }
     return o;
 }

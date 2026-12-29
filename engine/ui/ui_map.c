@@ -113,6 +113,22 @@ u32 osk_ui_map_markers(const OskUiMarker **out) {
     return M.n;
 }
 
+u32 osk_ui_map_near(const f32 p[3], u32 world, f32 range, const OskUiMarker **out, u32 cap) {
+    f32 d2[32];
+    u32 n = 0;
+    if (cap > 32) cap = 32;
+    for (u32 i = 0; i < M.n; i++) {
+        const OskUiMarker *m = &M.m[i];
+        if (m->at.world != world) continue;
+        const f32 dx = m->at.pos[0] - p[0], dy = m->at.pos[1] - p[1], dz = m->at.pos[2] - p[2], d = dx * dx + dy * dy + dz * dz;
+        if (d > range * range || (n == cap && d >= d2[n - 1]) || osk_ui_map_off(m)) continue;
+        u32 k = n < cap ? n++ : n - 1;
+        for (; k && d2[k - 1] > d; k--) d2[k] = d2[k - 1], out[k] = out[k - 1];
+        d2[k] = d, out[k] = m;
+    }
+    return n;
+}
+
 const OskUiMarker *osk_ui_map_nearest(const f32 p[3], u32 world, int discovered_only, f32 *dist) {
     const OskUiMarker *best = NULL;
     f32 bd = 1e30f;

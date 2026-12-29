@@ -901,6 +901,24 @@ int osk_combat_lost(OskCombatant *c, int notices, f32 dist, const f32 player[3],
     return c->lost_t >= OSK_LOST_AFTER_S ? OSK_LOST_SEARCHES : OSK_LOST_FIGHTS;
 }
 
+int osk_combat_area(OskCombatant *c, const f32 self[3], const f32 target[3], f32 heading, f32 view_cone) { /* TESV.exe CombatAreaStandard FUN_007ac250, FUN_007acfc0 */
+    const f32 dx = self[0] - target[0], dy = self[1] - target[1], dz = self[2] - target[2], dist = sqrtf(dx * dx + dy * dy + dz * dz);
+    int here = !c->area_on || c->last_hit_t < 1.f;
+    if (!here) {
+        const f32 off = fabsf(remainderf(atan2f(dx, dy) - heading, 6.2831853f)), half = view_cone * 0.5f * 0.01745329f;
+        here = off < half && dist < OSK_AREA_VIEW_FAR + (OSK_AREA_VIEW_NEAR - OSK_AREA_VIEW_FAR) * off / half;
+    }
+    if (here) memcpy(c->area, self, sizeof c->area), c->area_on = 1, c->area_back = 0;
+    const f32 radius = c->last_hit_t < OSK_AREA_STRUCK_S ? OSK_AREA_STRUCK_RADIUS : OSK_AREA_RADIUS;
+    f32 s2 = 0.f, t2 = 0.f;
+    for (int k = 0; k < 3; k++) s2 += (self[k] - c->area[k]) * (self[k] - c->area[k]), t2 += (target[k] - c->area[k]) * (target[k] - c->area[k]);
+    const f32 in = radius - 256.f;
+    if (t2 < radius * radius) return c->area_back = 0, OSK_AREA_FREE;
+    if (s2 >= radius * radius) c->area_back = 1;
+    else if (s2 < in * in) c->area_back = 0;
+    return c->area_back ? OSK_AREA_BACK : s2 >= in * in ? OSK_AREA_HOLDS : OSK_AREA_FREE;
+}
+
 static int has_part(const char *e, const char *part) {
     for (; *e; e++) {
         const char *a = e, *b = part;

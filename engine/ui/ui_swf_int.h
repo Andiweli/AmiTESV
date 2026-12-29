@@ -20,6 +20,7 @@ typedef struct SwfMenu {
     void (*tick)(f32 dt);        /* optional */
     void (*close)(void);         /* optional */
     void (*draw)(void);          /* optional: what is behind the movie */
+    void (*over)(void);          /* optional: what is before it */
 } SwfMenu;
 
 typedef struct SwfUi {

@@ -83,10 +83,15 @@ void ig_orders(const std::string &data) { // 20
     // ---- take that
     OskInventory *inv = osk_inv_player();
     osk_inv_add(inv, HELMET, 1, 0), osk_witems_drop((u32)osk_inv_find(inv, HELMET), 1);
-    ig_idle(120);
     IgV3 lies{};
-    for (u32 i = 0; i < OSK_WITEMS_DROPPED_MAX; i++)
-        if (const OskDroppedItem *d = osk_witems_dropped(i); d && d->form == HELMET) lies = {d->pos[0], d->pos[1], d->pos[2] + 4.f};
+    for (int still = 0, go = 0; still < 60 && go < 900; go++) { // (on this slope it rolls, as soon as its shape has loaded)
+        ig_idle(1);
+        for (u32 i = 0; i < OSK_WITEMS_DROPPED_MAX; i++)
+            if (const OskDroppedItem *d = osk_witems_dropped(i); d && d->form == HELMET) {
+                const IgV3 now = {d->pos[0], d->pos[1], d->pos[2] + 4.f};
+                still = go > 120 && ig_dist(now, lies) < 0.05f ? still + 1 : 0, lies = now;
+            }
+    }
     ig_hold(0, 25, 0.f, -1.f);
     const s32 had = has(HELMET), mine = osk_inv_count(inv, HELMET);
     const std::string take = tell(lies);

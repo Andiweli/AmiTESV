@@ -14,8 +14,8 @@ extern "C" {
 #define OSK_OCC_ASYNC_MAX 2048u
 #define OSK_OCC_ASYNC_TERR 9u
 #define OSK_OCC_ASYNC_PLANES 64u
-#define OSK_OCC_ASYNC_DYN_VERTS 4096u
-#define OSK_OCC_ASYNC_DYN_TRIS 3072u
+#define OSK_OCC_ASYNC_DYN_VERTS 6144u
+#define OSK_OCC_ASYNC_DYN_TRIS 9216u
 #define OSK_OCC_ASYNC_DYN_CACHE 128u
 
 typedef struct OskOccAsyncObj {

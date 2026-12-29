@@ -114,6 +114,9 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->fade_items_rel = 1.1f;
         q->min_screen_px = 1.9f;        /* 1.26x smaller/farther objects drawn (down from 2.4 px) */
         q->z_far = 262144.f;            /* 2.0x far clip plane so distant mountain peaks never clip */
+        /* a town asks for some 45 MB of textures beside its 38 MB of meshes: with the standard budgets hundreds of them
+         * waited for each other's room, and were read again and again (it lies idle in the renderer's main pool) */
+        q->extra_mem_mb = 48;
         q->grass_radius = 864.f;        /* +12.5% farther grass reach (up from 768 u) */
         q->grass_max_tris = 60000;      /* Skyrim's own plants: never thinned to a number */
         q->actor_far_cull_px = 18.f;    /* 1.39x farther visible NPCs/creatures (down from 25 px) */
