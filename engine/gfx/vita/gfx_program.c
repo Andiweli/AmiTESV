@@ -1650,6 +1650,7 @@ static const struct { const char *vs, *fs; u8 layout; u16 blend; } k_prewarm[] =
     {"lodmsn_v", "lodmsn_f", 1, 0}, /* + its T-LODHOLE cut twin */
     {"lodmsn_nosm_v", "lodmsn_f", 1, 0},
     {"lod_v", "lit_nosh_f", 1, 0}, {"lodsnow_v", "lit_nosh_f", 1, 0}, {"lodsnowpx_v", "lodsnowpx_f", 1, 0}, /* object LOD (T-LODSNOW) + their cut twins */
+    {"lod_v", "lit_at_nosh_f", 1, 0}, {"lodsnow_v", "lit_at_nosh_f", 1, 0}, /* the blocks with holes (resource.c lod_holes_patch) */
     {"terrain_v", "terrain_f", 4, 0},
     {"terrain_v", "terrain4_f", 4, 0}, {"terrain_v", "terrain3_f", 4, 0},
     {"terrain_v", "terrain2_f", 4, 0}, {"terrain_v", "terrain1_f", 4, 0},

@@ -3,6 +3,7 @@
 //  - mode 2 also marks the LOD material, gives it the snow colour and zeroes the alpha of the bare vertices only
 //  - mode 3 does the same and keeps the normal map, as a tangent-space one
 //  - an entry made from another payload is ignored
+//  - a block with holes (asset/lod_holes.inc) is alpha-tested, but for its rock (vertex colours); any other block is not
 #include "asset_mock_gpu.h"
 
 #include <common/pak_writer.h>
@@ -14,6 +15,8 @@
 
 static u64 mkey(int i) { return osk_path_key(("meshes/ls" + std::to_string(i) + ".bto").c_str()); }
 static const u64 k_diffuse = osk_path_key("textures/ls.dds"), k_normal = osk_path_key("textures/ls_n.dds");
+
+static const u64 k_holed = 0x5000000043A791ull | 0x01000000ull, k_whole = k_holed + 1; // the low half is in asset/lod_holes.inc, or not
 
 static OskGpuMesh load(u64 key, OskResMesh *h) {
     *h = osk_res_mesh_acquire(key, 10);
@@ -49,6 +52,11 @@ int main() {
         osk::PakWriter w;
         w.open(mesh_path);
         for (int i = 0; i < 2; i++) w.add(mkey(i), OSK_ASSET_MESH, m[i].data(), m[i].size());
+        mats[0].flags &= ~(u32)OSK_MAT_VERTEX_COLOR;
+        mats[1].flags |= OSK_MAT_VERTEX_COLOR;
+        mats[1].shader = OSK_SHADER_LOD;
+        const auto house = make_mesh(mats, 40);
+        for (u64 k : {k_holed, k_whole}) w.add(k, OSK_ASSET_MESH, house.data(), house.size());
         CHECK(w.finish());
     }
     {
@@ -115,6 +123,23 @@ int main() {
                 CHECK_EQ(vx[19], hit && mode >= 2 && bare ? 0 : 0x11);
                 CHECK_EQ(vx[18], 0x11);
             }
+        }
+        for (u64 k : {k_holed, k_whole}) {
+            OskResMesh house;
+            const OskGpuMesh gm = load(k, &house);
+            CHECK(gm != 0);
+            if (!gm) return 1;
+            const u8 *p = g.live[OSK_RES_MESH][gm].mem;
+            const OskMaterial *mt = (const OskMaterial *)(p + ((const OskMeshHeader *)p)->material_offset);
+            CHECK_EQ((mt[0].flags & OSK_MAT_ALPHA_TEST) != 0, k == k_holed);
+            CHECK_EQ(mt[0].normal_key != 0, k == k_whole);
+            if (k == k_holed) CHECK_EQ(mt[0].alpha_ref, 128);
+            CHECK(!(mt[1].flags & OSK_MAT_ALPHA_TEST) && mt[1].normal_key);
+            const OskResSubmeshInfo *subs = nullptr;
+            u32 n = 0;
+            osk_res_mesh_draw_info(house, &subs, &n, nullptr);
+            CHECK(n == 2 && subs[0].pass == (k == k_holed ? OSK_PASS_ALPHA_TEST : OSK_PASS_OPAQUE) && subs[1].pass == OSK_PASS_OPAQUE);
+            osk_res_release(house);
         }
         CHECK_EQ(osk_res_stats()->lod_snow_meshes, mode ? 1u : 0u);
         CHECK_EQ(osk_res_stats()->lod_snow_stale, mode ? 1u : 0u);

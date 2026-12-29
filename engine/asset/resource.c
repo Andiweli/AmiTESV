@@ -1303,6 +1303,30 @@ static void lod_snow_patch_buf(u64 key, u8 *p, u32 size, u32 *verts_out, int *pa
     *verts_out = e->vertex_count;
 }
 
+/* The holes of distant houses (carved gables, fences, scaffolds): the converted blocks do not say that the game cuts them out, and
+ * they came out as black plates. Only the blocks that have any (one triangle in 60) get the test: it costs a tiled GPU a lot. A
+ * mountain's rock (the shapes with vertex colours) has none. Before lod_snow_patch, which keeps a normal map for untested ones
+ * only: no program for distant objects has both. */
+static void lod_holes_patch(u64 key, OskMaterial *mats, u32 nmat) {
+    static const u32 k_blocks[] = {
+#include "asset/lod_holes.inc"
+    };
+    if (!nmat || mats[0].shader_class != OSK_SHADER_LOD) return;
+    u32 lo = 0, hi = OSK_ARRAY_COUNT(k_blocks);
+    while (lo < hi) {
+        const u32 mid = (lo + hi) >> 1;
+        if (k_blocks[mid] < (u32)key) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo == OSK_ARRAY_COUNT(k_blocks) || k_blocks[lo] != (u32)key) return;
+    for (u32 i = 0; i < nmat; i++) {
+        if (mats[i].shader_class != OSK_SHADER_LOD || mats[i].flags & (OSK_MAT_ALPHA_TEST | OSK_MAT_VERTEX_COLOR)) continue;
+        mats[i].flags = (mats[i].flags & ~(u32)(OSK_MAT_MODEL_SPACE_NORMALS | OSK_MAT_NORMAL_MAP)) | OSK_MAT_ALPHA_TEST;
+        mats[i].normal_key = 0;
+        mats[i].alpha_ref = 128;
+    }
+}
+
 static void lod_snow_apply_stats(int patched, u32 verts, int stale) {
     if (stale && !R.stats.lod_snow_stale++)
         OSK_LOGE("res: lodsnow.osk does not match the mounted mesh paks: distant rocks keep the old light and no snow; "
@@ -1679,6 +1703,7 @@ static int on_mesh_payload(u32 idx) {
         at_solid_apply_stats(s->io_at_mats, s->io_at_stale);
         s->io_patched = 0;
     } else {
+        lod_holes_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         if (R.ls_count) lod_snow_patch(src_key(s), (u8 *)s->dst, size);
         if (R.at_count) at_solid_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         skin_patch(s->look, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
@@ -2008,6 +2033,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
              * per-.bto byte-wise uncached CDRAM writes on Core 0). */
             u32 ls_verts = 0, at_mats = 0;
             int ls_patched = 0, ls_stale = 0, at_stale = 0;
+            lod_holes_patch(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             if (R.ls_count) lod_snow_patch_buf(src_key(s), pl, size, &ls_verts, &ls_patched, &ls_stale);
             if (R.at_count) at_solid_patch_buf(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset),
                                                h->material_count, &at_mats, &at_stale);
