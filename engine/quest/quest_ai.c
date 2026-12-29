@@ -6767,6 +6767,7 @@ int osk_q_spell_aimed(const OskQuestSys *qs, u32 spell) { /* it flies at somethi
     const OskQuestSpellRow *r = qs && spell ? spell_row(qs, spell) : NULL;
     return r && !(r->flags & OSK_QSPELL_SHOUT) && r->delivery != OSK_DELIVERY_SELF;
 }
+static u32 alias_things(const OskQuestSys *qs, const u32 **out);
 u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 pos[3], const f32 dir[2], f32 range) {
     const OskQuestSpellRow *sr = qs && qs->bind && qs->t.refl && spell ? spell_row(qs, spell) : NULL;
     if (spell ? !sr || (sr->flags & OSK_QSPELL_SHOUT) || sr->delivery == OSK_DELIVERY_SELF : !qs || !qs->bind || !qs->t.refl) return 0;
@@ -6780,7 +6781,8 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
         const OskRecTableHeader *h = th(qs->t.refl);
         const u32 *keys = (const u32 *)((const u8 *)qs->t.refl + h->keys_offset);
         const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);
-        u32 qi = 0, ai = 0;
+        const u32 *held = NULL;
+        const u32 nheld = pass ? alias_things(qs, &held) : 0;
         for (u32 i = 0;; i++) {
             u32 ref = 0;
             f32 p[3];
@@ -6792,14 +6794,10 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
                 ref = keys[ri];
                 memcpy(p, l->pos, 12);
             } else {
-                while (qi < qs->nquest && (!(qs->qstate[qi].flags & QS_RUNNING) || ai >= qs->qrows[qi].aliases.count)) qi++, ai = 0;
-                if (qi >= qs->nquest) break;
-                const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, qs->qrows[qi].aliases, 16) + ai;
-                ref = a->kind == OSK_QALIAS_REF ? qs->alias_fill[qs->qrows[qi].aliases.first + ai] : 0;
-                ai++;
+                if (i >= nheld) break;
+                ref = held[i];
                 u32 w = 0, c = 0;
-                if (!ref || ref == OSK_PLAYER_REF || is_actor(qs, ref) || !osk_quest_ref_position(qs, ref, p, &w, &c) ||
-                    !same_space(w, c, qs->player_world, qs->player_cell)) continue;
+                if (!osk_quest_ref_position(qs, ref, p, &w, &c) || !same_space(w, c, qs->player_world, qs->player_cell)) continue;
             }
             const f32 dx = p[0] - pos[0], dy = p[1] - pos[1], d = sqrtf(dx * dx + dy * dy);
             if (d >= range || fabsf(p[2] - pos[2]) > range || osk_quest_ref_disabled(qs, ref)) continue;
@@ -7371,6 +7369,28 @@ static int ref_in_running_alias(const OskQuestSys *qs, u32 ref) {
         for (u32 i = 0; i < al.count; i++) if (qs->alias_fill[al.first + i] == ref) return 1;
     }
     return 0;
+}
+/* What the running quests' aliases hold besides people: gathered anew only when that changes. (Every cast and every blow asks, and
+ * the aliases themselves are some 1800 rows all over the memory.) */
+static u32 alias_things(const OskQuestSys *qs, const u32 **out) {
+    static struct { const OskQuestSys *qs; u32 gen, rgen, n, ref[2u * RUN_ALIAS_HASH]; } h;
+    *out = h.ref;
+    if (h.qs == qs && h.gen == qs->alias_gen + 1u && h.rgen == qs->run_gen + 1u) return h.n;
+    h.qs = qs, h.gen = qs->alias_gen + 1u, h.rgen = qs->run_gen + 1u, h.n = 0;
+    ref_in_running_alias(qs, OSK_PLAYER_REF); /* brings the table up to date */
+    if (!s_run_alias.overflow) {
+        for (u32 i = 0; i < RUN_ALIAS_HASH; i++) if (s_run_alias.tab[i] && !is_actor(qs, s_run_alias.tab[i])) h.ref[h.n++] = s_run_alias.tab[i];
+        return h.n;
+    }
+    for (u32 qi = 0; qi < qs->nquest; qi++) {
+        if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
+        const OskRecList al = qs->qrows[qi].aliases;
+        for (u32 i = 0; i < al.count && h.n < OSK_ARRAY_COUNT(h.ref); i++) {
+            const u32 f = qs->alias_fill[al.first + i];
+            if (f && !is_actor(qs, f)) h.ref[h.n++] = f;
+        }
+    }
+    return h.n;
 }
 /* The forms running quests reserve: the same table of its own */
 static struct {
