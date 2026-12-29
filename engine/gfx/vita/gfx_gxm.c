@@ -991,13 +991,17 @@ void gfx_viewport_far(void) { /* every fragment at depth 0.99999: behind all geo
 void osk_gfx_end_frame(void) {
     if (!g_gfx.in_scene) return;
     gfx_glow_mix();
-    if (gfx_post_wanted()) {
+    const int post = gfx_post_wanted();
+    if (post || gfx_save_picture_wanted()) {
         sceGxmEndScene(g_gfx.ctx, NULL, NULL);
-        gfx_post_copy();
-        sceGxmBeginScene(g_gfx.ctx, 0, g_gfx.rt, NULL, NULL, g_gfx.disp_sync[g_gfx.back], &g_gfx.disp_surf[g_gfx.back], &g_gfx.depth);
+        if (gfx_save_picture_wanted()) gfx_save_picture_copy();
+        if (post) gfx_post_copy();
+        /* (a frame that keeps its depth for the menu's blur keeps the world's: this scene has none) */
+        sceGxmBeginScene(g_gfx.ctx, 0, g_gfx.rt, NULL, NULL, g_gfx.disp_sync[g_gfx.back], &g_gfx.disp_surf[g_gfx.back],
+                         g_gfx.dbg & OSK_GFX_DBG_DEPTH_FORCE_STORE ? NULL : &g_gfx.depth);
         sceGxmSetViewport(g_gfx.ctx, g_gfx.rw * 0.5f, g_gfx.rw * 0.5f, g_gfx.rh * 0.5f, -(f32)g_gfx.rh * 0.5f, 0.0f, 1.0f);
         gfx_state_reset();
-        gfx_post_mix();
+        if (post) gfx_post_mix();
     }
     gfx_blood_draw();
     gfx_fade_screen();

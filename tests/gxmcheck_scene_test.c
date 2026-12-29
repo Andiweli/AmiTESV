@@ -240,7 +240,7 @@ static void clean_run(void) {
     OskGpuMesh guest = 0;
     OskGpuTexture guest_tex = 0;
     static u8 fog[OSK_LOCAL_MAP_FOG_W * OSK_LOCAL_MAP_FOG_H];
-    u32 shadow_draws = 0;
+    u32 shadow_draws = 0, asked = 0, pictures = 0;
     for (u32 f = 0; f < 400u; f++) {
         osk_frame_next();
         OskFrameView v;
@@ -277,6 +277,18 @@ static void clean_run(void) {
         const int local = f >= 320u && f < 330u ? osk_gfx_local_map(&v, &s_list, fog) : 0;
         if (f == 330u) osk_gfx_local_map_close();
         const int backdrop = f >= 340u && f < 345u && osk_gfx_backdrop_grab(10.f, 131072.f) == 0;
+        /* a save's picture: alone, with a screen effect in the same frame, from the frame whose depth the menu keeps, at a
+         * smaller size, and two asked for one after the other. It is there a few frames later. */
+        const OskPostFx blur = {.blur = 1.0f, .center = {0.5f, 0.5f}};
+        osk_gfx_post(f >= 138u && f < 144u ? &blur : NULL);
+        if (f == 339u) osk_gfx_backdrop_arm(1);
+        u32 age = 99;
+        if (asked && osk_gfx_save_picture(&age)) {
+            CHECK(age >= 1u && age <= 5u && age <= f - asked + 1u);
+            asked = 0, pictures++;
+        }
+        CHECK(!asked || f - asked < 6u);
+        if (f == 130u || f == 140u || f == 339u || f == 355u || f == 361u || f == 362u) osk_gfx_save_picture_want(), asked = f;
         if (f == 350u) osk_gfx_set_render_size(720, 408);
         if (f == 370u) osk_gfx_render_size_default();
         osk_gfx_set_debug(f >= 380u ? OSK_GFX_DBG_DRAW_SPLIT : 0u);
@@ -295,6 +307,7 @@ static void clean_run(void) {
     }
     const OskGfxExtraStats *x = osk_gfx_extra_stats();
     CHECK(shadow_draws && x->skinned_draws && x->translucent_draws);
+    CHECK(pictures == 5u);
     const OskGpuMesh all[] = {house, crate, bush, person, pane, fire, lake, guest};
     for (u32 i = 0; i < OSK_ARRAY_COUNT(all); i++) G->mesh_destroy(G->user, all[i]);
     G->terrain_destroy(G->user, land);
