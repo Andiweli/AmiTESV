@@ -72,7 +72,7 @@
     {"Shadows", "=Schatten"},
     {"Clouds", "=Wolken"},
     {"FPS Counter", "=FPS-Anzeige"},
-    {"Far View", "=Sichtweite"},
+    {"Far View", "=Hohe Sichtweite"},
 #ifdef OSK_AMIGA
     {"Clouds and Fog", "=Wolken und Nebel"},
     {"Particles", "=Partikel"},

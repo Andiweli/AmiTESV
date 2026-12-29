@@ -35,9 +35,8 @@ itself if it is newer than yours in `LIBS:`.
 > [!NOTE]
 > No sound card? In the AHI preferences, set Unit 0 to a 14-bit Paula mode (e.g. "Paula: Fast 14 bit stereo++ calibrated"), as 8-bit modes produce an audible background hiss.
 
-It is developed for and tested on an Amiga 1200 with a CM4. There version 1.2.0 ran at about 24 pictures per second on average
-at 640x360, on the way from Riverwood to Whiterun, and at about 17 in slow places. The game opens its screen in the mode of
-the Workbench.
+It is developed for and tested on an Amiga 1200 with a CM4. There version 1.3.0b runs at 35 to 40 pictures per second while
+you stand still and at 22 to 32 while you move. The game opens its screen in the mode of the Workbench.
 
 ## Preparing the game data
 

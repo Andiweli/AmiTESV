@@ -11,6 +11,11 @@ New switches under System > Settings > Amiga, all off at first:
 
 Both can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off.
 
+Also new:
+
+- **Far View** has a clearer name in the other languages, for example Hohe Sichtweite instead of Sichtweite in German
+- `Start.txt` names the versions of `VideoCore.card` and `gic400.library`
+
 ## 1.3.0a
 
 Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay. The point marked with * needs one new file, `Data/lod_tex.osk`: run the converter 1.3.0a over the old one, it is then in `Data-new-only`.

@@ -5,7 +5,7 @@ static const char *const k_say_yes[SAY_LANGS] = {"Oui", "S\xC3\xAC", "S\xC3\xAD"
 static const struct { const char *en, *in[SAY_LANGS]; } k_say_lang[] = {
     {"Character Shadows", {"Ombres des personnages", "Ombre dei personaggi", "Sombras de personajes", "Cienie postaci", "Stíny postav", "Тени персонажей", "人物陰影", "人物の影"}},
     {"Object Shadows", {"Ombres des objets", "Ombre degli oggetti", "Sombras de objetos", "Cienie obiektów", "Stíny objektů", "Тени объектов", "物體陰影", "物の影"}},
-    {"Far View", {"Distance d'affichage", "Distanza visiva", "Distancia de visión", "Zasięg widzenia", "Dohled", "Дальность обзора", "視野距離", "遠くの表示"}},
+    {"Far View", {"Vue à grande distance", "Distanza visiva alta", "Gran distancia visual", "Duży zasięg widzenia", "Velký dohled", "Дальний обзор", "遠距離視野", "遠くまで表示"}},
     {"Clouds", {"Nuages", "Nuvole", "Nubes", "Chmury", "Mraky", "Облака", "雲", "雲"}},
     {"Clouds and Fog", {"Nuages et brouillard", "Nuvole e nebbia", "Nubes y niebla", "Chmury i mgła", "Mraky a mlha", "Облака и туман", "雲與霧", "雲と霧"}},
     {"Particles", {"Particules", "Particelle", "Partículas", "Cząsteczki", "Částice", "Частицы", "粒子效果", "パーティクル"}},
