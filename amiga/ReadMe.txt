@@ -18,6 +18,8 @@ New in 1.3.0c
     autosaves have one, too.
     Older saved games load as before, their frame stays empty. A saved
     game becomes 72 KB larger.
+  - Lockpicking: the pick stays in the round part of the keyhole while
+    the lock turns.
 
 New in 1.3.0b
   - Coming from 1.3.0a, replace the program AmiTESV and the folder

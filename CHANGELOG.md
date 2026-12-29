@@ -10,6 +10,10 @@ Coming from 1.3.0b, replace the program. The folders `libs` and `shaders`, the g
 - It shows the place where you saved, without compass, menus and FPS counter. Quick saves and autosaves have one, too
 - Older saved games load as before, their frame stays empty. A saved game becomes 72 KB larger
 
+### Lockpicking
+
+- The pick stays in the round part of the keyhole while the lock turns. It used to slip out of it
+
 ### Converter
 
 - The converter has the number 1.3.0c, too. It makes the same data as 1.3.0a and 1.3.0b, so there is nothing to convert again
