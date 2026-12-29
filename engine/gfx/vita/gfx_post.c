@@ -335,6 +335,15 @@ void osk_gfx_blood(const OskScreenBlood *b) {
     else g_gfx.blood.n = 0;
 }
 
+/* How far what there is to see of each of the picture's four drops goes from its middle, 1 = the edge of its quarter, along k_side: outside
+ * they change nothing (by less than 1/255), and 25 whole squares took 0.7 ms. */
+static const f32 k_side[8][2] = {{1, 0}, {0.70711f, 0.70711f}, {0, 1}, {-0.70711f, 0.70711f}, {-1, 0}, {-0.70711f, -0.70711f}, {0, -1}, {0.70711f, -0.70711f}};
+static const f32 k_drop[4][8] = {
+    {0.94f, 0.94f, 0.94f, 0.95f, 0.94f, 0.94f, 0.94f, 0.95f},
+    {0.89f, 0.95f, 1.00f, 1.02f, 1.00f, 0.95f, 0.87f, 0.84f},
+    {0.84f, 0.76f, 0.84f, 0.89f, 0.86f, 0.81f, 0.84f, 0.91f},
+    {0.75f, 0.68f, 0.73f, 0.80f, 0.75f, 0.72f, 0.76f, 0.80f},
+};
 /* Over the world's picture, under the fades (osk_gfx_end_frame). The program draws a faint ring of light about each as well when the
  * light is in the picture: a twentieth of white at most, left out. */
 void gfx_blood_draw(void) {
@@ -342,30 +351,31 @@ void gfx_blood_draw(void) {
     const u32 n = b->n < OSK_SCREEN_DROPS ? b->n : OSK_SCREEN_DROPS;
     const SceGxmTexture *thick = n && P.blood >= 0 ? gfx_texture_get(b->thick) : NULL, *glow = thick ? gfx_texture_get(b->glow) : NULL;
     if (!glow || g_gfx.fade >= 1.0f) return;
-    QuadV *v = (QuadV *)gfx_frame_alloc(n * 4u * sizeof *v, 16);
-    u16 *idx = v ? (u16 *)gfx_frame_alloc(n * 6u * sizeof(u16), 16) : NULL;
+    QuadV *v = (QuadV *)gfx_frame_alloc(n * 8u * sizeof *v, 16);
+    u16 *idx = v ? (u16 *)gfx_frame_alloc(n * 18u * sizeof(u16), 16) : NULL;
     if (!idx) return;
     for (u32 i = 0; i < n; i++) {
         const f32 h = b->d[i].half * 2.0f, w = h * (f32)GFX_H / (f32)GFX_W;
-        for (u32 c = 0; c < 4; c++, v++) { /* (the program turns the pictures upside down) */
-            const u32 right = c & 1u, top = c < 2u;
-            v->x = b->d[i].x + (right ? w : -w), v->y = b->d[i].y + (top ? h : -h);
-            v->u = b->d[i].u + (right ? 0.0f : 0.5f), v->v = b->d[i].v + (top ? 0.5f : 0.0f);
+        const f32 *far = k_drop[(b->d[i].v > 0.25f ? 2u : 0u) + (b->d[i].u > 0.25f ? 1u : 0u)];
+        for (u32 c = 0; c < 8; c++, v++) { /* the corner between two sides; (the program turns the pictures upside down) */
+            const f32 *s = k_side[c], *t = k_side[(c + 1u) & 7u], p = far[c], q = far[(c + 1u) & 7u], d = 1.0f / (s[0] * t[1] - s[1] * t[0]);
+            const f32 x = (p * t[1] - q * s[1]) * d, y = (q * s[0] - p * t[0]) * d;
+            v->x = b->d[i].x - w * x, v->y = b->d[i].y + h * y;
+            v->u = b->d[i].u + 0.25f + 0.25f * x, v->v = b->d[i].v + 0.25f + 0.25f * y;
             v->color = (u32)(b->d[i].a * 255.0f + 0.5f) << 24, v->add = 0;
         }
-        static const u8 k[6] = {0, 1, 2, 2, 1, 3};
-        for (u32 c = 0; c < 6; c++) idx[i * 6u + c] = (u16)(i * 4u + k[c]);
+        for (u32 c = 0; c < 6; c++) idx[i * 18u + c * 3u] = (u16)(i * 8u), idx[i * 18u + c * 3u + 1u] = (u16)(i * 8u + c + 1u), idx[i * 18u + c * 3u + 2u] = (u16)(i * 8u + c + 2u);
     }
     SceGxmContext *ctx = g_gfx.ctx;
     const GfxProgram *p = gfx_program(P.blood);
     void *vb = NULL;
-    quads(P.blood, v - n * 4u, idx, 0);
+    quads(P.blood, v - n * 8u, idx, 0);
     if (sceGxmReserveVertexDefaultUniformBuffer(ctx, &vb) >= 0 && vb && p->model.param) {
         const f32 m[12] = {b->light[0], b->light[1]};
         memcpy((f32 *)vb + p->model.offset, m, sizeof m);
         sceGxmSetFragmentTexture(ctx, 0, thick);
         sceGxmSetFragmentTexture(ctx, 1, glow);
-        sceGxmDraw(ctx, GFX_TRIS, SCE_GXM_INDEX_FORMAT_U16, idx, n * 6u);
+        sceGxmDraw(ctx, GFX_TRIS, SCE_GXM_INDEX_FORMAT_U16, idx, n * 18u);
     }
     gfx_state_reset();
 }

@@ -192,7 +192,7 @@ static void bare_draws(OskDrawList *list) {
 /* "each": what every model of the picture takes of the graphics chip's time. All its draws are left out by turns (the one before the
  * first: nothing); the first of its places tells which one it is. */
 #define EACH_MAX 400u
-static struct { OskGpuMesh mesh[EACH_MAX]; f32 at[EACH_MAX][3]; u32 draws[EACH_MAX], n; f32 sum[EACH_MAX + 1u]; u32 cnt[EACH_MAX + 1u], on, had; u8 state; } EA;
+static struct { OskGpuMesh mesh[EACH_MAX]; f32 at[EACH_MAX][3]; u32 draws[EACH_MAX], kind[EACH_MAX], n; f32 sum[EACH_MAX + 1u]; u32 cnt[EACH_MAX + 1u], on, had; u8 state; } EA;
 static void each_draws(OskDrawList *list) {
     if (!EA.state) return;
     if (EA.state == 1) {
@@ -202,7 +202,7 @@ static void each_draws(OskDrawList *list) {
             while (k < EA.n && EA.mesh[k] != it->mesh) k++;
             if (k == EACH_MAX) continue;
             if (k == EA.n) {
-                EA.mesh[EA.n++] = it->mesh, EA.draws[k] = 0;
+                EA.mesh[EA.n++] = it->mesh, EA.draws[k] = 0, EA.kind[k] = it->pass | (u32)it->lod << 8 | (u32)it->snow << 16;
                 for (int c = 0; c < 3; c++) EA.at[k][c] = it->world ? it->world[c * 4 + 3] : 0.f;
             }
             EA.draws[k]++;
@@ -494,7 +494,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             printf("script: EACH all %.2f ms, %u models\n", (double)all, (unsigned)EA.n);
             for (u32 i = 0; i < EA.n; i++) {
                 const f32 v = all - EA.sum[i + 1u] / (f32)EA.cnt[i + 1u];
-                if (v >= (f32)atof(a)) printf("script: EACH %6.2f ms, %3u draws, at %.0f %.0f %.0f\n", (double)v, (unsigned)EA.draws[i], (double)EA.at[i][0], (double)EA.at[i][1], (double)EA.at[i][2]);
+                if (v >= (f32)atof(a)) printf("script: EACH %6.2f ms, %3u draws, pass %u lod %u mark %u, at %.0f %.0f %.0f\n", (double)v, (unsigned)EA.draws[i], (unsigned)(EA.kind[i] & 255u), (unsigned)(EA.kind[i] >> 8 & 255u), (unsigned)(EA.kind[i] >> 16), (double)EA.at[i][0], (double)EA.at[i][1], (double)EA.at[i][2]);
             }
             EA.state = 0, g_osk_app_draws = NULL, osk_gfx_set_gpu_timing_ex(0, 1);
         } else if (!strcmp(cmd, "gpu")) { /* what the graphics chip takes for a frame here, with and without the metals' mirrors */
