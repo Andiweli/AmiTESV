@@ -348,7 +348,8 @@ static Bytes make_plugin() {
                             record("LCTN", 0, LOC2, sub("EDID", zs("TestHold"))),
                             // T-QUEST8: a town of that hold
                             record("LCTN", 0, LOC3, cat({sub("EDID", zs("TestTown")), sub("PNAM", pod((u32)LOC2))}))}));
-    // quest: start-game enabled, stages 0 (start-up) / 10 / 20 (complete), objective 10, 4 aliases
+    // quest: start-game enabled, stages 0 (start-up) / 10 / 20 (complete) / 30 (complete, no fragment),
+    // objective 10, 4 aliases
     Bytes q;
     q = cat({sub("EDID", zs("TestQuest")), sub("VMAD", vmad_quest()), sub("FULL", zs("The Test")),
              sub("DNAM", cat({pod((u16)OSK_QUST_F_START_GAME_ENABLED), pod((u8)50), pod((u8)0), pod((u32)0), pod((u32)6)})),
@@ -2461,6 +2462,31 @@ static bool cond1(Env &e, u16 func, u8 op, f32 value, u32 subj, u32 p1 = 0, u32 
 }
 // What a running quest reserves other quests do not get, unless their alias may take it: a named thing, a place, one of a
 // type (the staff of Arniel's Endeavour went to a hagraven whom Darklight Tower's own quest keeps and puts away)
+// T-QUEST26: a quest that completes while one of its objectives is still open no longer steers the player. The
+// Golden Claw: the trader's claw is handed in without ever taking the stage that completes "talk to him", so that
+// objective stays displayed. It kept its map marker and its line in the HUD, pointing at dialogue that was gone.
+static void test_q_completed_open_objective(Env &e) {
+    OskQuestSys *qs = e.qs;
+    osk_quest_stop(qs, QUEST);
+    run(e, 60);
+    boss_back(qs);
+    CHECK(osk_quest_start(qs, QUEST));
+    run(e, 60);
+    char hud[128];
+    u32 hq = 0;
+    OskQuestTarget tg[4];
+    CHECK(osk_quest_objective_state(qs, QUEST, 10) == OSK_QOBJ_DISPLAYED);
+    CHECK(osk_quest_active_objective(qs, hud, sizeof hud, &hq) && hq == QUEST); /* it steers while it runs */
+    CHECK(osk_quest_active_targets(qs, tg, 4) >= 1);
+    /* stage 20 completes the quest; its fragment completes objective 10, which the skipped stage would not have done */
+    CHECK(osk_quest_set_stage(qs, QUEST, 20));
+    run(e, 60);
+    osk_q_objective_set(qs, QUEST, 10, OSK_QOBJ_COMPLETED, 0);
+    CHECK(osk_quest_is_completed(qs, QUEST) && osk_quest_is_running(qs, QUEST)); /* completed, its script runs on */
+    CHECK(osk_quest_objective_state(qs, QUEST, 10) == OSK_QOBJ_DISPLAYED);       /* open: nothing completed it */
+    CHECK(!osk_quest_active_objective(qs, hud, sizeof hud, &hq));                /* no step in the HUD */
+    CHECK(osk_quest_active_targets(qs, tg, 4) == 0);                             /* and no marker */
+}
 static void test_reserved(Env &e) {
     OskQuestSys *qs = e.qs;
     const u32 q[4] = {Q_WANTS, Q_WANTS_PLACE, Q_WANTS_TYPE, Q_SHARES};
@@ -4261,6 +4287,7 @@ int main() {
     test_levelled_lists();
     test_casts_to_base_types();
     test_issue18_dragon_flight();
+    test_q_completed_open_objective(e); /* last: it restarts the quest and runs the clock on */
     if (g_fail) { std::printf("%d failure(s)\n", g_fail); return 1; }
     std::printf("quest tests ok\n");
     return 0;

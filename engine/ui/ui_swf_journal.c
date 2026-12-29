@@ -107,7 +107,8 @@ static void add_objectives(SwfVal list, u32 quest, int misc) {
         swfm_setb(e, "completed", (o[i].state & OSK_QOBJ_COMPLETED) != 0);
         swfm_setb(e, "failed", (o[i].state & OSK_QOBJ_FAILED) != 0);
         OskQuestTarget t[1];
-        if (!(o[i].state & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED)) && J_.ntarget < MAX_T && osk_quest_objective_targets(qs, quest, o[i].index, t, 1)) {
+        if (!(o[i].state & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED)) && osk_quest_steers(qs, quest) && J_.ntarget < MAX_T &&
+            osk_quest_objective_targets(qs, quest, o[i].index, t, 1)) {
             J_.target[J_.ntarget].quest = quest;
             J_.target[J_.ntarget].objective = o[i].index;
             swfm_setn(e, "questTargetID", J_.ntarget++);
