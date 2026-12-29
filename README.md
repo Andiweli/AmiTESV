@@ -98,9 +98,10 @@ What belongs to the Amiga only has its own page in the game, **System > Settings
 |---|---|---|
 | **FPS Counter** | The pictures per second in the top right corner: green, or red below 10 | off |
 | **Far View** | Off, small things and people in the distance vanish sooner. That gives some frame rate | on |
-| **Clouds** | The banks of clouds around the mountains. They cost frame rate | off |
+| **Clouds and Fog** | The banks of clouds around the mountains and the mist over water, in valleys and in caves. They cost frame rate | off |
 | **Character Shadows** | People and animals throw shadows. They cost frame rate | off |
 | **Object Shadows** | Houses, trees, rocks and other things around you throw shadows on the ground. They cost frame rate | off |
+| **Particles** | Off, there are no sparks, smoke, spray, dust and blown snow. That gives some frame rate, most of all in the snowy mountains. Flames, candles and magic stay | on |
 | **Swap Audio L/R** | For sound cards that have left and right the wrong way round | off |
 
 The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.

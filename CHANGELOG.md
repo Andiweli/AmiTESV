@@ -2,7 +2,7 @@
 
 ## 1.3.0a
 
-Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay.
+Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`. The game data and your saved games stay. The point marked with * needs one new file, `Data/lod_tex.osk`: run the converter 1.3.0a over the old one, it is then in `Data-new-only`.
 
 **Set AHI's unit 0 to a mode with 14 bits**, for example `Paula: Fast 14 bit stereo++ calibrated`. With 8 bits there is a constant hiss, from the title menu on; with 14 bits it is almost gone.
 
@@ -12,9 +12,14 @@ Coming from 1.3.0, replace the program **and** the folders `libs` and `shaders`.
 - The map works with the mouse: the edges of the screen scroll it, a click on a place travels there or sets the marker, a click on free ground sets the marker there. The wheel, or + and - on the numeric keypad, zoom, and with the right button held the mouse turns the view
 - The key that opens the character menu closes it, too, and also the inventory, magic, skills and the map. In the inventory, T charges a weapon
 - System > Controls takes the key below Esc (tilde), Del, Help, and * and / on the numeric keypad
-- What belongs to the Amiga only has its own page at the top of the settings, System > Settings > Amiga, in the language of the game data: FPS Counter, Far View, Clouds, Character Shadows, Object Shadows and Swap Audio L/R
-- Object Shadows are new: houses, trees, rocks and other things around you throw shadows on the ground. Off at first, as they cost frame rate
-- The shadows of people and animals are drawn with less work, and they no longer vanish when the one who throws them leaves the picture
+- What belongs to the Amiga only has its own page at the top of the settings, System > Settings > Amiga, in the language of the game data: FPS Counter, Far View, Clouds and Fog, Character Shadows, Object Shadows, Particles and Swap Audio L/R
+- The switch Clouds is now Clouds and Fog: it also covers the sheets of mist that lie over water, valleys and the floors of caves
+- Particles is a new switch. Off, there are no sparks, smoke, spray, dust and blown snow. Flames, candles and magic stay
+- Object Shadows are new: houses, trees, rocks and other things around you throw shadows on the ground. Off at first, as they cost frame rate. The sails of windmills turn in the shadow, too
+- The shadows of people and animals are drawn with less work, and they no longer vanish when the one who throws them leaves the picture. All shadows fade in and out softly
+- When you discover a place, its name is shown. The compass also shows places you have not discovered yet once you come near, as an outline that is filled in when you discover them
+- Houses, fences and scaffolds in the distance no longer have black areas where one should see through them
+- Distant mountains show the relief of their rock and snow instead of flat areas *
 - People in the distance keep their shield, weapon, head and hair. They vanished before the body did
 - Grass, bushes, trees and small things fade in softly, every plant by itself. Whole fields of bushes used to appear at once
 - Yes and No in the game's questions are in the language of the game data

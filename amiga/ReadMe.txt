@@ -9,7 +9,9 @@ This is the real game. What is in it depends on the folder "Data":
 
 New in 1.3.0a
   - Coming from 1.3.0, replace the program AmiTESV and the folders libs
-    and shaders. The game data and your saved games stay.
+    and shaders. The game data and your saved games stay. One new file
+    makes the distant mountains look better: Data/lod_tex.osk. The
+    converter 1.3.0a makes it. The game runs without it, too.
   - Left and right are no longer the wrong way round with AHI's modes for
     Paula. If they are with your sound card, there is a switch: Esc,
     System > Settings > Amiga > Swap Audio L/R.
@@ -27,12 +29,23 @@ New in 1.3.0a
     Help, and * and / on the numeric keypad. The key for the third
     person view is there as well.
   - What belongs to the Amiga only has its own page at the top: Esc,
-    System > Settings > Amiga. FPS Counter, Far View, Clouds and the
-    shadows are there, in the language of your game data.
+    System > Settings > Amiga. FPS Counter, Far View, Clouds and Fog,
+    the shadows and Particles are there, in the language of your game
+    data.
+  - Clouds is now Clouds and Fog: it also covers the mist over water,
+    in valleys and on the floors of caves.
+  - New: Particles. Off, there are no sparks, smoke, spray, dust and
+    blown snow. Flames, candles and magic stay.
   - The shadows of people and animals cost less, and they stay when the
-    one who throws them is outside the picture.
+    one who throws them is outside the picture. All shadows fade in and
+    out softly.
   - New: Object Shadows. Houses, trees, rocks and other things around you
-    throw shadows on the ground. Off at first.
+    throw shadows on the ground. Off at first. The sails of windmills
+    turn in the shadow, too.
+  - When you discover a place, its name is shown. The compass also shows
+    places you have not discovered yet once you come near.
+  - Houses, fences and scaffolds in the distance no longer have black
+    areas where one should see through them.
   - People in the distance keep their shield, weapon, head and hair.
   - Grass, bushes, trees and small things fade in softly when you come
     closer. They no longer appear all at once.
@@ -52,8 +65,8 @@ New in 1.3.0
   - Learning a word at a word wall: the streams of light between the
     wall and you were often missing. Spells had the same fault.
   - Two new switches (since 1.3.0a under Settings > Amiga):
-    Clouds: the banks of clouds around the mountains *. Off at first,
-    they cost frame rate.
+    Clouds (since 1.3.0a Clouds and Fog): the banks of clouds around the
+    mountains *. Off at first, they cost frame rate.
     Far View: on at first. Off, small things and people in the distance
     vanish sooner, which gives some frame rate outdoors.
   - Claw doors: the noise ends when the door is open, and the crosshair
@@ -211,9 +224,11 @@ Sound
   System > Settings > Amiga > Swap Audio L/R.
 
 More frame rate
-  Esc, System > Settings > Amiga: Clouds, Character Shadows and Object
-  Shadows are off at first, because they cost frame rate. With Far View
-  off, small things and people in the distance vanish sooner.
+  Esc, System > Settings > Amiga: Clouds and Fog, Character Shadows and
+  Object Shadows are off at first, because they cost frame rate. With Far
+  View off, small things and people in the distance vanish sooner. With
+  Particles off, sparks, smoke, spray and blown snow are left out; that
+  helps most in the snowy mountains.
 
 FPS counter
   It shows the pictures per second in the top right corner: green, or red
