@@ -1864,6 +1864,14 @@ static const char *spoken_of(const OskQuestSys *qs, u32 ref, const char *word, u
     }
     return NULL;
 }
+/* Whom an alias of an ended quest held, for a save from before that was kept (KV_WASALIAS): what its record says, and in "Before
+ * the Storm", whose scripts choose the two friends, those of the half that was played (Ralof and Gerdur, else Hadvar and Alvor). */
+static u32 alias_held(const OskQuestSys *qs, u32 quest, const OskRecQuestAlias *a) {
+    if (a->fill == OSK_QFILL_FORCED_REF || a->fill == OSK_QFILL_UNIQUE_ACTOR || a->fill == OSK_QFILL_SPECIFIC_LOC) return a->resolved;
+    if (quest != 0x0004E50Du || (a->id != 1 && a->id != 3)) return 0;
+    const int rebels = osk_quest_get_stage(qs, 0x0002610Au) > osk_quest_get_stage(qs, 0x0002BF9Cu);
+    return a->id == 1 ? (rebels ? 0x0002BF9Eu : 0x0002BFA2u) : (rebels ? 0x00013489u : 0x00013482u);
+}
 static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *alias_name, u32 len, const char *word, u32 wlen) {
     if (tok_ieq(alias_name, len, "player")) { /* in every quest, with or without such an alias (TESV.exe 0x551440) */
         const char *s = word ? spoken_of(qs, OSK_PLAYER_REF, word, wlen) : NULL;
@@ -1887,8 +1895,10 @@ static const char *alias_display(const OskQuestSys *qs, u32 quest, const char *a
             if (j != len) continue;
         }
         u32 f = qs->alias_fill[q->aliases.first + i];
-        const u32 *was = f || osk_quest_is_running(qs, quest) ? NULL : osk_q_kv((OskQuestSys *)qs, KV_WASALIAS, quest, i, 0);
-        if (was) f = *was;
+        if (!f && !osk_quest_is_running(qs, quest)) {
+            const u32 *was = osk_q_kv((OskQuestSys *)qs, KV_WASALIAS, quest, i, 0);
+            f = was ? *was : alias_held(qs, quest, &a[i]);
+        }
         const char *dn = word ? (a[i].kind == OSK_QALIAS_REF && f ? spoken_of(qs, f, word, wlen) : NULL) : alias_calls(qs, quest, &a[i], f);
         if (dn && *dn) return dn;
         if (a[i].kind == OSK_QALIAS_REF && f) {

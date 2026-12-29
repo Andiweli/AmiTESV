@@ -680,6 +680,9 @@ static void test_tables(Env &e) {
 static void test_runtime(Env &e) {
     OskQuestSys *qs = e.qs;
     CHECK(!osk_quest_is_running(qs, QUEST));
+    char held[64];
+    osk_quest_subst_text(qs, QUEST, 0, "<Alias=Boss>", held, sizeof held); // nobody in it and none kept: whom the record names
+    CHECK(!osk_quest_alias_ref(qs, QUEST, 0) && !std::strcmp(held, "Bandit Chief"));
     CHECK(osk_quest_sys_start_game(qs, 0) == 1);
     CHECK(osk_quest_is_running(qs, QUEST));
     CHECK(osk_quest_alias_ref(qs, QUEST, 0) == ACHR_BOSS && osk_quest_alias_ref(qs, QUEST, 3) == REF_MARKER);
