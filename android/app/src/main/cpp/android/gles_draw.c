@@ -640,7 +640,7 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     /* outdoors every part of a house carries the light of its windows, by day none: it matters where something glows */
     const f32 *em = d->mat[OSK_M_EMIT];
     const int tint = it->tint[3] && !plain && (it->tint[3] != 255 || (it->snow == OSK_DRAW_BODY && fades < 255u) || d->track_count || em[0] != 0.f || em[1] != 0.f || em[2] != 0.f);
-    if ((key & (PF_LODSNOW | PF_AT)) == PF_LODSNOW && gl_tex_get(d->normal)) key |= PF_SNOWPX;
+    if ((key & PF_LODSNOW) && gl_tex_get(d->normal)) key |= PF_SNOWPX;
     if (d->solid && !look) key &= ~PF_AT;
     if (d->kind == K_LIT && ((key & PF_SNOW) || g_gl.fb.v[F_SUN][0] + g_gl.fb.v[F_SUN][1] + g_gl.fb.v[F_SUN][2] < .02f)) key &= ~PF_EDGE;
     if (look && look->holes && d->kind == K_LIT && gl_tex_get(look->holes)) key |= PF_HOLES;

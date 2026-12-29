@@ -144,6 +144,8 @@ static const TextEdit k_thin_vs[] = {{"clamp(uMt[6].x-length(w)*uMt[6].y", "clam
 static const TextEdit k_thin_fs[] = {
     {"float a=t.a*vL.a;\n#ifdef AT\nif(a<=vRef)discard;", "float a=t.a;\n#ifdef AT\nif(a<=vRef||vL.a<0.02)discard;"},
     {"gl_FragColor=vec4(grd(c),a)", "gl_FragColor=vec4(grd(c),vL.a)"}};
+/* PF_SNOWPX with holes: its vL.a is the light on the snow, not how solid the thing is */
+static const TextEdit k_snow_cut_fs[] = {{"float a=t.a*vL.a;", "float a=t.a;"}};
 static const char *edited(char *out, size_t cap, const char *in, const TextEdit *e, u32 n) {
     if (in != out) snprintf(out, cap, "%s", in);
     for (u32 i = 0; i < n; i++) {
@@ -544,7 +546,8 @@ GlProg *gl_prog(u32 key) {
     } else if (k == K_GRASS && (key & PF_THIN)) {
         vs = edited(text, sizeof text, vs, k_thin_vs, OSK_ARRAY_COUNT(k_thin_vs));
         fs = edited(ftext, sizeof ftext, fs, k_thin_fs, OSK_ARRAY_COUNT(k_thin_fs));
-    }
+    } else if (k == K_LIT && (key & (PF_LODSNOW | PF_SNOWPX | PF_AT)) == (PF_LODSNOW | PF_SNOWPX | PF_AT))
+        fs = edited(ftext, sizeof ftext, fs, k_snow_cut_fs, OSK_ARRAY_COUNT(k_snow_cut_fs));
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
     const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, fs, key);
 #ifdef OSK_AMIGA /* without its file in shaders/ the library starts a compiler of 19 MB here and waits for it: the picture stands still */
