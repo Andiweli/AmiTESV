@@ -4396,6 +4396,15 @@ static int d_find_landing(Actor *a, const OskCollisionWorld *col, const f32 T[3]
     }
     return 0;
 }
+/* Actor.SetForcedLandingMarker, near enough to the one it fights (MQ301: Odahviing on the Great Porch, short of the trap) */
+static int d_forced_landing(const Actor *a, const f32 T[3], f32 at[3]) {
+    return G.dragon_land_fn && G.dragon_land_fn(G.dragon_land_user, a->ref_id, at) &&
+           (at[0] - T[0]) * (at[0] - T[0]) + (at[1] - T[1]) * (at[1] - T[1]) < DRAGON_LAND_SEARCH_DIST * DRAGON_LAND_SEARCH_DIST;
+}
+/* On the ground on another floor than the one it fights, for as long as it stays down at a time: up again, may it fly or not (Odahviing
+ * stood on the rocks 2600 units under the porch for good, and nobody could trap him) */
+#define DRAGON_STRANDED 600.f
+static int d_stranded(const Actor *a) { return a->combat_reach > 0.f && fabsf(a->combat_target[2] - a->pos[2]) > DRAGON_STRANDED && a->d_rend <= 0.f && !a->q_down; }
 /* Flight towards p (3D), speed up to vmax; base locomotion clips: idle = hover, walk = glide, run = flap. */
 static void d_fly_to(Actor *a, const AnimSet *S, const f32 p[3], f32 vmax, f32 dt) {
     f32 dx = p[0] - a->pos[0], dy = p[1] - a->pos[1], dz = p[2] - a->pos[2];
@@ -4556,19 +4565,29 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
              * the rest: at 600 he came down through the yoke's trigger on the way down, flying, and the trap never
              * closed (its OnTriggerEnter wants him grounded, and he never entered again) */
             int near_t = 0;
+            u8 how = DS_LAND;
             if (a->combat_reach > 0.f) {
                 const f32 *T = a->combat_target;
+                f32 fm[3];
+                /* (a landing place the quest gave him comes first, as for a landing of his own) */
+                if (d_forced_landing(a, T, fm)) {
+                    int ok = 0;
+                    const f32 gz = ground_any(col, fm[0], fm[1], fm[2] + 100.f, &ok);
+                    a->d_land[0] = fm[0], a->d_land[1] = fm[1], a->d_land[2] = ok ? gz : fm[2], near_t = 1, how = DS_APPROACH;
+                }
                 f32 ux = a->pos[0] - T[0], uy = a->pos[1] - T[1], ul = sqrtf(ux * ux + uy * uy);
                 if (ul > 1.f && ul < 6000.f) {
-                    ux /= ul, uy /= ul;
                     static const f32 rs[6] = {1100.f, 900.f, 1300.f, 700.f, 500.f, 300.f};
-                    for (int k = 0; k < 6 && !near_t; k++) {
-                        const f32 x = T[0] + ux * rs[k], y = T[1] + uy * rs[k];
+                    static const f32 off[8] = {0.f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 3.1416f}; /* else round him: Odahviing was over the edge of the porch */
+                    const f32 dir = atan2f(ux, uy);
+                    for (int k = 0; k < 6 * 8 && !near_t; k++) {
+                        const f32 r = rs[k % 6], x = T[0] + sinf(dir + off[k / 6]) * r, y = T[1] + cosf(dir + off[k / 6]) * r;
                         int ok = 0;
                         const f32 gz = ground_any(col, x, y, T[2], &ok);
-                        if (ok && fabsf(gz - T[2]) < 200.f) a->d_land[0] = x, a->d_land[1] = y, a->d_land[2] = gz, near_t = 1;
+                        if (ok && fabsf(gz - T[2]) < 200.f) a->d_land[0] = x, a->d_land[1] = y, a->d_land[2] = gz, near_t = 1, how = k < 6 ? DS_LAND : DS_APPROACH;
                     }
                 }
+                if (!near_t && d_find_landing(a, col, T, a->d_land)) near_t = 1, how = DS_APPROACH;
             }
             if (!near_t) {
                 a->d_land[0] = a->pos[0] + sinf(a->heading) * 300.f, a->d_land[1] = a->pos[1] + cosf(a->heading) * 300.f;
@@ -4576,7 +4595,7 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
                 if (!gok) a->d_land[2] = d_terrain(col, a->d_land[0], a->d_land[1], tz);
             }
             d_stop(a);
-            d_state(a, DS_LAND);
+            d_state(a, how);
             a->d_z0 = a->pos[2];
             G.stats.dragon_rends++;
         }
@@ -4770,9 +4789,7 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
             else if ((a->d_laps & 1) && a->d_bcool <= 0.f) d_state(a, DS_HOVER_BREATH);
             else {
                 f32 fm[3];
-                int forced = G.dragon_land_fn && G.dragon_land_fn(G.dragon_land_user, a->ref_id, fm) &&
-                             (fm[0] - T[0]) * (fm[0] - T[0]) + (fm[1] - T[1]) * (fm[1] - T[1]) < DRAGON_LAND_SEARCH_DIST * DRAGON_LAND_SEARCH_DIST;
-                if (forced) { /* Actor.SetForcedLandingMarker (MQ301: Odahviing on the Great Porch, short of the trap) */
+                if (d_forced_landing(a, T, fm)) {
                     a->d_land[0] = fm[0], a->d_land[1] = fm[1];
                     a->d_land[2] = ground_any(col, fm[0], fm[1], fm[2] + 100.f, &gok);
                     if (!gok) a->d_land[2] = fm[2];
@@ -4816,7 +4833,7 @@ static int dragon_behave(Actor *a, const AnimSet *S, const f32 player[3], const 
         f32 reach = a->combat_reach;
         a->d_gt += dt;
         const f32 gdur = a->d_ground_dur > 0.f ? a->d_ground_dur : (a->d_ground_dur = d_roll_ground_dur(a));
-        if (a->d_rend <= 0.f && !a->d_nofly && !a->q_down && (a->d_gt > gdur || td > 3000.f)) { d_state(a, DS_TAKEOFF); a->d_z0 = a->pos[2]; d_event(a, OSK_DRAGON_EV_TAKEOFF, NULL); return 1; }
+        if (a->d_rend <= 0.f && !a->q_down && ((!a->d_nofly && (a->d_gt > gdur || td > 3000.f)) || (a->d_gt > gdur && d_stranded(a)))) { d_state(a, DS_TAKEOFF); a->d_z0 = a->pos[2]; d_event(a, OSK_DRAGON_EV_TAKEOFF, NULL); return 1; }
         if (td <= reach * 1.3f && dh > 2.3f && a->d_cool <= 0.f && S->have[CLIP_D_TAIL]) { d_state(a, DS_TAIL); return 1; }
         if (td <= reach * 1.4f && dh > 0.8f && dh <= 2.3f && a->d_cool <= 0.f && S->have[CLIP_D_LAND]) { d_state(a, DS_WING); return 1; }
         if (td <= reach * 1.1f && dh < 0.5f && a->d_cool <= 0.f && S->have[CLIP_ATTACK]) { d_state(a, DS_BITE); return 1; }
@@ -7852,7 +7869,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
                 a->hidden_t = 0.f;
             }
         }
-        for (u32 i = 0; i < G.sim_count; i++) { /* low ones a quest had moved, the move undone: home again */
+        for (u32 i = 0; i < G.sim_count; i++) { /* low ones a quest had moved, the move undone: home again, or where their day has them */
             OskSimActor *sm = &G.sims[i];
             if (!(sm->flags & OSK_SIM_F_QMOVED) || sm->slot) continue;
             OskActorRefState qst;
@@ -7866,6 +7883,10 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
             memcpy(sm->pos, r->pos, sizeof sm->pos);
             sm->heading = r->rot[2];
             sm->travel_left = 0.f;
+            /* ... and at once where his day has him by now, not on foot from there: Pavo Attius belongs in Left Hand Mine, was put
+             * into his house by Kolskeggr and walked out of it into the Forsworn he had fled from; the quest never went on */
+            sm->entry = -1;
+            sm->last_hour = -1.f;
         }
     }
     new_body_update(col);

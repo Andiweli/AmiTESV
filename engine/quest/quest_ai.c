@@ -155,6 +155,8 @@ typedef struct AiProcAux {
     u16 pad_aux;
     u32 trig_egen;
     u32 trig_rgen;
+    f32 day_pos[3];        /* from_his_day: where his day had him as the quest took him */
+    u32 day;
     u32 again;             /* the package he does once more (body_moved): its end has been told */
 } AiProcAux;
 static AiProcAux s_ai_aux[OSK_Q_AI_MAX];
@@ -2798,6 +2800,36 @@ static void body_moved(OskQuestSys *qs, AiActor *a) {
         return;
     }
 }
+/* A package takes over somebody far away: he sets out from where his day has him, not from where the editor put him (Pavo Attius,
+ * in Left Hand Mine for the quest, set out from his house beside the mine the Forsworn hold, and they killed him). Called before the
+ * package is his: from then on nobody but the quest says where he is. */
+#define DAY_AWAY 4096.f
+static int in_body(const OskQuestSys *qs, u32 ref) { /* (osk_q_ref_loaded is by cells: he may be near enough and not have come up yet) */
+    f32 p[3];
+    return qs->wf.walker ? qs->wf.walker(qs->wf.user, ref, p) != 0 : osk_q_ref_loaded(qs, ref);
+}
+static void from_his_day(OskQuestSys *qs, AiActor *a) {
+    Spot day, ed;
+    AiProcAux *ax = ai_aux(qs, a);
+    if (!ax || a->ref == OSK_PLAYER_REF) return;
+    ax->day = 0;
+    const RefState *r = osk_q_ref(qs, a->ref, 0);
+    if (r && (r->flags & (RS_MOVED | RS_DYNAMIC | RS_DELETED))) return;
+    if (in_body(qs, a->ref) || ref_dead(qs, a->ref) || !editor_spot(qs, a->ref, &ed) || !live_pos(qs, a->ref, &day)) return;
+    if (same_space(day.world, day.cell, ed.world, ed.cell) && dist2d(day.pos, ed.pos) < DAY_AWAY) return;
+    set_logical(qs, a->ref, day.pos, day.world, day.cell);
+    memcpy(ax->day_pos, day.pos, sizeof ax->day_pos);
+    ax->day = 1;
+}
+/* ... and it did not take him anywhere: his day goes on. */
+static void on_with_his_day(OskQuestSys *qs, const AiActor *a) {
+    AiProcAux *ax = ai_aux(qs, a);
+    RefState *r = ax && ax->day ? osk_q_ref(qs, a->ref, 0) : NULL;
+    if (ax) ax->day = 0;
+    if (!r || !(r->flags & RS_MOVED) || RS_PLACE(r->flags) || in_body(qs, a->ref) || memcmp(r->pos, ax->day_pos, sizeof ax->day_pos)) return;
+    r->flags &= ~(u32)RS_MOVED;
+    osk_q_bump_enable_gen(qs);
+}
 static void evaluate_now(OskQuestSys *qs, AiActor *a) {
     u32 quest, scene;
     s16 act;
@@ -2839,6 +2871,7 @@ static void evaluate_now(OskQuestSys *qs, AiActor *a) {
         pkg_fragment(qs, a, old, OSK_SCR_FK_CHANGE);
     }
     (void)old_quest;
+    if (pkg && !old) from_his_day(qs, a);
     a->pkg = pkg;
     a->quest = quest;
     a->scene = scene;
@@ -2848,7 +2881,7 @@ static void evaluate_now(OskQuestSys *qs, AiActor *a) {
     { AiProcAux *ax = ai_aux(qs, a); if (ax) ax->again = 0; }
     a->leaf = 0;
     a->moving = 0;
-    if (!pkg) { a->kind = OSK_QAI_DIR_NONE; return; }
+    if (!pkg) { a->kind = OSK_QAI_DIR_NONE; on_with_his_day(qs, a); return; }
     qs->ai_st.packages_started++;
     const OskRecPkai *p = pkai_of(qs, pkg);
     const OskRecPkaiLeaf *l = p ? leaves_of(qs, p) : NULL;
@@ -3413,6 +3446,7 @@ static void scan_step(OskQuestSys *qs) {
         if (keep) continue;
         if (a->pkg && !a->done) send_pkg_event(qs, a, qs->n_onpackageend, a->pkg);
         dismount(qs, a);
+        on_with_his_day(qs, a);
         if (a->src == AI_SRC_NPC || a->src == AI_SRC_NONE) back_to_schedule(qs, a->ref);
         else if (!ai_flies(qs, a)) let_go(qs, osk_q_ref(qs, a->ref, 0));
         memset(a, 0, sizeof *a);
@@ -5883,6 +5917,44 @@ void osk_q_clear_destruction(OskQuestSys *qs, u32 ref) {
 
 static void near_step(OskQuestSys *qs);
 static void wacti_step(OskQuestSys *qs);
+/* A fight is over when the two are nowhere near each other any more. The game ends the fights it began as somebody leaves the loaded
+ * cells, but a save made in the middle of one kept it for good: Esbern fought a man of the Ratway for the rest of the game, and every
+ * scene he was to be in held still for it (the peace council never began). A part of the store each frame, all of it in half a
+ * second; over once it has been so for ten seconds. Fights with the player are the game's to end. */
+static void also_ends(OskQuestSys *qs, u32 actor, u32 whom);
+#define APART_FAR 20000.f
+#define APART_S 10.f
+static struct { OskQuestSys *qs; u32 at, n; struct { u32 who, foe; f32 t; } e[8]; } s_apart;
+static int fight_apart(OskQuestSys *qs, u32 who, u32 foe) {
+    Spot a, b;
+    if (!ref_spot(qs, who, &a)) return 0;
+    if (!ref_spot(qs, foe, &b) || osk_quest_ref_disabled(qs, foe) > 0) return 1;
+    return !same_space(a.world, a.cell, b.world, b.cell) || dist2d(a.pos, b.pos) > APART_FAR;
+}
+static void fights_apart(OskQuestSys *qs, f32 dt) {
+    if (!qs->game_fights || !qs->kv_cap) return;
+    if (s_apart.qs != qs) memset(&s_apart, 0, sizeof s_apart), s_apart.qs = qs;
+    for (u32 i = 0; i < s_apart.n; i++) {
+        const u32 who = s_apart.e[i].who, foe = s_apart.e[i].foe;
+        const int still = osk_quest_combat_target(qs, who) == foe && fight_apart(qs, who, foe);
+        if (still && (s_apart.e[i].t += dt) < APART_S) continue;
+        s_apart.e[i] = s_apart.e[--s_apart.n];
+        if (still) {
+            OSK_LOGI("quest: %08X fights %08X no more: they are far from each other", (unsigned)who, (unsigned)foe);
+            also_ends(qs, who, foe);
+            osk_quest_actor_combat_state(qs, who, 0, 0);
+        }
+        return; /* (the rest next frame) */
+    }
+    for (u32 k = 0; k < 512u && k < qs->kv_cap; k++, s_apart.at++) {
+        const KvSlot *kv = &qs->kv[s_apart.at %= qs->kv_cap];
+        if (kv->kind != KV_COMBAT || kv->b || !kv->val || kv->val == OSK_PLAYER_REF || kv->a == OSK_PLAYER_REF || s_apart.n >= OSK_ARRAY_COUNT(s_apart.e)) continue;
+        int has = 0;
+        for (u32 i = 0; i < s_apart.n; i++) has |= s_apart.e[i].who == kv->a;
+        if (has || !fight_apart(qs, kv->a, kv->val)) continue;
+        s_apart.e[s_apart.n].who = kv->a, s_apart.e[s_apart.n].foe = kv->val, s_apart.e[s_apart.n].t = 0.f, s_apart.n++;
+    }
+}
 void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     if (qs->skipped_t > 0.f) qs->skipped_t -= dt;
     player_seat_step(qs);
@@ -5890,6 +5962,7 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     if (qs->nfx_scripted) fx_scripts_step(qs);
     if (qs->nbreak_self) break_step(qs, dt);
     carriage_onload_step(qs);
+    fights_apart(qs, dt);
     if (!qs->t.pkai && !qs->t.trig && !qs->t.actv && !qs->ai_st.anim_regs && !qs->nriders && !qs->ntethers) return;
     u64 t0 = osk_time_us();
     if (qs->nload_late) load_late_step(qs);

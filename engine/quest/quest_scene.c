@@ -446,6 +446,22 @@ static int scene_upset(OskQuestSys *qs, const OskRecScen *s) {
     }
     return what;
 }
+/* ... and who holds it up, for the log: every minute */
+static void scene_held(OskQuestSys *qs, const SceneRun *r, const OskRecScen *s, f32 dt) {
+    static u32 scene;
+    static f32 t;
+    if (scene != r->scene) scene = r->scene, t = 0.f;
+    const f32 was = t;
+    t += dt;
+    if ((int)(was / 60.f) == (int)(t / 60.f)) return;
+    const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+    for (u32 i = 0; act && i < s->actors.count; i++) {
+        const u32 ref = act[2 * i + 1] > 0xFFu ? osk_quest_alias_ref(qs, s->quest, act[2 * i]) : 0, foe = ref ? osk_quest_combat_target(qs, ref) : 0;
+        if (foe || (ref && qs->talking == ref))
+            OSK_LOGI("quest: scene %08X held for %.0f s in phase %d: %08X (dead %d) %s %08X (dead %d)", (unsigned)scene, (double)t, (int)r->phase, (unsigned)ref,
+                     osk_q_ref_dead(qs, ref), foe ? "fights" : "is talked to by", (unsigned)(foe ? foe : OSK_PLAYER_REF), foe ? osk_q_ref_dead(qs, foe) : 0);
+    }
+}
 /* it begins as soon as its actors are free */
 static void scene_wait_step(OskQuestSys *qs, SceneRun *r, const OskRecScen *s, f32 dt) {
     if (scene_upset(qs, s) == 2) { finish_scene_ex(qs, r, 1); return; }
@@ -611,7 +627,7 @@ static void step_scene(OskQuestSys *qs, SceneRun *r, f32 dt) {
         finish_scene_ex(qs, r, 1);
         return;
     }
-    if (upset) return;
+    if (upset) { scene_held(qs, r, s, dt); return; }
     if (s->flags & SCEN_F_INTERRUPTIBLE) { /* paused by script / while the player talks to one of its actors */
         if (SR_PAUSED(r) == 2 && !scene_actor_talking(qs, s)) SR_PAUSED(r) = 0;
         else if (!SR_PAUSED(r) && scene_actor_talking(qs, s) && !scene_dialogue_any_speaking(r, s)) SR_PAUSED(r) = 2;

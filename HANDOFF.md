@@ -2269,6 +2269,14 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **The sky** is drawn before cut-out decals (light bars, hanging roots); they showed a hole in it (gfx_submit.c).
 - **Rooms**: mist and beams take the cell's own directional colour unless it is lit by the sky (230 rooms, env.c); water mirrors the cube its cell names
   (XWEM, 56 rooms) by the mean colour of its sides (`k_room_mirror` in env.c, OSK_F_EFFECT_LIGHT.w).
+- **People put back at their starting place**: a quest that took over somebody far away had him set out from where the editor put him, not from where his day had him
+  (`from_his_day` in quest_ai.c), and one whose move was undone walked from there (actor.c, "home again"). Pavo Attius left Left Hand Mine for his house beside
+  Kolskeggr and the Forsworn killed him: the quest could not be finished. Test: ingame_placed.
+- **Fights that never ended**: a save made during a fight between two others kept it for good, and every scene one of them was in held still (`fights_apart` in quest_ai.c ends
+  them, in old saves too). MQ302's council never began ("Take your seat") and MQ301 stopped at the trap in 1 of 4 runs. The log says now who holds a scene up. Test: ingame_placed.
+- **Dragonrend** on a dragon beyond an edge brought it down on the rocks below, for good if a quest kept it from flying (MQ301, Odahviing: 3 of 8 runs). It comes down at the quest's landing
+  marker, else on the player's level all round, and one stranded on another floor takes off again (`d_forced_landing`, `d_stranded` in actor.c). Test: ingame_finish.
+- **Drops of blood** on the screen are drawn as fitted octagons, not whole squares (gfx_post.c): 1.1 to 0.6 ms in a fight.
 - **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows
   of lamps indoors, the mist of Markarth's abandoned house bluish, Markarth's waterfalls pinkish.
 
