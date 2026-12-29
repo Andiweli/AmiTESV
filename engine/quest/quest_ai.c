@@ -2134,22 +2134,43 @@ static void follow_step(OskQuestSys *qs, AiActor *a, f32 dt) {
     }
     if (a->t < 1.5f) return;
     a->t = 0.f;
-    to.pos[0] -= 96.f;
-    to.pos[1] -= 96.f;
+    if (qs->wf.beside) qs->wf.beside(qs->wf.user, to.pos, 0, to.world, to.cell); /* (else where the leader is: a fixed step to the side was in a wall, or the rock) */
     set_logical(qs, a->ref, to.pos, to.world, to.cell);
     qs->ai_st.door_hops++;
 }
 /* Who goes with the player is through the door with him, in the same moment: a script at the other side looks at once who has
  * come out (Darkwater Pass's Derkeethus; a second and a half later he had other orders, and went back into his pit). */
 void osk_q_ai_player_left(OskQuestSys *qs, u32 world, u32 cell) {
+    u32 n = 0;
+    memset(qs->beside, 0, sizeof qs->beside);
     for (u32 i = 0; i < OSK_Q_AI_MAX; i++) {
         AiActor *a = &qs->ai[i];
         Spot me;
         if (!a->ref || a->proc != OSK_AIPROC_FOLLOW || a->target != OSK_PLAYER_REF || !a->used || ref_dead(qs, a->ref) || !ref_spot(qs, a->ref, &me) || !same_space(me.world, me.cell, world, cell)) continue;
-        const f32 at[3] = {qs->player_pos[0] - 96.f, qs->player_pos[1] - 96.f, qs->player_pos[2]};
-        osk_quest_put_ref(qs, a->ref, at, 0.f, qs->player_world, qs->player_cell); /* (he still stands at the old place: it is not to be written over the new one) */
+        osk_quest_put_ref(qs, a->ref, qs->player_pos, 0.f, qs->player_world, qs->player_cell); /* (he still stands at the old place: it is not to be written over the new one) */
         a->moving = 0, a->t = 0.f;
         qs->ai_st.door_hops++;
+        if (n < OSK_ARRAY_COUNT(qs->beside)) qs->beside[n].ref = a->ref, qs->beside[n++].t = 5.f;
+    }
+}
+/* They stand where the player came out until the floor there is known (a few frames, under the loading screen); then each has a
+ * place of his own beside him. A fixed step to the south-west, as it was, ended in a wall or in the rock at every third door
+ * (issue #202: Thorald at Northwatch Keep). */
+static void beside_step(OskQuestSys *qs, f32 dt) {
+    for (u32 i = 0, nth = 0; i < OSK_ARRAY_COUNT(qs->beside); i++) {
+        const u32 ref = qs->beside[i].ref;
+        Spot me;
+        if (!ref) continue;
+        f32 at[3];
+        memcpy(at, qs->player_pos, 12);
+        const int here = qs->wf.beside && !ref_dead(qs, ref) && ref_spot(qs, ref, &me) && same_space(me.world, me.cell, qs->player_world, qs->player_cell) && dist2d(me.pos, at) < 200.f;
+        if (here && (qs->beside[i].t -= dt) > 0.f && !qs->wf.beside(qs->wf.user, at, nth, me.world, me.cell)) continue;
+        if (here && qs->beside[i].t > 0.f) {
+            nth++;
+            osk_quest_put_ref(qs, ref, at, atan2f(qs->player_pos[0] - at[0], qs->player_pos[1] - at[1]), me.world, me.cell);
+            OSK_LOGI("quest ai: %08x comes with the player to (%.0f %.0f %.0f)", (unsigned)ref, (double)at[0], (double)at[1], (double)at[2]);
+        }
+        qs->beside[i].ref = 0;
     }
 }
 
@@ -5973,6 +5994,7 @@ static void fights_apart(OskQuestSys *qs, f32 dt) {
 }
 void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     if (qs->skipped_t > 0.f) qs->skipped_t -= dt;
+    beside_step(qs, dt);
     player_seat_step(qs);
     if (qs->nxact) osk_q_activate_children_step(qs, dt);
     if (qs->nfx_scripted) fx_scripts_step(qs);
@@ -7077,7 +7099,7 @@ static void ref_ev(OskQuestSys *qs, u32 ref, const char *ev, const OskScriptValu
 }
 void osk_quest_object_unequipped(OskQuestSys *qs, u32 actor, u32 base, u32 ref) {
     if (!qs || !actor || !base) return;
-    if (!ref) ref = osk_q_carried_ref(qs, actor, base); /* a quest's own piece: its scripts too (Hircine's Ring) */
+    if (!ref) ref = osk_q_own_ref(qs, actor, base); /* a quest's own piece: its scripts too (Hircine's Ring) */
     OskScriptValue a[2] = {osk_script_obj(base, 0), osk_script_obj(ref, 0)};
     ref_ev(qs, actor, "onobjectunequipped", a, 2);
     OskScriptValue w = osk_script_obj(actor, 0);

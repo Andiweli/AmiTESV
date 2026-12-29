@@ -3563,6 +3563,7 @@ static void world_sys_ensure(void) {
     s_world_sys_inited = 1;
 }
 static int read_book(u32 form);
+static void items_told_on(u32 form);
 static void quest_on_equip_item(u32 form);                           /* T-QUEST8 */
 static void app_shout_tick(f32 dt);                                  /* T-QUEST6: Clear Skies timer */
 static void quest_on_combat(u32 actor, int state);                   /* T-QUEST: NPC vs player combat state */
@@ -9108,6 +9109,43 @@ static int q3_stroll(void *user, const f32 from[3], f32 to[3], u32 world, u32 ce
     to[2] = z;
     return !DR.interior || osk_nav_find_path(from, to, pts, OSK_NAV_MAX_PATH) != 0;
 }
+/* The `nth` place beside `pos` where one more can stand: at the player's side first (behind him is the door), on the same floor, a few steps to walk from there,
+ * nothing solid between, nobody on it. 0 = none, or the game does not know that place (yet). */
+static int q3_beside(void *user, f32 pos[3], u32 nth, u32 world, u32 cell) {
+    (void)user;
+    static const f32 turn[8] = {0.5f, 1.5f, 0.25f, 1.75f, 0.75f, 1.25f, 0.f, 1.f}, far[3] = {110.f, 170.f, 64.f};
+    static f32 pts[OSK_NAV_MAX_PATH][3];
+    f32 z;
+    if (DR.interior ? cell != DR.interior_cell : cell || world != DR.cur_world) return 0;
+    if (scol_pending_cells() || SC.waiting || SC.inflight) return 0; /* (walls are still to come) */
+    if (!osk_nav_locate(pos, &z) || fabsf(z - pos[2]) > 80.f) return 0;
+    const f32 from[3] = {pos[0], pos[1], z};
+    for (u32 r = 0; r < 3; r++)
+        for (u32 k = 0; k < 8; k++) {
+            const f32 a = A.player.heading + turn[k] * 3.14159265f;
+            f32 to[3] = {from[0] + sinf(a) * far[r], from[1] + cosf(a) * far[r], z}, tz;
+            if (!osk_nav_locate(to, &tz) || fabsf(tz - z) > 60.f) continue;
+            to[2] = tz;
+            const u32 n = osk_nav_find_path(from, to, pts, OSK_NAV_MAX_PATH);
+            f32 way = 0.f;
+            for (u32 i = 0; i < n; i++) { const f32 *p = i ? pts[i - 1] : from; way += hypotf(pts[i][0] - p[0], pts[i][1] - p[1]); }
+            if (!n || way > 1.5f * far[r]) continue;
+            int shut = 0;
+            for (int up = 0; A.col && up < 2 && !shut; up++) { /* (a little farther than its middle: the body fits there) */
+                const f32 o[3] = {from[0], from[1], z + (up ? 100.f : 50.f)}, e[3] = {to[0], to[1], tz + (up ? 100.f : 50.f)}, d = sqrtf(far[r] * far[r] + (tz - z) * (tz - z));
+                const f32 dir[3] = {(e[0] - o[0]) / d, (e[1] - o[1]) / d, (e[2] - o[2]) / d};
+                OskRayHit h;
+                shut = osk_collision_raycast(A.col, o, dir, d + 24.f, &h);
+            }
+            static OskActorState as[96];
+            const u32 na = shut ? 0 : osk_actors_list(as, 96);
+            for (u32 i = 0; i < na && !shut; i++) shut = !as[i].dead && hypotf(as[i].pos[0] - to[0], as[i].pos[1] - to[1]) < 50.f && fabsf(as[i].pos[2] - tz) < 100.f;
+            if (shut || nth--) continue;
+            memcpy(pos, to, 12);
+            return 1;
+        }
+    return 0;
+}
 /* Quest actors the actor module walks itself: loaded, on their feet, here. */
 static int q3_walker(void *user, u32 ref, f32 pos[3]) {
     (void)user;
@@ -9340,9 +9378,11 @@ static int book_read(u32 form, u32 ref) {
 static int read_book(u32 form) { return book_read(form, 0); }
 /* T-QUEST8: equipped from the inventory: OnObjectEquipped / OnEquipped */
 static void quest_on_equip_item(u32 form) {
-    if (osk_items_kind(form) == OSK_ITEM_SCROLL) app_magic_weapon_taken(); /* (weapons: items_hands_taken) */
+    const u32 kind = osk_items_kind(form);
+    if (kind == OSK_ITEM_SCROLL) app_magic_weapon_taken(); /* (weapons: items_hands_taken) */
+    if (kind == OSK_ITEM_WEAPON || kind == OSK_ITEM_ARMOR) items_told_on(form);
     OskQuestSys *qs = osk_quest_app_sys();
-    if (qs) osk_quest_item_equipped(qs, 0x14u, form, 0);
+    if (qs) osk_quest_item_equipped(qs, 0x14u, osk_item_base(form), 0);
 }
 static void quest_on_equip_shout(u32 shout) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -12895,6 +12935,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.has_los = q3_has_los;
         wf.path = q3_path;
         wf.stroll = q3_stroll;
+        wf.beside = q3_beside;
         wf.set_motion_type = q3_set_motion_type;
         wf.sound_play = q3_sound_play;
         wf.sound_stop = q3_sound_stop;
@@ -13629,21 +13670,33 @@ static void items_pick_ammo(OskInvEquipStats *es) {
 }
 static void items_next_ammo(void) { items_apply_equipment(); }
 
-/* What came off since the last look: OnObjectUnequipped / OnUnequipped. `quiet`: a game was loaded, nothing came off. */
-static void items_taken_off(const OskInvEquipStats *es, int quiet) {
-    static u32 on[OSK_INV_WORN_MAX + 3], non;
-    u32 now[OSK_INV_WORN_MAX + 3], n = 0;
+/* What came off since the last look (OnObjectUnequipped / OnUnequipped), and what was put on other than in the inventory menu,
+ * which tells at once: from the favorites, by a script (OnObjectEquipped / OnEquipped). `quiet`: a game was loaded. */
+static struct { u32 form[OSK_INV_WORN_MAX + 3], n; } s_on;
+static void items_told_on(u32 form) {
+    for (u32 i = 0; i < s_on.n; i++) if (s_on.form[i] == form) return;
+    if (s_on.n < OSK_ARRAY_COUNT(s_on.form)) s_on.form[s_on.n++] = form;
+}
+static void items_changed(const OskInvEquipStats *es, int quiet) {
+    u32 now[OSK_INV_WORN_MAX + 3], was[OSK_INV_WORN_MAX + 3], n = 0;
+    const u32 nwas = s_on.n;
     if (es->weapon) now[n++] = es->weapon;
     if (es->offhand_weapon && es->offhand_weapon != es->weapon) now[n++] = es->offhand_weapon;
     if (es->shield) now[n++] = es->shield;
     for (u32 i = 0; i < es->worn_count && i < OSK_INV_WORN_MAX; i++) now[n++] = es->worn[i];
+    memcpy(was, s_on.form, nwas * sizeof *was);
+    memcpy(s_on.form, now, n * sizeof *now), s_on.n = n;
     OskQuestSys *qs = osk_quest_app_sys();
-    for (u32 i = 0; i < non && qs && !quiet; i++) {
-        u32 k = 0;
-        while (k < n && now[k] != on[i]) k++;
-        if (k == n) osk_quest_object_unequipped(qs, 0x14u, osk_item_base(on[i]), 0);
-    }
-    memcpy(on, now, n * sizeof *now), non = n;
+    if (!qs || quiet) return;
+    for (int on = 0; on < 2; on++) /* (first what came off) */
+        for (u32 i = 0; i < (on ? n : nwas); i++) {
+            const u32 f = on ? now[i] : was[i];
+            u32 k = 0;
+            while (k < (on ? nwas : n) && (on ? was[k] : now[k]) != f) k++;
+            if (k < (on ? nwas : n)) continue;
+            if (on) osk_quest_item_equipped(qs, 0x14u, osk_item_base(f), 0);
+            else osk_quest_object_unequipped(qs, 0x14u, osk_item_base(f), 0);
+        }
 }
 /* One thing a hand: what came into it since the last look sends the spell there away, a two-handed weapon both (as one had,
  * a greatsword and Sparks at once, or a dagger and a spell in one hand from 1.0's saves). A spell put into a hand has emptied
@@ -13717,7 +13770,7 @@ static void items_apply_equipment(void) {
     OskInvEquipStats es;
     osk_inv_equip_stats(&es);
     items_hands_taken(&es, !IT.equip_rev);
-    items_taken_off(&es, !IT.equip_rev);
+    items_changed(&es, !IT.equip_rev);
     items_pick_ammo(&es);
     IT.equip_rev = es.revision;
     if (!CB.ok) return;

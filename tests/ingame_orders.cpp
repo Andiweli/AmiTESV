@@ -1,8 +1,16 @@
 // Scenario 20: a follower is told what to do (engine/app/app_orders.inc.h).
 //   - CROSS pressed and let go on her talks to her; held, she waits to be told
 //   - she goes to the ground pointed at and stays there, takes a thing, empties nothing locked, attacks an enemy, leaves friends alone
+//   - through a door with him she stands beside him, not in the wall or the rock next to it (issue #202)
 //   - "Back", or forty seconds without an order, ends it and she follows again
 #include "ingame_harness.h"
+
+#include <osk/records_ai.h>
+
+extern "C" {
+#include "game/collision.h"
+#include "game/rec_lookup.h"
+}
 
 namespace {
 constexpr u32 LYDIA = 0xA2C94u, FOLLOWERS = 0x750BAu, BANDIT = 0x1BCD8u, DRIVER = 0x13698u, HELMET = 0x12E4Du;
@@ -37,6 +45,47 @@ s32 has(u32 form) {
     OskActorState s;
     OskInventory *bag = osk_actors_get(LYDIA, &s) ? osk_loot_open(LYDIA, s.npc_id, OSK_CONT_KIND_CORPSE) : nullptr;
     return bag ? osk_inv_count(bag, form) : 0;
+}
+bool clear(IgV3 a, IgV3 b) { // nothing solid between, at the hip and at the chest
+    for (f32 up : {60.f, 100.f}) {
+        const f32 o[3] = {a.x, a.y, a.z + up}, l = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z));
+        const f32 u[3] = {(b.x - a.x) / l, (b.y - a.y) / l, (b.z - a.z) / l};
+        OskRayHit h;
+        if (l > 1.f && osk_collision_raycast(osk_app_collision(), o, u, l, &h)) return false;
+    }
+    return true;
+}
+// Out of houses and dungeons and in again: is she in the open beside him? IG_DOORS=n: that many of the game's doors.
+void doors() {
+    struct Out { u32 world, cell; IgV3 at; f32 heading; };
+    std::vector<Out> outs = {{0x3C, 0x15235, {-145264.f, 116979.f, -13682.f}, (f32)M_PI}}; // Northwatch Keep, where it was seen
+    const OskRecLookup *t = ui_tab("DOOR");
+    std::vector<Out> all;
+    for (u32 i = 0; t && i < t->hdr.count; i++) {
+        OskRecDoor d;
+        if (!osk_rec_lookup_row_at(t, i, &d, sizeof d) || !d.cell || d.dest_cell || d.dest_world != 0x3C) continue;
+        all.push_back({d.dest_world, d.cell, {d.dest_pos[0], d.dest_pos[1], d.dest_pos[2]}, d.dest_rot_z});
+    }
+    const char *e = std::getenv("IG_DOORS");
+    const u32 want = e ? (u32)std::atoi(e) : 5u;
+    for (u32 i = 0; i < want && i < all.size(); i++) outs.push_back(all[(size_t)i * all.size() / want]);
+    int seen = 0, bad = 0, before = 0;
+    for (const Out &o : outs) {
+        ig_until(400, [] { const IgV3 l = whereabouts(LYDIA); return flat(l, ig_player()) < 600.f; });
+        if (!ig_travel(o.world, 0, o.at, o.heading)) continue;
+        const bool here = ig_until(300, [] { OskActorState s; return osk_actors_get_loaded(LYDIA, &s) != 0; });
+        ig_idle(10);
+        const IgV3 him = ig_player(), her = whereabouts(LYDIA);
+        seen++;
+        OskActorState s;
+        const bool fights = here && osk_actors_get(LYDIA, &s) && s.combat; // (an enemy at that door)
+        const bool open = fights || (here && flat(him, her) < 400.f && flat(him, her) > 40.f && std::fabs(him.z - her.z) < 150.f && clear(him, her));
+        const bool was = clear(him, {him.x - 96.f, him.y - 96.f, him.z}); // where all of them stood up to 1.3.0
+        bad += !open, before += !was;
+        if (!open) ig_note("cell %08X -> %.0f %.0f %.0f: she is at %.0f %.0f %.0f%s", (unsigned)o.cell, (double)him.x, (double)him.y, (double)him.z, (double)her.x, (double)her.y, (double)her.z, here ? "" : ", not loaded");
+        ig_travel(IG_TAMRIEL, 0x165A8, {-900.f, 300.f, 64.f}, 0.f); // (Breezehome: another cell between)
+    }
+    IG_CHECK(seen && !bad, "she stands in the open beside him after %d doors (%d not; %d of the old places are walled off)", seen, bad, before);
 }
 }
 
@@ -132,5 +181,6 @@ void ig_orders(const std::string &data) { // 20
     IG_CHECK(hold_on_her(), "held once more");
     ig_idle(41 * 30);
     IG_CHECK(!told(), "forty seconds without an order end it");
+    doors();
     ig_budget("orders");
 }

@@ -622,6 +622,7 @@ struct OskQuestSys {
     u8 sm_quest_start;      /* the story tree has an event node for quest starts ('QSTR') */
     f32 skipped_t; /* hours have just passed: who is on the way arrives (osk_quest_hour_passes) */
     u32 ai_arrived[OSK_Q_AI_MAX]; /* who of them has */
+    struct { u32 ref; f32 t; } beside[8]; /* came with the player and waits for a place beside him (osk_q_ai_player_left) */
     u8 let_go_due; /* a save was just loaded: people it has halfway go on with their day */
     u8 sm_quest_busy;
     u32 dropped_ref[16], ndropped_ref; /* references the player dropped as plain piles (osk_quest_item_left) */
@@ -908,6 +909,7 @@ u32 osk_q_item_base(OskQuestSys *qs, u32 ref, s32 *count); /* what the reference
  * RemoveItem of a reference). GetInContainer and GetItemCount of a reference read this. */
 int osk_q_is_objref(OskQuestSys *qs, u32 form);
 u32 osk_q_carried_ref(const OskQuestSys *qs, u32 container, u32 base); /* a reference of `base` in there (a quest item), 0 none */
+u32 osk_q_own_ref(OskQuestSys *qs, u32 actor, u32 base); /* the same; one of the player's whose base has scripts gets a reference if it has none */
 u32 osk_q_ref_container(OskQuestSys *qs, u32 ref);
 void osk_q_ref_set_container(OskQuestSys *qs, u32 ref, u32 container);
 
