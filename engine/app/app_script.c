@@ -277,8 +277,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
 #ifdef __vita__
         } else if (!strcmp(cmd, "help")) { /* 0, 1: the boxes that explain a thing the first time */
             osk_ui_help_enable(atoi(a));
-        } else if (!strcmp(cmd, "clouds")) { /* 0, 1: what the clouds cost */
-            g_osk_world_no_clouds = !atoi(a);
+        } else if (!strcmp(cmd, "clouds")) { /* 0, 1: the cloud banks around the mountains, a known cut: what they would cost */
+            g_osk_world_clouds = atoi(a);
         } else if (!strcmp(cmd, "shapes")) { /* 0, 1: what the meshes that come hide is worked out */
             osk_res_hold_occluders(!atoi(a));
         } else if (!strcmp(cmd, "shine")) { /* 0, 1: what metals mirror (2: only the work of its vertices) */

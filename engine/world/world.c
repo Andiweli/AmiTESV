@@ -5477,7 +5477,7 @@ static void pr_emit(const OskFrameView *v, OskDrawList *out) {
 #define CLOUDS_TURN 0.995f     /* and so far turn (cosine, 0.1 of a radian) */
 #define CLOUDS_WIDER 0.2f      /* the wider view: its sides turned out by that */
 #define CLOUDS_MOST 512u
-int g_osk_world_no_clouds; /* script word "clouds 0": what they cost */
+int g_osk_world_clouds; /* off: up to 3 ms of the graphics chip and 2 ms of the render thread; script word "clouds 1" */
 static struct {
     WCloudDraw d[CLOUDS_MOST];
     OskManyOne one[CLOUDS_MOST]; /* of d[0 .. many) */
@@ -5539,7 +5539,7 @@ static void clouds_look(const OskFrameView *v) {
     for (u32 k = 0; k < models; k++) osk_res_touch(m[k_used[k]].mesh, m[k_used[k]].asks);
 }
 static void clouds_emit(const OskFrameView *v, OskDrawList *out) {
-    if (W.mode != MODE_EXTERIOR || v->world_map || v->local_map || g_osk_world_no_clouds) return;
+    if (W.mode != MODE_EXTERIOR || v->world_map || v->local_map || !g_osk_world_clouds) return;
     const f32 *a = W.frustum.p[4], *l = W.frustum.p[0], dx = v->cam_pos[0] - CE.cam[0], dy = v->cam_pos[1] - CE.cam[1], dz = v->cam_pos[2] - CE.cam[2];
     if (!CE.kept || ++CE.age >= CLOUDS_KEEP || CE.world != W.world_form || CE.dropped != w_clouds_dropped() || dx * dx + dy * dy + dz * dz > CLOUDS_STEP * CLOUDS_STEP ||
         a[0] * CE.ahead[0] + a[1] * CE.ahead[1] + a[2] * CE.ahead[2] < CLOUDS_TURN || l[0] * CE.left[0] + l[1] * CE.left[1] + l[2] * CE.left[2] < CLOUDS_TURN)

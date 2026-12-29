@@ -2223,9 +2223,13 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
     the hiding shapes copied anew for each frame (occ_async.c). And what 1.2 paid as well: a ray through the scene for every sound in every frame
     (`voice_mix`, 7 % of the thread; the test runs are muted and never showed it), cells of the path net the game does not have looked up in every frame
     (`stream_cells`), the floor under a goal on another storey, `locate_within`, `q3_ref_position`.
-  - What is left of the clouds is what shows of them: 1.5 to 2.5 ms of the chip in the widest views (Karthwasten, before Solitude). Trimming edges of up to
-    6 / 255 opacity would save 3 %.
   - Small bone palettes, shared blocks for animated materials, and the detail control's cut rule: gfx_submit.c.
+- **Known cuts** (the owner's decision, for speed; the original has them):
+  - *The cloud banks around the mountains* (775 see-through models the weathers list, new in 1.3.0) are not drawn, as in 1.2: `g_osk_world_clouds` in world.c.
+    With everything above they still took up to 3 ms of the graphics chip and 1 to 2 ms of the render thread in wide views (Karthwasten: 26 late frames of 540
+    against 5). They are only worth trying again with much cheaper pixels: the palette read is a third of it, one triangle a bank still costs half, a branch
+    round the clear pixels made it slower, a formula for the palette is off by up to 25 / 255. Half of the thread's share is fx_clear.h's lists.
+    The clouds of the sky itself are not part of this.
 - **Before every release** (1.3.0 went out without it): the tour of 26 places on the Vita against 1.2.0's numbers, `scripts/tour.py`, with and without the
   fourth core, in Performance and in Visuals. When it says WORSE, `scripts/profile_compare.py` shows the functions that grew. Both end with 1.
 - **Menus**: the map, the lock and the books share a memory of their own again (`extra_mem_mb` 48 in quality.c, resource.c); 1.3 gave it to the world,
@@ -2299,7 +2303,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   walls of High Hrothgar's courtyard. meshes_lodblk.osk and lodsnow.osk are made again.
 - **Effects with a light source of their own** (XEMI: window beams, fog, waterfalls; 4,446 placements) take its colour and no lamps or room light at all
   (TESV.exe 0xc75700 clears Effect_Lighting; `osk_draw_emittance`). Effects without one are lit as before.
-- **Clouds around the mountains** (env 4, `env/clouds.bin`, world_clouds.c): each weather's cloud banks, drawn at any distance. docs/env/WEATHER_NOTES.md.
+- **Clouds around the mountains** (1.3.0 only, off since 1.3.1: "Known cuts"; env 4, `env/clouds.bin`, world_clouds.c): each weather's cloud banks, drawn at any distance. docs/env/WEATHER_NOTES.md.
   They cost up to 3 ms of GPU time (all of it pixels: up to four layers over the picture); 1.3.1 leaves out what is clear in them.
 - **"Loaded" comes before anything else that happens to a thing** (`osk_q_ref_load`, quest_ai.c). Load events are handed out a few an
   update, and whoever arrived inside a trigger's volume set that off first: the word wall of the Dark Brotherhood's sanctuary keeps

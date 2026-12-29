@@ -41,7 +41,7 @@ Version 1.3 plays the main quest and the side quests to their ends.
 | **Speed** | Partial | Goal: a steady 60 fps. The 10 test routes average 59.6 to 60 fps on a real Vita; very busy moments can still drop below that. Settings > Display > Graphics Mode also offers Visuals (30 fps, seeing much farther) and Battery (30 fps) |
 | **Menus** | Done | Skyrim's own menu files, with accents and Cyrillic letters |
 | **Fighting** | Done | Blades, bows, staffs, spells, shouts and finishing moves work with the original's numbers |
-| **Picture** | Partial | Bloom, depth of field and motion blur are missing |
+| **Picture** | Partial | Bloom, depth of field, motion blur and the cloud banks around the mountains are missing |
 
 Every speed measurement, with its raw data, is in [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md). Only results marked
 **HARDWARE** come from a real Vita.
