@@ -275,6 +275,9 @@ u32 osk_res_load_atsolid(void);
 /* T-LODSNOW (osk/lodsnow.h): loads lodsnow.osk from the mounted paks; it applies to the distant-object meshes loaded from
  * now on. mode 0 = off (as without the file), 1 = own normals only, 2 = and snow per vertex, 3 = snow per pixel (normal map). Returns meshes listed. */
 u32 osk_res_load_lodsnow(u32 mode);
+/* The holes of distant houses (asset/lod_holes.h), read from the mounted paks' textures; for the meshes loaded from now on.
+ * Returns the textures that have some. */
+u32 osk_res_load_lod_holes(void);
 /* T-ACTORLOD (osk/actorlod.h): the mounted sidecar pak whose levels are attached to the skinned meshes loaded from now on
  * (a second async read per mesh, part of its GPU allocation); NULL = none, the default. The pak must stay mounted. */
 struct OskPak;

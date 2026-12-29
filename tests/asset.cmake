@@ -34,3 +34,4 @@ if(TARGET osk-actorlod)
 endif()
 # T-LODSNOW: lodsnow.osk -> object-LOD normals + snow marks
 osk_add_test(test_asset_lodsnow asset_lodsnow_test.cpp LIBS osk_asset)
+osk_add_test(test_asset_lod_holes lod_holes_test.cpp LIBS osk_asset)

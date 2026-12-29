@@ -30,6 +30,7 @@
 #include "world/idle_motion.h"
 #include "asset/cart_wheels.h"
 #include "asset/claw_door.h"
+#include "asset/lod_holes.h"
 
 #define IDX_BITS 20u
 #define IDX_MASK ((1u << IDX_BITS) - 1u)
@@ -207,6 +208,8 @@ typedef struct ResState {
     void *at_mem;
     const OskAtSolidEntry *at_ents;
     u32 at_count;
+    OskHoleMask holes[2]; /* of the textures of distant objects (asset/lod_holes.h) */
+    u32 hole_count;
     /* T-LODSNOW object-LOD normals + snow (osk/lodsnow.h) */
     void *ls_mem;
     const OskLodSnowEntry *ls_ents;
@@ -1861,6 +1864,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
                                                h->material_count, &at_mats, &at_stale);
             skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             layers_patch((OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
+            osk_lod_holes_split(R.holes, R.hole_count, pl, size); /* (after the snow: its entry is told by the header) */
             s->io_ls_verts = ls_verts;
             s->io_at_mats = (u16)at_mats;
             s->io_ls_patched = (u8)ls_patched;
@@ -2716,6 +2720,30 @@ u32 osk_res_load_lodsnow(u32 mode) {
     OSK_LOGI("res: T-LODSNOW lodsnow.osk: %u distant-object meshes, %s", h->entry_count,
              mode >= 3 ? "own normals and snow per pixel" : mode == 2 ? "own normals and snow" : "own normals, no snow");
     return h->entry_count;
+}
+
+u32 osk_res_load_lod_holes(void) {
+    static const char *const worlds[OSK_ARRAY_COUNT(R.holes)] = {"tamriel", "sovngarde"}; /* the ones with houses far away */
+    if (!R.initialized) return 0;
+    u32 n = 0;
+    R.hole_count = 0; /* (before anything streams) */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(worlds); i++) {
+        char path[96];
+        snprintf(path, sizeof path, "textures/terrain/%s/objects/%s.objects.dds", worlds[i], worlds[i]);
+        const u64 key = osk_path_key(path);
+        OskPak *pak;
+        const OskPakEntry *e = osk_assets_find(key, &pak);
+        OskTextureHeader t;
+        if (!e || (e->flags & OSK_PAK_F_LZ4) || e->size < sizeof t || osk_pak_read_sync(pak, e, 0, &t, sizeof t) != (s64)sizeof t || t.magic != OSK_TEXTURE_MAGIC) continue;
+        const u32 k = osk_hole_level(&t), bytes = gfx_tl_level_size(t.format, t.width, t.height, k);
+        if (!bytes || bytes > OSK_HOLE_DIM * OSK_HOLE_DIM || (u64)t.data_offset + t.mip_offset[k] + bytes > e->size) continue;
+        u8 *mem = (u8 *)oskshim_alloc(bytes);
+        if (mem && osk_pak_read_sync(pak, e, t.data_offset + t.mip_offset[k], mem, bytes) == (s64)bytes) n += (u32)osk_hole_mask(&R.holes[n], key, &t, mem);
+        oskshim_free(mem);
+    }
+    R.hole_count = n;
+    OSK_LOGI("res: the holes of distant houses: %u textures", n);
+    return n;
 }
 
 u32 osk_res_load_tails(void) {

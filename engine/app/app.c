@@ -15200,6 +15200,7 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
         char v[32];
         osk_res_load_lodsnow(app_toggle_str("lod_snow.txt", "OSK_LOD_SNOW", v, sizeof v) ? (u32)strtoul(v, NULL, 10) : 3u);
     }
+    osk_res_load_lod_holes();
 
     OskWorldConfig wc;
     osk_world_default_config(&wc);
