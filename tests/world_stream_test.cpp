@@ -25,7 +25,9 @@ static u64 lod_mesh_key(int lvl, int x, int y, int kind) {
                          std::to_string(kind) + ".nif").c_str());
 }
 static u64 tex_key(int i) { return osk_path_key(("textures/w/t" + std::to_string(i) + ".dds").c_str()); }
-static bool cell_exists(int x, int y) { return !(x >= 10 && x <= 11 && y >= 18 && y <= 19); } // a hole (ocean)
+static bool cell_exists(int x, int y) { // a hole (ocean); a whole L4 block (a walled city's world)
+    return !(x >= 10 && x <= 11 && y >= 18 && y <= 19) && !(x >= 20 && y >= 20);
+}
 
 static const int PVS_CX = 14, PVS_CY = 8;
 static const float PVS_POS[3] = {14.5f * OSK_CELL_SIZE + 20.f, 8.5f * OSK_CELL_SIZE + 20.f, 256.f + 10.f};
@@ -210,6 +212,28 @@ static u32 l8_over_detail() {
     return n;
 }
 
+// #200: cells with neither ground of their own nor a distant piece of land over them: one looks through the world there.
+static u32 land_holes(const float pos[3]) {
+    const float zero[3] = {0, 0, 0};
+    std::vector<u8> seen(GW * GH);
+    for (int k = 0; k < 16; k++) {
+        frame(pos, zero, k * 0.3927f);
+        for (u32 i = 0; i < g_list.count; i++) {
+            const OskDrawItem &it = g_list.items[i];
+            if (!it.lod || !it.world) continue;
+            const int bx = (int)(it.world[3] / OSK_CELL_SIZE), by = (int)(it.world[7] / OSK_CELL_SIZE);
+            if (!bx && !by) continue; // (objects sit at 0, and so does the block in that corner, of up to 8 cells)
+            for (int y = by; y < by + it.lod && y < GH; y++)
+                for (int x = bx; x < bx + it.lod && x < GW; x++) seen[(size_t)(y * GW + x)] = 1;
+        }
+    }
+    u32 n = 0;
+    for (int y = 0; y < GH; y++)
+        for (int x = 0; x < GW; x++)
+            if ((x >= 8 || y >= 8) && !seen[(size_t)(y * GW + x)] && !(osk_world_cell_state(x, y) & 1)) n++;
+    return n;
+}
+
 static int cheb(int ax, int ay, int bx, int by) { return std::max(std::abs(ax - bx), std::abs(ay - by)); }
 static int al4(int v) { return v & ~3; }
 
@@ -268,6 +292,17 @@ int main() {
     std::printf("start: cells=%u detail=%u terrain=%u draws=%u (terrain %u, lod %u) refs vis=%u frustum=%u size=%u lod sel=%u hidden=%u\n",
                 st->cells_active, st->cells_detail_ready, st->cells_terrain, st->draws, st->draws_terrain, st->draws_lod,
                 st->refs_visible, st->refs_culled_frustum, st->refs_culled_size, st->lod_selected, st->lod_hidden);
+
+    CHECK_EQ(land_holes(pos), 0u);
+    {
+        float by_the_sea[3] = {14.5f * OSK_CELL_SIZE, 17.5f * OSK_CELL_SIZE, 300.f};
+        settle(by_the_sea, 0.f);
+        CHECK_EQ(land_holes(by_the_sea), 0u);
+        float by_the_city[3] = {18.5f * OSK_CELL_SIZE, 18.5f * OSK_CELL_SIZE, 300.f};
+        settle(by_the_city, 0.f);
+        CHECK_EQ(land_holes(by_the_city), 0u);
+        settle(pos, 0.3f);
+    }
 
     // 2. sort keys: passes, translucent back-to-front, opaque grouped by material
     {

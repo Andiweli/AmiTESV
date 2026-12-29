@@ -2257,6 +2257,20 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Animals at idle markers** sleep, graze and lie (`kBeastSpots` in actor.c; clips in anims_turn.osk, stage "anims" 13). The game takes data of 1.3.0
   (12) as well, animals then stand as before: a new entry of data_check.c has `since`.
 - **Compass** shows places not found yet; the **local map** has its cursor.
+- **Books** (#201): `getCharBoundaries` says nothing for a letter that is not there (swf_text.c). Skyrim's own page script asks for the line after the last;
+  we answered with the first line, and every book got one page more, with the whole text and its [pagebreak] tags on it. All 814 books checked.
+- **Distant land in the walled cities** (#200): a block of it is hidden where every cell of it has ground of its own that is drawn, and nowhere else
+  (`lod_block_cover` in world.c). Worlds with ground in few cells (Solitude 20 of 62) lost whole blocks: 438 in 13 worlds. Test: `land_holes` in world_stream_test.
+- **What moves by itself** (idle_motion.h): hawks fly their rounds (idle_hawks.inc: the path of their model, once a second), Dwemer fans and gears turn. Their
+  controllers run without a sequence, and the converter stores the rest pose. Still at rest or missing: the salmon that leap (fxambwatersalmon*, skinned: never
+  converted, 225 places), swaying cobwebs, the Eye of Magnus, Solitude's strings of flags. The hawks' wings do not beat (one submesh).
+- **A chair one was walking to** when called away to another place: he walked to it there (`sit_forget` in app.c). Test: called_away in ingame_guild.
+- **Flames of torches on the wall** counted as smoke and were the first to go when much burned (`is_flame` in particles.c).
+- **The sky** is drawn before cut-out decals (light bars, hanging roots); they showed a hole in it (gfx_submit.c).
+- **Rooms**: mist and beams take the cell's own directional colour unless it is lit by the sky (230 rooms, env.c); water mirrors the cube its cell names
+  (XWEM, 56 rooms) by the mean colour of its sides (`k_room_mirror` in env.c, OSK_F_EFFECT_LIGHT.w).
+- **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows
+  of lamps indoors, the mist of Markarth's abandoned house bluish, Markarth's waterfalls pinkish.
 
 ## 1.3.0 (2026-12-28; branch lead/1.2.1, began as 1.2.1)
 

@@ -190,7 +190,6 @@ typedef struct WorldState {
     u32 lod_hmask;
     f32 *lod_z;      /* 2 per entry */
     u32 *lod_active_idx; /* active + 1 */
-    u16 *lod_terr_count; /* precomputed count of OSK_CELLF_HAS_TERRAIN cells in each LOD block */
     u8 *derived_mem;
     u32 interior_form;
     u32 interior_slot;
@@ -815,6 +814,12 @@ static int parse_cell(u32 idx) {
         s->sy[k] = r->sphere[1];
         s->sz[k] = r->sphere[2];
         s->sr[k] = r->sphere[3];
+        const OskIdleHawk *hawk = b == 0xFFFFu ? osk_idle_hawk(mesh_keys[r->mesh_index]) : NULL;
+        if (hawk) { /* seen wherever on its round it is */
+            f32 all[4];
+            osk_idle_hawk_sphere(hawk, r->world, r->scale > 0.f ? r->scale : 1.f, all);
+            s->sx[k] = all[0], s->sy[k] = all[1], s->sz[k] = all[2], s->sr[k] = all[3];
+        }
         s->ref_mesh[k] = r->mesh_index;
         s->ref_src[k] = (u16)i;
         s->ref_batch[k] = b;
@@ -1311,9 +1316,9 @@ static u32 land_inner(u32 mask, s32 bx, s32 by) {
 }
 
 /* Returns 0 = block visible, 1 = hidden (fully replaced), 2 = partly covered (objects, lod_cell_hide 1: *mask = the
- * covered cells, bit (y - by) * 4 + (x - bx), level 4 only). Uses W.lod_cov_box + precomputed W.lod_terr_count[lod_e]
+ * covered cells, bit (y - by) * 4 + (x - bx), level 4 only). Uses W.lod_cov_box,
  * so blocks outside the loaded-cell rect resolve in O(1) instead of scanning up to 32x32 grid entries per block. */
-static u32 lod_block_cover(u32 lod_e, u32 level, s32 bx, s32 by, u32 kind, u32 *mask) {
+static u32 lod_block_cover(u32 level, s32 bx, s32 by, u32 kind, u32 *mask) {
     int any_detail = 0;
     u32 m = 0, ncov = 0;
     *mask = 0;
@@ -1324,7 +1329,6 @@ static u32 lod_block_cover(u32 lod_e, u32 level, s32 bx, s32 by, u32 kind, u32 *
     s32 x1 = bx + (s32)level < W.min_x + W.grid_w ? bx + (s32)level : W.min_x + W.grid_w;
     s32 y1 = by + (s32)level < W.min_y + W.grid_h ? by + (s32)level : W.min_y + W.grid_h;
     if (x0 >= x1 || y0 >= y1) return 0;
-    const int inside_grid = (x0 == bx && y0 == by && x1 == bx + (s32)level && y1 == by + (s32)level);
     s32 ix0 = x0, iy0 = y0, ix1 = x1, iy1 = y1;
     if (!W.lod_cov_valid) {
         ix1 = ix0;
@@ -1334,10 +1338,7 @@ static u32 lod_block_cover(u32 lod_e, u32 level, s32 bx, s32 by, u32 kind, u32 *
         if (W.lod_cov_box[2] + 1 < ix1) ix1 = W.lod_cov_box[2] + 1;
         if (W.lod_cov_box[3] + 1 < iy1) iy1 = W.lod_cov_box[3] + 1;
     }
-    if (ix0 >= ix1 || iy0 >= iy1) {
-        if (kind == 0) return (inside_grid && W.lod_terr_count[lod_e] == 0u) ? 1u : 0u;
-        return 0u;
-    }
+    if (ix0 >= ix1 || iy0 >= iy1) return 0u;
     for (s32 y = iy0; y < iy1; y++)
         for (s32 x = ix0; x < ix1; x++) {
             u32 e = grid_entry(x, y);
@@ -1359,7 +1360,9 @@ static u32 lod_block_cover(u32 lod_e, u32 level, s32 bx, s32 by, u32 kind, u32 *
         }
     if (kind == 0) {
         if (level == 4) *mask = m;
-        if (inside_grid && ncov == (u32)W.lod_terr_count[lod_e]) return 1u; /* terrain: fully replaced */
+        /* Fully replaced: every one of its cells has its own ground. A walled city's world has ground for a few of its cells
+         * only; the rest is seen in the distant land (#200: a hole in the marsh below Solitude, 438 blocks in 13 worlds). */
+        if (ncov == level * level) return 1u;
         /* Partially covered L4 terrain LOD block: cut out cells already drawn by full-detail terrain
          * (via lod_cell_mask or lodmsn_cut_v/f) -> eliminates terrain-to-LOD overlap & Z-fighting seams! */
         if (level == 4 && ncov && W.cfg.lod_cell_hide) {
@@ -1464,7 +1467,7 @@ static int lod_split_ready(void *user, u32 level, s32 bx, s32 by, f32 dist_cells
             u32 ce = lod_find(clvl, cx, cy, kind);
             if (ce == NONE) continue;
             u32 mask = 0;
-            if (lod_block_cover(ce, clvl, cx, cy, kind, &mask) == 1) continue; /* already replaced by real cells */
+            if (lod_block_cover(clvl, cx, cy, kind, &mask) == 1) continue; /* already replaced by real cells */
             LodActive *la = lod_ensure_active(ce, clvl, dist_cells, 0.75f);
             if (!la) {
                 all_ready = 0;
@@ -1487,7 +1490,7 @@ static void lod_emit_kind(u32 level, s32 bx, s32 by, f32 dist_cells, u32 kind_ma
         u32 e = lod_find(level, bx, by, kind);
         if (e == NONE) continue;
         u32 mask;
-        u32 cov = lod_block_cover(e, level, bx, by, kind, &mask);
+        u32 cov = lod_block_cover(level, bx, by, kind, &mask);
         u32 land = mask;
         const u8 all = cov == 1;
         if (kind == 0 && level == 4 && mask && W.cfg.lod_cell_hide == 1) {
@@ -2634,7 +2637,7 @@ static int emit_mesh_ready(OskDrawList *out, OskResMesh m, OskGpuMesh g, const O
         if (subs[i].idle && idle_motion_on()) { /* wheels turn, flags sway */
             f32 *iw = (f32 *)osk_frame_alloc(12 * sizeof(f32), 16);
             if (iw) {
-                osk_idle_world(iw, wi, subs[i].idle, subs[i].idle >= OSK_IDLE_CART_FRONT ? W.cart_way : W.lod_sim_time);
+                osk_idle_world(iw, wi, subs[i].idle, subs[i].idle == OSK_IDLE_CART_FRONT || subs[i].idle == OSK_IDLE_CART_REAR ? W.cart_way : W.lod_sim_time);
                 wi = iw;
             }
         }
@@ -4525,7 +4528,7 @@ OskResult osk_world_open(u64 world_key) {
     }
     size_t gbytes = (size_t)W.grid_w * (size_t)W.grid_h * sizeof(u32);
     size_t bytes = gbytes + ncell * sizeof(u16) + 8 + (size_t)hcap * (sizeof(u64) + sizeof(u32)) +
-                   nlod * (sizeof(u32) + 2 * sizeof(f32) + sizeof(u16)) + 64;
+                   nlod * (sizeof(u32) + 2 * sizeof(f32)) + 64;
     W.derived_mem = (u8 *)oskshim_alloc(bytes);
     if (!W.derived_mem) {
         if (W.index_uncached) oskshim_free(mem);
@@ -4547,7 +4550,6 @@ OskResult osk_world_open(u64 world_key) {
     p += nlod * sizeof(u32);
     W.entry_slot = (u16 *)p;
     p += ncell * sizeof(u16);
-    W.lod_terr_count = (u16 *)p;
     W.mode = MODE_EXTERIOR;
     W.open_frame = W.frame;
     W.incomplete_t0 = 0;
@@ -4568,14 +4570,12 @@ OskResult osk_world_open(u64 world_key) {
     }
     for (u32 i = 0; i < nlod; i++) {
         const OskWorldLodEntry *l = &W.lods[i];
-        /* vertical bounds & exact terrain cell count from the cells the block covers */
+        /* vertical bounds from the cells the block covers */
         f32 zmn = 1e30f, zmx = -1e30f;
-        u16 tc = 0;
         for (s32 y = l->grid_y; y < l->grid_y + l->level; y++)
             for (s32 x = l->grid_x; x < l->grid_x + l->level; x++) {
                 u32 ce = grid_entry(x, y);
                 if (ce == NONE) continue;
-                if (W.cells_idx[ce].flags & OSK_CELLF_HAS_TERRAIN) tc++;
                 if (W.cells_idx[ce].z_min > W.cells_idx[ce].z_max) continue;
                 if (W.cells_idx[ce].z_min < zmn) zmn = W.cells_idx[ce].z_min;
                 if (W.cells_idx[ce].z_max > zmx) zmx = W.cells_idx[ce].z_max;
@@ -4586,7 +4586,6 @@ OskResult osk_world_open(u64 world_key) {
         }
         W.lod_z[i * 2] = zmn;
         W.lod_z[i * 2 + 1] = zmx;
-        W.lod_terr_count[i] = tc;
     }
     wl_open(h, W.lods, W.world_form, 0);
     pvs_open(W.world_form);
@@ -5779,6 +5778,7 @@ static void emit_shadow_mesh(OskDrawList *out, OskResMesh m, const f32 *world) {
     if (!g) return;
     for (u32 i = 0; i < n; i++) {
         if ((subs[i].pass != OSK_PASS_OPAQUE && subs[i].pass != OSK_PASS_ALPHA_TEST) || subs[i].scabbard) continue;
+        if (subs[i].idle == OSK_IDLE_HAWK || subs[i].idle == OSK_IDLE_HAWK_NEST) continue; /* (shadows know the place it is stored at only) */
         if (out->shadow_caster_count >= out->shadow_caster_capacity) return;
         OskDrawItem *it = &out->shadow_casters[out->shadow_caster_count++];
         memset(it, 0, sizeof *it);
