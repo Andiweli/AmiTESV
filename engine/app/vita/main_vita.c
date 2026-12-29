@@ -696,6 +696,15 @@ static void apply_settings(void) {
     }
 }
 
+/* A save's picture: under a menu that of the world behind it, else the one asked for a moment ago. */
+static int s_backdrop; /* 0 no menu, 1 bare world frame drawn, 2 the copy is up, -1 no copy possible */
+static const void *save_picture(u16 *w, u16 *h) {
+    u32 age;
+    const u16 *p = osk_gfx_save_picture(&age);
+    if (!p || (!s_backdrop && age > 8)) return NULL;
+    *w = OSK_SAVE_PICTURE_W, *h = OSK_SAVE_PICTURE_H;
+    return p;
+}
 static int save_now(int reason) { return osk_app_saves_now((OskAutosaveReason)reason); }
 
 static void start_load(int slot) {
@@ -1513,10 +1522,9 @@ static void menu_art_load(const char *root) {
 }
 /* The original stops the world behind its menus: the first menu frame shows the world without any HUD, the next one takes a
  * copy of it and every later one draws only that copy (no world: the menu runs at 60 fps). */
-static int s_backdrop; /* 0 no menu, 1 bare world frame drawn, 2 the copy is up, -1 no copy possible */
 static void backdrop_tick(int menu, const OskFrameView *v) {
     if (!menu) s_backdrop = 0, osk_gfx_backdrop_arm(0);
-    else if (s_backdrop == 0) s_backdrop = 1, osk_gfx_backdrop_arm(1); /* (grab ends that, once the frame is drawn) */
+    else if (s_backdrop == 0) s_backdrop = 1, osk_gfx_backdrop_arm(1), osk_gfx_save_picture_want(); /* (grab ends that, once the frame is drawn) */
     else if (s_backdrop == 1) s_backdrop = osk_gfx_backdrop_grab(v->z_near, v->z_far) == 0 ? 2 : -1;
 }
 /* The quick menu, the journal with its system pages, Favorites and message boxes leave the world as it is; the others have it
@@ -1754,6 +1762,7 @@ int main(void) {
     S.newgame = (u8 *)malloc(IMG_CAP);
     osk_app_saves_init(NULL, IMG_CAP, map_extra, NULL);
     osk_app_set_save_now(save_now);
+    osk_app_saves_picture(&(OskAppSavesPicture){osk_gfx_save_picture_want, save_picture});
     osk_ui_init();
     osk_ui_settings_from_ini(osk_settings_ini());
     osk_ui_set_notice(osk_app_message);

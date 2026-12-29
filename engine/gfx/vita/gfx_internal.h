@@ -784,6 +784,8 @@ void gfx_post_shutdown(void);
 int gfx_post_wanted(void);
 void gfx_post_copy(void);
 void gfx_post_mix(void);
+int gfx_save_picture_wanted(void);
+void gfx_save_picture_copy(void);
 void gfx_blood_draw(void);
 void gfx_glow_set(const OskFrameView *view, const OskDrawList *list); /* with gfx_shadow_set_inputs, for this frame */
 void gfx_glow_render(void);      /* before the main scene */
