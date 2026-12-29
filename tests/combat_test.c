@@ -784,6 +784,22 @@ static void test_arm_pick(void) { /* a guard: iron sword 7, hunting bow 7 with i
     const f32 brute[2] = {s[0], 0.f}; /* a style that has no use for bows */
     CHECK(!osk_combat_arm_pick(brute, 141.f, 60.f, 2000.f, 0));
 }
+static void test_stands_off(void) { /* who has a spell and a blade, or claws */
+    OskCombatStand s = {23.5f, 18.f, 2000.f, 600.f, 141.f, 0.5f, 0.5f, 0, 1};
+    CHECK(!osk_combat_stands_off(&s)); /* a spider: near enough to run in and bite */
+    s.dist = 1500.f;
+    CHECK(osk_combat_stands_off(&s)); /* too far: it spits */
+    s.blade = 60.f;
+    CHECK(!osk_combat_stands_off(&s)); /* the bite is worth far more */
+    s.blade = 10.f, s.dist = 300.f;
+    CHECK(osk_combat_stands_off(&s)); /* a mage with a dagger */
+    s.spell_range = 400.f;
+    CHECK(!osk_combat_stands_off(&s)); /* flames reach no farther */
+    s.spell = 0.f, s.spell_range = 2000.f;
+    CHECK(!osk_combat_stands_off(&s));
+    const OskCombatStand both = {10.f, 18.f, 2000.f, 300.f, 141.f, 0.5f, 0.5f, 1, 0};
+    CHECK(!osk_combat_stands_off(&both)); /* a sword in one hand, the spell in the other */
+}
 static void test_threat(void) { /* a giant: 1024, 750, 375 */
     OskCombatant c;
     int looks = 0;
@@ -866,6 +882,7 @@ int main(void) {
     test_detection();
     test_registry();
     test_arm_pick();
+    test_stands_off();
     bench();
     printf("combat ok\n");
     return 0;

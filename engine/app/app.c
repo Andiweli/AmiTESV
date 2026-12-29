@@ -6352,6 +6352,18 @@ static void cb_picks_arm(OskCombatant *c, u32 i, const f32 to[3], f32 to_radius,
     if (!osk_actors_rearm(c->ref_id, held, n)) return;
     OSK_LOGI("combat: %08x takes its %s (%.0f away)", (unsigned)c->ref_id, bow ? "bow" : "blade", (double)sqrtf(dx * dx + dy * dy + dz * dz));
 }
+/* What it has to strike with and how far off its target is (`at` among the capsules, -1 the player), for what it does with its spells. */
+static void cb_stand(const OskCombatant *c, u32 i, int at, const f32 to[3], OskCombatStand *s) {
+    memset(s, 0, sizeof *s);
+    s->blade = c->ranged ? 0.f : osk_combat_arm_score(c->attack.weapon_damage, c->attack.skill, c->atk_pace > 0.f ? c->atk_pace : 1.f, 1.f, 0, &CB.gmst);
+    s->fists = c->attack.unarmed;
+    s->both = !c->attack.unarmed && c->held == OSK_HELD_1H;
+    const f32 *p = CB.caps[i].feet, dx = to[0] - p[0], dy = to[1] - p[1], dz = to[2] - p[2];
+    s->dist = sqrtf(dx * dx + dy * dy + dz * dz);
+    const OskCombatant *o = at >= 0 ? osk_combatant_get(CB.cap_ref[at]) : NULL;
+    const f32 shoots = at >= 0 ? (o && o->ranged ? 4000.f : 0.f) : CB.pc.ranged ? 4000.f : app_magic_hand_range();
+    s->foe_range = CB.caps[i].radius + (at >= 0 ? CB.caps[at].radius : 24.f) + fmaxf(shoots, at >= 0 ? (o ? o->reach : 0.f) : osk_pcombat_reach(&CB.pc, &CB.gmst));
+}
 /* One character's blow lands on another. */
 static int cb_in_strike(const OskCombatant *c, const f32 at[3]);
 static void cb_npc_hit_npc(OskCombatant *c, u32 i) {
@@ -8538,7 +8550,9 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             else if (back) osk_actors_set_combat_keep(c->ref_id, 0.f, 0.f);
             else if (!CB.cap_dragon[i]) { /* its spells, style, vitals; a caster stands off where it sees the target */
                 f32 near = 0.f;
-                const f32 keep = app_magic_npc_combat(c->ref_id, CB.caps[i].id, &c->av, &near);
+                OskCombatStand st;
+                cb_stand(c, i, tg == 2 ? fk : -1, to, &st);
+                const f32 keep = app_magic_npc_combat(c->ref_id, CB.caps[i].id, &c->av, &st, &near);
                 if (keep > 0.f && !(c->ranged && osk_actors_has_bow(c->ref_id)) && ((CB.frame + i) % 20u) == 0) c->sees = (u8)cb_sees(CB.caps[i].feet, to);
                 osk_actors_set_combat_keep(c->ref_id, near, keep > reach && c->sees ? keep : 0.f);
             }

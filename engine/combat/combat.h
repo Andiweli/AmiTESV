@@ -491,6 +491,17 @@ int osk_combat_threat(OskCombatant *c, f32 dist, int notices, int loud, int (*se
 #define OSK_ARM_THINK_S 5.f /* fCombatInventoryUpdateTimer, fCombatInventoryMinEquipTimeWeapon */
 f32 osk_combat_arm_score(f32 damage, f32 skill, f32 speed, f32 style_mult, int bow, const OskCombatGmst *g);
 int osk_combat_arm_pick(const f32 score[2], f32 blade_reach, f32 radii, f32 dist, int bow);
+/* Somebody with a spell that reaches far and something to strike with: 1 it keeps its distance and casts, 0 it goes for its
+ * target (and casts on the way). TESV.exe 0x7be7a0 (what is best at any distance, and what is best from here), 0x81a6d0. */
+typedef struct OskCombatStand {
+    f32 blade, spell;         /* their scores: osk_combat_arm_score; the spell's x its style's mult (0: it has none) */
+    f32 spell_range;          /* how far that reaches */
+    f32 dist, foe_range;      /* its target: how far off, how far that one strikes or shoots (radii in it) */
+    f32 offensive, defensive; /* its style's */
+    int both;                 /* a blade for one hand: a spell goes into the other */
+    int fists;                /* no blade: claws, teeth, hands */
+} OskCombatStand;
+int osk_combat_stands_off(const OskCombatStand *s);
 /* A blow of the player's on a friend (kind 1) or an ally (3) at `now`, seconds: 1 it lets it go, 0 it was one too many. */
 int osk_combat_slip(OskCombatant *c, int kind, int fighting, f32 now);
 

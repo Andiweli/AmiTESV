@@ -226,14 +226,24 @@ static void fights() {
     IG_CHECK(ig_health(IG_PLAYER) < 0.f || osk_app_combat_info()->hits_taken > 0 || osk_app_combat_info()->av[0] < 4000.f, "they strike back (health %.0f)", (double)osk_app_combat_info()->av[0]);
     ig_lower();
 
-    // the body is searched
+    // the body is searched, once nobody stands over it (then he is the one the crosshair is on; the spider comes down here)
+    for (const char *who : {"Draugr", "Spider"})
+        for (u32 o; (o = living(who, {8822.f, -5240.f, -2048.f})) != 0;) {
+            OskActorState at{};
+            if (!osk_actors_get(o, &at) || ig_dist({at.pos[0], at.pos[1], at.pos[2]}, {8822.f, -5240.f, -2048.f}) > 1500.f) break;
+            char line[48];
+            std::snprintf(line, sizeof line, "prid %08x", o);
+            ig_console(line), ig_console("kill"), ig_console("prid"), ig_idle(5);
+            if (!osk_actors_is_dead(o)) break;
+        }
     OskActorState d{};
     if (osk_actors_get(s_killed, &d) && d.loaded) {
         bool on = false;
-        for (int k = 0; k < 8 && !on; k++) {
+        for (int k = 0; k < 16 && !on; k++) {
             const f32 h = (f32)k * (f32)M_PI / 4.f;
             osk_actors_get(s_killed, &d); // (it is still falling)
-            ig_stand({d.pos[0] - std::sin(h) * 90.f, d.pos[1] - std::cos(h) * 90.f, d.pos[2] + 10.f}, h);
+            const f32 off = k < 8 ? 90.f : 60.f;
+            ig_stand({d.pos[0] - std::sin(h) * off, d.pos[1] - std::cos(h) * off, d.pos[2] + 10.f}, h);
             for (int up = 10; up <= 40 && !on; up += 15) on = ig_aim({d.pos[0], d.pos[1], d.pos[2] + (f32)up}, 30) == s_killed; // (its middle may lie a little under the floor)
         }
         if (!on) ig_note("it lies at (%.0f %.0f %.0f), the player at (%.0f %.0f %.0f)", (double)d.pos[0], (double)d.pos[1], (double)d.pos[2], (double)ig_player().x, (double)ig_player().y, (double)ig_player().z);

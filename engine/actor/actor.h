@@ -459,6 +459,7 @@ struct OskCombatStyle {
     f32 flight_ground_attack_chance; /* CSFL ground attack chance */
     f32 flight_perch_attack_chance;  /* CSFL perch attack chance */
     f32 flight_flying_attack_chance; /* CSFL flying attack chance */
+    f32 magic_mult;          /* CSGD magic score mult, as it is (`magic` is its share against the blade's) */
 };
 void osk_actors_default_combat_style(OskCombatStyle *cs);
 void osk_actors_set_combat_style(u32 ref_id, const OskCombatStyle *cs); /* NULL = default */
@@ -492,6 +493,7 @@ typedef struct OskActorSpell {
     u8 kind, skill;          /* OSK_ASPELL_*; the caster's skill in its school (0..100) */
     u16 charges;             /* remaining uses for SCROLL / STAFF (0 = unlimited for normal spells) */
     f32 charge;              /* appended: SPIT charge time (s) of a fire-and-forget spell */
+    f32 score;               /* of an attack spell or a staff, against a blade's (osk_combat_stands_off) */
     u8 flags, pad[3];        /* OSK_ASPELL_F_* */
 } OskActorSpell;
 #define OSK_ACTOR_SPELLS 12

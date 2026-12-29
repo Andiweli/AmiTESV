@@ -2314,6 +2314,15 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   value the strongest counts while it lasts; soups add up. A weak potion used to replace a strong one.
 - **Resistance** (`osk_magic_resist_mult`, `resisted`; 0x6e93d0, 0x59bbc0): magic's (a poison: poison's) and the one the effect names, on all effects of a spell with a hostile one, so
   slowing, fear and staggers too. 85 % at most for the player only; at 100 % nothing takes. A Nord is slowed by frost half as much.
+- **scripts/foes_sweep.py** sets every kind of enemy (889) on the player, 600 units off on open ground: does it fight, hurt, come near, take a blow, die, stay on the floor. Use a
+  save of a real playthrough (mq/1/MQ105.sav), not after_dragon_rising.sav (its Mirmulnir lives: it was made by skipping ahead). What still shows (15) is explained: tiny aggro
+  radii, hovering or scripted ones, dragons' bodies below the probe. It found:
+  - who has a ranged spell and a blade or claws kept its distance for ever (spiders, chauruses, Dwarven spiders, storm atronachs, Falmer shamans and spellswords). Now
+    `osk_combat_stands_off` decides (TESV.exe 0x7be7a0, 0x7ba520, 0x837de0): scores of blade (damage x skill x speed x style) and spell (magnitude x duration x style);
+    the better one alone when the other is worth < 0.1 of it, else it closes in when its target is within its own attack range + 512, or when the blade is worth 1.5 to 2.5 times
+    the spell (fCombatInventoryDesiredRangeScoreMult*). A spell that reaches under 1024 never stands off. `cb_stand`, `app_magic_npc_combat`.
+- side_quests.py differs from run to run: which job Aela draws (CR10), a Guild member struck in a melee (TGBan, then Delvin says nothing: TGLarceny), a victim killed before it has
+  told (DBTorture*). Play such ones alone with an older sim before calling them regressions.
 - **scripts/spells_sweep.py** casts every tome's spell, power, scroll, shout (at three words) and staff of the game and strikes with every enchanted weapon and poison (485) at a
   bandit; **things_sweep.py** also gives every ability, blessing, disease (`--kinds B`) and perk with an ability (`K`). What a pass leaves out is tried twice more (he can
   miss), then reported. What still shows is explained: summoned thralls' own effects, wereforms, resistances of the Nord bandit, effects round the caster. They found:

@@ -1440,6 +1440,93 @@ static void check_spells(const char *file) {
     }
 }
 
+// Every kind of foe: OSK_SWEEP_FOES=FILE, a base (NPC_) a line. Each comes up 600 units before the player, who stands there and has
+// all the health he needs. FOE base name tab hostile by nature, seconds until it fights, until he is hurt for the first time, how near
+// it came, how much he lost in the time it had, what his blows took from it, whether it died of having no health left, how high the body lies.
+// scripts/foes_sweep.py makes the list and names the odd ones.
+static void check_foes(const char *file) {
+    std::ifstream f(file);
+    std::string form;
+    ig_console("tgm"); // (mortal again)
+    IgV3 home = ig_player();
+    f32 hd = 0.f, flat = 1e9f;
+    const auto drop = [](IgV3 o, f32 h) { // the unevenest step on the 900 units that way
+        f32 most = 0.f, z = o.z;
+        for (f32 d = 60.f; d <= 900.f; d += 60.f) {
+            const f32 f = floor_under({o.x + d * std::sin(h), o.y + d * std::cos(h), o.z}, 400.f, 800.f);
+            most = std::fmax(most, std::fmax(std::fabs(f - z), 0.5f * std::fabs(f - o.z))), z = f;
+        }
+        return ig_ray_clear({o.x, o.y, o.z + 60.f}, {o.x + 900.f * std::sin(h), o.y + 900.f * std::cos(h), z + 60.f}) ? most : 1e9f;
+    };
+    const IgV3 mid = home;
+    for (int k = 0; k < 289 && flat > 12.f; k++) { // open and level ground
+        IgV3 o = {mid.x + 250.f * (f32)(k % 17 - 8), mid.y + 250.f * (f32)(k / 17 - 8), mid.z};
+        o.z = floor_under(o, 1500.f, 3000.f);
+        f32 wet[8];
+        u32 open = 0;
+        const u32 waters = osk_world_water_surfaces(nullptr, o.x, o.y, wet, &open);
+        if (o.z < -1e8f || std::any_of(wet, wet + std::min(waters, 8u), [&](f32 w) { return w > o.z && w < o.z + 2000.f; })) continue;
+        for (int i = 0; i < 16; i++) {
+            const f32 u = drop(o, (f32)i * 0.3927f);
+            if (u < flat) flat = u, hd = (f32)i * 0.3927f, home = o;
+        }
+    }
+    std::printf("  foes come from %.1f of %.0f %.0f %.0f, uneven by %.0f\n", (double)hd, (double)home.x, (double)home.y, (double)home.z, (double)flat);
+    char line[64];
+    for (const OskActorState &a : ig_actors()) // (who lives here would join in)
+        std::snprintf(line, sizeof line, "%08x.disable", (unsigned)a.ref_id), ig_console(line);
+    const auto well = [](f32 max) { osk_quest_actor_value_set(ig_qs(), IG_PLAYER, "Health", OSK_QAV_SET, max), osk_quest_actor_value_set(ig_qs(), IG_PLAYER, "Health", OSK_QAV_MOD, 50000.f); };
+    while (f >> form) {
+        const u32 base = (u32)std::strtoul(form.c_str(), nullptr, 16);
+        std::printf("  foe %08X\n", base);
+        quiet();
+        app_magic_time_passes(1e5f);
+        ig_stand(home, hd);
+        well(500.f); // (little, or he mends faster than poison harms)
+        ig_lower();
+        f32 p[3] = {home.x + 600.f * std::sin(hd), home.y + 600.f * std::cos(hd), home.z + 60.f};
+        const f32 z = floor_under({p[0], p[1], p[2]}, 300.f, 1000.f);
+        if (z > -1e8f) p[2] = z + 5.f;
+        const u32 foe = osk_quest_spawn(ig_qs(), base, p, hd + 3.14159f, 0);
+        OskActorState s{};
+        if (!ig_until(900, [&] { return osk_actors_get_loaded(foe, &s) && osk_combatant_get(foe); })) { std::printf("FOE\t%08X\tnever came up\n", base); continue; }
+        OskCombatant *c = osk_combatant_get(foe);
+        const int undying = (c->flags & OSK_CBT_F_ESSENTIAL) != 0;
+        const int nature = osk_quest_actor_hostile_by_nature(ig_qs(), foe, s.npc_id);
+        f32 fights = -1.f, hurt = -1.f, near = 1e9f, lost = 0.f, was = osk_app_player_get_av(24);
+        for (int i = 0; i < 30 * 25; i++) { // (who is on his guard only is struck at once)
+            ig_step(OskInput{});
+            if (!osk_actors_get_loaded(foe, &s) || !(c = osk_combatant_get(foe))) break;
+            const f32 h = osk_app_player_get_av(24);
+            if (fights < 0.f && c->flags & OSK_CBT_F_IN_COMBAT) fights = (f32)i / 30.f;
+            lost += std::fmax(was - h, 0.f), was = h;
+            if (lost > 1.f && hurt < 0.f) hurt = (f32)i / 30.f;
+            if (h < 350.f) well(500.f), was = osk_app_player_get_av(24);
+            near = std::fmin(near, ig_dist({s.pos[0], s.pos[1], s.pos[2]}, ig_player()));
+            if ((!nature && i > 60) || (hurt >= 0.f && (f32)i / 30.f > hurt + 4.f)) break;
+        }
+        f32 took = 0.f;
+        if ((c = osk_combatant_get(foe))) {
+            well(20000.f);
+            c->av.base[OSK_AV_HEALTH] = std::fmax(c->av.base[OSK_AV_HEALTH], 5000.f), c->av.cur[OSK_AV_HEALTH] = 5000.f;
+            const IgFight r = ig_fight(foe, IG_SWORD, 100.f, 6, true);
+            c = osk_combatant_get(foe);
+            took = std::fmax(r.before - r.after, c && c->last_hit_t < 10.f ? 1.f : 0.f); // (a troll mends as fast)
+            well(20000.f);
+            for (int k = 0; k < 4 && (c = osk_combatant_get(foe)) && !osk_actors_is_dead(foe) && !undying; k++) c->av.cur[OSK_AV_HEALTH] = 3.f, ig_fight(foe, IG_SWORD, 100.f, 8, true);
+        }
+        const bool by_blow = osk_actors_is_dead(foe);
+        ig_idle(120);
+        f32 up = 0.f;
+        if (osk_actors_get_loaded(foe, &s)) up = s.pos[2] - floor_under({s.pos[0], s.pos[1], s.pos[2]}, 200.f, 3000.f);
+        std::printf("FOE\t%08X\t%d\t%.1f\t%.1f\t%.0f\t%.0f\t%.0f\t%d\t%.0f\t%d\n", base, nature, (double)fights, (double)hurt, (double)near, (double)lost, (double)took, by_blow, (double)up, undying);
+        std::fflush(stdout);
+        std::snprintf(line, sizeof line, "%08x.disable", (unsigned)foe);
+        ig_console(line);
+        kill_foes();
+    }
+}
+
 // ----------------------------------------------------------------
 static void visit() {
     static bool s_first = true;
@@ -1459,6 +1546,7 @@ static void visit() {
     std::printf("  %zu navmesh triangles\n", s_tri.size());
     if (const char *things = getenv("OSK_SWEEP_THINGS")) { check_things(things); return; }
     if (const char *spells = getenv("OSK_SWEEP_SPELLS")) { check_spells(spells); return; }
+    if (const char *foes = getenv("OSK_SWEEP_FOES")) { check_foes(foes); return; }
     if (wants("floor")) check_floor();
     if (wants("spawn")) check_spawns();
     if (wants("island")) check_islands();

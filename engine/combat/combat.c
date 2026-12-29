@@ -829,6 +829,13 @@ int osk_combat_arm_pick(const f32 score[2], f32 blade_reach, f32 radii, f32 dist
     if (bow) bow_s += 0.1f; else blade_s += 0.1f;                       /* fCombatInventoryEquippedScoreBonus */
     return bow_s > blade_s;
 }
+int osk_combat_stands_off(const OskCombatStand *s) {
+    if (s->spell <= 0.f || s->spell_range <= 1024.f) return 0; /* fCombatRangedDistance: a short stream is no reason to stay away */
+    if (s->both ? s->blade < 0.1f * s->spell : s->blade <= s->spell) return 1; /* fCombatInventoryEquipmentMinScoreMult: the spell alone */
+    if (s->dist < s->foe_range + 512.f) return 0;                              /* fmodifiedTargetAttackRange */
+    const f32 x = s->defensive - s->offensive, much = x > 0.f ? 2.f + 0.5f * x : 1.5f + 0.5f * (x + 1.f); /* fCombatInventoryDesiredRangeScoreMultMin, Mid, Max */
+    return s->blade + (s->both ? s->spell : 0.f) <= much * s->spell;
+}
 /* TESV.exe 0x6e2740: a blow is remembered for fFriendHitTimer (10 s), those within fFriendMinimumLastHitTime (0.5 s) of the
  * last are one with it; allowed are iFriendHitCombatAllowed (Skyrim.esm: 4), iFriendHitNonCombatAllowed (0),
  * iAllyHitCombatAllowed (1000 and more: any number), iAllyHitNonCombatAllowed (3). */

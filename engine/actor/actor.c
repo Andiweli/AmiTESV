@@ -9181,7 +9181,7 @@ void osk_actors_default_combat_style(OskCombatStyle *cs) {
     cs->melee_mult = 1.0f;
     cs->ranged_mult = 1.0f;
     cs->shout_mult = 1.0f;
-    cs->unarmed_mult = 1.0f;
+    cs->unarmed_mult = 1.0f, cs->magic_mult = 1.0f;
     cs->staff_mult = 1.0f;
     cs->avoid_threat_chance = 0.25f;
     cs->attack_staggered_mult = 1.5f;

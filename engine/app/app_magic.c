@@ -2735,6 +2735,27 @@ static const OskMagicSpell *npc_spell(u32 form, int staff) {
     s_nsp[free_i].form = form, s_nsp[free_i].idle = 0.f;
     return &s_nsp[free_i].s;
 }
+/* What an attack spell is worth against a blow (TESV.exe 0x7ceef0, 0x7c52f0): the most one of its effects takes, all told. */
+static f32 npc_spell_score(const OskMagicSpell *s) {
+    f32 most = 0.f;
+    for (u32 i = 0; i < s->effect_count; i++) {
+        const OskMagicEffect *e = &s->effects[i];
+        const int value = e->archetype == OSK_MGEF_ARCH_VALUE_MOD || e->archetype == OSK_MGEF_ARCH_DUAL_VALUE_MOD || e->archetype == OSK_MGEF_ARCH_PEAK_VALUE_MOD || e->archetype == OSK_MGEF_ARCH_ABSORB;
+        if (e->skipped || !value || !(e->flags & OSK_MGEF_F_HOSTILE)) continue;
+        const f32 of = e->av == 24 ? 1.f : e->av == 25 ? 0.5f : e->av == 26 ? 0.33f : 0.f; /* Health, Magicka, Stamina */
+        const f32 lasts = (s->cast_type == OSK_CAST_CONCENTRATION ? 3.f : fmaxf(e->duration, 1.f)) + 0.5f * e->taper_duration * e->taper_weight; /* fCombatMagicConcentrationScoreDuration */
+        most = fmaxf(most, of * e->magnitude * lasts);
+    }
+    return most > 0.f ? most : s->base_cost; /* [ASSUMED] what frightens or enrages */
+}
+f32 app_magic_hand_range(void) {
+    f32 far = 0.f;
+    for (int h = 0; h < OSK_MAGIC_HANDS && M.ok; h++) {
+        const OskMagicSpell *s = M.m.hand[h].spell;
+        if (s && s->delivery != OSK_DELIVERY_SELF && spell_hostile(s)) far = fmaxf(far, s->proj.range > 0.f ? s->proj.range : 2048.f);
+    }
+    return far;
+}
 static void npc_book_add(NpcBook *b, const OskMagicSpell *s, int kind, u8 fl, const OskQuestActorStats *st) {
     if (b->n >= OSK_ACTOR_SPELLS) return;
     for (u32 i = 0; i < b->n; i++)
@@ -2749,6 +2770,7 @@ static void npc_book_add(NpcBook *b, const OskMagicSpell *s, int kind, u8 fl, co
     a->skill = (u8)(st && k >= 0 && k < 18 ? st->skill[k] : 15u); /* (15: the skill an actor starts from) */
     a->charges = s->staff ? 0xFFFFu : 0u; /* an NPC's staff never runs dry (Skyrim) */
     a->charge = s->charge_time;
+    a->score = kind == OSK_ASPELL_ATTACK || kind == OSK_ASPELL_STAFF ? npc_spell_score(s) : 0.f;
     a->flags = fl;
     /* the strongest first (the AI takes the first it can pay for): cost follows strength in Skyrim's spell maths */
     for (u32 i = b->n; i > 0 && b->sp[i - 1].base_cost < a->base_cost; i--) {
@@ -2816,7 +2838,7 @@ static NpcBook *npc_book_find(u32 ref) {
 #define CM_MAX_OPTIMAL_RANGE 1280.f
 #define CM_OPTIMAL_MAX_BUFFER 512.f
 #define CM_OPTIMAL_MIN_BUFFER 256.f /* fCombatOptimalRangeMinBufferDistance */
-f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, f32 *near) {
+f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, OskCombatStand *stand, f32 *near) {
     if (near) *near = 0.f;
     if (!M.ok || !ref) return 0.f;
     NpcBook *b = npc_book_find(ref);
@@ -2853,11 +2875,9 @@ f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, f32 *near) 
     for (u32 i = 0; i < s_npc_active_n; i++)
         if (s_npc_active[i].ref == ref) kinds = s_npc_active[i].kinds;
     osk_actors_set_magic_active(ref, kinds);
-    /* where it stands off: a caster that likes its spells better than a weapon in hand (CSGD), with the magicka for the
-     * spell it would cast (the strongest it can pay for, as the AI takes it) */
-    OskActorHeard h;
-    const int armed = osk_actors_heard(ref, &h) && h.armed && h.weapon;
-    if (armed && !(b->styled && b->style.magic > 0.5f)) return 0.f;
+    /* where it stands off, with the magicka for the spell it would cast (the strongest it can pay for, as the AI takes it):
+     * only spells, or better ones than its blade or claws (osk_combat_stands_off). A bowman stands off with his bow. */
+    if (who && who->ranged && !(b->styled && b->style.magic > 0.5f)) return 0.f;
     const f32 mp = av ? av->cur[OSK_AV_MAGICKA] : 0.f;
     for (u32 i = 0; i < b->n; i++) {
         const OskActorSpell *sp = &b->sp[i];
@@ -2865,6 +2885,13 @@ f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, f32 *near) 
             (sp->kind == OSK_ASPELL_ATTACK && mp + 0.01f < osk_actors_npc_spell_cost(sp->base_cost, (f32)sp->skill)))
             continue;
         const f32 max_r = (sp->range > 0.f ? sp->range : 2048.f) * CM_PROJ_MAX_RANGE_MULT;
+        const f32 blade = stand->blade * (!b->styled ? 1.f : stand->fists ? b->style.unarmed_mult : b->style.melee_mult);
+        stand->blade = blade;
+        const f32 mult = !b->styled ? 1.f : sp->kind == OSK_ASPELL_STAFF ? b->style.staff_mult : b->style.magic_mult;
+        stand->spell = sp->score * mult * (max_r > 1024.f ? 2.f : 1.f), stand->spell_range = max_r; /* fCombatInventoryRangedScoreMult past fCombatRangedDistance */
+        stand->offensive = b->style.offensive, stand->defensive = b->style.defensive;
+        /* (whose stream is short and who has nothing better casts it from where it reaches) */
+        if (stand->blade > 0.f && !(max_r <= 1024.f && stand->blade < 0.1f * stand->spell) && !osk_combat_stands_off(stand)) return 0.f;
         const f32 opt = fminf(max_r * CM_OPTIMAL_RANGE_PCT, CM_MAX_OPTIMAL_RANGE);
         if (near) *near = opt > CM_OPTIMAL_MIN_BUFFER ? opt - CM_OPTIMAL_MIN_BUFFER : 0.f;
         return fminf(opt + CM_OPTIMAL_MAX_BUFFER, max_r);
