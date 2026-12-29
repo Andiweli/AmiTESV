@@ -29,6 +29,9 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 - A Windows 10 or 11 PC (64-bit) to prepare the game data once
 - Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
 
+The OpenGL library, ogles3.library, comes with the download in the folder `libs`. There is nothing to install: the game uses it by
+itself if it is newer than yours in `LIBS:`.
+
 > [!NOTE]
 > No sound card? In the AHI preferences, set Unit 0 to a 14-bit Paula mode (e.g. "Paula: Fast 14 bit stereo++ calibrated"), as 8-bit modes produce an audible background hiss.
 
@@ -40,7 +43,8 @@ the Workbench.
 
 The Amiga can't read Skyrim as it is installed. The **AmiTESV-Converter** makes the data on a PC.
 
-1. Unpack `AmiTESV-Converter-<version>.zip` to a drive with about 25 GB of free space.
+1. Download `AmiTESV-Converter-<version>.zip` from the [latest release](https://github.com/Andiweli/AmiTESV/releases/latest) and
+   unpack it to a drive with about 25 GB of free space.
 2. Double-click `Start AmiTESV-Converter.bat`. If Windows says that it protected your PC, choose **More info**, then
    **Run anyway**: the programs are not signed.
 3. Answer the questions with a number, or press Enter for the suggested answer:
@@ -68,7 +72,8 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 
 ## Starting the game
 
-1. Unpack `AmiTESV-<version>.zip` and copy the folder `AmiTESV` to the Amiga.
+1. Unpack `AmiTESV-<version>.zip` from the [latest release](https://github.com/Andiweli/AmiTESV/releases/latest) and copy the folder
+   `AmiTESV` to the Amiga.
 2. Copy the folder `Data` into it.
 3. Close other 3D programs, open the folder on the Workbench and double-click the icon `AmiTESV`. If the Workbench does not
    show the folder, choose **Window > Show > All Files**.
@@ -108,6 +113,20 @@ The FPS counter can also be switched on with the tooltype `FPS` in the icon `Ami
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
 **Icons > Information** and remove the brackets.
 
+### Updating
+
+Delete the folders `libs` and `shaders` on the Amiga, then copy `AmiTESV`, `ReadMe.txt` and the new folders `libs` and `shaders`
+from the ZIP file into the folder `AmiTESV`. `Data`, `Saves` and `Settings.txt` stay.
+
+Some versions also bring new game data. Unpack the new converter over the old one's folder, start it again and copy the contents of
+`Data-new-only` into `Data` on the Amiga:
+
+- **Coming from 1.3.0:** it is a single new file, `lod_tex.osk`. Without it distant mountains stay white and show no rock
+- **Coming from an older version:** converting again is recommended. The old data still works, but some new things in the picture are
+  missing
+
+What is new is in the [changelog](CHANGELOG.md).
+
 ### Coming from 1.1.3a
 
 Its files had German names. Copy the new program over the old folder and start it once: it renames `Daten` to `Data` and
@@ -130,6 +149,9 @@ character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV
 | Cursor keys | Move in menus | Esc | Game menu, back, end a conversation |
 | J | Game menu | F5 / F9 | Quick save / load |
 | F10 | Quit at once | | |
+
+The middle mouse button changes between first and third person, too. In the inventory, in chests and in shops the mouse turns the
+item you look at, and in the inventory T charges a weapon.
 
 You can change the keys in the game under **System > Controls**: choose a line with E and press the new key. If another line had
 that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside
