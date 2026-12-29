@@ -2147,6 +2147,7 @@ int fg_hook(void *user, u32 actor, u32 topic) {
     return 1;
 }
 constexpr u32 FG_STONE_REF = 0xFF000801u, FG_STONE_BASE = 0x2160, FG_MOVED_REF = 0x2170;
+constexpr u32 FG_VOL_BASE = 0x2180, FG_VOL_REF = 0x2190;  // an activator used through its volume, not its model
 u32 fg_moved_acti(void *, u32, u32 cell, const f32[3], f32, OskQuestWorldActi *out, u32) {
     if (cell != 0x5555u) return 0;
     out[0].ref = FG_MOVED_REF;  // drawn where a script put it
@@ -2166,7 +2167,7 @@ u32 fg_world_acti(void *, u32 world, u32 cell, const f32 pos[3], f32 radius, Osk
 static void test_issue10_greeters_and_world_acti() {
     enum : u32 {
         Q_GATE = 0x2100, NPC_GUARD = 0x2110, REF_GUARD = 0x2120, PK_GATE = 0x2130, PK_IDLE = 0x2131, D_GATE = 0x2140,
-        WCELL_G = 0x2150, ACTI_STONE = FG_STONE_BASE
+        WCELL_G = 0x2150, ACTI_STONE = FG_STONE_BASE, ACTI_VOL = FG_VOL_BASE
     };
     auto ctda = [](u8 op_, f32 val, u16 fn, u32 p1) {
         return sub("CTDA", cat({pod((u8)(op_ << 5)), Bytes(3, 0), pod(val), pod(fn), pod((u16)0), pod(p1), pod((u32)0),
@@ -2220,16 +2221,26 @@ static void test_issue10_greeters_and_world_acti() {
     Bytes npcs = group(label_tag("NPC_"), 0,
                        record("NPC_", 0, NPC_GUARD, cat({sub("EDID", zs("FgGateGuard")), sub("FULL", zs("Guard")),
                                                          sub("PKID", pod((u32)PK_GATE)), sub("PKID", pod((u32)PK_IDLE))})));
-    Bytes acti = group(label_tag("ACTI"), 0,
-                       record("ACTI", 0, ACTI_STONE, cat({sub("EDID", zs("FgStandingStone")), sub("VMAD", vmad_one("FgStone")),
-                                                          sub("FULL", zs("The Warrior Stone"))})));
+    Bytes a_stone = record("ACTI", 0, ACTI_STONE, cat({sub("EDID", zs("FgStandingStone")), sub("VMAD", vmad_one("FgStone")),
+                                                       sub("FULL", zs("The Warrior Stone"))}));
+    // Its bounds sit 240 units up, clear of the eye; what is in the way is the XPRM volume around it.
+    Bytes a_vol = record("ACTI", 0, ACTI_VOL,
+                         cat({sub("EDID", zs("FgCairnDoor")), sub("VMAD", vmad_one("FgStone")), sub("FULL", zs("Cairn Door")),
+                              sub("OBND", cat({pod((s16)0), pod((s16)-160), pod((s16)240), pod((s16)25), pod((s16)160),
+                                               pod((s16)420)}))}));
+    Bytes acti = group(label_tag("ACTI"), 0, cat({a_stone, a_vol}));
     Bytes wrld = record("WRLD", 0, 0x3C, sub("EDID", zs("Tamriel")));
     Bytes pcell = record("CELL", esm::REC_PERSISTENT, WCELL_G, cat({sub("DATA", pod((u16)0))}));
     Bytes r_guard = record("ACHR", esm::REC_PERSISTENT, REF_GUARD,
                            cat({sub("NAME", pod((u32)NPC_GUARD)), sub("DATA", floats({1000.f, 0.f, 0.f, 0, 0, 0}))}));
     Bytes r_moved = record("REFR", esm::REC_PERSISTENT, FG_MOVED_REF,
                            cat({sub("NAME", pod((u32)ACTI_STONE)), sub("DATA", floats({3000.f, 900.f, 0.f, 0, 0, 0}))}));
-    Bytes pchildren = group(WCELL_G, esm::GRP_CELL_CHILDREN, group(WCELL_G, esm::GRP_CELL_PERSISTENT, cat({r_guard, r_moved})));
+    Bytes r_vol = record("REFR", esm::REC_PERSISTENT, FG_VOL_REF,
+                         cat({sub("NAME", pod((u32)ACTI_VOL)), sub("DATA", floats({3000.f, 1800.f, 0.f, 0, 0, 0})),
+                              sub("XPRM", cat({floats({30.f, 120.f, 120.f}), floats({0.f, 0.f, 0.f}), pod(0.f), pod((u32)1)})),
+                              sub("XTRI", pod((u32)15))}));
+    Bytes pchildren = group(WCELL_G, esm::GRP_CELL_CHILDREN,
+                            group(WCELL_G, esm::GRP_CELL_PERSISTENT, cat({r_guard, r_moved, r_vol})));
     Bytes wgroup = group(label_tag("WRLD"), 0, cat({wrld, group(0x3C, esm::GRP_WORLD_CHILDREN, cat({pcell, pchildren}))}));
     Bytes plugin = cat({tes4(esm::REC_MASTER, {}), acti, npcs, qust, packs, wgroup});
 
@@ -2298,6 +2309,8 @@ static void test_issue10_greeters_and_world_acti() {
     qc.tables.npkg = find_tab(ar.payloads, "NPKG");
     qc.tables.actv = find_tab(ar.payloads, "ACTV");
     qc.tables.aist = find_tab(ar.payloads, "AIST");
+    qc.tables.obnd = find_tab(rr.payloads, "OBND");
+    qc.tables.trig = find_tab(ar.payloads, "TRIG");
     qc.max_refs = 64;
     qc.max_values = 256;
     qc.hooks.force_greet = fg_hook;
@@ -2356,6 +2369,20 @@ static void test_issue10_greeters_and_world_acti() {
     CHECK(osk_script_form_get_var(vm, FG_STONE_REF, 0, osk_script_name(vm, "used"), &v) == OSK_OK && v.v.i == 1);
     const f32 away[3] = {0.f, 1.f, 0.f};
     CHECK(osk_quest_use_target(qs, eye, away, 200.f, nullptr, 0) == 0);  // looking elsewhere
+
+    // An activator whose model stands clear of the eye (dunVolunruudDoorActivator: its bounds begin 112 units off the
+    // floor) is still used from in front of it, through the volume it was drawn with. Without that the Volunruud
+    // ceremonial doors offer nothing and the quest cannot go on.
+    osk_quest_sys_set_player(qs, (const f32[3]){2900.f, 1800.f, 0.f}, 0x3C, 0);
+    step(40);
+    const f32 eyev[3] = {2900.f, 1800.f, 100.f};  // below the bounds (z 240..420), inside the volume (z -120..120)
+    char vprompt[64] = {};
+    CHECK(osk_quest_use_target(qs, eyev, fwd, 200.f, vprompt, sizeof vprompt) == FG_VOL_REF);
+    std::printf("volunruud: activator through its volume, prompt \"%s\"\n", vprompt);
+    CHECK(std::strstr(vprompt, "Cairn Door") != nullptr);
+    CHECK(osk_quest_activate(qs, FG_VOL_REF, OSK_PLAYER_REF) == 1);
+    const f32 upfwd[3] = {0.f, 0.f, 1.f};
+    CHECK(osk_quest_use_target(qs, eyev, upfwd, 200.f, nullptr, 0) != FG_VOL_REF);  // the volume is not aimed at
     // One the tables do hold, taken by a script into another cell (a stone of Barenziah, into the Thalmor Embassy): to be
     // used there, and no longer where it was.
     const f32 eye1[3] = {2900.f, 900.f, 100.f};
