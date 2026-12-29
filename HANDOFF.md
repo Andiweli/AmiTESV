@@ -2298,6 +2298,14 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   Failing that a horse, a goat, a traveller stood by until it was bitten. Asked again now while the hunter is on it.
 - **Where people stroll** (`pick_wander`): a spot on the navmesh needs a floor too (beside a stair the mesh reaches into the wall: Nirya in the
   Arcanaeum). Pieces of moving things that only stand in the way have no model and ask for none (`parts_in`).
+- **Merchants sell where and when their faction says** (`vendor_now`, app.c; TESV.exe 0x6b9e00, 0x5e7c30, 0x6beb80): hours, place (PLVD: a cell, round a marker, round
+  where he was put down, anywhere) and the faction's own conditions. Only the hours counted before, so they sold in the street and the inn, and who has two shops (a
+  spouse, a fence) opened the first in the file. Who has no chest (hunters, Dravynea, Ulundil) sells out of his own pack (`OskMerchantInfo.own`), without restocking.
+  Test: `merchants` in ingame_town. Not done: a shop with a chest lists the merchant's own pack and what lies about in it as well (0x43d7e0, 0x43d150).
+- **`world_sweep --only talk`** speaks to everybody in the game (4 minutes; `OSK_SWEEP_HOUR=20` for the evening): no empty, double or unfilled line is left. Without a talk are
+  only those whom a script (`defaultBlockActivation`), a scene or a fight keeps from it. Trainers of the College refuse who is no member: that is the original's.
+- `quest_50_full` replays journals without fighting; MQ204, MQ206 and CR02 stay red there and are finished by mq_chapters.py and side_quests.py. Yngol Barrow: the side bot's own
+  jump lands behind a wall; nobody falls there on foot. Viola Giordano's and the Clan Cruel-Sea's ice stain (`whicedecal01.dds`) is missing in the original's archives too.
 - `dunRebelsCairnQST` is the one side quest the bot does not play: it wants Red Eagle's Fury carried to its slot. By hand (sword, `use a05c0`) it ends.
 - **Stairs placed larger than made** (123, up to 1.5 times) have steps higher than the 32 units he climbs; Bthardamz's workshop held him for good. What he
   climbs grows with the scale, to 38 at most, and only onto a level top of the large thing itself (`large_step_up` in player.c). Test: game_player.

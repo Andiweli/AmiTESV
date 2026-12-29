@@ -840,17 +840,14 @@ static int actor_menu(int menu, u32 ref, u32 npc, const char *name) {
     if (menu == OSK_QMENU_CARRY) return osk_ui_open_container(ref, npc, OSK_CONT_KIND_CORPSE, 0, name, 0.f);
     if (menu == OSK_QMENU_TRAIN) return open_train(ref, npc);
     if (menu != OSK_QMENU_BARTER) return 0;
-    const OskRecLookup *t = ui_tab("VEND");
+    OskMerchantInfo mi;
     OskRecNpc nr;
     const OskCgLook *look = osk_app_player_look();
     const int p_fem = look ? (look->female != 0) : 0;
     const int m_fem = ui_row("NPC_", npc, &nr, sizeof nr) ? ((nr.acbs_flags & 1u) != 0) : 0;
-    for (u32 i = 0; t && i < t->hdr.count; i++) { /* the faction that makes them a merchant */
-        OskRecVend v;
-        if (!osk_quest_in_faction(osk_quest_app_sys(), ref, t->keys[i]) || !osk_rec_lookup_row_at(t, i, &v, sizeof v) || !v.base) continue;
-        OskMerchantInfo mi;
-        if (osk_merchant_info(t->keys[i], &mi)) (void)osk_merchant_open(&mi, osk_app_game_days());
-        const OskUiBarter b = {v.chest, v.base, v.list, v.not_list, v.only_stolen, name, (u8)(p_fem != m_fem), 0, {0, 0}, ref};
+    if (osk_app_merchant(ref, &mi)) {
+        (void)osk_merchant_open(&mi, osk_app_game_days());
+        const OskUiBarter b = {mi.chest, mi.base, mi.list, mi.not_list, mi.buys_stolen, name, (u8)(p_fem != m_fem), 0, mi.own, 0, ref};
         return osk_ui_open_barter(&b);
     }
     OSK_LOGW("menu: %08x has nothing to sell", (unsigned)ref);

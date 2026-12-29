@@ -478,6 +478,7 @@ void osk_quest_door_use(OskQuestSys *qs, u32 ref, u32 base, u32 actor);
 u32 osk_quest_door_gen(const OskQuestSys *qs);
 void osk_quest_ref_set_locked(OskQuestSys *qs, u32 ref, int locked);
 int osk_quest_ref_position(const OskQuestSys *qs, u32 ref, f32 pos[3], u32 *world, u32 *cell);
+int osk_quest_ref_editor_place(const OskQuestSys *qs, u32 ref, f32 pos[3], u32 *world, u32 *cell); /* where it was put down, wherever it is by now; 0 unknown */
 
 /* ---- Q3: world integration ---- */
 /* Three-state enable state set by scripts (Enable/Disable, initially-disabled aliases), following enable parents:

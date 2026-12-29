@@ -143,17 +143,12 @@ static bool actor_menu(int menu, u32 ref, u32 npc, const char *name) {
         return true;
     }
     if (menu != OSK_QMENU_BARTER) return false;
-    const OskRecLookup *t = ui_tab("VEND");
-    for (u32 i = 0; t && i < t->hdr.count; i++) {
-        OskRecVend v;
-        if (!osk_quest_in_faction(osk_quest_app_sys(), ref, t->keys[i]) || !osk_rec_lookup_row_at(t, i, &v, sizeof v) || !v.base) continue;
-        OskMerchantInfo mi;
-        if (osk_merchant_info(t->keys[i], &mi)) (void)osk_merchant_open(&mi, osk_app_game_days());
-        OskUiBarter b{};
-        b.chest = v.chest, b.base = v.base, b.list = v.list, b.not_list = v.not_list, b.only_stolen = v.only_stolen, b.name = name, b.merchant_ref = ref;
-        return osk_ui_open_barter(&b) != 0;
-    }
-    return false;
+    OskMerchantInfo mi;
+    if (!osk_app_merchant(ref, &mi)) return false;
+    (void)osk_merchant_open(&mi, osk_app_game_days());
+    OskUiBarter b{};
+    b.chest = mi.chest, b.base = mi.base, b.list = mi.list, b.not_list = mi.not_list, b.only_stolen = mi.buys_stolen, b.name = name, b.merchant_ref = ref, b.own = mi.own;
+    return osk_ui_open_barter(&b) != 0;
 }
 static void open_rest(int sleep) {
     const char *no = osk_app_no_rest(sleep);

@@ -408,7 +408,8 @@ typedef struct OskUiBarter {
     const char *name;
     u8 opposite_sex;      /* 1 = merchant is opposite sex of player (Allure) */
     u8 invested;          /* 1 = player invested in this merchant (Fence) */
-    u8 pad_b[2];
+    u8 own;               /* chest is the merchant himself: he sells what he carries and does not wear, of the kinds he buys */
+    u8 pad_b;
     u32 merchant_ref;     /* the merchant, for the conditions of the player's perks (0 = unknown) */
 } OskUiBarter;
 int osk_ui_open_barter(const OskUiBarter *b);

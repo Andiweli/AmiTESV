@@ -553,7 +553,8 @@ typedef struct OskMerchantInfo {
     u16 start_hour, end_hour;
     u8 buys_stolen;          /* a fence */
     u8 not_list;             /* the list names what they do not trade in */
-    u8 pad[2];
+    u8 own;                  /* chest is the merchant: out of his own pack (osk_app_merchant) */
+    u8 pad;
 } OskMerchantInfo;
 int osk_merchant_info(u32 faction, OskMerchantInfo *out); /* 0 = not a vendor faction */
 int osk_merchant_open_now(const OskMerchantInfo *m, f32 hour);

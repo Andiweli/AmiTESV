@@ -381,6 +381,8 @@ void app_phys_set_motion_type(u32 ref_form, s32 mode);
 void osk_app_map_audio(int open, f32 fade_s);
 /* Current in-game days elapsed (for merchant 48h restock, Avoid Death, etc.). */
 f32 osk_app_game_days(void);
+struct OskMerchantInfo;
+int osk_app_merchant(u32 ref, struct OskMerchantInfo *out); /* the shop that opens with him now (inventory.h); 0 = he sells nothing */
 /* ---- animations of props ----
  * A script plays an animation on something placed that is no actor (a lever, a pillar, a gate, a trap): ObjectReference.
  * PlayAnimation, PlayAnimationAndWait, PlayGamebryoAnimation. The app times it and tells the scripts when it is over (real

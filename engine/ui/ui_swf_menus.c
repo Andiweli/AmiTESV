@@ -323,10 +323,12 @@ static int by_name(const void *a, const void *b) {
 }
 static int traded(const OskInvStack *s, int cont) { /* merchants show neither their gold nor what they do not want */
     if (s->kind == OSK_ITEM_GOLD) return 0;
-    if (cont) return 1;
     const OskUiBarter *b = ui_inv_barter();
     OskItemInfo it;
+    if (cont && !b->own) return 1;
     osk_items_get(s->form, &it);
+    const char type[5] = {(char)it.fourcc, (char)(it.fourcc >> 8), (char)(it.fourcc >> 16), (char)(it.fourcc >> 24), 0};
+    if (cont) return !osk_inv_quest_item(s) && it.value > 0 && !(s->flags & OSK_INVF_EQUIPPED) && (!b->list || ui_item_in_list(osk_item_base(s->form), type, b->list) != !!b->not_list);
     const int stolen = (s->flags & OSK_INVF_STOLEN) != 0;
     const int invested = b->invested || (W.ctx && W.ctx->barter_invested && W.ctx->barter_invested(b->chest));
     const int can_fence = ui_has_perk_cb(NULL, OSK_PERK_FENCE) && invested;
@@ -334,7 +336,6 @@ static int traded(const OskInvStack *s, int cont) { /* merchants show neither th
     if (stolen && !b->only_stolen && !can_fence) return 0;
     if (!stolen && b->only_stolen) return 0;
     if (!b->list || ui_has_perk_cb(NULL, OSK_PERK_MERCHANT)) return 1;
-    const char type[5] = {(char)it.fourcc, (char)(it.fourcc >> 8), (char)(it.fourcc >> 16), (char)(it.fourcc >> 24), 0};
     return ui_item_in_list(osk_item_base(s->form), type, b->list) != !!b->not_list;
 }
 static u32 rows_of(const OskInventory *inv, Row *out, int cont) {

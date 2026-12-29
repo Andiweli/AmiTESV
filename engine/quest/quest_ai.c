@@ -214,6 +214,12 @@ static int editor_spot(const OskQuestSys *qs, u32 ref, Spot *s) {
     if (a) { memcpy(s->pos, a->pos, 12); s->world = a->world; s->cell = a->cell; return 1; }
     return 0;
 }
+int osk_quest_ref_editor_place(const OskQuestSys *qs, u32 ref, f32 pos[3], u32 *world, u32 *cell) {
+    Spot s;
+    if (!qs || !editor_spot(qs, ref, &s)) return 0;
+    memcpy(pos, s.pos, 12), *world = s.world, *cell = s.cell;
+    return 1;
+}
 static u32 linked_ref(const OskQuestSys *qs, u32 ref, u32 keyword) {
     const OskRecRefLoc *l = osk_q_refl(qs, ref);
     if (l && l->linked.count) {

@@ -158,8 +158,9 @@ int osk_ui_open_container(u32 ref, u32 base, u32 kind, int owned, const char *na
 }
 
 int osk_ui_open_barter(const OskUiBarter *b) {
-    if (!(I.cont = osk_loot_open(b->chest, b->base, OSK_CONT_KIND_CONTAINER))) return 0;
-    I.ref = b->chest, I.base = b->base, I.kind = OSK_CONT_KIND_CONTAINER, I.owned = 0;
+    const u32 kind = b->own ? OSK_CONT_KIND_CORPSE : OSK_CONT_KIND_CONTAINER;
+    if (!(I.cont = osk_loot_open(b->chest, b->base, kind))) return 0;
+    I.ref = b->chest, I.base = b->base, I.kind = kind, I.owned = 0;
     snprintf(I.title, sizeof I.title, "%s", b->name);
     I.barter = *b;
     I.barter.name = I.title;

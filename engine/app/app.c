@@ -9605,25 +9605,60 @@ static void quest_world_frame(f32 dt) {
 static u32 dialogue_traits_npc(void *user, u32 ref) { (void)user; return app_person_traits(ref); } /* H3 voice type */
 static u32 quest_actor_base(void *user, u32 ref) { (void)user; return osk_actors_base(ref); }
 
-/* The factions whose members trade, and the hours they do. */
-static struct { u32 n; struct { u32 faction; f32 from, to; } e[160]; } VENDORS;
+/* Whose shop somebody keeps right now, as TESV.exe asks it (0x6b9e00): of his factions that trade the first one with its hour,
+ * its place and its conditions right. The place (PLVD, 0x5e7c30) is a cell, so far round a marker (a stall in the market) or
+ * round where he was put down; "near himself" is anywhere (the camps' quartermasters, hunters). The conditions tell the five
+ * shops a wife or husband may keep apart, and a fence who is none yet. */
+static struct { u32 n, faction[192]; } VENDORS;
 static void vendors_read(void) {
     const OskRecLookup *t = ui_tab("VEND");
     OskRecVend v;
     VENDORS.n = 0;
-    for (u32 i = 0; t && i < t->hdr.count && VENDORS.n < OSK_ARRAY_COUNT(VENDORS.e); i++)
-        if (osk_rec_lookup_row_at(t, i, &v, sizeof v) && v.base) {
-            VENDORS.e[VENDORS.n].faction = t->keys[i];
-            VENDORS.e[VENDORS.n].from = (f32)v.from, VENDORS.e[VENDORS.n++].to = (f32)v.to;
-        }
+    for (int own = 0; own < 2; own++) /* who has a chest, then who sells out of his own pack: hunters, Dravynea, Ulundil */
+        for (u32 i = 0; t && i < t->hdr.count && VENDORS.n < OSK_ARRAY_COUNT(VENDORS.faction); i++)
+            if (osk_rec_lookup_row_at(t, i, &v, sizeof v) && v.list && !v.base == own) VENDORS.faction[VENDORS.n++] = t->keys[i];
 }
-static int vendor_open(u32 ref) {
+static int vendor_place(OskQuestSys *qs, u32 ref, const OskRecFacx *f) {
+    f32 p[3], q[3];
+    u32 w = 0, c = 0, qw = 0, qc = 0;
+    if (f->loc_type == OSK_PLVD_NEAR_SELF) return 1;
+    if (!osk_quest_ref_position(qs, ref, p, &w, &c)) return 1; /* (nobody knows where he is) */
+    if (f->loc_type == OSK_PLVD_IN_CELL) return c == f->loc_form;
+    f32 r = (f32)f->radius;
+    if (f->loc_type == OSK_PLVD_NEAR_EDITOR_LOC) r = fmaxf(r, 100.f);
+    else if (f->loc_type != OSK_PLVD_NEAR_REF) return 0; /* (the game's data has no other) */
+    if (!osk_quest_ref_editor_place(qs, f->loc_type == OSK_PLVD_NEAR_REF ? f->loc_form : ref, q, &qw, &qc)) return 1;
+    if (c != qc || (!c && w != qw)) return 0;
+    const f32 dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+    return dx * dx + dy * dy + dz * dz <= r * r;
+}
+static int vendor_now(u32 ref, OskMerchantInfo *mi) {
+    OskQuestSys *qs = osk_quest_app_sys();
     const f32 h = A.env_ok ? (f32)A.env.hour : 12.f;
-    for (u32 i = 0; i < VENDORS.n; i++) {
-        const f32 a = VENDORS.e[i].from, b = VENDORS.e[i].to;
-        if ((a < b ? h >= a && h < b : a > b ? h >= a || h < b : 0) && osk_quest_in_faction(osk_quest_app_sys(), ref, VENDORS.e[i].faction)) return 1;
+    for (u32 i = 0; qs && i < VENDORS.n; i++) {
+        if (!osk_quest_in_faction(qs, ref, VENDORS.faction[i]) || !osk_merchant_info(VENDORS.faction[i], mi) || !osk_merchant_open_now(mi, h)) continue;
+        const OskRecFacx *f = osk_rec_facx(VENDORS.faction[i]);
+        u32 n = 0;
+        const OskRecCond *k = f ? osk_rec_facx_conds(VENDORS.faction[i], &n) : NULL;
+        const OskCondCtx ctx = {0, ref, ref, NULL, 0, 0, 0, NULL};
+        if (!f || (vendor_place(qs, ref, f) && (!n || osk_quest_cond_eval_list(qs, k, n, &ctx)))) return 1;
     }
     return 0;
+}
+/* The shop that opens with him: the one above, else (a script opens it out of hours) the first he has. */
+int osk_app_merchant(u32 ref, OskMerchantInfo *mi) {
+    int have = vendor_now(ref, mi);
+    for (u32 i = 0; !have && i < VENDORS.n; i++)
+        have = osk_quest_in_faction(osk_quest_app_sys(), ref, VENDORS.faction[i]) && osk_merchant_info(VENDORS.faction[i], mi);
+    if (have && !mi->chest) mi->own = 1, mi->chest = ref, mi->base = osk_quest_ref_base(osk_quest_app_sys(), ref);
+    return have;
+}
+static int vendor_open(u32 ref) { /* (asked for each of the thirty lines about it) */
+    static u32 of, frame;
+    static int open;
+    OskMerchantInfo mi;
+    if (of != ref || frame != CB.frame) open = vendor_now(ref, &mi), of = ref, frame = CB.frame;
+    return open;
 }
 static f32 swings_now(u32 ref) { OskActorHeard h; return osk_actors_heard(ref, &h) && h.attacks ? 2.f : 0.f; }
 /* Conditions about how things stand (OskQuestWorldFns.condition). */
@@ -12832,14 +12867,7 @@ static void qcb_service(void *user, int service, u32 actor, s32 amount) {
         osk_combat_brawl_start(&s_brawl, actor);
     } else if (service == OSK_QSVC_INVEST && actor) {
         OskMerchantInfo mi;
-        const OskRecLookup *t = osk_rec_shared(OSK_FOURCC('V', 'E', 'N', 'D'));
-        OskQuestSys *qs = osk_quest_app_sys();
-        for (u32 i = 0; t && qs && i < t->hdr.count; i++) {
-            if (osk_quest_in_faction(qs, actor, t->keys[i]) && osk_merchant_info(t->keys[i], &mi)) {
-                osk_merchant_invest(mi.chest);
-                break;
-            }
-        }
+        if (osk_app_merchant(actor, &mi)) osk_merchant_invest(mi.chest);
     } else if (service == OSK_QSVC_MASTER_TRADER) {
         osk_merchant_set_master_trader(1);
     } else if (service == OSK_QSVC_FAVOR && actor) {

@@ -1077,6 +1077,7 @@ int osk_dialogue_begin(u32 actor) {
     if (info && say(topic, info)) return 1;
     D.st.greetings_missing++;
     enter_choosing(NULL);
+    if (D.state == ST_IDLE) OSK_LOGI("dialogue: %08x has nothing to say", (unsigned)actor);
     return D.state != ST_IDLE;
 }
 

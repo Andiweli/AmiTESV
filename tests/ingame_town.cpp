@@ -9,7 +9,7 @@ extern "C" {
 #include <cmath>
 
 static const u32 INN = 0x133C6, TRADER = 0x133C9, INN_DOOR = 0x13424, INN_EXIT = 0x13419, TRADER_DOOR = 0x1341F, TRADER_EXIT = 0x133E9;
-static const u32 LUCAN = 0x13487, CAMILLA = 0x13488, ORGNAR = 0x13486;
+static const u32 LUCAN = 0x13487, CAMILLA = 0x13488, ORGNAR = 0x13486, BELETHOR = 0x1A672;
 static const u32 GOLD = 0xF, IRON = 0x5ACE4, STRIPS = 0x800E4, LEATHER = 0xDB5D2, DAGGER = 0x1397E; // (0xA: lockpick)
 static const u32 SPEECH = 17; // actor value
 
@@ -241,6 +241,53 @@ static void trade() {
     if (osk_ui_active()) ig_press(OSK_BTN_CIRCLE, 20);
     IG_CHECK(!osk_ui_active(), "CIRCLE closes it");
     ig_menus_close();
+}
+
+// GetOffersServicesNow: at his place and in his hours; who has no chest sells out of his pack (TESV.exe 0x6B9E00, 0x5E7C30)
+static bool serves(u32 ref) {
+    OskRecCond k{};
+    k.func = 255, k.op = OSK_COND_EQ, k.value.f = 1.f;
+    OskCondCtx ctx{};
+    ctx.subject = ctx.target = ref;
+    ig_idle(3); // (asked once a frame)
+    return osk_quest_cond_eval_list(ig_qs(), &k, 1, &ctx) != 0;
+}
+static void merchants() {
+    const double days = osk_quest_game_days(ig_qs());
+    char back[48];
+    std::snprintf(back, sizeof back, "set gamehour to %.3f", (days - std::floor(days)) * 24.);
+    ig_console("set gamehour to 12");
+    IG_CHECK(serves(LUCAN) && serves(BELETHOR), "Lucan and Belethor sell at noon behind their counters");
+    ig_console("set gamehour to 22");
+    IG_CHECK(!serves(BELETHOR) && serves(LUCAN), "Belethor not at ten at night, but Lucan as long as his claw is gone (MS13 puts him in a faction that never closes)");
+    ig_console("set gamehour to 12");
+    ig_console("prid 00013487");
+    ig_console("moveto 00013486");
+    ig_console("prid");
+    IG_CHECK(!serves(LUCAN), "nor in the inn");
+    ig_console("prid 00013487");
+    ig_console("moveto 00013488");
+    ig_console("prid");
+    IG_CHECK(serves(LUCAN), "but in his shop again");
+    std::vector<u32> before;
+    for (const OskActorState &a : ig_actors()) before.push_back(a.ref_id);
+    ig_console("player.placeatme 00073FBD 1");
+    u32 hunter = 0;
+    ig_until(120, [&] {
+        for (const OskActorState &a : ig_actors())
+            if (std::find(before.begin(), before.end(), a.ref_id) == before.end()) hunter = a.ref_id;
+        return hunter != 0;
+    });
+    OskMerchantInfo mi{};
+    IG_CHECK(hunter && serves(hunter) && osk_app_merchant(hunter, &mi) && mi.own && mi.chest == hunter, "a hunter %08X sells wherever he is, out of his own pack (%d, %08X)", hunter, mi.own, mi.chest);
+    const OskInventory *pack = mi.own ? osk_merchant_open(&mi, osk_app_game_days()) : nullptr;
+    IG_CHECK(pack && pack->n > 2, "there is something in it (%u kinds)", pack ? (unsigned)pack->n : 0u);
+    if (hunter) {
+        char line[40];
+        std::snprintf(line, sizeof line, "prid %08x", hunter);
+        ig_console(line), ig_console("disable"), ig_console("prid");
+    }
+    ig_console(back);
 }
 
 // ---------------------------------------------------------------- the crafts
@@ -852,6 +899,7 @@ void ig_town(const std::string &data) {
         IG_CHECK(ig_frame()->location_form == TRADER, "in the Riverwood Trader (%08X)", (unsigned)ig_frame()->location_form);
         apart("the trader's", 18.f);
         trade();
+        merchants();
         sneak_and_steal();
         back_out(TRADER_EXIT, {22022.2f, -45713.1f, 50.f}, "the trader's way out");
     }

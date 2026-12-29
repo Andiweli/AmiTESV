@@ -272,10 +272,8 @@ static int side_loot(u32 ref, u32 item) {
 static int side_buy(u32 ref, u32 keyword) {
     OskQuestSys *qs = osk_quest_app_sys();
     OskMerchantInfo mi;
-    const OskRecLookup *t = osk_rec_shared(OSK_FOURCC('V', 'E', 'N', 'D'));
-    u32 i = 0;
-    while (t && i < t->hdr.count && !(osk_quest_in_faction(qs, ref, t->keys[i]) && osk_merchant_info(t->keys[i], &mi))) i++;
-    if (!t || i == t->hdr.count) return 0;
+    u32 i;
+    if (!osk_app_merchant(ref, &mi)) return 0;
     OskInventory *c = osk_merchant_open(&mi, (f32)osk_quest_game_days(qs)), *own = osk_inv_player();
     f32 buy = 1.f, sell = 1.f;
     osk_merchant_prices(100.f, NULL, ref, &buy, &sell);
