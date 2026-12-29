@@ -87,6 +87,7 @@ static const struct { const char *en, *gmst; } k_say[] = {
     {"Leave It", "sLeaveMarker"},
     {"Remove It", "sRemoveMarker"},
     {"Place Marker", "sPlaceMarker"},
+    {"You have not discovered this location yet.\nPlace marker?", "sPlaceMarkerUndiscovered"},
     {"Do you want to move your marker or remove it?", "sMoveMarkerQuestion"},
     {"Fast travel to %s?", "sFastTravelConfirm"},
     {"Quicksave", "sMenuDisplayQuicksaveName"},
