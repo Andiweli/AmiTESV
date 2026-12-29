@@ -8010,6 +8010,44 @@ static void quest_notes_poll(OskQuestSys *qs) {
     QN.init = 1;
 }
 
+/* ---- the places of the map: a new one is told of (the name and sDiscoveredText in the middle at the top, and a piece of music),
+ * and the compass shows those around, a hollow sign till one has been there. The game's settings say from how far: fHUDCompass-
+ * LocationMaxDist, and small and faint beyond iMapMarkerFadeStartDistance. */
+#define PLACES_MAX 12
+#define PLACES_FAINT 0.3f /* at the far end [M] */
+#define PLACES_SMALL 0.6f
+static struct { const OskUiMarker *m[PLACES_MAX]; u32 n, world, frame; f32 far, fade; } PL;
+static void place_found(const OskUiMarker *m) {
+    char t[128];
+    snprintf(t, sizeof t, "%s %s", m->at.name, ui_text("sDiscoveredText", "Discovered"));
+    osk_hud_quest_update(&CB.hud, t, NULL, NULL, 0);
+    /* the four pieces of the game for it, MUSDiscovery*, by the kind of sign */
+    const u32 type = m->at.type;
+    const int city = type >= 35, town = type == 2 || type == 3 || type == 13 || type == 14 || type == 19 || type == 21 || type == 28 || type == 33;
+    const int dungeon = type == 4 || (type >= 6 && type <= 9) || type == 12 || type == 15 || type == 31 || type == 32;
+    osk_soundscape_music(city ? 0xABDA5u : town ? 0xABDA3u : dungeon ? 0xABDA4u : 0xAC13Du, 1);
+}
+static u32 place_markers(OskHudMarker *out, u32 cap) {
+    if (!PL.far) {
+        PL.far = ui_gmst_f("fHUDCompassLocationMaxDist", 20000.f);
+        PL.fade = ui_gmst_f("iMapMarkerFadeStartDistance", 10000.f);
+        if (!(PL.far > 1.f)) PL.far = 20000.f;
+    }
+    const f32 *p = A.player.pos;
+    if (DR.interior) return PL.n = 0;
+    if (PL.world != DR.cur_world || PL.frame++ % 32u == 0) PL.n = osk_ui_map_near(p, PL.world = DR.cur_world, PL.far, PL.m, PLACES_MAX);
+    u32 n = 0;
+    for (u32 i = 0; i < PL.n && n < cap; i++) {
+        const OskUiMarker *m = PL.m[i];
+        const f32 dx = m->at.pos[0] - p[0], dy = m->at.pos[1] - p[1], d = sqrtf(dx * dx + dy * dy);
+        if (d < 1.f || d >= PL.far || !m->at.type) continue;
+        const f32 k = d > PL.fade && PL.far > PL.fade ? (PL.far - d) / (PL.far - PL.fade) : 1.f;
+        out[n++] = (OskHudMarker){atan2f(dx, dy), OSK_HUD_MARK_LOCATION, (u8)(m->at.type - 1), !m->discovered, /* (the art counts from the city, 0) */
+                                  k < 1.f ? (u8)(255.f * (PLACES_FAINT + (1.f - PLACES_FAINT) * k)) : 0, k < 1.f ? (u8)(100.f * (PLACES_SMALL + (1.f - PLACES_SMALL) * k)) : 0};
+    }
+    return n;
+}
+
 /* test aid: osk_app_watch. from: 1 the player's eyes, 2 a free camera at off from the actor */
 static struct { u32 ref, frames, taken, from, fly, act_n; f32 every, t, off[3]; int due; } WATCH;
 static int watch_free(void);
@@ -8527,6 +8565,10 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     const f32 *mark = osk_ui_map_mark();
     if (mark && !DR.interior && nm < OSK_HUD_MAX_MARKERS)
         CB.markers[nm].bearing = atan2f(mark[0] - A.player.pos[0], mark[1] - A.player.pos[1]), CB.markers[nm++].kind = OSK_HUD_MARK_PLAYERSET;
+    for (u32 k = 0; k < nm; k++) CB.markers[k].alpha = CB.markers[k].scale = 0; /* (a place may have been there before) */
+    for (const OskUiMarker *m; (m = osk_ui_map_take_found());)
+        if (!CB.no_hud) place_found(m); /* (not from the prisoners' cart) */
+    nm += place_markers(CB.markers + nm, OSK_HUD_MAX_MARKERS - nm);
     /* HUD */
     CB.enemy_t += dt;
     if ((CB.frame % 30) == 1) {
