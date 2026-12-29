@@ -14,17 +14,17 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**348 of 360 are played to the end**, 12 more with a hand, 0 are not; 25 are cut.
+**350 of 360 are played to the end**, 8 more with a hand, 2 are not; 25 are cut.
 
-## Companions: 19 of 22
+## Companions: 22 of 22
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | C00 | yes | 150 |  |
 | C01 | yes | 200 |  |
 | C02 | yes | 200 |  |
-| C03 | helped | 200 | set down behind the door 1252 units on: no way there on foot |
-| C04 | helped | 200 | helped in a fight: 0004072b out of his reach 25 s, killed |
+| C03 | yes | 200 |  |
+| C04 | yes | 200 |  |
 | C05 | yes | 200 |  |
 | C06 | yes | 200 |  |
 | CR01 | yes | 20 |  |
@@ -32,14 +32,14 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CR03 | cut |  | nothing starts it: no node of the story manager, no script, no dialogue |
 | CR04 | yes |  |  |
 | CR05 | yes |  |  |
-| CR06 | helped | 100 | set down behind the door 299 units on: no way there on foot |
-| CR07 | yes | 200 |  |
-| CR08 | yes | 25 |  |
+| CR06 | yes | 20 |  |
+| CR07 | yes | 20 |  |
+| CR08 | yes |  |  |
 | CR09 | yes |  |  |
 | CR10 | yes |  |  |
 | CR11 | yes |  |  |
 | CR12 | yes | 200 |  |
-| CR13 | yes | 200 |  |
+| CR13 | yes |  |  |
 | CR14 | yes |  |  |
 | DA02KillObj | cut |  | "Boethiah's Bidding": only a property of DA02's script names it, and no line of that script uses it |
 | CompanionsMiscObjective | yes |  |  |
@@ -55,10 +55,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MG03 | yes | 200 |  |
 | MG04 | yes | 200 |  |
 | MG05 | yes | 200 |  |
-| MG07 | helped | 200 | helped in a fight: fight with 00091891 over 300 s, beaten down to 10% health |
+| MG07 | helped | 200 | helped in a fight: 00091891 out of his reach 25 s, killed |
 | MG08 | yes | 200 |  |
 | MGR21 | yes | 200 |  |
-| MGR30 | helped | 200 | helped in a fight: ff001379 out of his reach 25 s, killed |
+| MGR30 | helped | 200 | helped in a fight: ff00154e out of his reach 25 s, killed |
 | MGRAppJzargo01 | yes | 200 |  |
 | MGRAppOnmund01 | yes | 200 |  |
 | MGRArniel01 | yes | 200 |  |
@@ -76,12 +76,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MGR01 | yes | 200 |  |
 | MGR02 | yes | 200 |  |
 | MGR10 | yes | 300 |  |
-| MGR11 | yes | 200 |  |
+| MGR11 | yes | 255 |  |
 | MGR12 | cut |  | nothing in the game's data starts it |
 | MGR20 | yes | 200 |  |
 | MGR20B | yes | 200 |  |
 | MGRAppBrelyna01 | yes | 200 |  |
-| MG03_dunFellglowKeepQST | helped | 255 | helped in a fight: fight with 00091895 over 300 s, beaten down to 10% health |
+| MG03_dunFellglowKeepQST | helped | 255 | helped in a fight: 00091891 out of his reach 25 s, killed |
 | MGRitual05 | yes | 200 |  |
 
 ## Thieves Guild: 32 of 34
@@ -118,12 +118,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | TGRHC | yes | 200 |  |
 | TGRNT | helped | 200 | set down 8350 units on: no way there on foot |
 | TGRSL | yes | 200 |  |
-| TGTQ01 | helped | 200 | set down 8350 units on: no way there on foot |
+| TGTQ01 | helped | 200 | set down 1861 units on: no way there on foot |
 | TGTQ02 | yes | 200 |  |
 | TGTQ03 | yes | 200 |  |
 | TGTQ04 | yes | 200 |  |
 
-## Dark Brotherhood: 36 of 37
+## Dark Brotherhood: 37 of 37
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -156,27 +156,27 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DBSideContract10 | yes | 255 |  |
 | DBSideContract11 | yes | 255 |  |
 | DBSideContract12 | yes | 255 |  |
-| DBrecurring | yes |  |  |
+| DBrecurring | yes | 200 |  |
 | DarkBrotherhoodSanctuaryRepair | yes | 200 |  |
 | DB01MiscObjective | cut |  | the talk about the jester at Whiterun's stables that shows it is begun by a trigger the game places nowhere (what Cicero himself wants is DB01Misc, a quest without a journal entry) |
 | DB01Objective | yes |  |  |
 | DBOlavaReadingMiscObjective | yes | 255 |  |
 | DBOlavaReadingTreasureObjective | yes | 200 |  |
 | DBRecurringIntroMisc | cut |  | nothing in the game's data starts it |
-| DBTortureTreasureMiscObjective1 | helped | 255 | set down behind the door 154 units on: no way there on foot |
+| DBTortureTreasureMiscObjective1 | yes | 255 |  |
 | DBTortureTreasureMiscObjective2 | yes | 255 |  |
 | DBTortureTreasureMiscObjective3 | yes | 255 |  |
 | DBTortureTreasureMiscObjective4 | yes | 200 |  |
 
-## Daedric: 24 of 24
+## Daedric: 23 of 24
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DA01 | yes | 100 |  |
-| DA02 | yes |  |  |
+| DA02 | yes | 50 |  |
 | DA03 | yes | 200 |  |
 | DA04 | yes | 200 |  |
-| DA05 | yes | 200 |  |
+| DA05 | no | 20 | stage 20, running: 2400 s without a new stage, at (3713 -73105 4930) cell 00000000 world 0000003c; open objective: 20 "Kill the great beast" |
 | DA06 | yes | 200 |  |
 | DA07 | yes | 100 |  |
 | DA08 | yes | 60 |  |
@@ -194,10 +194,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DA10MiscObjective | yes |  |  |
 | DA11Intro | yes | 200 |  |
 | DA14Start | yes |  |  |
-| DA15Rumor | yes |  |  |
+| DA15Rumor | yes | 20 |  |
 | Da13Intro | yes | 100 |  |
 
-## Holds and towns: 35 of 37
+## Holds and towns: 36 of 37
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -208,11 +208,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MQ201RecoverGearMISC | yes | 100 |  |
 | MQ306 | yes | 100 |  |
 | MS01MiscObjectives | yes |  |  |
-| MS05Rumor | yes | 20 |  |
+| MS05Rumor | yes |  |  |
 | MS05Start | yes | 10 |  |
 | MS06Rumor | yes |  |  |
 | MS07Rumor | yes | 20 |  |
-| MS10MiscObjPointer | yes |  |  |
+| MS10MiscObjPointer | yes | 20 |  |
 | MS13Intro | cut |  | Lucan and Camilla are kept by The Golden Claw, which runs from the start: the original does not start it either |
 | T01DegaineFavor | yes | 200 |  |
 | T01Intro | yes | 20 |  |
@@ -223,10 +223,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | t02 | yes | 200 |  |
 | BardsCollegePoeticEdda | cut |  | nothing in the game's data starts it |
 | MS01 | yes | 95 |  |
-| MS02 | helped | 100 | helped in a fight: essential 00019915 not struck for 25 s: the fight's help now |
+| MS02 | yes | 100 |  |
 | MS03 | yes | 275 |  |
 | MS04 | yes | 1000 |  |
-| MS05 | helped | 300 | taken to the spot 00016e90, 169 away: no way there on foot |
+| MS05 | helped | 300 | taken to the spot 00016e90, 104 away: no way there on foot |
 | MS06 | yes | 250 |  |
 | MS07 | yes | 250 |  |
 | MS08 | yes | 200 |  |
@@ -241,7 +241,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | NN01 | yes | 200 |  |
 | VC01 | yes | 200 |  |
 
-## Dungeons: 25 of 25
+## Dungeons: 23 of 25
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -254,7 +254,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | dunMossMotherQST | yes | 60 |  |
 | dunNilheimQST | yes | 100 |  |
 | dunRagnvaldQST | yes | 20 |  |
-| dunRebelsCairnQST | yes | 30 |  |
+| dunRebelsCairnQST | no |  | stage 0, running: no way on, at (-125480 15509 -4897) cell 00000000 world 0000003c |
 | dunRobbersGorgeQST | cut | 50 | nothing in the game's data sets another stage of it |
 | dunSleepingTreeCampQST | yes | 4 |  |
 | dunSouthfringeQST | yes | 100 |  |
@@ -262,7 +262,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | dunForelhostQST | yes | 200 |  |
 | dunGauldursonQST | yes | 255 |  |
 | dunHighGateRuinsQST | yes | 100 |  |
-| dunHillgrundsTombQST | yes | 200 |  |
+| dunHillgrundsTombQST | helped | 200 | helped in a fight: essential 000a7360 not struck for 25 s: the fight's help now |
 | dunNchuandZelQst | yes | 110 |  |
 | dunShipwreck04QST | cut |  | nothing in the game's data sets another stage of it |
 | dunYngolBarrowQST | yes | 100 |  |
@@ -283,8 +283,8 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CW02B | yes | 200 |  |
 | CW03 | yes | 255 |  |
 | CWCampaignObj | cut |  | belongs to CWCampaign, which only CWScript.StartNewCampaign starts, and nothing calls that (the war's old campaigns) |
-| CWFortSiegeCapital | cut |  | the battle for a small hold's capital: CWScript.CreateMissions sends its keyword only when a hold's own counter is at 99, and sets it to 0 itself for every hold but Solitude's and Windhelm's, whose capitals have the other siege (CWFinale only sets stages of it, for its soldiers) |
-| CWFortSiegeFort | yes | 400 |  |
+| CWFortSiegeCapital | cut | 9999 | the battle for a small hold's capital: CWScript.CreateMissions sends its keyword only when a hold's own counter is at 99, and sets it to 0 itself for every hold but Solitude's and Windhelm's, whose capitals have the other siege (CWFinale only sets stages of it, for its soldiers) |
+| CWFortSiegeFort | yes | 9999 |  |
 | CWMission03 | yes | 255 |  |
 | CWMission04 | yes | 255 |  |
 | CWMission07 | yes | 255 |  |
@@ -307,9 +307,9 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DarkwaterCrossingDerkeethusRescueQuest | yes | 200 |  |
 | DialogueCidhnaMine | yes | 45 |  |
 | DialogueSolitudeGuardIntro | yes |  |  |
-| Favor001 | yes | 20 |  |
-| Favor013 | yes | 20 |  |
-| Favor018 | yes | 20 |  |
+| Favor001 | yes | 10 |  |
+| Favor013 | yes | 15 |  |
+| Favor018 | yes | 15 |  |
 | Favor019 | yes | 200 |  |
 | Favor104 | yes | 200 |  |
 | Favor109 | yes | 15 |  |
@@ -324,13 +324,13 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | Favor250 | yes | 20 |  |
 | Favor252 | yes | 20 |  |
 | Favor253 | yes | 20 |  |
-| Favor254 | yes | 20 |  |
+| Favor254 | yes | 200 |  |
 | Favor255 | yes | 20 |  |
 | Favor256 | yes | 20 |  |
 | Favor257 | yes | 20 |  |
 | Favor258 | yes | 20 |  |
 | FavorJarlsMakeFriends | yes |  |  |
-| FavorOrcsIntro | yes |  |  |
+| FavorOrcsIntro | yes | 100 |  |
 | FreeformCaravansA | yes | 200 |  |
 | FreeformCidhnaMineA | yes |  |  |
 | FreeformDragonBridge01 | yes | 20 |  |
@@ -419,20 +419,20 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| BQ01 | yes | 200 |  |
+| BQ01 | yes |  |  |
 | BQ02 | yes | 200 |  |
-| BQ03 | yes |  |  |
+| BQ03 | yes | 200 |  |
 | BQ04 | yes | 200 |  |
-| WE100ObjA | yes |  |  |
-| WE100ObjB | yes |  |  |
-| WE100ObjC | yes |  |  |
-| WE100ObjD | yes |  |  |
-| WE100ObjE | yes |  |  |
-| WE100ObjF | helped | 255 | set down behind the door 304 units on: no way there on foot |
+| WE100ObjA | yes | 255 |  |
+| WE100ObjB | yes | 255 |  |
+| WE100ObjC | yes | 255 |  |
+| WE100ObjD | yes | 255 |  |
+| WE100ObjE | yes | 255 |  |
+| WE100ObjF | yes | 255 |  |
 | WE100ObjG | yes | 255 |  |
 | WE100ObjH | yes | 255 |  |
 | WE100ObjI | yes | 255 |  |
-| WE100ObjJ | yes | 255 |  |
+| WE100ObjJ | helped | 255 | carried to the puzzle's 000b6386 |
 | WEDA02 | yes |  |  |
 | WIAddItem07 | yes | 100 |  |
 | WIAssault02 | yes | 100 |  |

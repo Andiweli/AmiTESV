@@ -14520,6 +14520,7 @@ static void items_autoloot(OskInput *in, f32 dt) {
 
 /* T-QUEST8: levers, pillars, chains, altars, scripted furniture, talking activators: what the crosshair is on when no door,
  * and no item, body or person in front of it, is; CROSS uses it (OnActivate, its activate children). */
+static u32 s_used_last; /* what the player used last (the test player pulls no lever twice: MG02 counts them) */
 static void use_frame(const OskFrameView *v) {
     OskQuestSys *qs = osk_quest_app_sys();
     OskQuestUseRay r;
@@ -14544,6 +14545,7 @@ static void use_frame(const OskFrameView *v) {
     if (osk_actors_pick(r.eye, r.fwd, 200.f, OSK_ACTOR_PICK_CONE, &pk) && pk.dist < u.dist + 16.f) return; /* somebody in front */
     s_use = u;
     if (!(IT.in.pressed & OSK_BTN_CROSS)) return;
+    s_used_last = u.ref;
     OSK_LOGI("app: uses %08x (%s)", (unsigned)u.ref, u.prompt);
     side_used(u.ref);
     prop_used(u.ref);
@@ -18087,7 +18089,7 @@ static void bot_frame(f32 dt) {
             static u32 lid; /* what stands in his way and is itself for the hand: the lid over Folgunthur's stairs (no pillar of a puzzle) */
             OskQuestUseRay ur = {{o[0], o[1], o[2]}, {d[0], d[1], d[2]}, 170.f, gate, fmaxf(hit.distance, 0.01f)};
             OskQuestUse uu;
-            if (side_on() && gate && !by && k > 1 && gate != lid && osk_quest_ref_kind(qs, gate) != OSK_FOURCC('D', 'O', 'O', 'R') && osk_quest_use_pick(qs, &ur, &uu) && uu.ref == gate &&
+            if (side_on() && gate && !by && k > 1 && gate != lid && gate != s_used_last && osk_quest_ref_kind(qs, gate) != OSK_FOURCC('D', 'O', 'O', 'R') && osk_quest_use_pick(qs, &ur, &uu) && uu.ref == gate &&
                 !strstr(uu.prompt, "Pillar") && !strstr(uu.prompt, " Ring") && !osk_side_brain->known(qs, side_quest(), gate)) {
                 lid = gate;
                 OSK_LOGI("bot: %08x is in his way: uses it (%s)", (unsigned)gate, uu.prompt);

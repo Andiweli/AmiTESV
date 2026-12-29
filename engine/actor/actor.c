@@ -8677,7 +8677,8 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
         const int far = s_detail_px > 0.f && h_px_act < (s_detail_px > 165.f ? s_detail_px : 165.f);
         /* What it carries, once it is far off: by what each thing still measures there. (All of it went at 100 px of the body:
          * a guard's shield, as big as his chest, vanished at 550 units.) */
-        const f32 att_px = a->combat || a->talking || h_px_act >= 100.f ? 0.f : s_far_cull_px > 15.f ? 24.f : 6.f; /* (Performance: 18; what else is that small is left out there too) */
+        const f32 att_px = a->combat || a->talking || h_px_act >= 100.f ? 0.f : s_far_cull_px > 15.f ? 32.f : 6.f; /* (Performance: 18; what else is that small is left out there too) */
+        const f32 hair_px = s_far_cull_px > 15.f ? 45.f : 0.f; /* (the head is 10 px there) */
         const f32 att_k = 2.f * a->scale * k_px / (a->dist > 1.f ? a->dist : 1.f);
         /* beheaded: the head's submeshes are drawn where the loose head is (or not at all without one) */
         const struct Sever *hsv = a->beheaded && a->sever ? &G.sever[a->sever - 1] : NULL;
@@ -8707,7 +8708,7 @@ u32 osk_actors_build_draws(const OskFrameView *v, OskDrawList *out) {
                 u32 sm = subs[k].submesh;
                 if (sm >= sk->submesh_count || sk->subs[sm].palette_count == 0) continue;
                 if (m >= a->head_first && m < a->head_end && osk_head_part_hidden(sk->subs[sm].body_part, a->covered)) continue;
-                if (far && (subs[k].shader == OSK_SHADER_EYE || (subs[k].pass == OSK_PASS_TRANSLUCENT && subs[k].shader != OSK_SHADER_HAIR))) {
+                if (far && (subs[k].shader == OSK_SHADER_EYE || (subs[k].pass == OSK_PASS_TRANSLUCENT && (subs[k].shader != OSK_SHADER_HAIR || h_px_act < hair_px)))) {
                     G.stats.detail_skipped++;
                     continue;
                 }
