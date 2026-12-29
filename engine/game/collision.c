@@ -1082,6 +1082,25 @@ int osk_collision_raycast(const OskCollisionWorld *w, const f32 origin[3], const
 
 /* ======================== capsule sweep ======================== */
 
+typedef struct ScaleQuery {
+    const OskColShape *shape;
+    u32 owner;
+    f32 scale;
+} ScaleQuery;
+
+static void scale_instance(void *user, const Instance *in) {
+    ScaleQuery *q = (ScaleQuery *)user;
+    if (q->shape && (in->shape != q->shape || in->owner != q->owner)) return;
+    const f32 *m = in->world; /* a turn and one scale: every row is as long */
+    q->scale = gm_maxf(q->scale, sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]));
+}
+
+f32 osk_collision_scale_in(const OskCollisionWorld *w, const f32 mn[3], const f32 mx[3], const OskColShape *shape, u32 owner) {
+    ScaleQuery q = { shape, owner, 1.f };
+    for_instances(w, mn, mx, scale_instance, &q);
+    return q.scale;
+}
+
 typedef struct SweepQuery {
     const f32 *feet, *motion;
     f32 radius, seg_len, target, tol, motion_len, backoff;

@@ -14,7 +14,7 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**350 of 360 are played to the end**, 8 more with a hand, 2 are not; 25 are cut.
+**351 of 360 are played to the end**, 8 more with a hand, 1 are not; 25 are cut.
 
 ## Companions: 22 of 22
 
@@ -168,7 +168,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DBTortureTreasureMiscObjective3 | yes | 255 |  |
 | DBTortureTreasureMiscObjective4 | yes | 200 |  |
 
-## Daedric: 23 of 24
+## Daedric: 24 of 24
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -176,7 +176,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DA02 | yes | 50 |  |
 | DA03 | yes | 200 |  |
 | DA04 | yes | 200 |  |
-| DA05 | no | 20 | stage 20, running: 2400 s without a new stage, at (3713 -73105 4930) cell 00000000 world 0000003c; open objective: 20 "Kill the great beast" |
+| DA05 | yes | 200 |  |
 | DA06 | yes | 200 |  |
 | DA07 | yes | 100 |  |
 | DA08 | yes | 60 |  |

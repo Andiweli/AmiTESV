@@ -2283,6 +2283,15 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Dragonrend** on a dragon beyond an edge brought it down on the rocks below, for good if a quest kept it from flying (MQ301, Odahviing: 3 of 8 runs). It comes down at the quest's landing
   marker, else on the player's level all round, and one stranded on another floor takes off again (`d_forced_landing`, `d_stranded` in actor.c). Test: ingame_finish.
 - **Drops of blood** on the screen are drawn as fitted octagons, not whole squares (gfx_post.c): 1.1 to 0.6 ms in a fight.
+- **Markers only the editor shows** ("This should not be visible", 1352 pickaxes at ore veins, and the water carriers' spots) could be used:
+  579 places offered "Use This should not be visible" beside a vein. `workers_only` in quest_use.c. Check: `hidden` in world_sweep.
+- **Stairs placed larger than made** (123, up to 1.5 times) have steps higher than the 32 units he climbs; Bthardamz's workshop held him for good. What he
+  climbs grows with the scale, to 38 at most, and only onto a level top of the large thing itself (`large_step_up` in player.c). Test: game_player.
+- **scripts/world_sweep.py** visits 952 places with a player that walks, takes, uses and opens. Run it without a save. One process visits twelve places and what
+  happened in one can follow him to the next: repeat a find alone (`--match PLACE --only CHECK`) before believing it. The mill lever of MG02 that seems to do
+  nothing does the same in the original.
+- **Contributions**: #205 and #211 went in with limits (what they add costs time in every frame; both are bounded now), #210 not. Compare speeds with AI off:
+  with it two runs of the same build differ by more than most changes do.
 - **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows
   of lamps indoors, the mist of Markarth's abandoned house bluish, Markarth's waterfalls pinkish.
 

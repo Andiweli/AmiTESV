@@ -390,14 +390,7 @@ bool ig_ref(u32 ref, IgV3 *pos, const OskWorldCell **cell, u32 *index) {
 u32 ig_offered() {
     if (F->door_target) return F->door_target;
     if (osk_app_item_info()->target_ref) return osk_app_item_info()->target_ref;
-    if (osk_app_item_info()->prompt[0] != '~') return 0;
-    OskQuestUseRay r{}; // a lever, a pillar: the app tells its name only; asked again as it asks
-    OskWorldPickHit h;
-    OskQuestUse u;
-    for (int i = 0; i < 3; i++) r.eye[i] = F->view.cam_pos[i], r.fwd[i] = -F->view.view[8 + i];
-    r.reach = 170.f;
-    if (osk_world_pick_ref(r.eye, r.fwd, r.reach + 64.f, OSK_PICK_ANY, &h)) r.hit_ref = h.ref_id, r.hit_dist = h.dist;
-    return osk_quest_use_pick(ig_qs(), &r, &u);
+    return osk_app_item_info()->use_ref;
 }
 std::string ig_prompt() { return osk_app_item_info()->prompt; }
 static f32 wrap(f32 a) { while (a > (f32)M_PI) a -= 2.f * (f32)M_PI; while (a < -(f32)M_PI) a += 2.f * (f32)M_PI; return a; }

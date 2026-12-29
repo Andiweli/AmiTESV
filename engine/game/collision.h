@@ -155,6 +155,9 @@ typedef struct OskSweepHit {
 /* Continuous sweep (conservative advancement): cannot tunnel at any speed. Stops `skin` short. */
 int osk_collision_sweep_capsule(const OskCollisionWorld *w, const OskCapsule *cap, const f32 feet[3],
                                 const f32 motion[3], f32 skin, OskSweepHit *hit);
+/* How much larger than made the largest thing in the box is placed (1 when nothing there is), of `owner`'s shape
+ * `shape` alone when given. */
+f32 osk_collision_scale_in(const OskCollisionWorld *w, const f32 mn[3], const f32 mx[3], const OskColShape *shape, u32 owner);
 /* Downward sweep from `feet`. */
 int osk_collision_ground_probe(const OskCollisionWorld *w, const OskCapsule *cap, const f32 feet[3],
                                f32 max_dist, f32 skin, OskSweepHit *hit);

@@ -222,6 +222,7 @@ static void quiet() { // whatever has come up
 }
 static bool back_in() { // to where one comes in, if he is somewhere else
     quiet();
+    if (osk_quest_player_controls(ig_qs()) & OSK_QCTL_MOVEMENT) ig_until(1800, [] { return !(osk_quest_player_controls(ig_qs()) & OSK_QCTL_MOVEMENT); }); // (a scene holds him: one has no other way out of it)
     if (here()) return true;
     return ig_travel(P->inside ? 0 : P->form, P->inside ? P->form : 0, P->at, P->heading, true); // (a cave's mouth beside it would take him out again)
 }
@@ -436,11 +437,17 @@ static void check_wake() {
             if (z < -1e8f || !ig_ray_clear({at.x, at.y, z + 110.f}, head)) continue;
             ig_stand({at.x, at.y, z + 6.f}, h);
             saw = true;
-            woke = ig_until(330, [&] { OskActorState s; return !osk_actors_get_loaded(a.ref_id, &s) || s.dead || s.combat || osk_quest_combat_target(ig_qs(), a.ref_id) != 0; });
+            for (int f = 0; f < 330 && !woke; f++) { // to and fro before it: who stands still in the dark may well stay unseen
+                OskInput in{};
+                in.lx = f % 40 < 20 ? 1.f : -1.f;
+                ig_step(in);
+                OskActorState s;
+                woke = !osk_actors_get_loaded(a.ref_id, &s) || s.dead || s.combat || osk_quest_combat_target(ig_qs(), a.ref_id) != 0;
+            }
         }
         if (saw && !woke) {
             osk_actors_get_loaded(a0.ref_id, &a);
-            problem("wake", a.ref_id, {a.pos[0], a.pos[1], a.pos[2]}, "%s is an enemy and does nothing with the player before it for 11 s (rests %u, package %08X, aggro range %.0f)",
+            problem("wake", a.ref_id, {a.pos[0], a.pos[1], a.pos[2]}, "%s is an enemy and does nothing with the player walking before it for 11 s (rests %u, package %08X, aggro range %.0f)",
                     osk_quest_ref_name(ig_qs(), a.ref_id), a.rests, osk_quest_ai_current_package(ig_qs(), a.ref_id), (double)osk_quest_actor_aggro_range(ig_qs(), a.ref_id, a.npc_id, 1024.f));
         }
         quiet();
@@ -505,9 +512,19 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
                     if (!in_view(from, a, ref, size)) continue;
                     tries++;
                     ig_stand({from.x, from.y, from.z + 4.f}, h);
-                    if (ig_aim(a, 20) == ref) return true;
+                    const u32 got = ig_aim(a, 20);
+                    if (got == ref) return true;
+                    if (getenv("OSK_SWEEP_TRACE")) {
+                        const IgV3 p = ig_player(), eye = {from.x, from.y, from.z + 112.f};
+                        const f32 l = ig_dist(eye, a), o[3] = {eye.x, eye.y, eye.z}, dir[3] = {(a.x - eye.x) / l, (a.y - eye.y) / l, (a.z - eye.z) / l};
+                        OskRayHit hit{};
+                        const bool hits = osk_collision_raycast(osk_app_collision(), o, dir, l, &hit);
+                        std::printf("  %08X from %.0f %.0f %.0f (is at %.0f %.0f %.0f), %.0f away, size %.0f: offered %08X \"%s\", the ray hits %08X at %.0f\n", ref, (double)from.x, (double)from.y, (double)from.z,
+                                    (double)p.x, (double)p.y, (double)p.z, (double)l, (double)size, got, ig_prompt().c_str(), hits ? owner_ref(hit.owner) : 0u, hits ? (double)hit.distance : 0.);
+                    }
                 }
             }
+    if (getenv("OSK_SWEEP_TRACE")) std::printf("  %08X: nothing after %d tries, at %.0f %.0f %.0f, middle %.0f %.0f %.0f, size %.0f\n", ref, tries, (double)at.x, (double)at.y, (double)at.z, (double)mid.x, (double)mid.y, (double)mid.z, (double)size);
     return false;
 }
 static void unlock(u32 ref) {
@@ -516,6 +533,19 @@ static void unlock(u32 ref) {
     ig_console(line);
     ig_console("unlock");
     ig_console("prid");
+}
+// What has no shape but in the editor is offered to nobody: the marker a miner stands at ("This should not be visible"), what
+// links two traps. Seats and those who only speak are meant to be found there.
+static void check_hidden() {
+    int n = 0;
+    each_ref([&](const OskWorldCell &, u32, const OskCellRef &r) {
+        if (!(r.flags & OSK_REFF_MARKER) || !osk_quest_usable(ig_qs(), r.form_id) || osk_quest_ref_kind(ig_qs(), r.form_id) == OSK_FOURCC('T', 'A', 'C', 'T')) return;
+        const char *what = osk_quest_ref_name(ig_qs(), r.form_id);
+        if (std::strstr(what, "Rack") || std::strstr(what, "Plaque") || std::strstr(what, "Slot") || std::strstr(what, "Snowbank")) return; // (a volume drawn over what one sees)
+        n++;
+        problem("hidden", r.form_id, {r.pos[0], r.pos[1], r.pos[2]}, "can be used (\"%s\")", osk_quest_ref_name(ig_qs(), r.form_id));
+    });
+    std::printf("  hidden: %d\n", n);
 }
 static void check_use() {
     struct Use { u32 ref; IgV3 at; u32 flags; };
@@ -683,8 +713,22 @@ static bool open_way(IgV3 to) { // what stands before him: a door is opened, a g
             unlock(ref);
             ig_aim({r.sphere[0], r.sphere[1], p.z + 70.f}, 20);
             if (ig_offered() != ref) ig_aim({to.x, to.y, p.z + 80.f}, 15);
+            if (ig_offered() != ref) ig_aim({at.x, at.y, p.z + 70.f}, 15);
+            if (ig_offered() != ref && approach(ref)) { // (too near to it to look at it)
+                ig_press(OSK_BTN_CROSS, 0);
+                ig_idle(75);
+                quiet();
+                if (here()) ig_stand(p, 0.f);
+                return true;
+            }
             ig_press(OSK_BTN_CROSS, 0);
             ig_idle(75);
+            if (getenv("OSK_SWEEP_TRACE")) {
+                OskWorldPropState st{};
+                const IgV3 q = ig_player();
+                osk_world_prop_state(ref, &st);
+                std::printf("  opens %08X from %.0f %.0f %.0f, offered %08X \"%s\", said %s; now %s value %.2f moving %d, menu %d talk %d\n", ref, (double)q.x, (double)q.y, (double)q.z, ig_offered(), ig_prompt().c_str(), ig_notices().c_str(), st.anim ? st.anim : "-", (double)st.value, st.animating, (int)osk_ui_active(), (int)osk_dialogue_active());
+            }
             quiet();
             return true;
         }
@@ -719,6 +763,12 @@ static bool walk_way(const std::vector<IgV3> &w, u32 goal, std::vector<IgV3> &st
                 f32 far_;
                 const u32 by = blocker(p, to, &far_);
                 stuck_at.push_back(p);
+                if (getenv("OSK_SWEEP_TRACE")) // what is there on the way, height by height
+                    for (f32 up = 4.f; up < 130.f; up += 12.f) {
+                        const f32 l = std::hypot(to.x - p.x, to.y - p.y), o[3] = {p.x, p.y, p.z + up}, dir[3] = {(to.x - p.x) / l, (to.y - p.y) / l, 0.f};
+                        OskRayHit hit;
+                        if (osk_collision_raycast(osk_app_collision(), o, dir, 90.f, &hit)) std::printf("  +%.0f: %.0f to %08X normal %.2f %.2f %.2f\n", (double)up, (double)hit.distance, owner_ref(hit.owner), (double)hit.normal[0], (double)hit.normal[1], (double)hit.normal[2]);
+                    }
                 if (fell) problem("walk", 0, to, "on the way to %08X he falls from here to %.0f %.0f %.0f", goal, (double)p.x, (double)p.y, (double)p.z);
                 else problem("walk", by > 1 ? by : 0, p, "stuck on the way to %08X, next %.0f %.0f %.0f; before him: %s", goal, (double)to.x, (double)to.y, (double)to.z,
                              by > 1 ? "the thing named here" : by ? "the ground" : "nothing solid");
@@ -794,6 +844,8 @@ static void check_doors() {
         if (!ig_ref(d.first, &pos, &cell, &i)) continue;
         const OskDoorLink *l = osk_world_door_for_ref(cell->id, i);
         if (!l || osk_quest_parent_only(ig_qs(), d.first) || !osk_world_ref_enabled(cell->id, i)) continue; // (Solitude's gate has a twin, one of them is off)
+        const u32 base = cell->refs[i].base_form_id;
+        if (base == 0x31897 || base == 0x180D8 || base == 0x351EB) continue; // (one walks into those: check_auto)
         if (l->flags & OSK_DOORLINK_DEST_UNRESOLVED) { problem("door", d.first, pos, "it leads nowhere (its other side %08X is not in the data)", l->dest_door_form_id); continue; }
         const OskDoorLink want = *l;
         unlock(d.first);
@@ -840,9 +892,15 @@ static void check_doors() {
         if (ig_frame()->location_form != there) { problem("door", d.first, pos, "it leads to %08X, should be %08X", ig_frame()->location_form, there); continue; }
         ig_idle(30);
         const IgV3 p = ig_player(), to = {want.dest_pos[0], want.dest_pos[1], want.dest_pos[2]};
-        if (std::hypot(p.x - to.x, p.y - to.y) > 60.f || std::fabs(p.z - to.z) > 100.f)
+        if (std::hypot(p.x - to.x, p.y - to.y) > 60.f || std::fabs(p.z - to.z) > 100.f) {
+            if (getenv("OSK_SWEEP_TRACE"))
+                for (int k = 0; k < 17; k++) {
+                    const f32 h = (f32)k * (f32)M_PI / 4.f, rr = k < 8 ? 40.f : k < 16 ? 90.f : 0.f;
+                    const IgV3 q = {to.x + std::sin(h) * rr, to.y + std::cos(h) * rr, to.z};
+                    std::printf("  out %08X %+.0f %+.0f: floor at %.0f\n", d.first, (double)(q.x - to.x), (double)(q.y - to.y), (double)floor_under(q, 100.f, 400.f));
+                }
             problem("door", d.first, pos, "he should come out at %.0f %.0f %.0f of %08X, is at %.0f %.0f %.0f", (double)to.x, (double)to.y, (double)to.z, there, (double)p.x, (double)p.y, (double)p.z);
-        else { // and can he walk off?
+        } else { // and can he walk off?
             f32 most = 0.f;
             for (int k = 0; k < 24 && most < 60.f; k++) {
                 if (!(k % 8)) quiet(), ig_idle(k ? 90 : 1);
@@ -958,6 +1016,7 @@ static void visit() {
     if (wants("wake")) check_wake();
     if (!back_in()) return;
     kill_foes();
+    if (wants("hidden")) check_hidden();
     if (wants("use")) check_use();
     if (wants("take")) check_take();
     if (wants("trap")) check_traps();

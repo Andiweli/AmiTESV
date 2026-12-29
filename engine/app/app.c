@@ -14682,6 +14682,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     IT.info.pick_us = pick_us;
     if (act_us) IT.info.last_activate_us = act_us;
     IT.info.target_type = t->type;
+    IT.info.use_ref = s_use.ref;
     IT.info.target_ref = t->ref;
     IT.info.target_base = t->base;
     IT.info.activations = IT.activations;

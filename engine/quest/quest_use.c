@@ -340,13 +340,25 @@ QNearUse *osk_q_near_slot(OskQuestSys *qs, u32 ref, const f32 pos[3]) {
     memcpy(n->pos, pos, 12);
     return n;
 }
+/* Where a miner or a water carrier stands (1352 markers at the ore veins, named "This should not be visible"; 8 at the wells,
+ * "test"): the vein or a package puts somebody there. The crosshair offered them wherever it was just off the ore. */
+static int workers_only(const OskQuestSys *qs, u32 base) {
+    const OskScrBindForm *b = osk_script_bindings_find(qs->bind, base);
+    const OskScrBindAttach *at = b ? (const OskScrBindAttach *)((const u8 *)qs->bind + b->attach_off) : NULL;
+    for (u32 k = 0; at && k < b->attach_count; k++) {
+        const u32 c = at[k].class_name;
+        if (c != OSK_SCR_NONE && (c == osk_script_name(qs->vm, "mineorefurniturescript") || c == osk_script_name(qs->vm, "carryfurniturescript"))) return 1;
+    }
+    return 0;
+}
 /* What the thing is good for, from its records: 0 = nothing of interest. Only named activators are the player's to use (no
  * static, movable or not, has a name in Skyrim.esm): the 316 of those with scripts are worked by their activate parents. */
 int osk_q_near_judge(OskQuestSys *qs, u32 ref, u32 base, QNearUse *n) {
     const OskRecActv *a = (const OskRecActv *)osk_rec_find(qs->t.actv, base);
     const int breaks = qs->t.dest && osk_rec_find(qs->t.dest, base) != NULL;
     const OskRecTrig *box = a && qs->t.trig ? (const OskRecTrig *)osk_rec_find(qs->t.trig, ref) : NULL;
-    const int use = a && !(box && box->flags & OSK_TRIG_F_WALKED_INTO) && (a->kind == FCC("TACT") || osk_q_use_does(qs, ref, base)) && !osk_quest_parent_only(qs, ref);
+    const int use = a && !(box && box->flags & OSK_TRIG_F_WALKED_INTO) && (a->kind == FCC("TACT") || osk_q_use_does(qs, ref, base)) && !osk_quest_parent_only(qs, ref) &&
+                    !(a->kind == FCC("FURN") && workers_only(qs, base));
     if (n) n->base = base, n->use = (u8)use, n->breaks = (u8)breaks;
     return use || breaks;
 }
