@@ -109,5 +109,6 @@ f32 ui_alchemy_power(f32 skill, f32 perks, f32 fortify_pct);  /* what an ingredi
 f32 ui_enchant_strength(f32 skill, f32 fortify_pct, f32 perks);
 f32 ui_enchant_strike_cost(f32 cost_sum, f32 skill);          /* charge one hit takes; cost_sum of all its effects */
 f32 ui_enchant_max_charge(u32 soul);                          /* 1 petty .. 5 grand */
+extern const char *const ui_soul_name[6];                     /* the same, 0 none */
 
 #endif
