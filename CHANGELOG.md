@@ -4,17 +4,23 @@
 
 Coming from 1.3.0a, replace the program **and** the folder `shaders`. The game data and your saved games stay.
 
-New switches under System > Settings > Amiga, all off at first:
+### Smoother edges
 
-- **Anti-Aliasing** smooths jagged edges. FXAA works on the finished picture: it also smooths leaves and grass and makes the picture a little softer; it costs no measurable frame rate. MSAA (4x) smooths the edges of models and leaves everything else sharp, but not leaves and grass
-- **V-Sync** is there against tearing, the horizontal breaks in the picture when you turn quickly. The game then draws into one of three pictures that are out of sight, so it is not slowed down as long as it is slower than the display. It needs `VideoCore.card` 2.0 or newer for that: older ones keep the processor busy until the display's next picture, and the frame rate falls to the next step of 30, 20 or 15 (at 60 Hz). Measured with 2.0, V-Sync costs next to nothing (33 to 38 frames per second instead of 35 to 40), with 1.5 about ten. `Start.txt` names the version you have
+- Anti-Aliasing is a new row under System > Settings > Amiga with the choices Off, FXAA and MSAA. Off at first
+- FXAA smooths the finished picture, leaves and grass included, and makes it a little softer. The texts and the display on top of it stay sharp. It costs no measurable frame rate
+- MSAA (4x) smooths the edges of models and leaves everything else sharp, but not leaves and grass
 
-Both can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off.
+### V-Sync
 
-Also new:
+- V-Sync is a new switch on the same page, against tearing: the horizontal breaks in the picture when you turn quickly. Off at first. The game then draws into one of three pictures that are out of sight, so it is not slowed down as long as it is slower than the display
+- To be fast it needs `VideoCore.card` 2.0, which is part of [Emu68-tools 26.0](https://github.com/michalsc/Emu68-tools/releases/tag/v26.0). Older versions keep the processor busy until the display's next picture, and the frame rate falls to the next step of 30, 20 or 15 (at 60 Hz)
+- Measured on an Amiga 1200 with a CM4, standing still: 35 to 40 frames per second without V-Sync, 33 to 38 with V-Sync and `VideoCore.card` 2.0, 25 to 30 with V-Sync and version 1.5
+- `Start.txt` names the versions of `VideoCore.card` and `gic400.library` you have
 
-- **Far View** has a clearer name in the other languages, for example Hohe Sichtweite instead of Sichtweite in German
-- `Start.txt` names the versions of `VideoCore.card` and `gic400.library`
+### Settings and converter
+
+- Anti-Aliasing and V-Sync can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off
+- Far View has a clearer name in the other languages, for example Hohe Sichtweite instead of Sichtweite in German
 - The converter has the number 1.3.0b, too. It makes the same data as 1.3.0a, so there is nothing to convert again
 
 ## 1.3.0a

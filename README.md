@@ -107,15 +107,15 @@ What belongs to the Amiga only has its own page in the game, **System > Settings
 | **Object Shadows** | Houses, trees, rocks and other things around you throw shadows on the ground. They cost frame rate | off |
 | **Particles** | Off, there are no sparks, smoke, spray, dust and blown snow. That gives some frame rate, most of all in the snowy mountains. Flames, candles and magic stay | on |
 | **Anti-Aliasing** | Smooths jagged edges. **FXAA** works on the finished picture, leaves and grass included, and makes it a little softer. **MSAA** (4x) smooths the edges of models and keeps the rest sharp | off |
-| **V-Sync** | Against breaks in the picture when you turn quickly (tearing). It needs `VideoCore.card` 2.0 or newer to be fast, see below | off |
+| **V-Sync** | Against breaks in the picture when you turn quickly (tearing). It needs `VideoCore.card` 2.0 to be fast, see below | off |
 | **Swap Audio L/R** | For sound cards that have left and right the wrong way round | off |
 
 All of them can be changed while you play. The picture stops for a moment when MSAA or V-Sync goes on or off.
 
 **V-Sync and `VideoCore.card`:** up to version 1.5 this driver of Picasso96 has the processor wait for the display at every
 picture. On a 60 Hz display the game then runs at 30, 20 or 15 pictures per second and nothing in between: 24 become 20. Version 2.0
-lets the processor go on; it needs `gic400.library` 1.3 or newer, which newer versions of Emu68 bring along. `Start.txt` names the
-versions you have. With an older one, leave V-Sync off if frame rate matters more to you than tearing.
+lets the processor go on. It is part of [Emu68-tools 26.0](https://github.com/michalsc/Emu68-tools/releases/tag/v26.0) and
+needs `gic400.library` 1.3 or newer, which Emu68 26.0 brings along. `Start.txt` names the versions you have. With an older one, leave V-Sync off if frame rate matters more to you than tearing.
 
 Measured on an Amiga 1200 with a CM4, in frames per second:
 
@@ -126,8 +126,7 @@ Measured on an Amiga 1200 with a CM4, in frames per second:
 | V-Sync on, `VideoCore.card` 2.0 | 33 to 38 | 22 to 38 |
 | V-Sync and FXAA on, `VideoCore.card` 2.0 | 34 to 39 | 23 to 36 |
 
-FXAA costs nothing that can be measured. At the end of December 2026 there is no finished download of version 2.0 yet, only its
-[source code](https://github.com/michalsc/VideoCore.card).
+FXAA costs nothing that can be measured.
 
 The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
