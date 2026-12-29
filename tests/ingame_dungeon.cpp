@@ -451,6 +451,17 @@ static void claw_door() {
             if (!open) ig_note("%08X stands at z %.0f in \"%s\"", r, (double)z, st.anim ? st.anim : "");
             least = std::min(least, open ? 1.f : 0.f);
         }
+        u32 offered = 0;
+        for (f32 back : {150.f, -150.f}) { // from before it and from behind it
+            const f32 h = back > 0.f ? side : side + (f32)M_PI;
+            ig_stand({door.x - std::sin(side) * back, door.y - std::cos(side) * back, door.z + 8.f}, h);
+            for (f32 up = 20.f; up < 330.f; up += 18.f) {
+                const u32 at = ig_aim({door.x, door.y, door.z + up}, 12);
+                for (u32 r : {DOOR, HOLE, RING[0], RING[1], RING[2]})
+                    if (at == r) offered = r;
+            }
+        }
+        IG_CHECK(!offered, "%s: nothing of it is offered any more (%08X)", when, offered);
         ig_stand({278.f, -320.f, -248.f}, side);
         ig_walk_to({-100.f, -320.f, -256.f}, 50.f, 160);
         IG_CHECK(least > 0.f && ig_player().x < 60.f, "%s: the whole door is down, and one walks through (to x %.0f)", when, (double)ig_player().x);
