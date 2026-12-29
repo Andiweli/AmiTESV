@@ -172,6 +172,23 @@ static void look_up_settings(void) {
     osk_am_vsync = s.vsync != 0, osk_am_msaa = s.edges == 2;
     am_say("V-Sync: %s, MSAA: %s\n", osk_am_vsync ? "on" : "off", osk_am_msaa ? "4x" : "off");
 }
+/* The driver's version, for V-Sync: VideoCore.card before 2.0 has no interrupt for the blank, so rtg.library lets the processor
+ * spin in WaitVerticalSync() at every flip, and a picture takes whole refreshes (20, 30 or 60 a second at 60 Hz) in spite of
+ * the three pictures. 2.0 sleeps, with gic400.library 1.3 or newer (Emu68 has it). RGB2RTG's card does from 1.20 on. */
+static void say_card(void) {
+    static const char *const names[] = {"VideoCore.card", "gic400.library"};
+    ULONG v[2] = {0, 0};
+    Forbid();
+    for (int i = 0; i < 2; i++) {
+        const struct Library *l = (struct Library *)FindName(&SysBase->LibList, (CONST_STRPTR)names[i]);
+        if (l) v[i] = (ULONG)l->lib_Version << 16 | l->lib_Revision;
+    }
+    Permit();
+    for (int i = 0; i < 2; i++)
+        if (v[i]) am_say("%s %lu.%lu\n", names[i], (unsigned long)(v[i] >> 16), (unsigned long)(v[i] & 0xFFFF));
+    if (osk_am_vsync && v[0] && (v[0] < (1ul << 16 | 20) || v[1] < (1ul << 16 | 3)))
+        am_say("  V-Sync costs much frame rate with these: VideoCore.card 2.0 and gic400.library 1.3 or newer are better\n");
+}
 /* V-Sync: the GPU draws into one of three pictures that are out of sight, and the display changes to it between two of its own:
  * no tearing, and nobody waits as long as the game is slower than the display. OGLES3_CCT_VSYNC would let the processor wait. */
 static void *new_context(ULONG *err, ULONG *w, ULONG *h, int vsync, int msaa) {
@@ -269,6 +286,7 @@ int am_screen_open(void) {
 #endif
     if (!(s_gl = gl_open())) { am_fail("ogles3.library is missing: it must be in LIBS:\nor in the folder libs next to the program."); return 0; }
     look_up_settings();
+    say_card();
     splash_open();
     if (!open_screen()) {
         am_splash_close();

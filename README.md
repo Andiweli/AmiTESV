@@ -108,8 +108,13 @@ What belongs to the Amiga only has its own page in the game, **System > Settings
 | **Object Shadows** | Houses, trees, rocks and other things around you throw shadows on the ground. They cost frame rate | off |
 | **Particles** | Off, there are no sparks, smoke, spray, dust and blown snow. That gives some frame rate, most of all in the snowy mountains. Flames, candles and magic stay | on |
 | **Anti-Aliasing** | Smooths jagged edges. **FXAA** works on the finished picture, leaves and grass included, and makes it a little softer. **MSAA** (4x) smooths the edges of models and keeps the rest sharp; it needs a restart of the game | off |
-| **V-Sync** | No more breaks in the picture when you turn quickly (tearing). Needs a restart of the game. VideoCore.card 2.0 or newer is recommended | off |
+| **V-Sync** | No more breaks in the picture when you turn quickly (tearing). Needs a restart of the game. It also needs `VideoCore.card` 2.0 or newer to be fast, see below | off |
 | **Swap Audio L/R** | For sound cards that have left and right the wrong way round | off |
+
+**V-Sync and `VideoCore.card`:** up to version 1.5 this driver of Picasso96 has the processor wait for the display at every
+picture. On a 60 Hz display the game then runs at 30, 20 or 15 pictures per second and nothing in between: 24 become 20. Version 2.0
+lets the processor go on; it needs `gic400.library` 1.3 or newer, which newer versions of Emu68 bring along. `Start.txt` names the
+versions you have. With an older one, leave V-Sync off if frame rate matters more to you than tearing.
 
 The FPS counter can also be switched on with the tooltype `FPS` in the icon `AmiTESV`, for a start from the shell, too.
 In the icon of the download it reads `(FPS)`, which leaves it to the switch in the game. To change it, select the icon, choose
