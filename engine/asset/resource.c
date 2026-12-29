@@ -240,8 +240,8 @@ typedef struct ResState {
     OskShimThread occ_thread;
     OskShimSema occ_wake;
     OskShimMutex occ_lock; /* for the two lists: */
-    OskMeshOccluderInput *occ_todo, *occ_todo_last, *occ_done;
-    atomic_uint occ_on, occ_quit, occ_bytes; /* bytes: of the inputs on the way */
+    OskMeshOccluderInput *occ_todo[2], *occ_todo_last[2], *occ_done; /* [1]: those that have one from the table */
+    atomic_uint occ_on, occ_quit, occ_hold, occ_hurry, occ_bytes; /* bytes: of the inputs on the way */
     OskResTimeline *tl; /* T-P5: per slot, parallel to slots (NULL if the allocation failed: no timelines) */
 } ResState;
 
@@ -1172,20 +1172,30 @@ static void finish_resident(u32 idx, u32 gpu) {
 /* ---- what meshes hide (asset/mesh_occluder.h) ---- */
 #define OCC_MOST (6u << 20) /* waiting triangles: a mesh that comes when it is that far behind hides nothing */
 
+static f32 (*s_occ_have)(u64 mesh_key);
 static void occluder_thread(void *arg) {
     (void)arg;
     for (;;) {
         oskshim_sema_wait(&R.occ_wake);
         if (atomic_load(&R.occ_quit)) return;
         oskshim_mutex_lock(&R.occ_lock);
-        OskMeshOccluderInput *in = R.occ_todo;
-        if (in && !(R.occ_todo = in->next)) R.occ_todo_last = NULL;
+        const int late = !R.occ_todo[0];
+        OskMeshOccluderInput *in = R.occ_todo[late];
+        if (in && !(R.occ_todo[late] = in->next)) R.occ_todo_last[late] = NULL;
+        if (!R.occ_todo[0]) atomic_store(&R.occ_hurry, 0);
         oskshim_mutex_unlock(&R.occ_lock);
         if (!in) continue;
+        while (atomic_load(&R.occ_hold) && !atomic_load(&R.occ_quit)) oskshim_sleep_us(5000);
+        const u64 t0 = oskshim_time_us();
         in->made = osk_mesh_occluder_build(R.occ_work, in);
+        const u32 us = (u32)(oskshim_time_us() - t0);
         oskshim_mutex_lock(&R.occ_lock);
         in->next = R.occ_done, R.occ_done = in;
         oskshim_mutex_unlock(&R.occ_lock);
+        /* The core is its own, the cache and the memory are everybody's: Markarth's 4 MB, one after the other, had the game's thread
+         * at 17.5 ms instead of 14 for the first ten seconds. So those that can wait take a fifth of the time. */
+        for (u32 rest = late ? 4u * us : 0u; rest && !atomic_load(&R.occ_quit) && !atomic_load(&R.occ_hurry); rest = rest > 5000u ? rest - 5000u : 0u)
+            oskshim_sleep_us(rest < 5000u ? rest : 5000u);
     }
 }
 
@@ -1195,11 +1205,13 @@ static void occluder_queue(OskResHandle h, OskMeshOccluderInput *in) {
         return;
     }
     in->owner = h, in->next = NULL, in->made = NULL;
+    const int late = in->late != 0;
     atomic_fetch_add(&R.occ_bytes, in->bytes);
     oskshim_mutex_lock(&R.occ_lock);
-    if (R.occ_todo_last) R.occ_todo_last->next = in;
-    else R.occ_todo = in;
-    R.occ_todo_last = in;
+    if (!late) atomic_store(&R.occ_hurry, 1);
+    if (R.occ_todo_last[late]) R.occ_todo_last[late]->next = in;
+    else R.occ_todo[late] = in;
+    R.occ_todo_last[late] = in;
     oskshim_mutex_unlock(&R.occ_lock);
     oskshim_sema_signal(&R.occ_wake);
 }
@@ -1243,12 +1255,14 @@ void osk_res_set_occluders(u32 core_mask) {
         oskshim_sema_signal(&R.occ_wake);
         oskshim_thread_join(&R.occ_thread);
         occluders_take();
-        while (R.occ_todo) {
-            OskMeshOccluderInput *in = R.occ_todo;
-            R.occ_todo = in->next;
-            oskshim_free(in);
+        for (int late = 0; late < 2; late++) {
+            while (R.occ_todo[late]) {
+                OskMeshOccluderInput *in = R.occ_todo[late];
+                R.occ_todo[late] = in->next;
+                oskshim_free(in);
+            }
+            R.occ_todo_last[late] = NULL;
         }
-        R.occ_todo_last = NULL;
         atomic_store(&R.occ_bytes, 0);
     }
     oskshim_sema_destroy(&R.occ_wake);
@@ -1256,6 +1270,8 @@ void osk_res_set_occluders(u32 core_mask) {
     oskshim_free(R.occ_work);
     R.occ_work = NULL;
 }
+void osk_res_set_occluder_have(f32 (*area)(u64 mesh_key)) { s_occ_have = area; }
+void osk_res_hold_occluders(int hold) { atomic_store(&R.occ_hold, hold); }
 void osk_res_move_occluders(void) { if (R.occ_thread.t) osk_thread_set_cores(R.occ_thread.t, OSK_CORE_ALL); }
 u32 osk_res_occluders_waiting(void) { return atomic_load(&R.occ_bytes); }
 
@@ -1853,7 +1869,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
             s->io_patched = 1;
         }
     }
-    if (atomic_load(&R.occ_on) && atomic_load(&R.occ_bytes) < OCC_MOST) s->io_occ = osk_mesh_occluder_read(R.occ_reader, pl, size);
+    if (atomic_load(&R.occ_on) && atomic_load(&R.occ_bytes) < OCC_MOST) s->io_occ = osk_mesh_occluder_read(R.occ_reader, pl, size, s_occ_have ? s_occ_have(src_key(s)) : 0.f);
     if (size >= sizeof(OskMeshHeader)) {
         const OskMeshHeader *h = (const OskMeshHeader *)pl;
         if (h->magic == OSK_MESH_MAGIC && h->version == OSK_MESH_VERSION && h->submesh_count &&

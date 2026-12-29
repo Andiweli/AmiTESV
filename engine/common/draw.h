@@ -60,6 +60,7 @@ typedef struct OskParticleDraw { /* sprites: of the item's world matrix only the
 typedef struct OskManyOne {
     OskGpuMesh mesh;
     const f32 *world;
+    const f32 *ball;      /* centre and radius in the world */
     u8 tint[4];           /* as OskDrawItem.tint */
     u16 model;            /* < OSK_MANY_MODELS: the same for the same mesh */
     u16 submesh;

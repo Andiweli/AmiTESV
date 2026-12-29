@@ -1596,6 +1596,7 @@ static void api_mesh_destroy(void *user, OskGpuMesh mesh) { osk_gfx_rt_sync();
     }
     gfx_mem_free_deferred(&m->mem);
     gfx_mem_free_deferred(&m->lod_mem);
+    if (m->fx_mem.ptr) gfx_mem_free_deferred(&m->fx_mem);
     if (m->mat_mem.node != GFX_NONE) gfx_mem_free_deferred(&m->mat_mem);
     memset(m, 0, sizeof *m);
     gfx_handles_free(&s_mesh_h, mesh);

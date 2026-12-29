@@ -56,6 +56,7 @@ static int hides(const OskMaterial *mt, const OskSubmesh *sm) {
 }
 
 #define MIN_AREA 25000.0f
+#define ENOUGH 0.35f /* of the surface: half of a house looks away from whoever is there, and what a shape of 96 triangles leaves out is nooks */
 
 static void cross_of(const f32 *a, const f32 *b, const f32 *c, f32 n[3]) {
     const f32 x0 = b[0] - a[0], y0 = b[1] - a[1], z0 = b[2] - a[2], x1 = c[0] - a[0], y1 = c[1] - a[1], z1 = c[2] - a[2];
@@ -350,7 +351,7 @@ static OskMeshOccluder *finish(OskMeshOccluderWork *w, f32 lod_err) {
     return o;
 }
 
-OskMeshOccluderInput *osk_mesh_occluder_read(OskMeshOccluderReader *w, const u8 *pl, u32 sz) {
+OskMeshOccluderInput *osk_mesh_occluder_read(OskMeshOccluderReader *w, const u8 *pl, u32 sz, f32 have) {
     OskMeshHeader h;
     if (!w || sz < sizeof h) return NULL;
     memcpy(&h, pl, sizeof h);
@@ -397,7 +398,7 @@ OskMeshOccluderInput *osk_mesh_occluder_read(OskMeshOccluderReader *w, const u8 
     OskMeshOccluderInput *in = (OskMeshOccluderInput *)oskshim_alloc(bytes);
     if (!in) return NULL;
     in->bytes = bytes, in->point_count = w->np, in->tri_count = w->nt;
-    in->size = size, in->lod_err = lod_err;
+    in->size = size, in->lod_err = lod_err, in->late = have >= ENOUGH * area;
     memcpy(in + 1, w->p, (size_t)w->np * 12u);
     memcpy((u8 *)(in + 1) + (size_t)w->np * 12u, w->t, (size_t)w->nt * 6u);
     return in;

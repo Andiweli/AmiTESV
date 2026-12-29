@@ -85,7 +85,7 @@ static OskFxTrim *clear_build(const u8 *pl, u32 size, const OskMeshHeader *h) {
     const u32 need = OSK_MAT_EFFECT | OSK_MAT_ALPHA_BLEND | OSK_MAT_PALETTE_ALPHA;
     if (h->submesh_count != 1u || !h->material_count || q->material >= h->material_count) return NULL;
     m += q->material;
-    if (m->diffuse_key != 0x798b9fe54c20ecd3ull || m->env_mask_key != 0x4f7a5e5feca87676ull || (m->flags & need) != need || m->clamp_mode ||
+    if (m->diffuse_key != 0x798b9fe54c20ecd3ull || m->env_mask_key != 0x4f7a5e5feca87676ull || (m->flags & need) != need ||
         m->blend_src != 6 || m->blend_dst != 7 || !(m->alpha <= 1.f) || !q->index_count || q->index_count % 3u ||
         (u64)q->vertex_first + q->vertex_count > h->vertex_count || (u64)h->index_offset + ((u64)q->index_first + q->index_count) * 2u > size) return NULL;
     const u16 *ix = (const u16 *)(pl + h->index_offset) + q->index_first;
@@ -96,7 +96,7 @@ static OskFxTrim *clear_build(const u8 *pl, u32 size, const OskMeshHeader *h) {
     t->bytes = bytes, t->clear = 1;
     OskFxClear *c = osk_fx_trim_clear(t);
     OskFxClearTri *o = osk_fx_clear_tris(c);
-    c->tris = tris;
+    c->tris = tris, c->clamp = m->clamp_mode;
     for (u32 i = 0; i < tris; i++, o++) {
         f32 lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
         for (u32 k = 0; k < 3u; k++) {

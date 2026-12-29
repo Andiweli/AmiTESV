@@ -44,8 +44,19 @@ typedef struct OskOccAsyncPlane {
     u8 is_box;            /* 1 = solid box (12 outward tris), 0 = double-sided occlusion plane (4 tris) */
 } OskOccAsyncPlane;
 
+/* How many triangles hide things: as many as let the answer come within the frame. One that comes a frame later is for a place he has
+ * left (on horseback the half of them went unused). */
+#define OSK_OCC_ASYNC_TRIS_LEAST 3072u
+#define OSK_OCC_ASYNC_TRIS_MOST 7168u
+static inline u32 osk_occ_async_fit(u32 tris, u32 us, u32 frame_us) {
+    if (us > frame_us * 11u / 16u) tris -= tris / 8u;
+    else if (us < frame_us * 9u / 16u) tris += 128u;
+    return tris < OSK_OCC_ASYNC_TRIS_LEAST ? OSK_OCC_ASYNC_TRIS_LEAST : tris > OSK_OCC_ASYNC_TRIS_MOST ? OSK_OCC_ASYNC_TRIS_MOST : tris;
+}
+
 typedef struct OskOccAsync {
     f32 vp[16], cam[3], near_w, pad;
+    u32 most_tris;        /* the caller's (osk_occ_async_fit); kept from job to job */
     u32 count, terr_count, plane_count;
     OskOccAsyncObj obj[OSK_OCC_ASYNC_MAX];
     OskOccAsyncTerr terr[OSK_OCC_ASYNC_TERR];

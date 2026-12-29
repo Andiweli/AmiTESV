@@ -231,6 +231,8 @@ typedef struct OskResMeshOcc {
 /* Makes, from now on, of every static mesh that arrives a simple shape for the test of what is hidden, on a thread of the
  * lowest priority on these cores (0 = no more). waiting: 0 when all of them are made. */
 void osk_res_set_occluders(u32 core_mask);
+void osk_res_set_occluder_have(f32 (*area)(u64 mesh_key)); /* the area of the shape there is already for a mesh, 0 = none (any thread) */
+void osk_res_hold_occluders(int hold); /* 1 = nothing is worked out until 0 */
 void osk_res_move_occluders(void); /* to the ordinary cores: theirs is closed */
 u32 osk_res_occluders_waiting(void);
 /* The simple shape of a mesh, a little inside it (0 = none, or not made yet). */

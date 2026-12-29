@@ -11,6 +11,7 @@
 #include <math.h>
 #include <string.h>
 
+#include <osk/mesh.h>
 #include <osk/types.h>
 
 typedef struct OskFxClearTri {
@@ -21,12 +22,12 @@ typedef struct OskFxClearTri {
 #define OSK_FX_CLEAR_UV 4096.f
 
 typedef struct OskFxClear {
-    u32 tris;
+    u32 tris, clamp;    /* clamp: OSK_CLAMP_S, _T: beyond its edge the picture goes on as it is there, instead of beginning again */
     f32 umax;           /* the largest of its texture coordinates */
     f32 uv[4], k;       /* the transform (scale, offset) and the factor on the vertex opacity `show` holds for */
     u32 map;            /* the number of the map it was made with, 0 = none yet */
-    u32 frame, n;       /* the renderer's: this frame's list */
-    const u16 *ib;
+    u32 frame, now;     /* the renderer's: two lists by turns, `now` was written in that frame and is drawn until the next */
+    u16 *ib[2];         /* NULL = no room asked for yet */
     u32 left;           /* triangles that show */
     /* OskFxClearTri tri[tris]; u32 show[(tris + 31) / 32]; */
 } OskFxClear;
@@ -72,6 +73,7 @@ static inline int osk_fx_clear_holds(const OskFxClear *c, u32 map, u32 w, u32 h,
 }
 
 /* uv: scale and offset of the texture coordinates; k: what the vertices' opacity is multiplied by at the most. */
+static inline u32 osk_fx_clear_in(u32 x, u32 n) { return x < 1024u * n ? 0u : x >= 1025u * n ? n - 1u : x - 1024u * n; }
 static inline void osk_fx_clear_update(OskFxClear *c, u32 map, const u8 *most, u32 w, u32 h, const f32 uv[4], f32 k) {
     const OskFxClearTri *t = osk_fx_clear_tris(c);
     u32 *show = osk_fx_clear_show(c), left = 0, word = 0;
@@ -85,8 +87,10 @@ static inline void osk_fx_clear_update(OskFxClear *c, u32 map, const u8 *most, u
     for (u32 i = 0; i < c->tris; i++) {
         int on = whole;
         if (!whole) {
-            const u32 x0 = (u32)((f32)t[i].u0 * su + ou), x1 = (u32)((f32)t[i].u1 * su + ou) + 3u; /* (the one beside it, the texel it may move) */
-            const u32 y0 = (u32)((f32)t[i].v0 * sv + ov), y1 = (u32)((f32)t[i].v1 * sv + ov) + 3u;
+            u32 x0 = (u32)((f32)t[i].u0 * su + ou), x1 = (u32)((f32)t[i].u1 * su + ou) + 3u; /* (the one beside it, the texel it may move) */
+            u32 y0 = (u32)((f32)t[i].v0 * sv + ov), y1 = (u32)((f32)t[i].v1 * sv + ov) + 3u;
+            if (c->clamp & OSK_CLAMP_S) x0 = osk_fx_clear_in(x0, w), x1 = osk_fx_clear_in(x1, w);
+            if (c->clamp & OSK_CLAMP_T) y0 = osk_fx_clear_in(y0, h), y1 = osk_fx_clear_in(y1, h);
             const u8 l = lim[t[i].a];
             for (u32 y = y0; !on; y = y + 4u + 3u > y1 ? y1 - 3u : y + 4u) {
                 const u8 *r = most + (y & (h - 1u)) * w;

@@ -11,7 +11,6 @@
 
 #define MAX_PICKS 256u
 #define MAX_OCCLUDERS 80u
-#define MAX_TRIS 7168u
 
 enum { ST_IDLE = 0, ST_RUNNING, ST_DONE };
 
@@ -84,9 +83,9 @@ static void run_job(void) {
     if (b->count) memset(S.occluder, 0, b->count);
     osk_occ_neon_begin(b->vp, b->cam, b->near_w);
     picks = pick_top(b, S.pick);
-    for (u32 p = 0; p < picks && b->meshes < MAX_OCCLUDERS && tris < MAX_TRIS; p++) {
+    for (u32 p = 0; p < picks && b->meshes < MAX_OCCLUDERS && tris < b->most_tris; p++) {
         const OskOccAsyncObj *o = &b->obj[S.pick[p]];
-        if (tris + o->tri_count > MAX_TRIS && b->meshes >= 8u) continue;
+        if (tris + o->tri_count > b->most_tris && b->meshes >= 8u) continue;
         if (!osk_occ_neon_add_mesh(o->world, o->verts, o->vert_count, o->tris, o->tri_count)) continue;
         S.occluder[S.pick[p]] = 1; /* it is the surface that hides things: never tested against itself */
         tris += o->tri_count;
@@ -141,6 +140,7 @@ OskOccAsync *osk_occ_async_start(u32 core_mask) {
     if (!S.b) S.b = (OskOccAsync *)oskshim_alloc(sizeof *S.b);
     if (!S.b) return NULL;
     memset(S.b, 0, sizeof *S.b);
+    S.b->most_tris = OSK_OCC_ASYNC_TRIS_MOST;
     atomic_store(&S.state, ST_IDLE);
     atomic_store(&S.quit, 0);
     osk_sem_init(&S.wake, 0);

@@ -200,6 +200,7 @@ typedef struct OskGfxExtraStats {
     u32 decal_draws;     /* dynamic decal draws (osk_gfx_decal_add) */
     u32 precip_draws;    /* rain / snow batch draws (osk_gfx_set_weather) */
     u32 unseen;          /* cloud banks left out: something stands before them (gfx_unseen.h) */
+    u32 clouds, clouds_us, clouds_new_us, clouds_cut; /* those drawn; what they took, of it: finding what of them is clear; those drawn without it */
     u32 membrane_draws;  /* effect shaders over bodies (OskDrawList.membranes) */
     u32 shine_draws;     /* metals that mirror their surroundings */
 } OskGfxExtraStats;

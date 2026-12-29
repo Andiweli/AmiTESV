@@ -8,6 +8,7 @@
 typedef struct WCloudDraw {
     OskResMesh mesh;
     const f32 *world; /* 3x4 */
+    const f32 *ball;  /* its sphere in the world */
     const u8 *tint;   /* the sky statics colour, [3] = how much of it is there */
     f32 dist, radius;
     u32 model;        /* < W_CLOUD_MODELS: the same for the same mesh */

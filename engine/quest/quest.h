@@ -95,7 +95,7 @@ typedef struct OskQuestFormKw { u32 count, kw_count; } OskQuestFormKw;
  * spell), then fx_count effects (MGEF forms), then ward_count MGEF forms (sorted) that are wards. */
 typedef struct OskQuestSpellFx { u32 count, fx_count, ward_count, pad; } OskQuestSpellFx;
 enum { OSK_QSPELL_HITS = 1 /* some effect sends hit events */, OSK_QSPELL_SHOUT = 2 };
-typedef struct OskQuestSpellRow { u32 form; u16 first, n; u8 type, delivery, flags, pad; } OskQuestSpellRow;
+typedef struct OskQuestSpellRow { u32 form; u16 first, n; u8 type, delivery, flags, pad; u32 projectile; /* of its first effect that has one */ } OskQuestSpellRow;
 
 /* Presentation hooks (UI, audio, gfx). All optional; without them the natives are logged no-ops.
  * `form` = the Message/Sound/MusicType/ImageSpaceModifier/Weather form; `ref` = target reference. */

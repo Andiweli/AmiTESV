@@ -114,6 +114,8 @@ typedef struct OskActorStats {
     u32 sim_us;              /* low simulation time last update */
     u32 update_us;           /* osk_actors_update wall time (HOST or target) */
     u32 anim_us;             /* sum of job times (pose + matrices + palettes) */
+    u32 anim_wall_us;        /* from their start to the end of the last */
+    u32 limp;                /* bodies the physics moved this frame */
     f32 anim_ns_per_actor;   /* anim_us / animated, smoothed */
     u32 build_us;
     /* F5: navigation + furniture */

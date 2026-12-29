@@ -89,7 +89,7 @@ int main() {
     auto *w = (OskMeshOccluderWork *)std::calloc(1, osk_mesh_occluder_work_size());
 
     std::vector<u8> m = make_wall(0);
-    OskMeshOccluderInput *in = osk_mesh_occluder_read(r, m.data(), (u32)m.size());
+    OskMeshOccluderInput *in = osk_mesh_occluder_read(r, m.data(), (u32)m.size(), 0.f);
     CHECK(in);
     if (!in) return 1;
     CHECK(in->point_count == kSide * kSide - 4 * 6); // joined, without those in the window
@@ -130,13 +130,13 @@ int main() {
 
     for (u32 f : {(u32)OSK_MAT_ALPHA_TEST, (u32)OSK_MAT_ALPHA_BLEND, (u32)OSK_MAT_TWO_SIDED, (u32)OSK_MAT_DECAL}) {
         m = make_wall(f);
-        CHECK(!osk_mesh_occluder_read(r, m.data(), (u32)m.size())); // one sees through these
+        CHECK(!osk_mesh_occluder_read(r, m.data(), (u32)m.size(), 0.f)); // one sees through these
     }
     m = make_wall(0);
     for (u32 n = 0; n < 3000; n++) { // damaged: no crash
         std::vector<u8> bad(m.begin(), m.begin() + (n % 3 ? m.size() : rng() % m.size()));
         for (u32 k = 0; k < 4 && !bad.empty(); k++) bad[rng() % (n % 2 && bad.size() > 400 ? 400 : bad.size())] = (u8)rng();
-        if ((in = osk_mesh_occluder_read(r, bad.data(), (u32)bad.size()))) {
+        if ((in = osk_mesh_occluder_read(r, bad.data(), (u32)bad.size(), 0.f))) {
             if (n % 16 == 0) oskshim_free(osk_mesh_occluder_build(w, in));
             oskshim_free(in);
         }

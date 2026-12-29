@@ -6518,6 +6518,10 @@ void osk_quest_actor_hit(OskQuestSys *qs, u32 victim, u32 aggressor, u32 weapon)
     osk_quest_actor_hit_ex(qs, victim, aggressor, weapon, 0, 0);
 }
 void osk_quest_actor_hit_ex(OskQuestSys *qs, u32 victim, u32 aggressor, u32 source, u32 projectile, u32 flags) {
+    if (!projectile && source) { /* a spell's or a shout's: what flew is its effect's. Scripts ask for it (the wind of MQ204) */
+        const OskQuestSpellRow *sr = spell_row(qs, source);
+        if (sr) projectile = sr->projectile;
+    }
     /* OnHit(akAggressor, akSource, akProjectile, abPowerAttack, abSneakAttack, abBashAttack, abHitBlocked) */
     OskScriptValue a[7];
     memset(a, 0, sizeof a);
@@ -6526,6 +6530,7 @@ void osk_quest_actor_hit_ex(OskQuestSys *qs, u32 victim, u32 aggressor, u32 sour
     a[2] = osk_script_obj(projectile, 0);
     for (int i = 3; i < 7; i++) a[i] = osk_script_bool((flags >> (i - 3)) & 1u);
     qs->ai_st.hits++;
+    if (quest_trace_on()) OSK_LOGI("TRACE hit %08X by %08X with %08X, projectile %08X", (unsigned)victim, (unsigned)aggressor, (unsigned)source, (unsigned)projectile);
     osk_q_live_hit(qs, victim, aggressor, source, flags);
     osk_q_ref_event(qs, victim, qs->n_onhit, a, 7);
     if (qs->t.dest) osk_quest_damage_object(qs, victim, qs->hit_damage > 0.f ? qs->hit_damage : OSK_QUEST_OBJECT_HIT_DAMAGE);
@@ -6545,8 +6550,23 @@ static u32 script_obj_range(const OskQuestSys *qs, u32 cell, u32 world, u32 *fir
     while (end < qs->nscript_objs && qs->script_objs[end].cell == cell && qs->script_objs[end].world == w) end++;
     return end - lo;
 }
+/* What flies out when somebody casts `spell`: Clear Skies' words are spells on the one who shouts, whose effect casts the one
+ * that goes out at the fog (magicCastAnotherSpellScript). Its scripts ask which of those it was. */
+static u32 spell_sent_out(OskQuestSys *qs, u32 spell) {
+    const OskQuestSpellRow *r = spell_row(qs, spell);
+    if (!r || r->delivery != OSK_DELIVERY_SELF) return spell;
+    const OskQuestSpellFx *x = (const OskQuestSpellFx *)qs->t.sfx;
+    const u32 *fx = (const u32 *)((const OskQuestSpellRow *)(x + 1) + x->count) + r->first;
+    const u32 name = osk_script_name(qs->vm, "castspellname");
+    for (u32 i = 0; i < r->n; i++) {
+        const OskScrBindProp *p = bind_prop(qs, fx[i], name);
+        if (p && p->value.type == OSK_SCR_T_OBJECT && p->value.v.u) return p->value.v.u;
+    }
+    return spell;
+}
 u32 osk_quest_shout_objects(OskQuestSys *qs, u32 shouter, u32 spell, const f32 pos[3], const f32 *dir, f32 range) {
     if (!qs || !spell || !qs->t.refl || !qs->bind) return 0;
+    spell = spell_sent_out(qs, spell);
     const OskRecTableHeader *h = th(qs->t.refl);
     const u32 *keys = (const u32 *)((const u8 *)qs->t.refl + h->keys_offset);
     const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);

@@ -1104,7 +1104,8 @@ static int furn_use_ready(AnimSet *S, int use) {
     FurnClip *fcs = furn_find(S, use);
     if (!fcs) return 0;
     if (S->furn_loaded[use] == 1) return fcs[FC_LOOP].ok;
-    if (S->furn_loaded[use] == 2 || !fcs[FC_LOOP].key) return 0;
+    if (!fcs[FC_LOOP].key) S->furn_loaded[use] = 2; /* (not in the data: nobody waits for it, the loading screen least of all) */
+    if (S->furn_loaded[use] == 2) return 0;
     if (S->furn_loaded[use] == 0) {
         if (G.furn_loads >= 1) return 0; /* budget: one use per update */
         G.furn_loads++;
@@ -5267,6 +5268,9 @@ static void rag_set(AnimSet *S) {
 /* Dead when it got here and not down yet: nobody is to see it fall (one without a ragdoll lies there at once). */
 static int rag_unseen(const Actor *a) { return a->rag_placed && !a->collapse && a->rag < RAG_LANDED && a->rag_wait < RAG_HIDE_S; }
 
+/* ... and he will not be there soon: a quarter of the pace (one in Markarth took 2.6 ms of every frame, just after the loading screen). */
+static int rag_far(const Actor *a) { return a->rag_placed && !G.curtain && a->dist > RAG_NEAR; }
+
 /* The dead go limp, as in Skyrim: from the pose they were in, each part moving as it was (the bones' last two poses),
  * struck where the blow landed. 0: no ragdoll for it. */
 static int rag_begin_ex(Actor *a, int lay) { /* lay: it lay still (its pose is where it is) */
@@ -6454,7 +6458,7 @@ static void anim_job(void *arg) {
             static _Atomic int timed = -1;
             if (timed < 0) timed = getenv("OSK_RAG_TRACE") != NULL;
             const u64 rt0 = timed ? osk_time_us() : 0;
-            const f32 rdt = a->rag_placed ? (1.f / 30.f) : ((!a->visible || a->draw_culled) && a->dist > 1200.f ? G.dt * 2.f : G.dt);
+            const f32 rdt = a->rag_placed ? (rag_far(a) ? 1.f / 60.f : 1.f / 30.f) : ((!a->visible || a->draw_culled) && a->dist > 1200.f ? G.dt * 2.f : G.dt);
             for (u32 n = !a->rag_placed ? 1 : G.curtain ? RAG_CURTAIN_STEPS : RAG_RUSH_STEPS; n && a->rag == RAG_FALLS; n--) {
                 /* a dragon digs in: with a body's friction (it slides from 21 degrees on) one shot down over Kynesgrove went down
                  * the mountain for 20 s, up to 4000 units, and Delphine and its soul with it */
@@ -8115,6 +8119,8 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
         if (a->rag) {
             if (a->rag == RAG_FALLS && !a->rag_placed && (!a->visible || a->draw_culled) && a->dist > 1200.f)
                 a->anim_due = !a->model_valid || (((G.frame + i) & 1u) == 0);
+            else if (a->rag == RAG_FALLS && rag_far(a))
+                a->anim_due = !a->model_valid || (((G.frame + a->rag_slot) & 1u) == 0);
             else
                 a->anim_due = a->rag == RAG_FALLS || !a->model_valid;
         }
@@ -8171,6 +8177,8 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
         }
     }
     const u32 total_work = n_rag + n_anim + n_copy;
+    const u64 t_anim = osk_time_us();
+    st->limp = n_rag;
     u32 nj = G.cfg.jobs_per_update ? G.cfg.jobs_per_update : 1;
     if (nj > total_work) nj = total_work ? total_work : 1;
     const int use_jobs = G.cfg.jobs_per_update && nj > 1;
@@ -8189,6 +8197,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
         else anim_job(&G.batches[j]); /* the last batch on this thread (it would wait anyway) */
     }
     if (use_jobs) osk_jobs_wait(&counter);
+    st->anim_wall_us = (u32)(osk_time_us() - t_anim);
     /* Lightweight ragdoll-vs-ragdoll capsule separation (strictly 0 cost when fewer than 2 ragdolls are awake!). */
     if (G.rags) {
         u8 awake_r[MAX_RAGS];

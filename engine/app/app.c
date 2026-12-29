@@ -3133,6 +3133,7 @@ static void actors_frame(OskAppFrame *F, f32 dt) {
     const f32 *about = A.camera.mode == OSK_CAMERA_FREE ? A.camera.pos : A.player.pos;
     osk_actors_set_solid(solid_about(about) ? about : NULL);
     osk_actors_set_curtain(DR.phase == OSK_APP_TRANSITION_LOADING);
+    osk_world_set_occ_rest(DR.phase == OSK_APP_TRANSITION_LOADING);
     osk_actors_update(&F->view, A.camera.mode == OSK_CAMERA_FREE ? NULL : A.player.pos, A.col, dt);
     { /* capture aid: kill.txt / OSK_KILL = seconds into the game at which everyone about falls dead */
         static f32 t;

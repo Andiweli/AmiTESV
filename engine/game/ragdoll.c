@@ -558,14 +558,19 @@ static void find_contacts(OskRagdoll *r, const OskCollisionWorld *col, f32 frame
             const f32 dA = sqrtf(dot3(d, d));
             f32 dB = dA, cB[3];
             if (b->balls == 2) {
-                closest_on_tri(B, ta, tb, tc, cB);
-                sub3(B, cB, d);
-                dB = sqrtf(dot3(d, d));
+                if (fabsf(sb) >= ri) dB = fabsf(sb); /* (it is no nearer than the plane) */
+                else {
+                    closest_on_tri(B, ta, tb, tc, cB);
+                    sub3(B, cB, d);
+                    dB = sqrtf(dot3(d, d));
+                }
             }
             /* the axis crossing the face, or passing nearer an edge than either end */
             f32 best = 1e30f, P[3], C[3];
-            if (b->balls == 2) {
-                if ((sa < 0.f) != (sb < 0.f)) {
+            /* (all of it is at least as far as the plane from its nearer end: when that end is over the face, no edge is nearer) */
+            const int crosses = (sa < 0.f) != (sb < 0.f);
+            if (b->balls == 2 && (crosses || fminf(fabsf(sa), fabsf(sb)) < fminf(ri, (dA < dB ? dA : dB) - 0.5f))) {
+                if (crosses) {
                     const f32 k = sa / (sa - sb);
                     f32 X[3], cX[3];
                     for (int j = 0; j < 3; j++) X[j] = A[j] + (B[j] - A[j]) * k;

@@ -24,6 +24,7 @@ typedef struct OskMeshOccluderInput {
     OskMeshOccluder *made;
     u32 bytes, point_count, tri_count;
     f32 size, lod_err;
+    int late;  /* the one there is already will do for now */
     /* followed by f32 points[point_count * 3], then u16 tris[tri_count * 3] */
 } OskMeshOccluderInput;
 
@@ -33,8 +34,9 @@ typedef struct OskMeshOccluderWork OskMeshOccluderWork;
 size_t osk_mesh_occluder_reader_size(void);
 size_t osk_mesh_occluder_work_size(void);
 
-/* payload: a mesh payload of the pak (osk/mesh.h). NULL = it hides nothing worth asking. */
-OskMeshOccluderInput *osk_mesh_occluder_read(OskMeshOccluderReader *r, const u8 *payload, u32 size);
+/* payload: a mesh payload of the pak (osk/mesh.h); have: the area of a shape there is for it already (occmesh.osk), 0 = none.
+ * NULL = it hides nothing worth asking. */
+OskMeshOccluderInput *osk_mesh_occluder_read(OskMeshOccluderReader *r, const u8 *payload, u32 size, f32 have);
 /* NULL = cannot be made simple enough. Freed with oskshim_free. */
 OskMeshOccluder *osk_mesh_occluder_build(OskMeshOccluderWork *w, const OskMeshOccluderInput *in);
 static inline const f32 *osk_mesh_occluder_verts(const OskMeshOccluder *o) { return (const f32 *)(const void *)(o + 1); }

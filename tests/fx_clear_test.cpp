@@ -63,16 +63,20 @@ static std::vector<u8> make_mesh(u64 picture, u8 clamp) {
     return m;
 }
 
+static void one(u32 clamp);
 int main() {
     std::vector<u8> mesh = make_mesh(1, 0);
     OskFxTrim *t = osk_fx_trim_build(mesh.data(), (u32)mesh.size());
     CHECK(!t); // another picture
-    mesh = make_mesh(0x798b9fe54c20ecd3ull, 1);
-    CHECK(!osk_fx_trim_build(mesh.data(), (u32)mesh.size())); // one that does not repeat
-    mesh = make_mesh(0x798b9fe54c20ecd3ull, 0);
-    t = osk_fx_trim_build(mesh.data(), (u32)mesh.size());
+    for (u32 clamp = 0; clamp < 4; clamp++) one(clamp);
+    return g_failures ? 1 : 0;
+}
+
+static void one(u32 clamp) {
+    std::vector<u8> mesh = make_mesh(0x798b9fe54c20ecd3ull, (u8)clamp);
+    OskFxTrim *t = osk_fx_trim_build(mesh.data(), (u32)mesh.size());
     CHECK(t && t->clear && !osk_fx_trim_list(t, 0));
-    if (!t) return 1;
+    if (!t) return;
     OskFxClear *c = osk_fx_trim_clear(t);
     CHECK(c->tris == (kSide - 1) * (kSide - 1) * 2 && t->bytes == sizeof *t + osk_fx_clear_bytes(c->tris));
 
@@ -125,10 +129,11 @@ int main() {
                         s[0] += w[q] / sum * (f32)((int)(at % kSide) * 9 - 60) / 256.f, s[1] += w[q] / sum * (f32)((at / kSide) * 3) / 256.f;
                         v += w[q] / sum * (f32)vb[at * 20 + 19] / 255.f * k;
                     }
-                    const f32 x = (s[0] * now[0] + now[2] + 8.f) * W - .5f, y = (s[1] * now[1] + now[3] + 8.f) * H - .5f;
-                    const u32 x0 = (u32)x, y0 = (u32)y;
+                    const f32 x = (s[0] * now[0] + now[2]) * W - .5f, y = (s[1] * now[1] + now[3]) * H - .5f;
+                    const int x0 = (int)std::floor(x), y0 = (int)std::floor(y);
                     const f32 fx = x - (f32)x0, fy = y - (f32)y0;
-                    auto at = [&](u32 a, u32 b) { return (f32)pic[b % H * W + a % W]; };
+                    auto in = [](int v, int n, bool held) { return held ? std::min(std::max(v, 0), n - 1) : (v + 64 * n) % n; };
+                    auto at = [&](int a, int b) { return (f32)pic[(size_t)in(b, (int)H, clamp & OSK_CLAMP_T) * W + (size_t)in(a, (int)W, clamp & OSK_CLAMP_S)]; };
                     const f32 o = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
                     CHECK(o <= (f32)osk_fx_clear_most(v) + .01f);
                 }
@@ -140,6 +145,5 @@ int main() {
     osk_fx_clear_update(c, 9u, most.data(), W, H, odd, 1.f);
     CHECK(c->left == c->tris);
     std::free(t);
-    std::printf("left out %.0f %%\n", 100. * skipped / (skipped + seen));
-    return g_failures ? 1 : 0;
+    std::printf("clamp %u: left out %.0f %%\n", clamp, 100. * skipped / (skipped + seen));
 }

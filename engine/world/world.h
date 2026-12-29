@@ -240,6 +240,7 @@ typedef struct OskWorldStats {
     u32 refs_tested, refs_visible, refs_culled_frustum, refs_culled_size, refs_pending;
     u32 draws, draws_overflow, draws_terrain, draws_lod;
     u32 draws_cloud;          /* the weather's cloud banks (last build_draws) */
+    u32 clouds_us;            /* finding and listing them */
     u32 draws_emit;           /* draws tinted by external emittance (last build_draws) */
     u32 billboards;           /* issue #4: billboard submeshes turned to the camera (last build_draws) */
     u32 refs_shaded;          /* refs drawn out of the sun (sunshade.osk) */
@@ -534,6 +535,8 @@ void osk_world_set_occ_neon(int enabled);
  * answer removes draws from the next frame on and is dropped when the camera has moved away from it. Needs occmesh.osk;
  * off while occ_neon is on. Call before osk_world_init(). */
 void osk_world_set_occ_async(u32 core_mask);
+/* 1 = nobody sees the picture (loading): a test now and then, its core makes the shapes of the new place instead (osk_res_set_occluders). */
+void osk_world_set_occ_rest(int rest);
 int osk_world_occ_neon_active(void);
 int osk_world_occ_neon_test_aabb(const f32 mn[3], const f32 mx[3]);
 

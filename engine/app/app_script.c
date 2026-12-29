@@ -277,6 +277,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
 #ifdef __vita__
         } else if (!strcmp(cmd, "help")) { /* 0, 1: the boxes that explain a thing the first time */
             osk_ui_help_enable(atoi(a));
+        } else if (!strcmp(cmd, "shapes")) { /* 0, 1: what the meshes that come hide is worked out */
+            osk_res_hold_occluders(!atoi(a));
         } else if (!strcmp(cmd, "shine")) { /* 0, 1: what metals mirror (2: only the work of its vertices) */
             osk_gfx_set_shine(atoi(a));
         } else if (!strcmp(cmd, "pace")) { /* T [0|1 [1 [LATE]]]: for T seconds (walking ahead with the second 1), a line a second, and one for every frame over LATE ms (18): how long the frames were and what the graphics chip took (0: not that, it costs a little) */
@@ -296,6 +298,21 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                 last = now, dsum += (double)ms, dmax = ms > dmax ? ms : dmax, slow += ms > pace_late, frames++;
                 if (g > 0.f) gsum += (double)g, gmax = g > gmax ? g : gmax, samples++;
                 if (osk_gfx_stats()->draw_calls > draws) draws = osk_gfx_stats()->draw_calls;
+                static const char *const zone[] = {"game", "actors", "combat", "quest", "items", "magic", "env", "stream", "residency", "world", "grass", "particles", "physics", "audio", "gfx", "rt_wait", "rt_idle"};
+                enum { ZONES = sizeof zone / sizeof *zone };
+                static f32 zsum[ZONES];
+                char zt[400];
+                static u32 ppl[10];
+                const OskActorStats *as = osk_actors_stats();
+                const u32 pp[10] = {as->active, as->visible, as->animated, as->limp, as->update_us, as->anim_us, as->anim_wall_us, as->nav_us, as->sim_us, as->build_us};
+                for (int i = 0; i < 10; i++) ppl[i] = frames == 1 ? pp[i] : ppl[i] + pp[i];
+                int zl = 0;
+                for (int i = 0; i < ZONES; i++) {
+                    const f32 z = osk_prof_zone_last_ms(zone[i]);
+                    zsum[i] = frames == 1 ? z : zsum[i] + z;
+                    if (ms > pace_late && z >= 0.3f && zl < (int)sizeof zt - 32) zl += snprintf(zt + zl, sizeof zt - (size_t)zl, " %s %.1f", zone[i], (double)z);
+                }
+                if (zl) printf("script: ZONES %.2f s: %.1f ms:%s\n", (double)SC.waited, (double)ms, zt);
                 if (ms > pace_late && osk_gfx_extra_stats()) { /* what the frame waited for */
                     const OskGfxExtraStats *x = osk_gfx_extra_stats();
                     printf("script: SLOW %.2f s: %.1f ms, own work %.1f, waits %u + %u us, draws %u (%u with lamps, %u lamps), stalls %u us, late %d us, programs %u; %u triangles, detail %.1f px x%.1f, %.1f of %.1f ms\n", (double)SC.waited, (double)ms,
@@ -308,6 +325,15 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                            gsum / (samples ? samples : 1u), (double)gmax, (unsigned)samples, (unsigned)draws, (unsigned)(osk_gfx_extra_stats() ? osk_gfx_extra_stats()->unseen : 0u),
                            (unsigned)osk_body_emit_live(), (double)osk_body_emit_room(), (unsigned)osk_world_stats()->occ_refs_culled,
                            (unsigned)osk_grass_stats()->chunks_hidden, (unsigned)osk_world_stats()->occ_us, (unsigned)(osk_res_occluders_waiting() >> 10));
+                    const OskGfxExtraStats *x = osk_gfx_extra_stats();
+                    if (x) printf("script: WORK %4.1f s: renderer %.1f ms (sorting %.1f, drawing %.1f), waits %.1f + %.1f; %u clouds %u us (what of them is clear %u, %u cut); world %u us, its clouds %u\n", (double)SC.waited, (double)osk_gfx_stats()->cpu_submit_ms,
+                                  (double)x->sort_us * 0.001, (double)x->draw_us * 0.001, (double)x->wait_begin_us * 0.001, (double)x->wait_end_us * 0.001, (unsigned)x->clouds, (unsigned)x->clouds_us, (unsigned)x->clouds_new_us, (unsigned)x->clouds_cut, (unsigned)osk_world_stats()->update_us, (unsigned)osk_world_stats()->clouds_us);
+                    zl = 0;
+                    for (int i = 0; i < ZONES; i++) zl += snprintf(zt + zl, sizeof zt - (size_t)zl, " %s %.2f", zone[i], (double)(zsum[i] / (f32)frames));
+                    printf("script: MEAN %4.1f s:%s\n", (double)SC.waited, zt);
+                    for (int i = 0; i < 10; i++) ppl[i] /= frames;
+                    printf("script: PEOPLE %4.1f s: %u, %u in sight, %u posed, %u limp; update %u us: poses %u in %u, ways %u, those far off %u; drawn %u us\n", (double)SC.waited,
+                           (unsigned)ppl[0], (unsigned)ppl[1], (unsigned)ppl[2], (unsigned)ppl[3], (unsigned)ppl[4], (unsigned)ppl[5], (unsigned)ppl[6], (unsigned)ppl[7], (unsigned)ppl[8], (unsigned)ppl[9]);
                     from = SC.waited, dsum = gsum = 0., dmax = gmax = 0.f, frames = slow = samples = draws = 0;
                 }
             }
@@ -623,6 +649,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             printf("script: PROP %08x %s%s: %u parts, %u of them not to be seen\n", q, play[0] ? "plays " : "stands", play, parts, gone);
             if (osk_world_prop_state(q, &st)) printf("script: PROP %08x \"%s\" %s, value %.3f, %.2f s, source %d, moved %d, part sets %u of %u\n", q, st.anim, st.animating ? "moving" : "still", (double)st.value, (double)st.duration, st.source, st.moved, osk_world_prop_part_sets(&sets), sets);
             else printf("script: PROP %08x as it was placed\n", q);
+            if (osk_quest_app_sys()) printf("script: PROP %08x is %s\n", q, osk_quest_ref_disabled(osk_quest_app_sys(), q) ? "switched off" : "there");
             int gate_open, gate_solid;
             f32 gate_t;
             if (osk_app_test_gate(q, &gate_open, &gate_t, &gate_solid)) printf("script: GATE %08x %s, %.2f of the way open, %s\n", q, gate_open ? "open" : "shut", (double)gate_t, gate_solid ? "in the way" : "out of the way");

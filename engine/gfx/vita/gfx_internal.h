@@ -385,7 +385,7 @@ typedef struct GfxExtraStats {
     u32 shadow_draws, shadow_tris, shadow_us;
     u32 fp_draws, decal_draws, precip_draws; /* 1st-person isolation switches, dynamic decal draws, rain/snow draws */
     u32 membrane_draws;
-    u32 unseen;
+    u32 unseen, clouds, clouds_us, clouds_new_us, clouds_cut;
     u32 shine_draws;
 } GfxExtraStats;
 extern GfxExtraStats g_gfx_extra, g_gfx_extra_building, g_gfx_extra_pub;
@@ -509,6 +509,7 @@ typedef struct GfxMeshObj {
     u32 vertex_count;
     struct OskSkinView *skv;  /* asset/skin_view.h: spheres around a body's pieces (malloc), NULL = none */
     struct OskFxTrim *fx;     /* asset/fx_trim.h: haze whose transparent parts are left out (malloc), NULL = none */
+    GfxMem fx_mem;            /* its cloud bank's lists (clear_seen) */
     struct OskMeshRuns *runs; /* asset/mesh_runs.h: large index lists in runs with their boxes (malloc), NULL = none */
     void *cpu_skin_vb;       /* T-NEON: cached MAIN-RAM bind-pose vertex copy for OSK_VF_SKINNED (0 B CDRAM) */
     u32 cpu_skin_vb_bytes;

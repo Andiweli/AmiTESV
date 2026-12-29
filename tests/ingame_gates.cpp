@@ -1,7 +1,12 @@
 // Scenario 35: gates that a lever works, across saved games (Saarthal, issue #184):
 //   - saved at any moment of their way up or down, they are found where they were going, and the lever still turns them round
+//   - the wind on the way up to the Throat of the World lets nobody by until Clear Skies is shouted at it (issue #198)
 //   - a saved game that holds the trap of Saarthal the wrong way round is put right, the trap itself stays shut
 #include "ingame_harness.h"
+
+extern "C" {
+#include "app/app_magic.h"
+}
 
 namespace {
 constexpr u32 SAARTHAL = 0x15220, LEVER = 0xBC8B8, AMULET = 0x79B2E, QUEST = 0x1F252;
@@ -22,6 +27,24 @@ bool back(const std::vector<u8> &img, int frames) {
     if (osk_app_load_state(img.data(), (u32)img.size()) != OSK_OK || !ig_settle(done)) return false;
     ig_idle(frames);
     return true;
+}
+void wind() {
+    constexpr u32 WALL = 0x34E03, PUSH = 0x9DD0F, BLIZZARD = 0x105375, SKIES = 0x3CD34;
+    constexpr IgV3 FOOT = {57391.f, -38581.f, 24400.f};
+    constexpr f32 UP = 2.548f;
+    OskInput on{};
+    on.ly = 1.f;
+    for (u32 w : {0x3CD31u, 0x3CD32u, 0x3CD33u}) osk_quest_set_word_state(ig_qs(), w, 3);
+    osk_quest_add_spell(ig_qs(), IG_PLAYER, SKIES, 1), app_magic_set_voice_recovery(0.f);
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, FOOT, UP), "to the foot of the path");
+    ig_idle(300);
+    const auto far = [&] { return ig_dist(ig_player(), FOOT); };
+    ig_until(480, [&] { return far() > 1400.f; }, on);
+    IG_CHECK(far() < 1000.f && !osk_quest_ref_disabled(ig_qs(), WALL), "the wind does not let him by (%.0f units)", (double)far());
+    ig_arm(IG_SHOUT, SKIES), ig_hold(OSK_BTN_SQUARE, 50), ig_idle(300);
+    for (u32 ref : {WALL, PUSH, BLIZZARD}) IG_CHECK(osk_quest_ref_disabled(ig_qs(), ref), "Clear Skies takes %08X away", ref);
+    ig_stand(ig_player(), UP), ig_until(480, [&] { return far() > 1400.f; }, on);
+    IG_CHECK(far() > 1400.f, "and he goes on up (%.0f units)", (double)far());
 }
 } // namespace
 
@@ -56,6 +79,7 @@ void ig_gates(const std::string &data) {
     osk_quest_activate(ig_qs(), AMULET, 0x14);
     ig_idle(1500);
     IG_CHECK(osk_quest_stage_done(ig_qs(), QUEST, 40) && up() == 3, "the trap itself stays shut (%d)", up());
+    wind();
     ig_budget("gates");
     ig_shutdown();
 }
