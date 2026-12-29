@@ -97,6 +97,9 @@ void osk_player_place(OskPlayer *p, const f32 pos[3], f32 heading);
  * there: to the nearest spot he fits in, up to 72 units off, `toward` first (radians). 1 = he stands there. */
 int osk_player_caught(const OskPlayer *p, const OskCollisionWorld *w, f32 walk_cos);
 int osk_player_held(const OskPlayer *p, const OskCollisionWorld *w, f32 away);
+/* Does running that way (0..OSK_PLAYER_WAYS-1: sixteen ways, then sixteen leaping) for a second and a half take him `far` from here? */
+#define OSK_PLAYER_WAYS 32
+int osk_player_way_out(const OskPlayer *p, const OskCollisionWorld *w, int way, f32 far);
 int osk_player_free(OskPlayer *p, const OskCollisionWorld *w, f32 toward, f32 walk_cos);
 /* Advance by frame time dt. input may be NULL (no input). */
 void osk_player_update(OskPlayer *p, const OskInput *input, f32 dt, const OskCollisionWorld *w);

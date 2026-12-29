@@ -426,6 +426,19 @@ int osk_player_held(const OskPlayer *p, const OskCollisionWorld *w, f32 away) {
         }
     return 1;
 }
+int osk_player_way_out(const OskPlayer *p, const OskCollisionWorld *w, int way, f32 far) {
+    OskPlayer q = *p;
+    OskInput in = {0};
+    q.view_yaw = q.heading = 0.3926991f * (f32)(way % 16);
+    in.ly = 1.f;
+    q.vel[0] = q.vel[1] = 0.f;
+    for (int i = 0; i < 45; i++) {
+        in.pressed = in.buttons = way >= 16 ? p->settings->btn_jump : 0u;
+        osk_player_update(&q, &in, 1.f / 30.f, w);
+        if (horizontal_dist2(q.pos, p->pos) > far * far) return 1;
+    }
+    return 0;
+}
 /* Out of there: to the nearest spot he fits in, on a floor about as high, from which he can go on, and with nothing between.
  * toward = the way the stick points (radians), tried first at each distance. 1 = he stands there now. */
 int osk_player_free(OskPlayer *p, const OskCollisionWorld *w, f32 toward, f32 walk_cos) {

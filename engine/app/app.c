@@ -18364,24 +18364,54 @@ static void player_step(const OskInput *mv, f32 dt) {
 
 /* Under every floor of a place (through a gap between two pieces of it): back to where he last stood on its paths. Outdoors
  * the land lifts him by itself (player_step). */
+static struct { f32 pos[3]; u32 world, cell; } s_trod; /* the last spot on a path he stood on */
 static void player_fell_out(f32 dt) {
-    static f32 ok[3], t;
-    static u32 ok_w, ok_c;
+    static f32 t;
     const u32 w = DR.interior ? 0 : DR.cur_world, c = DR.interior ? DR.interior_cell : 0;
     f32 z;
     if (!A.col || DR.phase != OSK_APP_TRANSITION_NONE || QG.riding || QG.on_block || QG.ai_driven || s_mount.active || CB.pc.dead) { t = 0.f; return; }
     if (A.player.grounded || A.player.swimming) {
         t = 0.f;
-        if (!(w == ok_w && c == ok_c) || (osk_nav_locate(A.player.pos, &z) && fabsf(z - A.player.pos[2]) < 64.f)) memcpy(ok, A.player.pos, sizeof ok), ok_w = w, ok_c = c;
+        if (!(w == s_trod.world && c == s_trod.cell) || (osk_nav_locate(A.player.pos, &z) && fabsf(z - A.player.pos[2]) < 64.f)) memcpy(s_trod.pos, A.player.pos, sizeof s_trod.pos), s_trod.world = w, s_trod.cell = c;
         return;
     }
-    if ((t += dt) < 2.f || w != ok_w || c != ok_c || A.player.pos[2] > ok[2] - 1000.f || osk_collision_is_blocked_unloaded(A.col, A.player.pos[0], A.player.pos[1])) return;
+    if ((t += dt) < 2.f || w != s_trod.world || c != s_trod.cell || A.player.pos[2] > s_trod.pos[2] - 1000.f || osk_collision_is_blocked_unloaded(A.col, A.player.pos[0], A.player.pos[1])) return;
     OskRayHit h;
     if (osk_collision_raycast(A.col, A.player.pos, (const f32[3]){0.f, 0.f, -1.f}, 60000.f, &h)) return; /* a deep shaft */
     OSK_LOGW("fell out of the world at (%.0f %.0f %.0f) in %08x: back to (%.0f %.0f %.0f)", (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2],
-             c ? c : w, (double)ok[0], (double)ok[1], (double)ok[2]);
-    osk_app_teleport((const f32[3]){ok[0], ok[1], ok[2] + 10.f}, A.player.heading);
+             c ? c : w, (double)s_trod.pos[0], (double)s_trod.pos[1], (double)s_trod.pos[2]);
+    osk_app_teleport((const f32[3]){s_trod.pos[0], s_trod.pos[1], s_trod.pos[2] + 10.f}, A.player.heading);
     t = 0.f;
+}
+/* In a hole he cannot leave (between two rocks under Fort Hraggstad: he fell in, and no leap took him out): pushed about for twelve seconds
+ * and leapt three times, off every path, and tried here, a way each frame, that no way leads out: back to the last path he stood on. */
+#define TRAP_S 12.f
+#define TRAP_FAR 160.f
+static void player_trapped(const OskInput *in, int busy, f32 dt) {
+    static f32 at[3], t;
+    static int leaps, way;
+    f32 z;
+    const f32 *p = A.player.pos;
+    const u32 w = DR.interior ? 0 : DR.cur_world, c = DR.interior ? DR.interior_cell : 0;
+    if (busy || !in || !A.col || w != s_trod.world || c != s_trod.cell || A.player.swimming || hypotf(p[0] - at[0], p[1] - at[1]) > TRAP_FAR * 0.6f || fabsf(p[2] - at[2]) > 250.f ||
+        (A.player.grounded && osk_nav_locate(p, &z) && fabsf(z - p[2]) < 64.f)) {
+        memcpy(at, p, sizeof at), t = 0.f, leaps = way = 0;
+        return;
+    }
+    if (in->lx * in->lx + in->ly * in->ly > 0.36f) t += dt;
+    leaps += (in->pressed & A.settings.btn_jump) != 0;
+    if (t < TRAP_S || leaps < 3 || !A.player.grounded || dt <= 0.f) return;
+    if (osk_player_way_out(&A.player, A.col, way, TRAP_FAR)) { t = 0.f, leaps = way = 0; return; }
+    if (++way < OSK_PLAYER_WAYS) return;
+    f32 off = hypotf(p[0] - s_trod.pos[0], p[1] - s_trod.pos[1]);
+    for (int k = 0; k < 256 && (off <= TRAP_FAR * 0.6f || off >= 4000.f); k++) { /* (a game saved down there: the nearest path) */
+        const f32 r = 128.f * (f32)(k / 16 + 1), a = 0.3926991f * (f32)(k % 16), q[3] = {p[0] + r * sinf(a), p[1] + r * cosf(a), p[2]};
+        if (osk_nav_over(q, &z) && fabsf(z - p[2]) < 1000.f) s_trod.pos[0] = q[0], s_trod.pos[1] = q[1], s_trod.pos[2] = z, off = r;
+    }
+    OSK_LOGW("player: trapped at (%.0f %.0f %.0f), the last path (%.0f %.0f %.0f), %.0f away", (double)p[0], (double)p[1], (double)p[2], (double)s_trod.pos[0], (double)s_trod.pos[1],
+             (double)s_trod.pos[2], (double)off);
+    if (off > TRAP_FAR * 0.6f && off < 4000.f) osk_app_teleport((const f32[3]){s_trod.pos[0], s_trod.pos[1], s_trod.pos[2] + 10.f}, A.player.heading);
+    t = 0.f, leaps = way = 0;
 }
 
 static void player_no_clip(const OskInput *in, f32 dt) {
@@ -18615,6 +18645,8 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
             A.camera.sitting = (u8)(s_mount.active || s_sit.active || (osk_quest_app_sys() && osk_quest_player_vehicle(osk_quest_app_sys(), vs)));
         }
         player_held_log(side_on() ? &held_in : in, frozen, pdt);
+        player_trapped(side_on() ? &held_in : in, frozen || QG.riding || s_mount.active || s_sit.active || QG.controls & OSK_QCTL_MOVEMENT || QG.ai_driven || QG.on_block || osk_dialogue_active() || CB.pc.dead ||
+                       A.snap_pending || DR.phase != OSK_APP_TRANSITION_NONE, pdt);
         if (s_mount.active && A.camera.mode == OSK_CAMERA_THIRD) mount_camera(dt);
         else osk_camera_update(&A.camera, &A.player, A.col, pdt);
         sit_camera(pdt);
