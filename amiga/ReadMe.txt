@@ -14,7 +14,7 @@ New in 1.3.0b
     Anti-Aliasing: FXAA smooths jagged edges in the finished picture,
       leaves and grass included, and makes it a little softer. MSAA
       smooths the edges of models and keeps the rest sharp.
-    V-Sync: no more breaks in the picture when you turn quickly
+    V-Sync: against breaks in the picture when you turn quickly
       (tearing). It needs VideoCore.card 2.0 and gic400.library 1.3 or
       newer to be fast. With an older card driver the processor waits
       for the display at every picture, and the frame rate falls to the
