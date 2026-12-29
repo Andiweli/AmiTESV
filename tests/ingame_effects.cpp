@@ -218,6 +218,22 @@ static void notes() {
     IG_CHECK(read(0x95129, &lost) == bounty, "and still does when its quest is over");
 }
 
+/* Nobody who only wanted a word goes along when the player travels: a guard of Solitude's docks came to Dragonsreach. */
+static void left_behind() {
+    constexpr u32 GUARD = 0x10080Fu;
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {-66000.f, 104000.f, -7900.f}, 0.f), "over Solitude's docks");
+    ig_idle(240);
+    IgV3 at{};
+    const bool there = ig_ref(GUARD, &at);
+    std::printf("  the guard %d at %.0f %.0f %.0f\n", there, (double)at.x, (double)at.y, (double)at.z);
+    IG_CHECK(ig_travel(0, 0x165A3u, {-448.f, -128.f, -320.f}, 0.f), "Dragonsreach loads");
+    ig_idle(300);
+    OskActorState as{};
+    IG_CHECK(!osk_actors_get_loaded(GUARD, &as), "the guard of the docks stays there (%.0f %.0f %.0f)", (double)as.pos[0], (double)as.pos[1], (double)as.pos[2]);
+    IG_CHECK(!osk_dialogue_active(), "and says nothing");
+    ig_menus_close();
+}
+
 static void quest_things() {
     constexpr u32 TG01 = 0x1F326u, PRAWN = 0x16BD9u, URN = 0xA0306u, SUPPLIES = 0xDAB04u, CHEST = 0x9C614u, ANY_CHEST = 0x99D87u;
     IG_CHECK(ig_travel(0, PRAWN, {-80.f, -230.f, 70.f}, 3.14f), "the Pawned Prawn loads");
@@ -257,10 +273,11 @@ void ig_effects(const std::string &data) { // 24
     const char *only = std::getenv("OSK_INGAME_ONLY");
     if (only && !strcmp(only, "storm")) { storm(); return; }
     if (only && !strcmp(only, "things")) { quest_things(), notes(); return; }
+    if (only && !strcmp(only, "left")) { left_behind(); return; }
     if (only && !strcmp(only, "perks")) { perks(), perk_spells(); return; }
     OskInventory *inv = osk_inv_player();
 
-    quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
+    left_behind(), quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
 
     // ---- a soul
     ig_console("player.additem 2e4e2 1");

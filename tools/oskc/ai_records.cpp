@@ -23,6 +23,7 @@
 #include <osk/records_ai.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -597,20 +598,36 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
                     // other leaves of the template only: they go to the procedure's inputs with a role
                     if (lf.proc == OSK_AIPROC_FORCE_GREET)
                         for (int role = OSK_AIIN_ROLE_WAIT; role <= OSK_AIIN_ROLE_TRIGGER; role++) {
-                            const char *want = role == OSK_AIIN_ROLE_WAIT ? "npc wait location" : "trigger location";
+                            // the templates name them each their way: "NPC Wait Location (...)", "NpcWaitLocation",
+                            // "Trigger Location (...)", "*Trigger Location (...)", "TargetTriggerLocation"
+                            const char *want = role == OSK_AIIN_ROLE_WAIT ? "npcwaitlocation" : "triggerlocation";
                             const OskRecPkaiInput *v = nullptr;
                             for (const auto &nm : treep->names) {
-                                if (strncasecmp(nm.second.c_str(), want, std::strlen(want)) != 0) continue;
+                                std::string n;
+                                for (char ch : nm.second) if (std::isalpha((unsigned char)ch)) n += (char)std::tolower((unsigned char)ch);
+                                if (n.compare(0, 6, "target") == 0) n.erase(0, 6);
+                                if (n.compare(0, std::strlen(want), want) != 0) continue;
                                 for (const Pack *q : chain) {
                                     auto it = q->values.find(nm.first);
                                     if (it == q->values.end()) continue;
-                                    if (it->second.kind == OSK_AIIN_LOCATION) v = &it->second;
+                                    const OskRecPkaiInput &c = it->second;
+                                    // who waits sitting has a chair instead of a place (ForceGreetFromSitting)
+                                    if (c.kind == OSK_AIIN_LOCATION ||
+                                        (role == OSK_AIIN_ROLE_WAIT && c.kind == OSK_AIIN_SINGLE_REF &&
+                                         (c.sub == OSK_AITGT_REF || c.sub == OSK_AITGT_LINKED_REF || c.sub == OSK_AITGT_ALIAS)))
+                                        v = &c;
                                     break;
                                 }
                             }
                             if (!v) continue;
                             OskRecPkaiInput in = *v;
                             in.role = (u8)role;
+                            if (in.kind == OSK_AIIN_SINGLE_REF) {  // as the place around it; the conditions ask for the chair itself
+                                in.kind = OSK_AIIN_LOCATION;
+                                in.sub = in.sub == OSK_AITGT_REF ? OSK_PLOC_NEAR_REF : in.sub == OSK_AITGT_ALIAS ? OSK_PLOC_ALIAS_REF : OSK_PLOC_NEAR_LINKED_REF;
+                                in.b = 0;
+                                in.index = 0xFF;
+                            }
                             if (in.sub == OSK_PLOC_NEAR_REF && in.a) input_refs.insert(in.a);
                             const u32 *w = (const u32 *)&in;
                             inputs.insert(inputs.end(), w, w + 4);

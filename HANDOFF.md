@@ -2376,6 +2376,9 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Names in what one reads** (`spoken_of`, `global_text` in quest.c): `<Alias=…>`, the pronouns, races and dates in letters, and names of things ("Letter
   from …"). A letter keeps its names when its quest is over (`has_note`, KV_WASALIAS). `scripts/books_sweep.py` lists pages with nothing on them, pictures that
   are missing and names not filled in.
+- **Who waits sitting for the player** (template ForceGreetFromSitting and two like it, 28 packages: Balgruuf, Paarthurnax, Kodlak, Astrid, guards) has its trigger as
+  "*Trigger Location" and a chair for a place; the converter read neither, so they walked up from anywhere and came along through every door (a guard of
+  Solitude's docks in Dragonsreach). Stage questai 12; test `left_behind()` in ingame_effects.cpp.
 - **On the alert** (Actor.SetAlert, 29 scripts: the Alik'r in Whiterun, the brawl in Jorrvaskr, the jarl's children with the Ebony Blade): the weapon stays in
   hand as with the package's flag (`fill_dir`; TESV.exe 0x6dc790). The state was kept, and nobody read it.
 - **The picture of a save** (PR #216, THMB, 72 KB): one saved from the journal is made when that menu has just closed (`s_since_menu` in main_vita.c).

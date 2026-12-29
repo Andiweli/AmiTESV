@@ -589,6 +589,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         OskInventory *c = actor && !osk_quest_ref_dead(qs, g->ref) ? NULL : osk_loot_open(g->ref, osk_quest_ref_base(qs, g->ref), actor ? OSK_CONT_KIND_CORPSE : OSK_CONT_KIND_CONTAINER);
         const s32 i = osk_inv_find(osk_inv_player(), base);
         if (i < 0) { side_done("does not have it"); break; }
+        if (osk_inv_stays(&osk_inv_player()->s[i], g->ref)) { /* (what the menu asks) */
+            OSK_LOGW("side: THE MENU KEEPS IT: %08x into %08x: a quest's item", (unsigned)base, (unsigned)g->ref);
+            SIDE.ok = 0, side_done("the menu would not let it go");
+            break;
+        }
         if (c) osk_inv_transfer(osk_inv_player(), (u32)i, 1, c, 0), osk_loot_touch(g->ref), osk_app_item_stored(base, 1, g->ref);
         else osk_inv_remove(osk_inv_player(), base, 1), osk_quest_item_given(qs, base, 1, g->ref); /* (into their pocket) */
         s_side_gave = g->ref;
