@@ -331,6 +331,7 @@ int osk_ui_map_off(const OskUiMarker *m);
 /* place: the interior cell or the world. Lifts the fog of war around the player.
  * Discovers markers within the radius (Skyrim-like: walking near a location reveals it). Cheap (call per frame). */
 void osk_ui_map_update(const f32 player_pos[3], u32 place, int interior);
+const OskUiMarker *osk_ui_map_take_found(void); /* a place discovered since the last call, NULL = none */
 u32 osk_ui_map_markers(const OskUiMarker **out);
 /* The places within `range` (3D) of p in this world, known or not, the nearest first. */
 u32 osk_ui_map_near(const f32 p[3], u32 world, f32 range, const OskUiMarker **out, u32 cap);

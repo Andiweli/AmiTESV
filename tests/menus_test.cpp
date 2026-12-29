@@ -1677,7 +1677,9 @@ int main(int argc, char **argv) {
         osk_ui_map_set_off_fn([](u32) { return 1; });
         osk_ui_map_update(at_it, 0x3c, 0); CHECK(!m[0].discovered);
         osk_ui_map_set_off_fn(nullptr);
+        CHECK(osk_ui_map_take_found() == nullptr);
         osk_ui_map_update(near_it, 0x3c, 0); osk_ui_map_update(at_it, 0x3c, 0); CHECK(m[0].discovered);
+        CHECK(osk_ui_map_take_found() == &m[0]); CHECK(osk_ui_map_take_found() == nullptr); // told of once
         CHECK(osk_ui_set_map(nullptr, 0) == 0); CHECK(osk_ui_map_markers(&m) == 0);
         osk_ui_map_reset_discovered();
     }

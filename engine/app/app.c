@@ -8047,6 +8047,18 @@ static void quest_notes_poll(OskQuestSys *qs) {
     QN.init = 1;
 }
 
+/* A place of the map is found: its name and sDiscoveredText in the middle at the top, and a piece of music, one of the four of the
+ * game for it (MUSDiscovery*), by the kind of its sign. */
+static void place_found(const OskUiMarker *m) {
+    char t[128];
+    snprintf(t, sizeof t, "%s %s", m->at.name, ui_text("sDiscoveredText", "Discovered"));
+    osk_hud_quest_update(&CB.hud, t, NULL, NULL, 0);
+    const u32 type = m->at.type;
+    const int city = type >= 35, town = type == 2 || type == 3 || type == 13 || type == 14 || type == 19 || type == 21 || type == 28 || type == 33;
+    const int dungeon = type == 4 || (type >= 6 && type <= 9) || type == 12 || type == 15 || type == 31 || type == 32;
+    osk_soundscape_music(city ? 0xABDA5u : town ? 0xABDA3u : dungeon ? 0xABDA4u : 0xAC13Du, 1);
+}
+
 /* test aid: osk_app_watch. from: 1 the player's eyes, 2 a free camera at off from the actor */
 static struct { u32 ref, frames, taken, from, fly, act_n; f32 every, t, off[3]; int due; } WATCH;
 static int watch_free(void);
@@ -8589,6 +8601,8 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     {
         OskQuestSys *qs = osk_quest_app_sys();
         if (qs && (CB.frame % 15u) == 0) quest_notes_poll(qs);
+        for (const OskUiMarker *m; (m = osk_ui_map_take_found());)
+            if (!CB.no_hud) place_found(m); /* (not from the prisoners' cart) */
     }
     OskHudInput hi;
     memset(&hi, 0, sizeof hi);
