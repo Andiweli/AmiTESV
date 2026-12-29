@@ -685,7 +685,6 @@ static void apply_settings(void) {
                        .autosave_minutes = st->autosave_minutes,
                        .fade_actor = st->fade_actor, .fade_item = st->fade_item, .fade_object = st->fade_object, .fov = st->fov};
     osk_app_apply_options(&o);
-    osk_gfx_set_shadows(!st->no_shadows);
     if (!s_q_own && Q.id != (u32)osk_quality_mode(st->mode)) {
         osk_quality_preset(&Q, osk_quality_mode(st->mode));
         OskGfxConfig gc = {0};
@@ -694,6 +693,7 @@ static void apply_settings(void) {
         osk_app_set_quality(&Q);
         osk_quality_log(&Q, "settings");
     }
+    osk_gfx_set_shadows(!st->no_shadows, Q.shadows_live != 0);
 }
 
 static int save_now(int reason) { return osk_app_saves_now((OskAutosaveReason)reason); }
