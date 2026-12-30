@@ -744,10 +744,11 @@ static void apply_settings(void) {
 
 /* A save's picture: under a menu that of the world behind it, else the one asked for a moment ago. */
 static int s_backdrop;
+static u32 s_since_menu = 1000; /* frames since it closed: the journal is gone when the save it was told to make is made */
 static const void *save_picture(u16 *w, u16 *h) {
     u32 age;
     const u16 *p = osk_gfx_save_picture(&age);
-    if (!p || (s_backdrop != 2 && age > 6)) return NULL;
+    if (!p || (!s_backdrop && s_since_menu > 4 && age > 8)) return NULL;
     *w = OSK_SAVE_PICTURE_W, *h = OSK_SAVE_PICTURE_H;
     return p;
 }
@@ -1572,6 +1573,7 @@ static void menu_art_load(const char *root) {
  * copy of it and every later one draws only that copy (no world: the menu runs at 60 fps). */
 static int s_backdrop; /* 0 no menu, 1 bare world frame drawn, 2 the copy is up, -1 no copy possible */
 static void backdrop_tick(int menu, const OskFrameView *v) {
+    s_since_menu = menu ? 0 : s_since_menu < 1000 ? s_since_menu + 1 : s_since_menu;
     if (!menu) s_backdrop = 0, osk_gfx_backdrop_arm(0);
     else if (s_backdrop == 0) s_backdrop = 1, osk_gfx_backdrop_arm(1), osk_gfx_save_picture_want(); /* (grab ends that, once the frame is drawn) */
     else if (s_backdrop == 1) s_backdrop = osk_gfx_backdrop_grab(v->z_near, v->z_far) == 0 ? 2 : -1;

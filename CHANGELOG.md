@@ -1,6 +1,62 @@
 # AmiTESV changelog
 
+## 1.4.0
+
+Based on OpenSK-Vita 1.4.0. Coming from 1.3.0b, replace the program. The folders `libs` and `shaders` and your saved games stay.
+
+The points marked with * need new game data: eight files, about 140 MB. Unpack the converter 1.4.0 over the old one, run it again and copy what is in `Data-new-only` into `Data` on the Amiga. The game also runs with the old data, these points are then missing.
+
+### Saved games and lockpicking (prepared as 1.3.0c)
+
+- Saved games have a picture of the place where you saved, in System > Save and Load and under Load in the title menu. Quick saves and autosaves have one, too. Older saved games load as before, their frame stays empty
+- The lockpick stays in the round part of the keyhole while the lock turns
+
+### People and merchants
+
+- Merchants sell where and when they should: in their shop or at their stall and during its hours, no longer in the street or at the inn. Hunters and others without a shop sell what they carry
+- Whoever goes through a door with you stands beside you afterwards, no longer behind a wall or in the rock
+- Guards walk their patrols from post to post, and garrisons stand where they belong*
+- People who wait for you sitting stay where they are, instead of following you through every door*
+- Followers and others keep quiet when they should*
+
+### Fighting, magic and items
+
+- Enemies give up after some distance. Those with both a spell and a blade or claws, such as spiders and Falmer, come close instead of keeping away for ever
+- Perks that cast a spell work, for example Paralyzing Strike, Bullseye and Disarming Bash*
+- Resistances, blessings and two potions of the same kind add up as in the original. Harmful food and raw ingredients do harm, and items with five or more effects have all of them
+- Items with a script, such as the Ring of Hircine, notice that you put them on, however you got them
+- What the crosshair is on is what you take, also in a heap, on a set table and on a full shelf
+- Spell tomes that lie about are taken instead of opened
+
+### Quests
+
+- Many quests that could get stuck can be finished, main quest included: fights that never ended, scenes that started again and again, Odahviing out of reach after Dragonrend, Pavo Attius killed on his way home
+- Gates that stayed shut after loading a saved game open again
+- The wind on the way to the Throat of the World stops after Clear Skies
+- After 10 or 30 days, places are as new again with everything in them: ore veins, traps and ambushes, too
+- If you fall into a hole nobody can leave, you are put back on the last path you stood on
+- 25 more lines on the statistics page count
+
+### The world
+
+- Books and notes show their pictures: treasure maps, the black hand, painted letters*. No book has an extra page with stray text at its end any more
+- Animals sleep, graze and lie down*
+- Hawks fly their rounds, and Dwemer fans and gears turn. So do the great Dwemer machines, for example at the Tower of Mzark*
+- The dead that belong to a place lie as its makers laid them, for example in cages and on racks, instead of falling over*
+- Water in rooms and caves mirrors the room instead of nothing. The sky no longer shows a hole behind light bars and hanging roots
+- Distant land no longer has holes in walled cities, and torches on walls keep their flames when much is burning
+
+### Clouds stay
+
+- OpenSK-Vita 1.4.0 no longer draws the banks of clouds around the mountains, as they cost the PS Vita too much speed. AmiTESV keeps them, with the switch Clouds and Fog under System > Settings > Amiga as before
+
+### Converter
+
+- The converter has the number 1.4.0, too, and makes the new data for the points marked with *
+
 ## 1.3.0c
+
+Not released on its own: it is part of 1.4.0.
 
 Coming from 1.3.0b, replace the program. The folders `libs` and `shaders`, the game data and your saved games stay.
 

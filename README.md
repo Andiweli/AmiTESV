@@ -140,7 +140,9 @@ from the ZIP file into the folder `AmiTESV`. `Data`, `Saves` and `Settings.txt` 
 Some versions also bring new game data. Unpack the new converter over the old one's folder, start it again and copy the contents of
 `Data-new-only` into `Data` on the Amiga:
 
-- **Coming from 1.3.0:** it is a single new file, `lod_tex.osk`. Without it distant mountains stay white and show no rock
+- **Coming from 1.3.0a or 1.3.0b:** eight files, about 140 MB. The old data still works, but without them books have no pictures,
+  animals don't sleep or graze, and guards don't walk their patrols
+- **Coming from 1.3.0:** `lod_tex.osk`, too. Without it distant mountains stay white and show no rock
 - **Coming from an older version:** converting again is recommended. The old data still works, but some new things in the picture are
   missing
 

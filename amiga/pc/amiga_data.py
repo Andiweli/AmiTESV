@@ -467,8 +467,8 @@ def main(argv):
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
-            if 'format records 26\n' not in f.read(2000):
-                print('Note: this data does not come from the converter 1.3.0. That is not tested.\n')
+            if 'format records 28\n' not in f.read(2000):
+                print('Note: this data does not come from the converter 1.4.0. That is not tested.\n')
     except OSError:
         print('Note: the conversion does not seem to be complete (opensk_manifest.txt is missing).\n')
     if os.path.normcase(os.path.realpath(src)) == os.path.normcase(os.path.realpath(dst)):
