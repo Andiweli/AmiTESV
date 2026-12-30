@@ -13,7 +13,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 
 ### Frame rate
 
-- The frame rate no longer drops where distant waterfalls and rapids are in view, for example on the road above the falls east of Riverwood. Their spray and foam are hundreds of small pieces, which are now drawn together instead of one by one
+- Distant waterfalls and rapids cost less frame rate, for example on the road above the falls east of Riverwood. Their spray and foam are hundreds of small pieces, which are now drawn together instead of one by one
 
 ### People and merchants
 
