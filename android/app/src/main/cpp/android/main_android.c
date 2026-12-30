@@ -163,6 +163,7 @@ extern const u32 *osk_ouya_btn24(void);
 extern int g_osk_race_menu; /* amiga/input_amiga.c: Esc goes back in the choice of a face too */
 extern int osk_am_swap_sides; /* amiga/audio_amiga.c */
 extern void osk_am_mouse_turns(OskInput *in, f32 dt); /* the same: the item in a menu, by mouse */
+void osk_am_film(f32 volume); /* amiga/film_amiga.c: the makers' logo, before the title */
 #endif
 static void ouya_buttons(u8 *buf) {
     const OskHudFile *h = (const OskHudFile *)buf;
@@ -2025,6 +2026,9 @@ int osk_android_main(void) {
     auto_storage_check();
 
     int free_cam = 0;
+#ifdef OSK_AMIGA
+    if (osk_ui_screen() == OSK_UI_TITLE && !file_present("ux0:data/opensk/script.txt")) osk_am_film(osk_ui_settings()->master_volume);
+#endif
     u64 last = osk_time_us();
     const u64 menu_tour_start = last;
     u32 frame = 0;

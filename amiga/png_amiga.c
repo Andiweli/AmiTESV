@@ -5,7 +5,8 @@
 #include <string.h>
 
 typedef struct { const unsigned char *p; long n, at; unsigned bits; int have, bad; unsigned char *out; long on, ocap; } Inf;
-typedef struct { short count[16], symbol[288]; } Huff;
+#define FAST 9 /* codes up to this long are looked up at once: length << 9 | symbol, 0 = a longer one */
+typedef struct { short count[16], symbol[288]; unsigned short fast[1 << FAST]; } Huff;
 
 static unsigned take(Inf *s, int n) {
     while (s->have < n) {
@@ -18,6 +19,11 @@ static unsigned take(Inf *s, int n) {
 }
 static int symbol(Inf *s, const Huff *h) {
     int code = 0, first = 0, index = 0;
+    const unsigned e = h->fast[s->bits & ((1u << FAST) - 1)];
+    if (e && (int)(e >> 9) <= s->have) {
+        s->bits >>= e >> 9, s->have -= (int)(e >> 9);
+        return (int)(e & 511);
+    }
     for (int len = 1; len < 16; len++) {
         code |= (int)take(s, 1);
         const int c = h->count[len];
@@ -36,6 +42,12 @@ static void build(Huff *h, const unsigned char *len, int n) {
     at[1] = 0;
     for (int i = 1; i < 15; i++) at[i + 1] = (short)(at[i] + h->count[i]);
     for (int i = 0; i < n; i++) if (len[i]) h->symbol[at[len[i]]++] = (short)i;
+    for (int l = 1, code = 0, k = 0; l <= FAST; l++, code <<= 1)
+        for (int c = h->count[l]; c > 0; c--, code++, k++) {
+            int back = 0; /* the bits come lowest first */
+            for (int b = 0; b < l; b++) back |= (code >> b & 1) << (l - 1 - b);
+            for (; back < 1 << FAST; back += 1 << l) h->fast[back] = (unsigned short)(l << 9 | h->symbol[k]);
+        }
 }
 static void put(Inf *s, int c) {
     if (s->on < s->ocap) s->out[s->on++] = (unsigned char)c;
@@ -46,16 +58,32 @@ static void codes(Inf *s, const Huff *l, const Huff *d) {
     static const unsigned char ext[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
     static const short dbase[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
     while (!s->bad) {
+        /* the many plain bytes, without going through s for each */
+        const unsigned char *p = s->p + s->at, *const pe = s->p + s->n;
+        unsigned char *o = s->out + s->on, *const oe = s->out + s->ocap;
+        unsigned bits = s->bits, e = 0;
+        int have = s->have;
+        for (;;) {
+            while (have <= 24 && p < pe) bits |= (unsigned)*p++ << have, have += 8;
+            e = l->fast[bits & ((1u << FAST) - 1)];
+            if (!e || (int)(e >> 9) > have || (e & 511) > 255 || o == oe) break;
+            bits >>= e >> 9, have -= (int)(e >> 9);
+            *o++ = (unsigned char)e;
+        }
+        s->at = (long)(p - s->p), s->on = (long)(o - s->out), s->bits = bits, s->have = have;
         int c = symbol(s, l);
         if (c < 0 || c == 256) return;
         if (c < 256) { put(s, c); continue; }
         if ((c -= 257) >= 29) { s->bad = 1; return; }
-        int len = base[c] + (int)take(s, ext[c]);
+        const int len = base[c] + (int)take(s, ext[c]);
         const int k = symbol(s, d);
         if (k < 0 || k >= 30) { s->bad = 1; return; }
         const long back = dbase[k] + (long)take(s, k < 4 ? 0 : k / 2 - 1);
-        if (back > s->on) { s->bad = 1; return; }
-        while (len-- && !s->bad) put(s, s->out[s->on - back]);
+        if (s->bad || back > s->on || len > s->ocap - s->on) { s->bad = 1; return; }
+        unsigned char *to = s->out + s->on;
+        const unsigned char *from = to - back;
+        for (int i = 0; i < len; i++) to[i] = from[i]; /* they may overlap */
+        s->on += len;
     }
 }
 static int inflate_all(Inf *s) {
@@ -67,7 +95,7 @@ static int inflate_all(Inf *s) {
         last = (int)take(s, 1);
         const int type = (int)take(s, 2);
         if (type == 0) {
-            s->bits = 0, s->have = 0;
+            s->at -= s->have >> 3, s->bits = 0, s->have = 0; /* whole bytes that were read ahead */
             if (s->at + 4 > s->n) return 0;
             long n = s->p[s->at] | s->p[s->at + 1] << 8;
             s->at += 4;
@@ -101,6 +129,13 @@ static int inflate_all(Inf *s) {
         } else return 0;
     } while (!last && !s->bad);
     return !s->bad;
+}
+
+long am_inflate(const unsigned char *p, long n, unsigned char *out, long room) {
+    Inf s;
+    memset(&s, 0, sizeof s);
+    s.p = p, s.n = n, s.out = out, s.ocap = room;
+    return inflate_all(&s) ? s.on : -1;
 }
 
 static unsigned be32(const unsigned char *p) { return (unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3]; }

@@ -7,6 +7,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'scripts')]
 import amiga_data
 import convert_all
+import film
 import opensk_install as inst
 
 WORK, DATA, NEW = (os.path.join(ROOT, n) for n in ('Work', 'Data', 'Data-new-only'))
@@ -129,6 +130,18 @@ def convert(data, lang, voices):
                    '\n\nThe next start goes on from here.')
 
 
+def intro(data, new):
+    """the film with the logo that runs before the title; the game starts without it, too"""
+    src = os.path.join(data, 'Video', 'BGS_Logo.bik')
+    try:
+        if not os.path.isfile(src):
+            raise film.Stop('there is no Video\\BGS_Logo.bik in your Skyrim')
+        return film.make(inst.find_ffmpeg(), src, os.path.join(new, film.NAME))
+    except (film.Stop, OSError) as e:
+        print('  The film with the Bethesda logo is left out: %s' % e)
+        return 0
+
+
 def link(src, dst):
     try:
         os.link(src, dst)
@@ -204,7 +217,7 @@ def main():
     os.makedirs(new)
     amiga_data.check(WORK)
     sel = amiga_data.select(WORK, whole)
-    total = amiga_data.write(WORK, new, sel, lambda s: print(s, flush=True), whole)
+    total = amiga_data.write(WORK, new, sel, lambda s: print(s, flush=True), whole) + intro(data, new)
     for f in sel[5].values():
         f.close()
     finish(new)

@@ -89,9 +89,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 > Use a **USB stick** to bring the 6 to 7 GB of game data to the Amiga. Plug it into the PiStorm breakout board at the back of
 > the Amiga. The stick needs a format that both your PC and your Amiga can read.
 
-`Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench,
-0 = off), `log` (1 = show the log in the shell) and `profile` (1 = measure where the time goes and write `Profile.bin` at the
-end). While it measures, a virus checker may report the changed vector `Level_3 Autovector`: that is the measurement.
+`Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench, 0 =
+off), `intro` (the film with the Bethesda logo before the title menu, 0 = off), `log` (1 = show the log in the shell) and
+`profile` (1 = measure where the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report
+the changed vector `Level_3 Autovector`: that is the measurement.
 
 The sound goes through unit 0 of AHI. If you hear a constant hiss from the title menu on, it plays with 8 bits: choose a mode
 with 14 bits as described [above](#what-you-need), and the hiss is almost gone. `Saves/log.txt` names the mode in use.
@@ -140,8 +141,8 @@ from the ZIP file into the folder `AmiTESV`. `Data`, `Saves` and `Settings.txt` 
 Some versions also bring new game data. Unpack the new converter over the old one's folder, start it again and copy the contents of
 `Data-new-only` into `Data` on the Amiga:
 
-- **Coming from 1.3.0a or 1.3.0b:** eight files, about 140 MB. The old data still works, but without them books have no pictures,
-  animals don't sleep or graze, and guards don't walk their patrols
+- **Coming from 1.3.0a or 1.3.0b:** nine files, about 140 MB. The old data still works, but without them the film before the
+  title is missing, books have no pictures, animals don't sleep or graze, and guards don't walk their patrols
 - **Coming from 1.3.0:** `lod_tex.osk`, too. Without it distant mountains stay white and show no rock
 - **Coming from an older version:** converting again is recommended. The old data still works, but some new things in the picture are
   missing

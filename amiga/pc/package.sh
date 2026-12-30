@@ -8,7 +8,7 @@ rm -rf "$D"; mkdir -p "$D"/{scripts,amiga}
 cp -r "$B"/{bin,lists,licenses,python} "$D/"
 cp "$B/LICENSE" "$D/licenses/OpenSK-Vita.txt"
 cp "$R"/scripts/{convert_all,opensk_install,pak_missing}.py "$D/scripts/"
-cp "$R"/amiga/pc/{converter.py,amiga_data.py,keys.txt} "$D/amiga/"
+cp "$R"/amiga/pc/{converter.py,amiga_data.py,film.py,keys.txt} "$D/amiga/"
 echo "$V" > "$D/VERSION"
 printf '%s\r\n' '@echo off' 'chcp 65001 >nul' 'title AmiTESV-Converter' 'cd /d "%~dp0"' \
   '"%~dp0python\python.exe" -X utf8 "%~dp0amiga\converter.py" %*' 'echo.' 'pause' > "$D/Start AmiTESV-Converter.bat"

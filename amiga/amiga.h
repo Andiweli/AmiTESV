@@ -30,6 +30,12 @@ void am_screen_close(void);
 struct Window *am_window(void);
 void am_splash_close(void);    /* the start picture on the Workbench */
 
+/* audio_amiga.c: the sound of the film before the title, over what the mixer makes. frames 0 = stop: 1 when nothing of it is
+ * used any more */
+#define OSK_AM_FILM_RATE 24000u
+int am_film_sound(const s16 *left_right, u32 frames, f32 volume);
+u64 am_film_heard(void);       /* when its first sample is to be heard; 0 = there is none yet, or no more */
+
 /* input_amiga.c */
 int am_quit_wanted(void);
 extern f32 g_osk_mouse_look[2]; /* this frame's turn by mouse, radians: right, up (engine/game/camera.c) */

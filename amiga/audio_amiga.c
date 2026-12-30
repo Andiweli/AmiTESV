@@ -4,6 +4,7 @@
 #include "audio/audio.h"
 #include "audio/device.h"
 #include "core/log.h"
+#include "core/os.h"
 #include "platform/thread.h"
 
 #include <devices/ahi.h>
@@ -68,6 +69,43 @@ static void sides(void *ahi) {
              bits > 0 && bits < 14 ? " (quiet sounds rustle and crackle: choose a mode with 14 or more for unit 0 in AHI's preferences)" : "");
 }
 
+/* The film's sound (film_amiga.c). The mixer's thread is the only one that touches these while there is any. */
+static const s16 *volatile s_film;
+static u32 s_film_n, s_film_at;
+static u64 s_film_heard;
+static volatile int s_film_begun;
+static s32 s_film_loud;            /* 256 = as it is */
+static volatile int s_film_stop;   /* fades out within a buffer, so that it doesn't click */
+int am_film_sound(const s16 *lr, u32 frames, f32 volume) {
+    if (frames) {
+        s_film_n = frames, s_film_at = 0, s_film_begun = 0, s_film_stop = 0;
+        s_film_loud = (s32)(volume * 256.f + 0.5f);
+        s_film = lr;
+        return 1;
+    }
+    s_film_stop = 1;
+    for (int i = 0; s_film && i < 250; i++) osk_thread_sleep_us(2000);
+    s_film_begun = 0;
+    return !s_film;
+}
+u64 am_film_heard(void) { return s_film_begun ? s_film_heard : 0; }
+static void film_mix(s16 *to, u32 other) {
+    const s16 *f = s_film;
+    if (!s_film_begun) {
+        s_film_heard = osk_os_time_us() + (s_on ? (FRAMES + s_fill) * 1000u / KHZ : 0); /* a buffer is before this one */
+        s_film_begun = 1;
+    }
+    for (u32 i = 0; i < s_grain; i++) {
+        if (s_film_at + i >= s_film_n) break;
+        const s32 loud = s_film_stop ? s_film_loud * (s32)(s_grain - i) / (s32)s_grain : s_film_loud;
+        for (u32 k = 0; k < 2; k++) {
+            const s32 v = to[i * 2 + k] + (f[(s_film_at + i) * 2 + (k ^ other)] * loud >> 8);
+            to[i * 2 + k] = (s16)(v > 32767 - s_half ? 32767 - s_half : v < -32768 ? -32768 : v);
+        }
+    }
+    if (s_film_stop || (s_film_at += s_grain) >= s_film_n) s_film = NULL;
+}
+
 static int fresh(void) { /* two requests and their buffers */
     for (int i = 0; i < 2; i++) {
         s_io[i] = (struct AHIRequest *)osk_am_malloc(sizeof *s_io[i]);
@@ -109,7 +147,12 @@ static int ended(struct AHIRequest *r) {
     return 1;
 }
 int osk_audio_device_write(const s16 *buf) {
-    if (!s_on) { osk_thread_sleep_us(s_grain * 1000u / KHZ); return 0; }
+    static s16 none[4096];
+    if (!s_on) {
+        if (s_film && s_grain <= sizeof none / 4) film_mix(none, 0); /* the film's clock */
+        osk_thread_sleep_us(s_grain * 1000u / KHZ);
+        return 0;
+    }
     s16 *to = s_buf[s_cur] + s_fill * 2;
     const u32 other = s_sides != osk_am_swap_sides;
     for (u32 i = 0; i < s_grain * 2; i++) {
@@ -118,6 +161,7 @@ int osk_audio_device_write(const s16 *buf) {
         if (v > s_high) s_high = v;
         to[i] = (s16)(v > 32767 - s_half ? 32767 : v + s_half);
     }
+    if (s_film) film_mix(to, other);
     if ((s_fill += s_grain) + s_grain <= FRAMES) return 0;
     struct AHIRequest *r = s_io[s_cur];
     const int late = s_prev && CheckIO((struct IORequest *)s_prev);

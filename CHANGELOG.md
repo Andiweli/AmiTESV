@@ -4,7 +4,11 @@
 
 Based on OpenSK-Vita 1.4.0. Coming from 1.3.0b, replace the program **and** the folder `shaders`. The folder `libs` and your saved games stay.
 
-The points marked with * need new game data: eight files, about 140 MB. Unpack the converter 1.4.0 over the old one, run it again and copy what is in `Data-new-only` into `Data` on the Amiga. The game also runs with the old data, these points are then missing.
+The points marked with * need new game data: nine files, about 140 MB. Unpack the converter 1.4.0 over the old one, run it again and copy what is in `Data-new-only` into `Data` on the Amiga. The game also runs with the old data, these points are then missing.
+
+### The film before the title
+
+- The short film with the Bethesda logo runs before the title menu, with its sound, once everything is loaded*. Any key or mouse button ends it, and `intro = 0` in `Settings.txt` leaves it out. The converter makes it from `BGS_Logo.bik` in your own Skyrim. It is one small file, `Data/intro.film`, and without it the game starts as before
 
 ### Saved games and lockpicking (prepared as 1.3.0c)
 

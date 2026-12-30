@@ -10,13 +10,18 @@ This is the real game. What is in it depends on the folder "Data":
 New in 1.4.0
   - Coming from 1.3.0b, replace the program AmiTESV and the folder
     shaders. The folder libs and your saved games stay.
-  - The points marked with * need new game data: eight files, about 140
+  - The points marked with * need new game data: nine files, about 140
     MB. Unpack the converter 1.4.0 over the old one, run it again and
     copy what is in Data-new-only into Data on the Amiga. The game also
     runs with the old data.
   - Based on OpenSK-Vita 1.4.0. The banks of clouds around the
     mountains, which are gone there, stay in AmiTESV: Esc, System >
     Settings > Amiga > Clouds and Fog.
+  - The short film with the Bethesda logo runs before the title menu,
+    with its sound, once everything is loaded*. Any key or mouse button
+    ends it. The converter makes it from BGS_Logo.bik in your own
+    Skyrim: Data/intro.film. Without that file the game starts as
+    before.
   - Saved games have a picture of the place where you saved, in System >
     Save and Load and under Load in the title menu. Quick saves and
     autosaves have one, too. Older saved games load as before, their
@@ -323,6 +328,7 @@ Settings.txt (change it with a text editor)
   sound = 1      0 turns the sound off (it needs AHI)
   mouse = 100    speed of the mouse in percent
   splash = 1     0 leaves out the start picture on the Workbench
+  intro = 1      0 leaves out the film before the title menu
   log = 0        1 shows the log in the shell
   profile = 0    1 measures where the time goes and writes the file
                  Profile.bin (about 4 MB, no game data in it) when you
