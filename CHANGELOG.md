@@ -54,6 +54,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 - Hawks fly their rounds, and Dwemer fans and gears turn. So do the great Dwemer machines, for example at the Tower of Mzark*
 - The dead that belong to a place lie as its makers laid them, for example in cages and on racks, instead of falling over*
 - Streams and channels flow along their beds, for example in Whiterun, Markarth and on the tundra. Their waves ran across the bed or uphill
+- People and animals throw the shadow of their real shape, with clothes, armour, shield and sword. It was the shadow of a stick figure before. Character Shadows stay off at first
 - Shallow rivers look like water by night, too, and no longer like a dry bed
 - Ice and snow in ice caves are as bright as they should be. They were too dark, with bright rims
 - Water in rooms and caves mirrors the room instead of nothing. The sky no longer shows a hole behind light bars and hanging roots

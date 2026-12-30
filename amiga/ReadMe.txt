@@ -82,6 +82,9 @@ New in 1.4.0
     example in cages and on racks, instead of falling over*.
   - Streams and channels flow along their beds, in Whiterun, Markarth and
     on the tundra. Their waves ran across the bed or uphill.
+  - People and animals throw the shadow of their real shape, with
+    clothes, armour, shield and sword. It was the shadow of a stick
+    figure before. Character Shadows stay off at first.
   - Shallow rivers look like water by night, too, and no longer like a
     dry bed.
   - Ice and snow in ice caves are as bright as they should be.

@@ -21,6 +21,7 @@ opensk/engine/asset/mesh_runs.c
 opensk/engine/asset/pak.c
 opensk/engine/asset/pak_native.c
 opensk/engine/asset/resource.c
+opensk/engine/asset/mesh_cloud.c
 opensk/engine/asset/skin_view.c
 opensk/engine/asset/stream.c
 opensk/engine/world/cull.c
@@ -45,6 +46,7 @@ opensk/engine/grass/grass.c
 opensk/engine/anim/anim.c
 opensk/engine/anim/anim_props.c
 opensk/engine/anim/shadow_rig.c
+opensk/engine/anim/shadow_shape.c
 opensk/engine/script/script_check.c
 opensk/engine/script/script_vm.c
 opensk/engine/quest/quest.c
