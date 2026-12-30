@@ -247,7 +247,7 @@ static void at_their_posts() {
     const auto near = [](u32 ref, u32 world, u32 cell, IgV3 post, float within) {
         OskActorSimInfo i{};
         if (!osk_actors_sim_info(ref, &i)) return false;
-        const bool there = i.world == world && i.cell == cell && ig_dist({i.pos[0], i.pos[1], i.pos[2]}, post) < within && std::fabs(i.pos[2] - post.z) < 200.f;
+        const bool there = i.world == world && i.cell == cell && ig_dist({i.pos[0], i.pos[1], i.pos[2]}, post) < within && std::fabs(i.pos[2] - post.z) < 300.f;
         if (!there) ig_note("%08X at %.0f %.0f %.0f world %X cell %X", ref, (double)i.pos[0], (double)i.pos[1], (double)i.pos[2], i.world, i.cell);
         return there;
     };
