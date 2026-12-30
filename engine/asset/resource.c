@@ -1480,6 +1480,23 @@ static void lod_snow_patch_buf(u64 key, u8 *p, u32 size, u32 *verts_out, int *pa
     *verts_out = e->vertex_count;
 }
 
+/* Streams and channels: the original lets their waves go along the texture coordinates of the mesh, which follow its bends, and
+ * only still water and rivers go in the directions of the world. The converted meshes have the coordinates but do not say so, and the
+ * streams of Whiterun, Markarth and the tundra flowed across their beds or uphill. */
+static void water_flow_patch(u64 key, OskMaterial *mats, u32 nmat) {
+    static const u64 k_flows[] = {
+#include "asset/water_flow.inc"
+    };
+    u32 water = 0;
+    for (u32 i = 0; i < nmat; i++) water |= mats[i].shader_class == OSK_SHADER_WATER || (mats[i].flags & OSK_MAT_WATER);
+    for (u32 i = 0; water && i < OSK_ARRAY_COUNT(k_flows); i++) {
+        if (k_flows[i] != key) continue;
+        for (u32 k = 0; k < nmat; k++)
+            if (mats[k].shader_class == OSK_SHADER_WATER || (mats[k].flags & OSK_MAT_WATER)) mats[k].flags |= OSK_MAT_WATER_FLOW;
+        return;
+    }
+}
+
 static void lod_snow_apply_stats(int patched, u32 verts, int stale) {
     if (stale && !R.stats.lod_snow_stale++)
         OSK_LOGE("res: lodsnow.osk does not match the mounted mesh paks: distant rocks keep the old light and no snow; "
@@ -1531,6 +1548,7 @@ static int on_mesh_payload(u32 idx) {
         if (R.ls_count) lod_snow_patch(src_key(s), (u8 *)s->dst, size);
         if (R.at_count) at_solid_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         skin_patch(s->look, (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
+        water_flow_patch(src_key(s), (OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
         layers_patch((OskMaterial *)(void *)((u8 *)s->dst + h->material_offset), nmat);
     }
     OskMaterial mats_stack[64];
@@ -1866,6 +1884,7 @@ static void res_io_hook_mesh(void *user, void *cached_data, u32 size) {
             if (R.at_count) at_solid_patch_buf(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset),
                                                h->material_count, &at_mats, &at_stale);
             skin_patch(s->look, (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
+            water_flow_patch(src_key(s), (OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             layers_patch((OskMaterial *)(void *)(pl + h->material_offset), h->material_count);
             if (h->bounds_max[0] - h->bounds_min[0] < HOLES_WIDEST && h->bounds_max[1] - h->bounds_min[1] < HOLES_WIDEST)
                 osk_lod_holes_split(s_holes, s_hole_count, pl, size); /* (after the snow: its entry is told by the header) */

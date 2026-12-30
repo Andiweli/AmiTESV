@@ -473,7 +473,7 @@ static void abi_pair(const OskMaterial *m, int layout, int blend, const char **v
         return;
     }
     if (m->flags & OSK_MAT_WATER) { /* .btr water shapes may carry another shader class */
-        *vs = "water_v";
+        *vs = m->flags & OSK_MAT_WATER_FLOW ? "water_flow_v" : "water_v";
         *fs = "water_f";
         return;
     }
@@ -534,7 +534,7 @@ static void abi_pair(const OskMaterial *m, int layout, int blend, const char **v
         if (glow_mapped_vl(m, layout)) *fs = at ? "lit_glow_at_nosh_f" : "lit_glow_nosh_f";
         else *fs = at ? "lit_at_nosh_f" : "lit_nosh_f";
         return;
-    case OSK_SHADER_WATER: *vs = "water_v"; *fs = "water_f"; return;
+    case OSK_SHADER_WATER: *vs = m->flags & OSK_MAT_WATER_FLOW ? "water_flow_v" : "water_v"; *fs = "water_f"; return;
     case OSK_SHADER_SKY: *vs = "sky_v"; *fs = "sky_f"; return;
     case OSK_SHADER_LOD:
         if (m->flags & OSK_MAT_MODEL_SPACE_NORMALS) { *vs = "lodmsn_v"; *fs = "lodmsn_f"; }
@@ -846,7 +846,7 @@ static const OskWaterType *water_type_find(u32 form) {
  * tiled at their noise uv scale and scrolled by wind speed (uv/s, MEASURED in the real game: Whiterun's pool moves 40
  * units/s towards 213 degrees = -0.036 uv/s x 1196 units, its layer 1) along wind direction (degrees, 0 = north); the
  * amplitude is the sum of the three layers'. */
-static void water_block(OskShMaterial *b, const OskWaterType *t) {
+static void water_block(OskShMaterial *b, const OskWaterType *t, int flow) {
     for (int i = 0; i < 3; i++) {
         b->v[OSK_M_EMIT][i] = t->shallow_color[i] / 255.0f;
         b->v[OSK_M_SPEC][i] = t->deep_color[i] / 255.0f;
@@ -859,7 +859,7 @@ static void water_block(OskShMaterial *b, const OskWaterType *t) {
     for (int l = 0; l < 2; l++) {
         int k = layer[l];
         f32 sc = t->noise_uv_scale[k] > 1.0f ? t->noise_uv_scale[k] : 1024.0f;
-        b->v[OSK_M_UV][l] = 1.0f / sc;
+        b->v[OSK_M_UV][l] = (flow ? 1000.0f : 1.0f) / sc; /* the original: coordinates x 1000 instead of the position */
         f32 a = t->noise_wind_dir[k] * (3.14159265f / 180.0f), sp = t->noise_wind_speed[k];
         b->v[OSK_M_EXTRA0][l * 2 + 0] = sinf(a) * sp;
         b->v[OSK_M_EXTRA0][l * 2 + 1] = cosf(a) * sp;
@@ -995,7 +995,7 @@ static void build_material_block(OskShMaterial *b, const OskMaterial *m, const f
         const OskWaterType *t = m->env_mask_key >> 32 ? NULL : water_type_find((u32)m->env_mask_key);
         if (!t) t = water_type_find(s_wlod);
         if (!t) t = water_type_find(s_wdefault);
-        if (t) { water_block(b, t); return; }
+        if (t) { water_block(b, t, (m->flags & OSK_MAT_WATER_FLOW) != 0); return; }
     }
     if (is_water(m)) { /* defaults until WATR records reach the format (E's request 4) */
         const f32 shallow[4] = {0.10f, 0.22f, 0.22f, 0.02f}, deep[4] = {0.02f, 0.06f, 0.08f, 0.9f};
@@ -1005,7 +1005,7 @@ static void build_material_block(OskShMaterial *b, const OskMaterial *m, const f
         memcpy(b->v[OSK_M_EMIT], shallow, 16);
         memcpy(b->v[OSK_M_SPEC], deep, 16);
         memcpy(b->v[OSK_M_PARAMS], refl, 16);
-        b->v[OSK_M_UV][0] = b->v[OSK_M_UV][1] = 1.0f / 1024.0f;
+        b->v[OSK_M_UV][0] = b->v[OSK_M_UV][1] = (m->flags & OSK_MAT_WATER_FLOW ? 1000.0f : 1.0f) / 1024.0f;
         b->v[OSK_M_UV][2] = 1.0f / 8192.0f;
         b->v[OSK_M_UV][3] = 1.0f;
         memcpy(b->v[OSK_M_EXTRA1], extra1, 16);
