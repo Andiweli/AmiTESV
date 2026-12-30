@@ -67,6 +67,8 @@ typedef struct OskGfxConfig {
     f32 gov_base_ms;          /* governor model constant (0 = default 7.2 ms) */
     f32 gov_auto_ms;          /* closed loop on the display's timing up to this budget (0 = fixed) */
     f32 gov_max_px, gov_lod_max; /* governor radius ceiling / LOD multiplier ceiling (0 = defaults 6 px, x2) */
+    u32 boot_cdram_bytes;     /* CDRAM that something else has until osk_gfx_boot_over (the film before the title): the
+                                 second CDRAM pool, made of what is free after init, is made there instead */
 } OskGfxConfig;
 
 enum {
@@ -75,6 +77,9 @@ enum {
 };
 
 OskResult osk_gfx_init(const OskGfxConfig *cfg);
+/* Game thread, before the first frame, when boot_cdram_bytes was given: puts the renderer's own black picture on the screen,
+ * calls `give_back` for the other one's memory and makes the second CDRAM pool. */
+void osk_gfx_boot_over(void (*give_back)(void));
 void osk_gfx_shutdown(void);
 
 /* Function table for the asset layer (engine/asset); see common/gpu_api.h. */

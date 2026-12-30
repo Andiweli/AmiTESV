@@ -2346,7 +2346,7 @@ void osk_gfx_suggest_budgets(u32 *mesh_mb, u32 *texture_mb, u32 *terrain_mb) {
     u32 mb_max_kb = (GFX_MB_MAX_PAGES * GFX_MB_PAGE_BLOCKS * (u32)sizeof(OskShMaterial)) >> 10;
     u32 mb_now_kb = (s_mb.page_count * GFX_MB_PAGE_BLOCKS * (u32)sizeof(OskShMaterial)) >> 10;
     GfxBudgets b; /* gfx/gfx_alloc.h: same formula as the osk-sim pool model (T-VMEM) */
-    u32 cdram2_kb = g_gfx.pool[GFX_POOL_CDRAM2].size >> 10;
+    const u32 cdram2_kb = gfx_cdram2_kb();
     gfx_budgets_from_pools(total_kb, used_kb, mb_max_kb - mb_now_kb, cdram2_kb, &b);
     /* Rebalance unused terrain budget (5x5 terrain + preload uses <2.2 MB) into textures (+2 MB: 52 -> 54 MB)
      * without touching CDRAM2 headroom -> zero GPU alloc failures and zero terrain eviction during high-speed travel! */
@@ -2357,7 +2357,7 @@ void osk_gfx_suggest_budgets(u32 *mesh_mb, u32 *texture_mb, u32 *terrain_mb) {
     GFX_LOGI("budgets: pools %u KB (CDRAM %u, main %u; CDRAM2 %u KB %s), gfx-held %u KB, reserve %u KB (material pages %u, synthetic %u, "
              "headroom %u, CDRAM2 shortfall %u) -> mesh %u MB, texture %u MB, terrain %u MB",
              total_kb, g_gfx.pool[GFX_POOL_CDRAM].size >> 10, g_gfx.pool[GFX_POOL_MAIN].size >> 10,
-             g_gfx.pool[GFX_POOL_CDRAM2].size >> 10, count_cdram2 ? "counted (gfx_cdram2_budget)" : "headroom, not counted", used_kb, b.reserve_kb, mb_max_kb - mb_now_kb, GFX_BUDGET_SYNTH_KB,
+             cdram2_kb, count_cdram2 ? "counted (gfx_cdram2_budget)" : "headroom, not counted", used_kb, b.reserve_kb, mb_max_kb - mb_now_kb, GFX_BUDGET_SYNTH_KB,
              b.headroom_kb, b.cdram2_short_kb, *mesh_mb, *texture_mb, *terrain_mb);
 }
 

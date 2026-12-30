@@ -105,6 +105,14 @@ The older `scripts/build_data.sh` (Riverwood and Whiterun, into `~/OpenSK-Vita-d
 Install the VPK and copy the converted `.osk`, `.oswf` and `.oswz` files to `ux0:data/opensk/` (the installer does
 both). To keep them somewhere else, put that path in `ux0:data/opensk/data_root.txt`.
 
+**The logo film before the title** is optional and the converter doesn't make it. With [ffmpeg](https://ffmpeg.org), in the Skyrim folder:
+
+```sh
+ffmpeg -i Data/Video/BGS_Logo.bik -vf "scale=960:-2,pad=960:544:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -profile:v baseline -level 3.1 -refs 1 -pix_fmt yuv420p -crf 18 -map 0:v:0 -map 0:a:0 -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart intro.mp4
+```
+
+`intro.mp4` goes to `ux0:data/opensk/` like the other files. The game loads while it plays; any button ends it.
+
 - **In the emulator:** `scripts/vita3k_run.sh --vpk build/vita/engine/app/OpenSKVita.vpk`
 - **On a real Vita:** unattended speed tests over Wi-Fi are in [docs/VITA_AUTOMATION.md](docs/VITA_AUTOMATION.md)
 

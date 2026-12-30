@@ -45,6 +45,7 @@
 #include "app/route.h"
 #include "app/quality.h"
 #include "app/quality_gfx.h"
+#include "app/vita/boot_film.h"
 #include "app/vita/gpu_matrix.h"
 #include "app/vita/usblink.h"
 #include "audio/audio.h"
@@ -1213,6 +1214,17 @@ static int file_present(const char *path) {
     return 1;
 }
 
+/* The film before the title (boot_film.h): not where the title is skipped or a file drives the game. */
+static u32 boot_film(void) {
+    static const char *const no[] = {"ux0:data/opensk/menus_demo.txt", "ux0:data/opensk/script.txt", "ux0:data/opensk/autoexit.txt"};
+    char path[256];
+    snprintf(path, sizeof path, "%sintro.mp4", osk_data_root());
+    if (!file_present(path)) return 0;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(no); i++)
+        if (file_present(no[i])) return 0;
+    return boot_skip_title() ? 0 : osk_boot_film_start(path);
+}
+
 /* env.txt: one NAME=VALUE per line, the switches the host tests set as environment variables (OSK_FIGHT_TRACE=1 ...) */
 static void env_load(void) {
     FILE *f = fopen("ux0:data/opensk/env.txt", "r");
@@ -1617,6 +1629,8 @@ int main(void) {
                  ck.charging, ck.batt_temp_raw);
     }
 
+    const u32 film = boot_film(); /* plays from here on, while the game loads */
+
     /* T-M3 quality profile: ux0:data/opensk/quality.txt ("m1" | "m2" | "m3" [key=value ...]); absent = m3:
      * 60 fps is the shipped setting (m1, 30 fps, only when asked for) */
     {
@@ -1674,6 +1688,7 @@ int main(void) {
     gc.main_gpu_bytes = 96u << 20; /* some 130 MB of main memory are free (the Visuals mode uses the 64 more) */
     gc.clear_rgba = 0xFFCCB39Eu; /* sky-ish until the sky pass lands */
     gc.log_fn = gfx_log;
+    gc.boot_cdram_bytes = film;
     if (osk_gfx_init(&gc) != OSK_OK) {
         OSK_LOGE("gfx init failed");
         osk_log_flush();
@@ -1730,6 +1745,7 @@ int main(void) {
     rm_art_load(ac.data_root); /* T-CHARGEN */
     if (osk_app_init(&ac) != OSK_OK) {
         OSK_LOGE("app init failed (are the paks in %s?)", ac.data_root);
+        if (film) osk_boot_film_wait(1), osk_gfx_boot_over(osk_boot_film_free);
         for (int i = 0; i < 300; i++) {
             osk_gfx_begin_frame();
             osk_gfx_debug_text(16, 16, 0xff4040ffu, "OpenSK: app init failed - copy paks to %s", ac.data_root);
@@ -1955,6 +1971,12 @@ int main(void) {
     remove("ux0:data/opensk/run_done.txt");
     auto_storage_check();
 
+    if (film) { /* loaded: the title comes when the film is over */
+        OskInput held;
+        osk_boot_film_wait(0);
+        osk_gfx_boot_over(osk_boot_film_free);
+        osk_input_poll(&held); /* the button that ended it is none for the menu */
+    }
     int free_cam = 0;
     u64 last = osk_time_us();
     const u64 menu_tour_start = last;
