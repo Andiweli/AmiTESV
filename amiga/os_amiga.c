@@ -116,6 +116,7 @@ static struct { void *p[1024]; u32 n; } s_chunks;
 static u32 s_mem_used;
 
 u32 osk_am_free_mb(void) { return AvailMem(MEMF_FAST) >> 20; }
+u32 osk_am_largest_mb(void) { return AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20; } /* (this one walks through all the free pieces) */
 static u32 class_of(u32 n, u32 *size) { /* 16 .. 32768 */
     if (n <= 16) { *size = 16; return 0; }
     const u32 b = 31u - (u32)__builtin_clz(n - 1), q = 1u << (b - 2), k = (n - 1 - (1u << b)) / q; /* 2^b < n <= 2^(b+1) */

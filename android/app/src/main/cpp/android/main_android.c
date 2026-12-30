@@ -1591,6 +1591,25 @@ static int backdrop_soft(void) {
 }
 /* Skyrim's own interface movies (engine/ui/ui_swf.h) */
 static void menu_room(void) { osk_res_drop_cached(); } /* the world's things nobody looks at: they come back from the drive */
+#ifdef OSK_AMIGA
+/* The budgets count what the drive gives. In the Fast RAM it is two to four times that: the OpenGL library keeps every buffer and
+ * texture as it was given and as the GPU reads it, and the batches need the vertices once more. A walk of 24 minutes filled 744 MB
+ * with 166 MB of the 256 allowed. From then on no draw found memory for its vertices, and a picture took a second, until a menu
+ * found no room either and threw out what nobody looked at. So the free memory itself has a say: below a sixth of what there was
+ * at the start (48 to 128 MB) the things that have been out of use for longest go, a few in every picture. */
+u32 osk_am_free_mb(void);
+u32 osk_am_largest_mb(void);
+static void memory_tick(void) {
+    static u32 keep, gone, t_said;
+    const u32 mb = osk_am_free_mb();
+    if (!keep) keep = mb < 288u ? 48u : mb > 768u ? 128u : mb / 6u;
+    if (mb < keep) gone += osk_res_free_oldest(mb < keep / 4u ? 256u : mb < keep / 2u ? 32u : 8u);
+    const u32 t = (u32)(osk_time_us() / 1000000u);
+    if (t - t_said < 30u) return;
+    t_said = t;
+    OSK_LOGI("memory: %u MB free, the largest block %u, at least %u wanted, %u things let go for it", (unsigned)mb, (unsigned)osk_am_largest_mb(), (unsigned)keep, (unsigned)gone);
+}
+#endif
 static int swf_image_up(const SwfImage *im) {
     osk_gfx_rt_sync(); /* a conversation starts over the running game */
     return im->fmt == 3 ? osk_gfx_ui_image_bc4(im->px, im->w, im->h) : im->fmt == 2 ? osk_gfx_ui_image_bc3(im->px, im->w, im->h) : osk_gfx_ui_image(im->px, im->w, im->h, im->fmt == 1, 1);
@@ -1776,6 +1795,9 @@ int osk_android_main(void) {
     }
     /* E5: residency budgets from the renderer's real GPU pools (the fixed 48 + 64 + 6 MB defaults exceeded them) */
     osk_gfx_suggest_budgets(&ac.budget_mesh_mb, &ac.budget_texture_mb, &ac.budget_terrain_mb);
+#ifdef OSK_AMIGA
+    memory_tick();
+#endif
     { /* T-E6: LOD switch distances (cells) for hardware A/B, e.g. "5 8 32"; T-L1: optional 4th = LOD radius (cells) */
         FILE *lf = fopen("ux0:data/opensk/lod_switch_cells.txt", "r");
         if (lf) {
@@ -2367,6 +2389,9 @@ int osk_android_main(void) {
                 osk_app_undrawn(0);
                 if (intro_test && AUTO.intro_load_ready) AUTO.intro_t += dt;
             }
+#ifdef OSK_AMIGA
+            memory_tick();
+#endif
             F = osk_app_frame(&in, dt);
             if (F && F->hidden != app_hidden) { /* console: tws, tll, tt, ts */
                 app_hidden = F->hidden;

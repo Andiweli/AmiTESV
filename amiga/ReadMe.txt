@@ -1,11 +1,17 @@
-AmiTESV 1.4.0 for AmigaOS 3.x
-=============================
+AmiTESV 1.4.0a for AmigaOS 3.x
+==============================
 
 This is the real game. What is in it depends on the folder "Data":
   - Data for the whole game (about 6 GB): title menu, New Game with the
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.4.0a
+  - The frame rate no longer drops to 1 frame per second after a long
+    walk. Models and textures of places you had left filled the memory
+    after about 20 minutes. Now the oldest of them go in time.
+  - Coming from 1.4.0, replace the program only.
 
 New in 1.4.0
   - Coming from 1.3.0b, replace the program AmiTESV and the folder

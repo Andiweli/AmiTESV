@@ -2427,6 +2427,23 @@ u32 osk_res_drop_cached(void) {
     return n;
 }
 
+u32 osk_res_free_oldest(u32 n) {
+    static const u32 k_types[3] = {OSK_RES_MESH, OSK_RES_TERRAIN, OSK_RES_TEXTURE}; /* (at the same age a mesh first: its textures follow) */
+    u32 done = 0;
+    if (!R.initialized) return 0;
+    for (; done < n; done++) {
+        u32 best = NONE, age = 0;
+        for (u32 k = 0; k < 3; k++) {
+            const u32 idx = R.lru_head[k_types[k]];
+            if (idx == NONE) continue;
+            const u32 a = R.frame - R.slots[idx].touch_frame;
+            if (best == NONE || a > age) best = k_types[k], age = a;
+        }
+        if (best == NONE || !evict_one(best)) break;
+    }
+    return done;
+}
+
 static u32 downgrade_lowest(f32 below, u32 need);
 
 /* Issue-order priority (T-S1): decays with the updates since the last touch, so pending requests of refs that left

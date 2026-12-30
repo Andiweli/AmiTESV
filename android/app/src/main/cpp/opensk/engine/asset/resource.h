@@ -297,6 +297,9 @@ void osk_res_set_defer_gpu(int on);
  * the budget leaves the GPU pools fragmented (EMULATOR: 12.8 MB CDRAM free, largest block 472 KB, 99 failed
  * allocations at WindhelmWorld after three Tamriel teleports). GPU memory is freed after the frame fence as usual. */
 u32 osk_res_drop_cached(void);
+/* The same for the n of them that have been out of use for longest, whatever the budgets say; returns how many went. For a machine
+ * whose memory is short in spite of the budgets. */
+u32 osk_res_free_oldest(u32 n);
 const OskResStats *osk_res_stats(void);
 /* The name of the first file whose contents could not be used after several tries, NULL = none: it has to be copied again. */
 const char *osk_res_damaged(void);

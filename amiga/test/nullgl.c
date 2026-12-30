@@ -4,6 +4,8 @@
 #include "core/log.h"
 #include "watch.h"
 #include <proto/dos.h>
+#include <proto/exec.h>
+#include <exec/memory.h>
 
 #define NB 60000
 static struct { u32 size; GLenum usage; u8 *d; } B[NB];
@@ -11,6 +13,23 @@ static u32 s_nb = 1, s_nt = 1, s_np = 1, s_ab, s_eb, s_on, s_frames, s_draws, s_
 static struct { u32 buf, off, st, bytes; } A[8];
 static u32 bytes_of(GLenum t) { return t == GL_FLOAT ? 4 : t == GL_SHORT || t == GL_UNSIGNED_SHORT || t == 0x8D61 ? 2 : 1; }
 static void bad(const char *what, u32 a, u32 b) { if (s_bad++ < 40) OSK_LOGE("nullgl: %s (%u, %u) frame %u", what, (unsigned)a, (unsigned)b, (unsigned)s_frames); }
+
+/* -DNULLGL_MEMORY: the Fast RAM is as full as with ogles3.library, which has the vertices once more for the GPU, and each level of a
+ * texture as RGBA8 (or its blocks) and once for the GPU */
+#ifdef NULLGL_MEMORY
+#define NT 60000
+static void *s_vb[NB], *s_tx[NT][13];
+static u32 s_tex, s_full;
+static void take(void **p, u32 bytes) {
+    if (*p) FreeVec(*p);
+    *p = bytes ? AllocVec(bytes + 64u, MEMF_PUBLIC | MEMF_FAST | MEMF_REVERSE | MEMF_CLEAR) : NULL;
+    if (bytes && !*p && s_full++ < 5) bad("no memory left", bytes, s_full);
+}
+static void take_level(GLint l, u32 bytes) { if (s_tex < NT && l < 13) take(&s_tx[s_tex][l], bytes); }
+#else
+#define take(p, bytes) ((void)0)
+#define take_level(l, bytes) ((void)0)
+#endif
 
 void aglSwapBuffers(void) {
     if (++s_frames % 50 == 0) OSK_LOGI("nullgl: frame %u, %u draws, %u triangles", (unsigned)s_frames, (unsigned)s_draws, (unsigned)s_tris);
@@ -43,10 +62,20 @@ void glUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { (void)l;
 void glUniform1i(GLint l, GLint v) { (void)l; (void)v; }
 void glGenTextures(GLsizei n, GLuint *o) { while (n--) *o++ = s_nt++; }
 void glGenBuffers(GLsizei n, GLuint *o) { while (n--) *o++ = s_nb < NB ? s_nb++ : 0; }
-void glDeleteTextures(GLsizei n, const GLuint *o) { (void)n; (void)o; }
-void glDeleteBuffers(GLsizei n, const GLuint *o) { for (; n--; o++) { free(B[*o].d); memset(&B[*o], 0, sizeof B[*o]); } }
+void glDeleteTextures(GLsizei n, const GLuint *o) {
+#ifdef NULLGL_MEMORY
+    for (; n--; o++) for (int l = 0; *o < NT && l < 13; l++) take(&s_tx[*o][l], 0);
+#endif
+    (void)n; (void)o;
+}
+void glDeleteBuffers(GLsizei n, const GLuint *o) { for (; n--; o++) { take(&s_vb[*o], 0); free(B[*o].d); memset(&B[*o], 0, sizeof B[*o]); } }
 void glActiveTexture(GLenum u) { (void)u; }
-void glBindTexture(GLenum t, GLuint x) { (void)t; (void)x; }
+void glBindTexture(GLenum t, GLuint x) {
+    (void)t; (void)x;
+#ifdef NULLGL_MEMORY
+    s_tex = x;
+#endif
+}
 void glTexParameteri(GLenum t, GLenum p, GLint v) { (void)t; (void)p; (void)v; }
 void glTexImage2D(GLenum t, GLint lv, GLint i, GLsizei a, GLsizei b, GLint bo, GLenum f, GLenum ty, const void *d) {
     (void)t; (void)lv; (void)i; (void)bo;
@@ -54,11 +83,13 @@ void glTexImage2D(GLenum t, GLint lv, GLint i, GLsizei a, GLsizei b, GLint bo, G
     u32 s = 0;
     for (u32 k = 0; d && k < n; k += 64) s += ((const u8 *)d)[k]; /* the data is there */
     B[0].size += s & 1;
+    take_level(lv, (u32)a * (u32)b * (f == GL_LUMINANCE ? 5u : 8u));
 }
 void glCompressedTexImage2D(GLenum t, GLint lv, GLenum i, GLsizei a, GLsizei b, GLint bo, GLsizei n, const void *d) {
     (void)t; (void)lv; (void)i; (void)bo;
     const u32 want = ((u32)a + 3) / 4 * (((u32)b + 3) / 4) * (i == 0x83F0 || i == 0x83F1 ? 8 : 16);
     if (want != (u32)n || !d) bad("compressed texture size", want, (u32)n);
+    take_level(lv, want * 2u);
 }
 void glBindBuffer(GLenum t, GLuint b) { *(t == GL_ARRAY_BUFFER ? &s_ab : &s_eb) = b; }
 void glBufferData(GLenum t, GLsizeiptr n, const void *d, GLenum us) {
@@ -67,6 +98,7 @@ void glBufferData(GLenum t, GLsizeiptr n, const void *d, GLenum us) {
     free(B[i].d);
     B[i].d = (u8 *)malloc((size_t)n + 4), B[i].size = (u32)n, B[i].usage = us;
     if (d && B[i].d) memcpy(B[i].d, d, (size_t)n);
+    if (us == GL_STATIC_DRAW && t == GL_ARRAY_BUFFER) take(&s_vb[i], (u32)n);
 }
 void glBufferSubData(GLenum t, GLintptr o, GLsizeiptr n, const void *d) {
     const u32 i = t == GL_ARRAY_BUFFER ? s_ab : s_eb;
