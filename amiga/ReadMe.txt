@@ -23,6 +23,9 @@ New in 1.4.0
     frame stays empty.
   - The lockpick stays in the round part of the keyhole while the lock
     turns.
+  - The frame rate no longer drops where distant waterfalls and rapids
+    are in view, for example on the road above the falls east of
+    Riverwood.
   - Merchants sell where and when they should: in their shop or at their
     stall and during its hours, no longer in the street or at the inn.
     Hunters and others without a shop sell what they carry.

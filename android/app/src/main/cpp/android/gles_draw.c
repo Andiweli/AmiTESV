@@ -596,6 +596,8 @@ static void eye_uniform(GlProg *p, const f32 M[12]) { /* where the eye is in obj
                 (M[2] * M[3] + M[6] * M[7] + M[10] * M[11]) * i2, 0.f);
 }
 static int s_rim; /* the distant land under the edge of the real one, see submit */
+f32 gl_px_scale(void) { return s_proj_scale; }
+static int s_fx_try; /* 1 = into a batch or not at all; 2 = it was not taken */
 static void draw_item(const OskDrawItem *it, int far_plane) {
     PROF(0);
     GlMesh *g = gl_mesh_get(it->mesh);
@@ -696,6 +698,10 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
         const f32 dist = sqrtf(c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2]), pr = r0 * s_proj_scale / (dist > 1.f ? dist : 1.f);
         if (pr < (r0 < 7.f ? 4.f : 1.f)) return;
     }
+    if (!skin && !it->lod && !far_plane && !s_fp_now && !ribbon && d->kind != K_PARTICLE && !V->local_map && !V->world_map) { /* smaller than a pixel */
+        const f32 pr = r0 * s_proj_scale;
+        if (pr * pr < .16f * (c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2])) return;
+    }
     if (g->runs && !far_plane && !it->bones && !it->particles && level < g->runs->levels && it->submesh < g->runs->submeshes && !s_fp_now) {
         /* leave out the parts of a big mesh beyond the edges of the picture */
         const u32 *rf = osk_mesh_runs_first(g->runs) + level * g->runs->submeshes + it->submesh, n = rf[1] - rf[0];
@@ -721,6 +727,10 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
 #ifdef OSK_PROF
     if (s_stat_on) stat_runs(it, d, g, level, runs, nr);
 #endif
+    if (s_fx_try) {
+        if (!gl_batch_add(it, d, g, key, 0u, runs, nr, c0, r0, V->time_seconds, 0)) s_fx_try = 2;
+        return;
+    }
 #ifdef OSK_AMIGA /* what fades in is drawn by itself, but its batch may take it in meanwhile: else a new cell's things went on by themselves for a while */
     const int alone = fade && it->pass >= OSK_PASS_WATER;
 #else
@@ -1204,13 +1214,19 @@ void gl_batch_draw_veil(const GlSub *d, u32 key, const f32 (*from)[4], const f32
     const f32 M[12] = {1, 0, 0, org[0] - V->cam_pos[0], 0, 1, 0, org[1] - V->cam_pos[1], 0, 0, 1, org[2] - V->cam_pos[2]};
     f32 mb[OSK_M_COUNT][4];
     memcpy(mb, from, sizeof mb);
-    if (mb[OSK_M_EMIT][3] <= 0.f) return;
+    if (d->sheer && mb[OSK_M_EMIT][3] <= 0.f) return;
     for (int i = 0; i < 3; i++) mb[OSK_M_POS_SCALE][i] = 1.f, mb[OSK_M_POS_BIAS][i] = 0.f;
     GlProg *p = gl_prog(key);
     gl_use(p);
     draw_uniforms(p, M, 1.f, 0);
     if (p->uMt >= 0) glUniform4fv(p->uMt, 8, mb[0]);
     if (p->uEye >= 0) eye_uniform(p, M);
+    if (p->uX >= 0) { /* (as in draw_item) */
+        const f32 w = mb[OSK_M_PARAMS][3] > 0.f ? mb[OSK_M_PARAMS][3] : 1.f;
+        const f32 u[4] = {w, 1.f / w, 0.f, 0.f};
+        gl_frag4(p, 3, p->uX, u);
+    }
+    if (key & (PF_PALC | PF_PALA)) gl_bind_tex(1, d->env, g_gl.white_h, 3);
     gl_bind_tex(0, d->tex, g_gl.white_h, d->clamp);
     gl_blend(BL(d->bsrc, d->bdst));
     gl_depth(1, 0);
@@ -1220,16 +1236,17 @@ void gl_batch_draw_veil(const GlSub *d, u32 key, const f32 (*from)[4], const f32
     g_gl.ex.translucent_draws++;
     gl_elements(count, at, lo, hi);
 }
-static int veil_add(const OskDrawItem *it) { /* 1 = a batch draws it */
+static int fx_add(const OskDrawItem *it, int far) { /* 1 = a batch draws it, or there is nothing of it to see */
     const GlMesh *g = gl_mesh_get(it->mesh);
     const GlSub *d = g && it->submesh < g->sub_count ? &g->subs[it->submesh] : NULL;
-    if (!d || !gl_veil_kind(d, d->kind | d->pflags) || !it->tint[3] || g->synth || g->layout == OSK_VF_SKINNED || g->levels || !it->world || it->lod || it->dither_fade ||
-        it->bones || it->particles || g->anim_time >= 0.f || g->anim_state || (d->mflags & OSK_MAT_EFFECT_LIT) == 0 || osk_look_of(s_list, it)) return 0;
-    f32 M[12], c[3], r;
-    rel_matrix(M, it->world, V->cam_pos);
-    sub_center(g, d, M, c, &r);
-    const OskMeshLodRange run = {.index_first = d->index_first, .index_count = d->index_count};
-    return gl_batch_add(it, d, g, d->kind | d->pflags, 0u, &run, 1, c, r, V->time_seconds, 0);
+    if (!d || !gl_fx_kind(d) || g->synth || g->layout == OSK_VF_SKINNED || !it->world || it->lod || it->dither_fade || it->snow == OSK_DRAW_BODY ||
+        it->bones || it->particles || g->anim_time >= 0.f || g->anim_state || osk_look_of(s_list, it)) return 0;
+    if (!far && (!gl_veil_kind(d, d->kind | d->pflags) || !it->tint[3] || (d->mflags & OSK_MAT_EFFECT_LIT) == 0)) return 0;
+    s_fx_try = 1;
+    draw_item(it, 0);
+    const int took = s_fx_try == 1;
+    s_fx_try = 0;
+    return took;
 }
 static const OskDrawList *s_fp_list;
 static u32 s_fp_first, s_fp_count;
@@ -1298,6 +1315,22 @@ static void draw_laid(const OskFrameView *view, const OskDrawList *list, const s
     gl_fx_decals(view);
     draw_membranes(list, 0, -1);
 }
+/* What is see-through goes back to front, and a river's foam, spray and water then changed the program for nearly every piece.
+ * Beyond FX_NEAR nobody sees which of two thin layers lies on top: those go by program and texture, always in the same order (so
+ * nothing flickers), then the rest as before. */
+#ifdef OSK_AMIGA /* its processor pays dearly for each draw, and beside the falls the picture is still the same from here on */
+#define FX_NEAR 1500.f
+#else
+#define FX_NEAR 3000.f
+#endif
+static u64 fx_key(const GlSub *d, const OskDrawItem *it, u32 near_depth) {
+    const u64 pass = (u64)OSK_PASS_TRANSLUCENT << 60;
+    const u32 depth = (u32)it->sort_key & 0xFFFFFFu; /* the larger the closer */
+    if (depth >= near_depth) return pass | 1ull << 59 | depth;
+    if (d->kind != K_EFFECT || it->lod || (it->dither_fade & OSK_FADE_VEIL)) return pass | 1ull << 58 | depth;
+    const u32 pal = gl_tex_get(d->env) ? (d->mflags & OSK_MAT_PALETTE_COLOR ? 1u : 0u) | (d->mflags & OSK_MAT_PALETTE_ALPHA ? 2u : 0u) : 0u;
+    return pass | (u64)(d->pflags >> 4 & 0xFFFFFFu) << 34 | (u64)pal << 32 | (u64)(BL(d->bsrc, d->bdst) & 0xFFu) << 24 | (u64)(d->tex & 0x3FFFFFu) << 2 | (d->two_sided ? 1u : 0u);
+}
 static void submit(const OskFrameView *view, OskDrawList *list) {
     static Key *k;
     static u32 cap;
@@ -1335,7 +1368,11 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
         k = (Key *)malloc(cap * sizeof *k);
         if (!k) { cap = 0; return; }
     }
-    u32 n = 0;
+    u32 n = 0, fx_near = 0; /* in the terms of the engine's sort keys */
+    if (!view->local_map && !view->world_map && view->z_far > view->z_near) {
+        const f32 t = (FX_NEAR - view->z_near) / (view->z_far - view->z_near);
+        if (t > 0.f && t < 1.f) fx_near = 0xFFFFFFu - (u32)(t * 16777215.f);
+    }
     const int fp = s_fp_list == list && s_fp_count;
     for (u32 i = 0; i < list->count; i++) {
         const OskDrawItem *it = &list->items[i];
@@ -1347,7 +1384,8 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
         if ((!d->index_count && g->synth != OSK_SYNTH_RIBBON) || dbg_skip(d, it)) continue;
         u64 key;
         const u32 pass = d->solid && it->pass == OSK_PASS_ALPHA_TEST ? OSK_PASS_OPAQUE : it->pass;
-        if (pass >= OSK_PASS_WATER) key = (u64)pass << 60 | (it->sort_key & 0x0FFFFFFFFFFFFFFFull);
+        if (pass == OSK_PASS_TRANSLUCENT && fx_near) key = fx_key(d, it, fx_near);
+        else if (pass >= OSK_PASS_WATER) key = (u64)pass << 60 | (it->sort_key & 0x0FFFFFFFFFFFFFFFull);
         else { /* front to back in bands that double, then by program and texture */
             const f32 *W = it->world, *s = d->sphere[3] > 0.f ? d->sphere : g->sphere;
             f32 q[3];
@@ -1416,10 +1454,10 @@ static void submit(const OskFrameView *view, OskDrawList *list) {
         if (!decals_done && k[i].k >> 60 >= OSK_PASS_SKY) { draw_laid(view, list, k, n); decals_done = 1; }
         /* (before the cut-out decals too, which write no depth: it would cover the bars of a skylight, or roots that hang free) */
         if (!sky_done && k[i].k >> 59 >= (OSK_PASS_ALPHA_TEST << 1 | 1)) { gl_draw_sky(view); sky_done = 1; }
-        if (!veils && k[i].k >> 60 >= OSK_PASS_TRANSLUCENT) { /* the cloud banks first of all that is see-through */
+        if (!veils && k[i].k >> 60 >= OSK_PASS_TRANSLUCENT) { /* the cloud banks first of all that is see-through, then the far effects (fx_key) */
             veils = 1;
             u32 m = i;
-            for (u32 j = i; j < n; j++) if (k[j].k >> 60 != OSK_PASS_TRANSLUCENT || !veil_add(k[j].it)) k[m++] = k[j];
+            for (u32 j = i; j < n; j++) if (k[j].k >> 60 != OSK_PASS_TRANSLUCENT || !fx_add(k[j].it, fx_near && !(k[j].k >> 58 & 3))) k[m++] = k[j];
             if (m != n) gl_batch_flush(), n = m;
             if (i >= n) break;
         }

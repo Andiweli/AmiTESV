@@ -11,6 +11,10 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 - Saved games have a picture of the place where you saved, in System > Save and Load and under Load in the title menu. Quick saves and autosaves have one, too. Older saved games load as before, their frame stays empty
 - The lockpick stays in the round part of the keyhole while the lock turns
 
+### Frame rate
+
+- The frame rate no longer drops where distant waterfalls and rapids are in view, for example on the road above the falls east of Riverwood. Their spray and foam are hundreds of small pieces, which are now drawn together instead of one by one
+
 ### People and merchants
 
 - Merchants sell where and when they should: in their shop or at their stall and during its hours, no longer in the street or at the inn. Hunters and others without a shop sell what they carry
