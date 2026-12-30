@@ -712,7 +712,7 @@ static void apply_settings(void) {
     osk_app_apply_options(&o);
     OskQuality q;
     osk_quality_preset(&q, osk_quality_mode(st->mode));
-    osk_quality_mountains(&q, !st->plain_mountains);
+    osk_quality_mountains(&q, st->fine_mountains);
     if (!s_q_own && memcmp(&q, &Q, sizeof q)) {
         Q = q;
         OskGfxConfig gc = {0};

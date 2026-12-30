@@ -122,7 +122,7 @@ typedef struct OskUiSettings {
     s32 no_shadows;              /* the sun's shadows switched off (0 = on, as before the setting) */
     s32 mode;                    /* 0 = Performance (60 fps), 1 = Visuals (30 fps, seen much farther), 2 = Battery (Performance at 30 fps): osk_quality_mode */
     s32 fps_counter;             /* the frames of a second in the screen's corner */
-    s32 plain_mountains;         /* "Distant Mountains" switched off (0 = on): osk_quality_mountains */
+    s32 fine_mountains;          /* "Distant Mountains" (0 = off: 1 to 2 ms of the graphics chip in Performance): osk_quality_mountains */
     s32 mountain_clouds;         /* the cloud banks around the mountains (0 = off, a known cut): g_osk_world_clouds */
 } OskUiSettings;
 

@@ -1413,9 +1413,9 @@ static void settings_page() {
         EXPECT(shown((at + ".value").c_str()) == std::to_string((int)v));
     };
     change("FPS Counter", 1), change("Graphics Mode", 0), change("Shadows", 0), change("Distant Mountains", 0), change("Mountain Clouds", 1);
-    EXPECT(s->fps_counter == 1 && s->mode == 1 && s->no_shadows == 1 && s->plain_mountains == 1 && s->mountain_clouds == 1);
+    EXPECT(s->fps_counter == 1 && s->mode == 1 && s->no_shadows == 1 && s->fine_mountains == 0 && s->mountain_clouds == 1);
     change("FPS Counter", 0), change("Graphics Mode", 1), change("Shadows", 1), change("Distant Mountains", 1), change("Mountain Clouds", 0);
-    EXPECT(s->fps_counter == 0 && s->mode == 0 && s->no_shadows == 0 && s->plain_mountains == 0 && s->mountain_clouds == 0);
+    EXPECT(s->fps_counter == 0 && s->mode == 0 && s->no_shadows == 0 && s->fine_mountains == 1 && s->mountain_clouds == 0);
     leave();
     *s = before;
 }

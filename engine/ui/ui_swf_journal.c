@@ -357,7 +357,7 @@ static double opt_get(int id) {
     case OPT_SHADOWS: return !s->no_shadows;
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     case OPT_FPS: return s->fps_counter != 0;
-    case OPT_MOUNTAINS: return !s->plain_mountains;
+    case OPT_MOUNTAINS: return s->fine_mountains;
     case OPT_CLOUDS: return s->mountain_clouds != 0;
     default: return 0;
     }
@@ -395,7 +395,7 @@ static void opt_set(int id, double v) {
     case OPT_SHADOWS: s->no_shadows = v == 0; break;
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     case OPT_FPS: s->fps_counter = v != 0; break;
-    case OPT_MOUNTAINS: s->plain_mountains = v == 0; break;
+    case OPT_MOUNTAINS: s->fine_mountains = v != 0; break;
     case OPT_CLOUDS: s->mountain_clouds = v != 0; break;
     default: return;
     }
