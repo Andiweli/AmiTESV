@@ -219,7 +219,7 @@ typedef struct OskRecAiRef {
     f32 pos[3];
     f32 rot_z;         /* heading (radians) */
     u32 flags;         /* OSK_AREF_F_* */
-    f32 param;         /* idle marker: IDLT idle timer seconds; otherwise 0 */
+    f32 param;         /* idle marker: IDLT idle timer seconds; else XPRD, how long a patrol stands here */
     OskRecList linked; /* 2 u32: keyword (0 = none), ref (XLKR) */
 } OskRecAiRef;         /* 44 B */
 

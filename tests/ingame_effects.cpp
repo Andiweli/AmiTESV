@@ -262,6 +262,24 @@ static void at_their_posts() {
     ig_stand({-58227.f, 70000.f, -12250.f}, 0.f), ig_idle(180);
     osk_quest_actor_value(ig_qs(), NECRO, OSK_AV_AGGRESSION, 0, &cross);
     IG_CHECK(cross >= 1.f && osk_quest_actor_hostile(ig_qs(), NECRO), "and is after him who steps up to it (aggression %.0f)", (double)cross);
+
+    // A patrol goes from marker to marker (it stopped at the first and strolled about there)
+    constexpr u32 GUARD = 0x37058u;
+    ig_console("set gamehour to 11"), ig_console("set timescale to 1");
+    IG_CHECK(ig_travel(0x1A26Fu, 0, {26700.f, 900.f, -1600.f}, 0.f), "Whiterun loads");
+    f32 way = 0.f, off = 0.f;
+    int stood = 0;
+    OskActorState g{};
+    ig_until(600, [&] { return osk_actors_get_loaded(GUARD, &g) != 0; });
+    IgV3 from = {g.pos[0], g.pos[1], g.pos[2]}, last = from;
+    for (int i = 0; i < 240 && osk_actors_get_loaded(GUARD, &g); i++) {
+        ig_idle(30);
+        const IgV3 now = {g.pos[0], g.pos[1], g.pos[2]};
+        const f32 step = ig_dist(now, last);
+        way += step, stood += step < 2.f, off = std::max(off, ig_dist(now, from)), last = now;
+        if (i % 20 == 0) ig_note("guard at %.0f %.0f %.0f", (double)now.x, (double)now.y, (double)now.z);
+    }
+    IG_CHECK(way > 6000.f && off > 1200.f && stood < 120, "a guard of Whiterun walks his round (%.0f in two minutes, %.0f from where he was, still for %d s)", (double)way, (double)off, stood / 2);
 }
 
 static void quest_things() {

@@ -71,6 +71,9 @@ typedef int (*OskActorPackCondFn)(void *user, u32 pack_form, u32 actor_ref);
 typedef int (*OskActorPackTargetFn)(void *user, u32 pack_form, u32 actor_ref, u32 *world, u32 *cell, f32 pos[3]);
 void osk_actors_set_cond_fn(OskActorPackCondFn fn, void *user);
 void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user);
+/* The next marker of a patrol (osk_quest_package_round). */
+typedef int (*OskActorRoundFn)(void *user, u32 pack_form, u32 actor_ref, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
+void osk_actors_set_round_fn(OskActorRoundFn fn, void *user);
 
 /* T-ACTLOD: far actors (projected height under px) skip eye and translucent submeshes (eyes, lashes, blended hair
  * layers): HARDWARE m3_matrix3 actors cost 43 us per draw (3.4 ms for 79 draws at approach_peak). 0 = off. */

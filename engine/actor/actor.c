@@ -404,6 +404,8 @@ typedef struct Actor {
     u8 travel, after_turn, attach_count, speed_class;
     s16 sim;                       /* index into G.sims (scheduled actors), -1 none */
     s16 entry;                     /* active schedule entry */
+    u32 round;                     /* the marker of his patrol he is at or goes to (0: not asked yet, ROUND_NONE: he has none) */
+    f32 round_h, round_stay;       /* ... which way he looks there, how long he still stands */
     f32 pos[3], home[3], heading, scale, radius;
     f32 target[2], timer, walk_w, dist;
     f32 run_w, turn_w, turn_dir, phase, t_turn, speed;
@@ -2926,7 +2928,7 @@ static int ref_state_here(const OskActorRefState *st) { /* moved into the curren
     return st->moved && (G.loc.cell ? st->cell == G.loc.cell : !st->cell && st->world == G.loc.world);
 }
 /* issue #10: package conditions / destinations through actor/schedule's hooks */
-static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; } s_pack;
+static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; OskActorRoundFn round; void *round_user; } s_pack;
 static int pack_cond_tramp(void *u, u32 pack, u32 ref) { (void)u; return s_pack.cond ? s_pack.cond(s_pack.cond_user, pack, ref) : -1; }
 static int pack_target_tramp(void *u, u32 pack, u32 ref, OskSchedLoc *loc, f32 pos[3]) {
     (void)u;
@@ -2952,6 +2954,7 @@ void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user) {
     pack_hooks_apply();
 }
 
+void osk_actors_set_round_fn(OskActorRoundFn fn, void *user) { s_pack.round = fn, s_pack.round_user = user; }
 void osk_actors_set_held_fn(int (*fn)(void *user, u32 ref), void *user) { G.held_fn = fn, G.held_user = user; }
 void osk_actors_set_went_on_fn(void (*fn)(void *user, u32 ref), void *user) { G.went_on_fn = fn, G.went_on_user = user; }
 void osk_actors_set_ref_state_fn(OskActorRefStateFn fn, void *user) {
@@ -4199,6 +4202,7 @@ static void apply_entry(Actor *a, int entry) {
     if (a->furn_state == FS_EXIT) { a->entry = (s16)entry; a->pending_apply = 1; return; }
     if (a->furn_state) furn_cancel(a);
     a->entry = (s16)entry;
+    a->round = 0, a->round_stay = 0.f;
     a->travel = TRAVEL_NONE;
     a->proc = 0;
     a->pk_sneak = 0;
@@ -4342,6 +4346,30 @@ static int pick_wander(Actor *a, const OskCollisionWorld *col) {
     move_to(a, tx, ty, tz);
     a->path_wait = 0;
     if (a->nav_ticket) { osk_nav_cancel(a->nav_ticket); a->nav_ticket = 0; }
+    return 1;
+}
+
+/* A guard walks from marker to marker, and stands at each as long as it says; with one marker only he keeps to it. 1: he is on his round. */
+#define ROUND_NONE 0xffffffffu
+static int walk_round(Actor *a) {
+    const OskSimActor *sm = sim_of(a);
+    const OskRecSchedEntry *e = sm && a->entry >= 0 ? osk_sched_entry(&G.sched, sm->row, (u32)a->entry) : NULL;
+    if (!e || a->round == ROUND_NONE || !s_pack.round) return 0;
+    if (a->round_stay > 0.f) { /* there: he looks where the marker points */
+        a->timer = a->round_stay, a->round_stay = 0.f;
+        return 1;
+    }
+    u32 w = 0, c = 0;
+    f32 p[4], stay = 0.f;
+    const int is = s_pack.round(s_pack.round_user, e->package, a->ref_id, &a->round, &w, &c, p, &stay);
+    const OskSchedLoc l = {w, c};
+    if (!is || !osk_sched_loc_eq(l, G.loc)) { a->round = ROUND_NONE; return 0; }
+    memcpy(a->home, p, sizeof a->home);
+    if (is == 2) { a->home_radius = fminf(a->home_radius, 128.f), a->round = ROUND_NONE; return 0; }
+    a->round_h = p[3], a->round_stay = stay;
+    a->travel = TRAVEL_HOME, a->mode = MODE_TRAVEL;
+    a->hidden_t = a->blocked_t = 0.f;
+    move_to(a, p[0], p[1], p[2]);
     return 1;
 }
 
@@ -6116,9 +6144,11 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
     case MODE_IDLE:
         if (a->q_dir == 1 && a->q_faces && a->walk_w < 0.1f && fabsf(a->q_goal[0] - a->pos[0]) + fabsf(a->q_goal[1] - a->pos[1]) < 128.f)
             want_turn = turn_by(a, wrap_pi(a->q_heading - a->heading), S->turn_rate, dt);
+        else if (!a->q_dir && a->round && a->round != ROUND_NONE && a->walk_w < 0.1f && a->timer > 0.5f) want_turn = turn_by(a, wrap_pi(a->round_h - a->heading), S->turn_rate, dt);
         a->timer -= dt;
         if (a->timer <= 0.f) {
             if (!can_walk || a->home_radius <= 0.f || (a->q_dir && a->q_still)) { a->timer = a->fresh_t > 0.f && !can_walk ? 0.25f : 5.f; break; }
+            if (!a->q_dir && a->fresh_t <= 0.f && walk_round(a)) break;
             { /* F5: furniture: sleep / sit / eat packages always look for it, sandboxing actors half of the time */
                 /* an animal has no packages here: what is put down near it is for it. The bear's says nothing but to lie there */
                 const int beast = S->beast_use >= 0, marker = S->beast_use == FU_BEAR_LIES;
@@ -6219,7 +6249,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
             a->path_n = 0;
             a->mode = MODE_IDLE;
             a->travel = TRAVEL_NONE;
-            a->timer = a->fresh_t > 0.f ? 0.f : 3.f + 6.f * rng_f(&a->rng);
+            a->timer = a->fresh_t > 0.f || (a->round && a->round != ROUND_NONE && !a->q_dir) ? 0.f : 3.f + 6.f * rng_f(&a->rng);
             break;
         }
         if (!can_walk) { a->mode = MODE_IDLE; a->timer = 2.f; break; }

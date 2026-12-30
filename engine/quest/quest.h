@@ -1179,6 +1179,9 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
  * Travel / Patrol / Escort / Carry procedure in its tree): 1 and world (exterior; cell 0) or cell (interior; world 0) +
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
+/* The round of a package that patrols: the marker after *node (0: where it begins, at the nearest if it says so), where it is and faces,
+ * how long he stands there. 0: no patrol; 1: go on to it; 2: there is only this one, his post. After the last comes the first. */
+int osk_quest_package_round(void *qs, u32 pack, u32 actor, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
 int osk_quest_is_talking_activator(const OskQuestSys *qs, u32 ref); /* T-QUEST8: a TACT reference (a shrine that speaks) */
 int osk_quest_is_furniture(const OskQuestSys *qs, u32 ref); /* T-QUEST8: a FURN reference (quest_ai.osk 'FURN') */
 void osk_quest_aimed_at(OskQuestSys *qs, u32 ref); /* what the prompt names: its scripts are ready when he uses it */

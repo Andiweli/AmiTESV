@@ -199,7 +199,7 @@ struct Pack {
 struct RefInfo {
     bool ok = false;
     u32 base = 0, world = 0, cell = 0, flags = 0;
-    f32 pos[3] = {0, 0, 0}, rot[3] = {0, 0, 0}, scale = 1.f;
+    f32 pos[3] = {0, 0, 0}, rot[3] = {0, 0, 0}, scale = 1.f, stay = 0.f;
     std::vector<std::pair<u32, u32>> linked;  // keyword, ref
 };
 
@@ -724,6 +724,7 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
             if (const Subrecord *s = rd.find(tag("DATA")); s && s->size >= 24)
                 for (int i = 0; i < 3; i++) { ri.pos[i] = rdf(s->data + 4 * i); ri.rot[i] = rdf(s->data + 12 + 4 * i); }
             if (const Subrecord *s = rd.find(tag("XSCL")); s && s->size >= 4) ri.scale = rdf(s->data);
+            if (const Subrecord *s = rd.find(tag("XPRD")); s && s->size >= 4) ri.stay = rdf(s->data);
             for (const auto &s : rd.subs())
                 if (s.type == tag("XLKR") && s.size >= 8) ri.linked.emplace_back(ref(r, rd32(s.data)), ref(r, rd32(s.data + 4)));
                 else if (s.type == tag("XLKR") && s.size >= 4) ri.linked.emplace_back(0u, ref(r, rd32(s.data)));
@@ -911,6 +912,7 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
         a.cell = ri.cell;
         std::memcpy(a.pos, ri.pos, sizeof a.pos);
         a.rot_z = ri.rot[2];
+        a.param = ri.stay;
         auto rr = refrec.find(f);
         if (rr != refrec.end() && rr->second->type == tag("ACHR")) a.flags |= OSK_AREF_F_ACTOR;
         if (idlm_time.count(ri.base)) { a.flags |= OSK_AREF_F_IDLE_MARKER; a.param = idlm_time[ri.base]; aref_idle++; }

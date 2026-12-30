@@ -3257,6 +3257,38 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
     return 0;
 }
 
+int osk_quest_package_round(void *user, u32 pack, u32 actor, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay) {
+    OskQuestSys *qs = (OskQuestSys *)user;
+    const OskRecPkai *p = qs ? pkai_of(qs, pack) : NULL;
+    if (!p || !actor) return 0;
+    AiActor tmp;
+    memset(&tmp, 0, sizeof tmp);
+    tmp.ref = actor, tmp.quest = p->quest, tmp.pkg = pack;
+    const OskRecPkaiLeaf *l = leaves_of(qs, p);
+    u32 i = 0;
+    while (i < p->leaves.count && !leaf_runnable(qs, &tmp, &l[i])) i++;
+    if (i == p->leaves.count || l[i].proc != OSK_AIPROC_PATROL) return 0;
+    tmp.leaf = (u8)i;
+    Spot at, s;
+    const u32 start = patrol_start(qs, &tmp, &at);
+    if (!start || start == actor) return 0;
+    const u32 after = linked_ref(qs, start, 0);
+    const int post = !after || after == start || !ref_spot(qs, after, &s);
+    u32 go = start;
+    if (!*node && !post && patrol_says(qs, &tmp, PATROL_NEAREST)) go = patrol_nearest(qs, &tmp, start, &at);
+    else if (*node && !post) {
+        go = linked_ref(qs, *node, 0);
+        if (!go || go == *node || !ref_spot(qs, go, &at)) go = start, ref_spot(qs, start, &at);
+    }
+    const OskRecAiRef *ar = qs->t.aref ? (const OskRecAiRef *)osk_rec_find(qs->t.aref, go) : NULL;
+    *node = go;
+    *world = at.cell ? 0u : at.world, *cell = at.cell;
+    memcpy(pos, at.pos, 12);
+    pos[3] = ar ? ar->rot_z : 0.f;
+    *stay = ar ? ar->param : 0.f;
+    return post ? 2 : 1;
+}
+
 /* Tracked set: scene package actors first, then alias actors of running quests by quest priority (highest first),
  * up to OSK_Q_AI_MAX. Actors no longer wanted are dropped (OnPackageEnd when a package was running). */
 static int want_add(u32 *want, u32 *n, u32 ref) {
