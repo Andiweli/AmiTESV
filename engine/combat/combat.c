@@ -838,11 +838,16 @@ int osk_combat_stands_off(const OskCombatStand *s) {
 }
 /* TESV.exe 0x6e2740: a blow is remembered for fFriendHitTimer (10 s), those within fFriendMinimumLastHitTime (0.5 s) of the
  * last are one with it; allowed are iFriendHitCombatAllowed (Skyrim.esm: 4), iFriendHitNonCombatAllowed (0),
- * iAllyHitCombatAllowed (1000 and more: any number), iAllyHitNonCombatAllowed (3). */
+ * iAllyHitCombatAllowed (1000 and more: any number, and those before are forgotten), iAllyHitNonCombatAllowed (3). */
+int osk_combat_slips(const OskCombatant *c, f32 now) {
+    int n = 0;
+    for (u32 i = 0; i < c->slip_n; i++) n += now - c->slips[i] <= 10.f && c->slips[i] <= now;
+    return n;
+}
 int osk_combat_slip(OskCombatant *c, int kind, int fighting, f32 now) {
-    const int allowed = kind == 3 ? (fighting ? 1000 : 3) : (fighting ? 4 : 0);
-    if (allowed >= 1000) return 1;
+    const int allowed = kind == 2 ? 1000 : kind == 3 ? (fighting ? 1000 : 3) : (fighting ? 4 : 0);
     if (allowed < 1) return 0;
+    if (allowed >= 1000) c->slip_n = 0;
     u32 n = 0;
     for (u32 i = 0; i < c->slip_n; i++)
         if (now - c->slips[i] <= 10.f && c->slips[i] <= now) c->slips[n++] = c->slips[i];

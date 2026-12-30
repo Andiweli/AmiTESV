@@ -6969,7 +6969,6 @@ static int cb_forgives(OskCombatant *c) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (c->flags & OSK_CBT_F_HOSTILE || !qs) return 0;
     const int f = osk_quest_actor_friend(qs, c->ref_id);
-    if (f == 2) return 1;
     if (!f) return 0;
     int fight = c->foe != 0 || (CB.clock >= s_fought_at && CB.clock - s_fought_at < OSK_FIGHT_OVER_S);
     for (u32 i = 0; i < CB.cap_n && !fight; i++) {
@@ -12801,6 +12800,11 @@ static int qcb_query(void *user, int what, u32 ref, u32 a, u32 b, const char *s,
         osk_inv_equip_stats(&es);
         const u32 sh = es.shield ? osk_item_base(es.shield) : 0u;
         memcpy(v, &sh, sizeof sh);
+        return 1;
+    }
+    case OSK_QASK_FRIEND_HITS: {
+        const OskCombatant *c = osk_combatant_get(ref);
+        *v = c ? (f32)osk_combat_slips(c, CB.clock) : 0.f;
         return 1;
     }
     case OSK_QASK_IN_KILL_MOVE: *v = (f32)(ref == 0x14u ? km_active() : km_has(ref)); return 1;

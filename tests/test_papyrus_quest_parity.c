@@ -2531,8 +2531,9 @@ static void town_conditions(void) {
     EXPECT(is(63, 0, 0, ANNA, 1.f) && is(508, 0, 0, ANNA, 1.f) && is(288, 0, 0, ANNA, 0.f) && is(63, 0, 0, BORIS, 0.f));
     osk_quest_actor_hit_ex(W.qs, ANNA, WOLF, SWORD, 0, 0);
     EXPECT(is(508, 0, 0, ANNA, 0.f));
-    osk_quest_actor_hit_ex(W.qs, ANNA, GUARD, SWORD, 0, 0), osk_quest_actor_hit_ex(W.qs, ANNA, GUARD, SWORD, 0, 0); /* allies, by their factions */
+    s_tell.what = OSK_QASK_FRIEND_HITS, s_tell.ref = ANNA, s_tell.a = 0, s_tell.v = 2.f; /* the fight's own count (osk_combat_slips) */
     EXPECT(is(288, 0, 0, ANNA, 2.f) && is(288, 0, 0, GUARD, 0.f));
+    s_tell.what = 0;
     /* the group: those who fight the same one; what killed them */
     N("actor", "startcombat", WOLF, O(BORIS));
     EXPECT(is(709 /* GetCombatGroupMemberCount */, 0, 0, WOLF, 1.f) && is(709, 0, 0, HORSE_R, 0.f));

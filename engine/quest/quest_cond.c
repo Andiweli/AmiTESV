@@ -893,7 +893,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     case CF_MENU_MODE: RET(qs->vm && osk_script_menu_mode(qs->vm)); /* (which menu, p1, is not told) */
     case CF_GET_ATTACKED: RET(osk_q_live(qs, subj, OSK_QLIVE_HIT) != NULL);
     case CF_GET_LAST_HIT_CRITICAL: { const QLive *l = osk_q_live(qs, subj, OSK_QLIVE_HIT); RET(l && (l->b & OSK_QHIT_CRITICAL)); }
-    case OSK_CF_GET_FRIEND_HIT: { const QLive *l = osk_q_live(qs, subj, OSK_QLIVE_FRIEND_HIT); RET(l ? l->v : 0); }
+    case OSK_CF_GET_FRIEND_HIT: { f32 f = 0.f; if (subj) ask(qs, OSK_QASK_FRIEND_HITS, subj, 0, 0, NULL, &f); RET(f); }
     case OSK_CF_IS_ACTOR_A_VICTIM: RET(osk_q_live(qs, subj, OSK_QLIVE_VICTIM) != NULL);
     case CF_GET_CRIME: { /* (Actor, Crime Type 0 steal .. 4 murder): the subject is the victim of that crime by that actor */
         const QLive *l = osk_q_live(qs, subj, OSK_QLIVE_VICTIM);

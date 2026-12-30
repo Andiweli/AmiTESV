@@ -767,6 +767,11 @@ static void test_friend_slips(void) {
     for (int i = 0; i < 40; i++) CHECK(osk_combat_slip(&c, 3, 1, 300.f + (f32)i)); /* an ally in a fight: any number */
     for (int i = 0; i < 3; i++) CHECK(osk_combat_slip(&c, 3, 0, 400.f + (f32)i));
     CHECK(!osk_combat_slip(&c, 3, 0, 403.f));
+    /* what GetFriendHit gives, which the Companions' "you want to go?" asks for 2 of */
+    CHECK(osk_combat_slips(&c, 403.f) == 4 && osk_combat_slips(&c, 411.5f) == 2 && osk_combat_slips(&c, 420.f) == 0);
+    for (int i = 0; i < 5; i++) CHECK(osk_combat_slip(&c, 3, 1, 500.f + (f32)i) && osk_combat_slips(&c, 500.f + (f32)i) == 1);
+    CHECK(osk_combat_slip(&c, 2, 0, 505.f) && osk_combat_slips(&c, 505.f) == 1);
+    CHECK(osk_combat_slip(&c, 1, 1, 506.f) && osk_combat_slips(&c, 506.f) == 2);
 }
 
 static int sees_yes(void *u) { ++*(int *)u; return 1; }

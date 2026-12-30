@@ -356,7 +356,7 @@ typedef struct OskQCondNative { OskQuestSys *qs; u32 row; } OskQCondNative;
 #define OSK_Q_LIVE_STAYS 1e9f   /* until something else is said of it */
 enum { OSK_QLIVE_NONE = 0, OSK_QLIVE_DOOR /* v = 2 opening, 4 closing */, OSK_QLIVE_KNOCK /* v = OSK_QKNOCK_* */,
        OSK_QLIVE_BUMP /* a = who, b = 1 small, v = direction */, OSK_QLIVE_HIT /* a = aggressor, b = flags, src = weapon */,
-       OSK_QLIVE_FRIEND_HIT /* v = blows of a friend's */, OSK_QLIVE_IDLE /* a = the last idle played */, OSK_QLIVE_ARRESTING /* a = whom */,
+       OSK_QLIVE_IDLE /* a = the last idle played */, OSK_QLIVE_ARRESTING /* a = whom */,
        OSK_QLIVE_TRESPASS /* a = cell */, OSK_QLIVE_MOTION /* b = OSK_QMOT_* */, OSK_QLIVE_VICTIM /* a = who did them wrong */, OSK_QLIVE_BODY /* a = killer; nobody has found it yet */,
        OSK_QLIVE_ALARMED /* a = the criminal they raise the alarm about */, OSK_QLIVE_WARNS /* a = the trespasser, v = level 0..2 */,
        OSK_QLIVE_FEEDS /* a = whom, b = 1 vampire, 2 cannibal */ };

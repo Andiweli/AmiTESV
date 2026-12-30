@@ -502,8 +502,10 @@ typedef struct OskCombatStand {
     int fists;                /* no blade: claws, teeth, hands */
 } OskCombatStand;
 int osk_combat_stands_off(const OskCombatStand *s);
-/* A blow of the player's on a friend (kind 1) or an ally (3) at `now`, seconds: 1 it lets it go, 0 it was one too many. */
+/* A blow of the player's on a friend (kind 1), an ally (3) or one who minds none (2) at `now`, seconds: 1 it lets it go,
+ * 0 it was one too many. */
 int osk_combat_slip(OskCombatant *c, int kind, int fighting, f32 now);
+int osk_combat_slips(const OskCombatant *c, f32 now); /* how many it remembers (GetFriendHit) */
 
 static inline int osk_combatant_staggered(const OskCombatant *c) { return c && (c->stagger_t > 0.f || c->paralyze_t > 0.f); }
 static inline int osk_combatant_paralyzed(const OskCombatant *c) { return c && c->paralyze_t > 0.f; }
