@@ -7,6 +7,7 @@ extern "C" {
 #include "game/favorites.h"
 #include "game/perks.h"
 #include "game/skills.h"
+#include "hud/fps.h"
 #include "inventory/inventory.h"
 #include "ui/ui_console.h"
 #include "ui/ui_loading.h"
@@ -330,6 +331,24 @@ static void write_talk_movie(const std::string &dir) {
     m->actions.push_back(act);
     ui.movies["interface/fixture.swf"] = std::move(lib), ui.movies["interface/dialoguemenu.swf"] = std::move(m);
     EXPECT(cmd_swf(ui, "dialoguemenu.swf", (dir + "dialoguemenu.oswf").c_str(), 0, nullptr) == 0);
+}
+// The journal's page of settings as far as the menu touches it: a list with three rows, the options' list and what a press does.
+#define SYS "QuestJournalFader.Menu_mc.SystemFader.Page_mc"
+#define OPTIONS SYS ".OptionsListsPanel.OptionsLists.List_mc"
+static void write_journal_movie(const std::string &dir) {
+    Script all, more, press;
+    auto in = [&](const char *o, const char *n) { all.var(o).str(n).num(0).op(0x43).op(0x4f); };
+    all.object("QuestJournalFader");
+    in("QuestJournalFader", "Menu_mc"), in("QuestJournalFader.Menu_mc", "SystemFader"), in("QuestJournalFader.Menu_mc.SystemFader", "Page_mc");
+    in(SYS, "SettingsList"), in(SYS ".SettingsList", "border"), in(SYS ".SettingsList", "Entry2");
+    in(SYS, "OptionsListsPanel"), in(SYS ".OptionsListsPanel", "OptionsLists"), in(SYS ".OptionsListsPanel.OptionsLists", "List_mc");
+    all.set(SYS ".SettingsList", "fListHeight", 111).set(SYS ".SettingsList.border", "_height", 111).set(SYS ".SettingsList", "iMaxItemsShown", 3);
+    all.var(SYS ".SettingsList").str("entryList").num(0).num(0).num(0).num(3).op(0x42).op(0x4f);
+    more.var(SYS ".SettingsList").var("name").num(0).op(0x43).op(0x4f);
+    all.method(SYS ".SettingsList.Entry2", "duplicateMovieClip", "name", more);
+    press.set(SYS, "opened", 1);
+    all.method(SYS, "onSettingsCategoryPress", nullptr, press);
+    write_movie(dir, "quest_journal", all);
 }
 static void write_movies(const std::string &dir) {
     for (const char *n : {"giftmenu", "magicmenu", "favoritesmenu", "sleepwaitmenu", "loadingmenu", "trainingmenu", "craftingmenu", "lockpickingmenu",
@@ -1344,6 +1363,105 @@ static void titles() {
     EXPECT(frame() == 0);
 }
 
+static std::string s_dir;
+static std::vector<std::string> s_rows;
+static void rows_of(const char *list) { // the texts of a list of options
+    s_rows.clear();
+    const int n = (int)swf_tonum(ui_swf.p, swf_path(ui_swf.p, (std::string(list) + ".length").c_str()));
+    for (int i = 0; i < n; i++) s_rows.push_back(shown((std::string(list) + "." + std::to_string(i) + ".text").c_str()));
+}
+static int row(const char *text) { return (int)(std::find(s_rows.begin(), s_rows.end(), std::string(text)) - s_rows.begin()); }
+static void settings_page() {
+    const char *LIST = SYS ".SettingsList";
+    auto display = [&] { // the rows of the page Display
+        put("Shown", swf_array(ui_swf.p));
+        SwfVal a = swf_path(ui_swf.p, "Shown");
+        ui_swf.menu->request("RequestDisplayOptions", swf_num(1), 1, &a);
+        rows_of("Shown");
+    };
+    OskUiSettings *s = osk_ui_settings();
+    const OskUiSettings before = *s;
+    write_movie(s_dir, "quest_journal"); // one without such a page: all rows are with Display
+    osk_ui_open(OSK_UI_PAUSE);
+    EXPECT(up(OSK_UI_PAUSE));
+    display();
+    for (const char *t : {"FPS Counter", "Graphics Mode", "Shadows", "Distant Mountains", "Field of View"}) EXPECT(count(s_rows, t) == 1);
+    leave();
+    write_journal_movie(s_dir);
+    osk_ui_open(OSK_UI_PAUSE);
+    EXPECT(up(OSK_UI_PAUSE));
+    rows_of(SYS ".SettingsList.entryList");
+    EXPECT(s_rows.size() == 4 && s_rows[3] == "Performance");
+    EXPECT(shown(SYS ".SettingsList.Entry3.clipIndex") == "3" && shown(SYS ".SettingsList.iMaxItemsShown") == "4");
+    EXPECT(shown(SYS ".SettingsList.fListHeight") == "148" && shown(SYS ".SettingsList.border._height") == "148");
+    display();
+    EXPECT(count(s_rows, "Shadows") == 0 && count(s_rows, "Graphics Mode") == 0 && count(s_rows, "Field of View") == 1);
+    auto press = [&](int row) {
+        put(OPTIONS ".entryList", swf_array(ui_swf.p)), put(SYS ".opened", swf_num(0));
+        put((std::string(LIST) + ".selectedIndex").c_str(), swf_num(row));
+        swf_call(ui_swf.p, SYS ".onSettingsCategoryPress", 0, nullptr);
+        rows_of(OPTIONS ".entryList");
+        return shown(SYS ".opened") == "1"; // the movie's own handler ran
+    };
+    EXPECT(press(1) && s_rows.empty());
+    EXPECT(press(3));
+    EXPECT((s_rows == std::vector<std::string>{"FPS Counter", "Graphics Mode", "Shadows", "Distant Mountains"}));
+    auto change = [&](const char *text, double v) {
+        const std::string at = std::string(OPTIONS ".entryList.") + std::to_string(row(text));
+        ask("OptionChange", {swf_tonum(ui_swf.p, swf_path(ui_swf.p, (at + ".ID").c_str())), v});
+        EXPECT(press(3));
+        EXPECT(shown((at + ".value").c_str()) == std::to_string((int)v));
+    };
+    change("FPS Counter", 1), change("Graphics Mode", 0), change("Shadows", 0), change("Distant Mountains", 0);
+    EXPECT(s->fps_counter == 1 && s->mode == 1 && s->no_shadows == 1 && s->plain_mountains == 1);
+    change("FPS Counter", 0), change("Graphics Mode", 1), change("Shadows", 1), change("Distant Mountains", 1);
+    EXPECT(s->fps_counter == 0 && s->mode == 0 && s->no_shadows == 0 && s->plain_mountains == 0);
+    leave();
+    *s = before;
+}
+// The rows' words come in the language of the data; that is told by the game's own words.
+static void own_words() {
+    const std::string path = s_dir + "words.osk";
+    const struct { const char *known, *word, *performance, *shadows; } k[] = {
+        {"sYesText", "Yes", "Performance", "Shadows"}, {"sYesText", "Ja", "Leistung", "Schatten"}, {"sOpen", "Ouvrir", "Performances", "Ombres"},
+        {"sYesText", "Sì", "Prestazioni", "Ombre"}, {"sYesText", "Sí", "Rendimiento", "Sombras"}, {"sTake", "Weź", "Wydajność", "Cienie"},
+        {"sYesText", "Да", "Производительность", "Тени"}, {"sYesText", "Ano", "Výkon", "Stíny"},
+        {"sYesText", "はい", "Performance", "Shadows"}, // (their letters are in no file here)
+        {"sYesText", "Igen", "Performance", "Shadows"}};
+    for (const auto &e : k) {
+        Pool strp;
+        Rows t;
+        OskRecGmst g{};
+        g.form_id = 0x9B1, g.name = strp.add(e.known), g.type = 's', g.v.s = strp.add(e.word);
+        t.put(osk_rec_edid_hash(e.known), g);
+        PakWriter w;
+        w.open(path);
+        add_table(w, "GMST", t), add_pool(w, "STRP", strp);
+        w.finish();
+        OskPak *pak = osk_pak_mount(path.c_str());
+        EXPECT(pak);
+        ui_data_reset();
+        EXPECT(ui_say("Performance") == std::string(e.performance));
+        EXPECT(ui_say("Shadows") == std::string(e.shadows));
+        EXPECT(ui_say("Test Sword") == std::string("Test Sword"));
+        ui_data_reset();
+        if (pak) osk_pak_unmount(pak);
+    }
+    unlink(path.c_str());
+}
+static void frame_counter() {
+    OskFps f{};
+    u64 t = 1000;
+    EXPECT(osk_fps_frame(&f, t) == -1);
+    auto run = [&](u32 us, u32 n) { int v = 0; while (n--) v = osk_fps_frame(&f, t += us); return v; };
+    EXPECT(run(16683, 10) == -1); // not before half a second
+    EXPECT(run(16683, 100) == 60);
+    EXPECT(run(33367, 40) == 30);
+    EXPECT(run(80000, 20) >= 12 && run(80000, 20) <= 13);
+    EXPECT(run(3000000, 1) <= 2); // the game stood still
+    EXPECT(osk_fps_colour(14) != osk_fps_colour(15) && osk_fps_colour(15) == osk_fps_colour(24) && osk_fps_colour(24) != osk_fps_colour(25) && osk_fps_colour(25) == osk_fps_colour(60));
+}
+
 static std::vector<std::pair<int, std::string>> s_lines;
 static void draw() {
     s_lines.clear();
@@ -1398,6 +1516,7 @@ static int run() {
     if (fd < 0) return 1;
     close(fd);
     const std::string dir = std::string(tmp) + "-", pak = dir + "records.osk";
+    s_dir = dir;
     write_records(pak);
     write_movies(dir);
     OskPak *mounted = osk_pak_mount(pak.c_str());
@@ -1431,7 +1550,8 @@ static int run() {
     const std::pair<const char *, void (*)()> all[] = {
         {"magic", magic_menu}, {"favorites", favorites_menu}, {"gift", gift_menu}, {"book", book_menu}, {"wait", wait_menu}, {"training", training_menu},
         {"skills and level up", skills_menu}, {"lockpicking", lock_menu}, {"crafting", crafting_menu}, {"loading", loading_menu}, {"titles", titles},
-        {"credits and help", credits_and_help}, {"console help", console_help}, {"barter", barter_menu}, {"pickpocket", pickpocket_menu}, {"trade", trade_menu}, {"making keeps", making_keeps}, {"talk", talk_sizes}};
+        {"credits and help", credits_and_help}, {"console help", console_help}, {"barter", barter_menu}, {"pickpocket", pickpocket_menu}, {"trade", trade_menu}, {"making keeps", making_keeps}, {"talk", talk_sizes},
+        {"the page Performance", settings_page}, {"the frame counter", frame_counter}};
     for (auto &t : all) {
         const int before = s_fails;
         t.second();
@@ -1448,8 +1568,9 @@ static int run() {
         printf("menus: the original's conversation menu: %d failed\n", s_fails - before);
     }
     if (mounted) osk_pak_unmount(mounted);
+    own_words();
     for (const char *n : {"giftmenu", "magicmenu", "favoritesmenu", "sleepwaitmenu", "loadingmenu", "trainingmenu", "craftingmenu", "lockpickingmenu", "bookmenu",
-                          "messagebox", "statsmenu", "inventorymenu", "book", "levelupmenu", "titles", "bartermenu", "containermenu", "dialoguemenu"})
+                          "messagebox", "statsmenu", "inventorymenu", "book", "levelupmenu", "titles", "bartermenu", "containermenu", "dialoguemenu", "quest_journal"})
         unlink((dir + n + ".oswf").c_str());
     unlink(pak.c_str()), unlink(tmp);
     printf("menus: behaviour: %d checks, %d failed\n", s_checks, s_fails);

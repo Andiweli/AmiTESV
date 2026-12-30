@@ -17,7 +17,8 @@
 #define W ui_swf
 #define J "QuestJournalFader.Menu_mc"
 #define QUESTS J ".QuestsFader.Page_mc"
-#define SAVES J ".SystemFader.Page_mc.SaveLoadPanel"
+#define SYSTEM J ".SystemFader.Page_mc"
+#define SAVES SYSTEM ".SaveLoadPanel"
 #define MAX_Q 160
 #define MAX_T 48
 
@@ -39,6 +40,7 @@ static struct {
     /* Real interactive controls remapping state */
     int remapping;
     int remap_action;
+    int performance; /* the settings' row that opens the page Performance; 0 = this movie has no place for it */
 } J_ = {.show_misc = 1};
 
 static u32 today(char *date, size_t n) {
@@ -307,7 +309,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_MOUNTAINS
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -354,6 +356,8 @@ static double opt_get(int id) {
     case OPT_FADE_OBJECT: return (double)s->fade_object;
     case OPT_SHADOWS: return !s->no_shadows;
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
+    case OPT_FPS: return s->fps_counter != 0;
+    case OPT_MOUNTAINS: return !s->plain_mountains;
     default: return 0;
     }
 }
@@ -389,6 +393,8 @@ static void opt_set(int id, double v) {
     case OPT_FADE_OBJECT: s->fade_object = f; break;
     case OPT_SHADOWS: s->no_shadows = v == 0; break;
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
+    case OPT_FPS: s->fps_counter = v != 0; break;
+    case OPT_MOUNTAINS: s->plain_mountains = v == 0; break;
     default: return;
     }
     if (W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
@@ -460,6 +466,52 @@ static void audio_options(SwfVal list) {
     for (int i = 0; i < (int)OSK_ARRAY_COUNT(k_volume); i++)
         ensure_opt(list, k_volume[i].text, 0, OPT_VOLUME + i, k_volume[i].def);
 }
+static void performance_options(SwfVal list) {
+    static const char *const mode[] = {"Visuals", "Performance", "Battery"};
+    ensure_opt(list, "FPS Counter", 2, OPT_FPS, 0);
+    ensure_steps(list, "Graphics Mode", mode, OSK_ARRAY_COUNT(mode), OPT_MODE, 1);
+    ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 1);
+    ensure_opt(list, "Distant Mountains", 2, OPT_MOUNTAINS, 1);
+}
+/* The movie's page of settings has three rows and knows what each opens. A fourth, Performance: the list gets one more line, and
+ * the page's own handler, which opens whatever is in the options' list for a row it does not know, finds ours in there. */
+static SwfVal settings_press(SwfPlayer *p, SwfVal page, int argc, const SwfVal *argv) {
+    if ((int)swf_tonum(p, swf_get(p, swf_get(p, page, "SettingsList"), "selectedIndex")) == J_.performance) {
+        SwfVal rows = swf_array(p);
+        performance_options(rows);
+        swf_set(p, swf_path(p, SYSTEM ".OptionsListsPanel.OptionsLists.List_mc"), "entryList", rows);
+    }
+    return swf_method(p, page, "onOwnCategoryPress", argc, argv);
+}
+static void performance_page(void) {
+    const SwfVal page = swf_path(W.p, SYSTEM), list = swf_get(W.p, page, "SettingsList"), rows = swf_get(W.p, list, "entryList");
+    const SwfVal press = swf_get(W.p, page, "onSettingsCategoryPress"), options = swf_path(W.p, SYSTEM ".OptionsListsPanel.OptionsLists.List_mc");
+    const int n = rows.t == SWF_OBJ ? (int)swf_tonum(W.p, swf_get(W.p, rows, "length")) : 0;
+    J_.performance = 0;
+    if (n < 1 || press.t != SWF_OBJ || options.t != SWF_OBJ) return;
+    char line[16], next[16];
+    snprintf(line, sizeof line, "Entry%d", n - 1), snprintf(next, sizeof next, "Entry%d", n);
+    const SwfVal last = swf_get(W.p, list, line);
+    if (last.t == SWF_OBJ && swf_get(W.p, list, next).t != SWF_OBJ) {
+        const SwfVal a[2] = {swf_string(W.p, next), swf_method(W.p, list, "getNextHighestDepth", 0, NULL)};
+        swf_method(W.p, last, "duplicateMovieClip", 2, a);
+        const SwfVal more = swf_get(W.p, list, next);
+        if (more.t == SWF_OBJ) {
+            swfm_setn(more, "clipIndex", n);
+            swfm_setn(list, "iMaxItemsShown", n + 1);
+            swfm_setn(list, "fListHeight", swf_tonum(W.p, swf_get(W.p, list, "fListHeight")) * (n + 1) / n);
+            const SwfVal border = swf_get(W.p, list, "border"); /* where it takes that from again */
+            if (border.t == SWF_OBJ) swfm_setn(border, "_height", swf_tonum(W.p, swf_get(W.p, border, "_height")) * (n + 1) / n);
+        }
+    }
+    SwfVal e = swf_object(W.p);
+    swfm_sets(e, "text", "Performance");
+    swf_push(W.p, rows, e);
+    swf_method(W.p, list, "InvalidateData", 0, NULL);
+    swf_set(W.p, page, "onOwnCategoryPress", press);
+    swf_set(W.p, page, "onSettingsCategoryPress", swf_func(W.p, settings_press));
+    J_.performance = n;
+}
 /* The display page with fade sliders + this port's own HUD/subtitle size rows. */
 static void display_options(SwfVal list) {
     options(list);
@@ -467,9 +519,7 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "$Item Fade", 0, OPT_FADE_ITEM, 1);
     ensure_opt(list, "$Object Fade", 0, OPT_FADE_OBJECT, 1);
     ensure_opt(list, "Field of View", 0, OPT_FOV, 0);
-    ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 1);
-    static const char *const mode[] = {"Visuals", "Performance", "Battery"};
-    ensure_steps(list, "Graphics Mode", mode, OSK_ARRAY_COUNT(mode), OPT_MODE, 1);
+    if (!J_.performance) performance_options(list);
     ensure_opt(list, "HUD Size", 0, OPT_HUD_SIZE, 0);
     ensure_opt(list, "Subtitle Size", 0, OPT_SUB_SIZE, 0);
     ensure_opt(list, "Dialogue Text Size", 0, OPT_TALK_SIZE,
@@ -507,6 +557,7 @@ static void journal_open(void) {
     SwfVal plat[2] = {swf_num(3), swf_bool(0)};
     swfm_call(J ".SetPlatform", 2, plat);
     swfm_call(J ".InitExtensions", 0, NULL);
+    performance_page();
     SwfVal a[2] = {swf_num(J_.tab), swf_bool(0)};
     swf_delegate(W.p, "RestoreSavedSettings", 2, a);
 }

@@ -62,6 +62,7 @@
 #include "game/stats.h"
 #include "gfx/gfx.h"
 #include "gfx/gfx_bench.h"
+#include "hud/fps.h"
 #include "hud/hud.h"
 #include <osk/hud.h>
 #include "platform/file.h"
@@ -124,6 +125,27 @@ static void sky_text(int x, int y, u32 rgba, const char *s) {
 static void draw_ui_text(void *user, int x, int y, u32 rgba, const char *s) {
     (void)user;
     sky_text(x, y, rgba, s);
+}
+
+/* Settings > Performance > FPS Counter: small, in the corner nothing else uses, with an outline for snow and sky. */
+static void draw_fps(void) {
+    static const s8 at[5][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0}};
+    static OskFps f;
+    if (!osk_ui_settings()->fps_counter) {
+        f.since = 0;
+        return;
+    }
+    const int fps = osk_fps_frame(&f, osk_time_us());
+    if (fps < 0) return;
+    char t[16];
+    const int n = snprintf(t, sizeof t, "%d FPS", fps);
+    s_text_list.quad_count = 0;
+    for (u32 i = 0; i < 5; i++)
+        if (osk_hud_text(&s_text_list, "$EverywhereMediumFont", 16.5f, 830.f + (f32)at[i][0], 6.f + (f32)at[i][1], 120.f, 1, i < 4 ? 0xB0000000u : osk_fps_colour(fps), t)) {
+            osk_gfx_debug_text(950 - 12 * n, 8, osk_fps_colour(fps), "%s", t);
+            return;
+        }
+    flush_text_list();
 }
 
 /* ------------------------------------------------------------------ race menu (T-CHARGEN)
@@ -685,8 +707,11 @@ static void apply_settings(void) {
                        .autosave_minutes = st->autosave_minutes,
                        .fade_actor = st->fade_actor, .fade_item = st->fade_item, .fade_object = st->fade_object, .fov = st->fov};
     osk_app_apply_options(&o);
-    if (!s_q_own && Q.id != (u32)osk_quality_mode(st->mode)) {
-        osk_quality_preset(&Q, osk_quality_mode(st->mode));
+    OskQuality q;
+    osk_quality_preset(&q, osk_quality_mode(st->mode));
+    osk_quality_mountains(&q, !st->plain_mountains);
+    if (!s_q_own && memcmp(&q, &Q, sizeof q)) {
+        Q = q;
         OskGfxConfig gc = {0};
         osk_quality_gfx(&Q, &gc);
         osk_gfx_set_detail(&gc);
@@ -2481,6 +2506,7 @@ int main(void) {
             osk_ui_draw_status(&ud);
         }
         if (s_backdrop != 1) osk_ui_swf_draw_box();
+        if (s_backdrop != 1 && !quiet) draw_fps();
         if (gm) osk_gpu_matrix_overlay();
         if (rt_frame) osk_gfx_rt_kick(&F->view, &F->draws);
         else osk_gfx_end_frame();

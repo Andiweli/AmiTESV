@@ -94,6 +94,22 @@ int main(void) {
     CHECK(vi.tree_lod_cells > pf.tree_lod_cells && vi.tree_far_cells > pf.tree_far_cells && vi.grass_radius > pf.grass_radius);
     CHECK(vi.fade_range_mult > pf.fade_range_mult && vi.actor_spawn_radius > pf.actor_spawn_radius && vi.actor_far_cull_px < pf.actor_far_cull_px);
     CHECK(vi.grass_radius <= 4096.f); /* 96 squares of 1024 (osk_grass_set_reach) */
+    { /* "Distant Mountains": on (off for Visuals) changes how far land is drawn and nothing else */
+        const OskQualityId ids[] = {OSK_QUALITY_M3, OSK_QUALITY_BATTERY, OSK_QUALITY_VISUALS, OSK_QUALITY_M1};
+        for (int i = 0; i < 4; i++) {
+            OskQuality a, b;
+            osk_quality_preset(&a, ids[i]);
+            b = a;
+            osk_quality_mountains(&b, ids[i] == OSK_QUALITY_VISUALS);
+            CHECK(!memcmp(&a, &b, sizeof a));
+            osk_quality_mountains(&b, ids[i] != OSK_QUALITY_VISUALS);
+            if (ids[i] == OSK_QUALITY_M1) { CHECK(!memcmp(&a, &b, sizeof a)); continue; }
+            CHECK(feq(b.lod_switch_cells[0], 2.5f) && feq(b.lod_switch_cells[1], 6.f) && feq(b.lod_switch_cells[2], 16.f) && feq(b.lodblk_px, 12.f));
+            CHECK(feq(b.lod_obj_radius_cells, ids[i] == OSK_QUALITY_VISUALS ? a.lod_obj_radius_cells : b.lod_radius_cells));
+            memcpy(b.lod_switch_cells, a.lod_switch_cells, sizeof a.lod_switch_cells), b.lodblk_px = a.lodblk_px, b.lod_obj_radius_cells = a.lod_obj_radius_cells;
+            CHECK(!memcmp(&a, &b, sizeof a));
+        }
+    }
     CHECK(osk_quality_parse(&q, "visuals lodblk=12") == 1 && q.id == OSK_QUALITY_VISUALS && feq(q.lodblk_px, 12.f));
     CHECK(q.shadows_live == 1);
     CHECK(osk_quality_parse(&q, "visuals shadows_live=0") == 1 && q.shadows_live == 0);
