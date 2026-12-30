@@ -2391,8 +2391,10 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **On the alert** (Actor.SetAlert, 29 scripts: the Alik'r in Whiterun, the brawl in Jorrvaskr, the jarl's children with the Ebony Blade): the weapon stays in
   hand as with the package's flag (`fill_dir`; TESV.exe 0x6dc790). The state was kept, and nobody read it.
 - **The picture of a save** (PR #216, THMB, 72 KB): one saved from the journal is made when that menu has just closed (`s_since_menu` in main_vita.c).
-- **Live shadows** (PR #215): Visuals only (`shadows_live`); Performance keeps its paced ones. Where the governor has to leave things out they go at the paced
-  rate as well (`live_or_not` in gfx_shadow.c): at Ustengrav 26 of 60 frames were late before.
+- **Live shadows** (PR #215): the modes of 30 fps (Visuals, Battery) only; Performance keeps its paced ones (`shadows_live`). Drawn anew 30 times a second
+  there too, a PS Vita went from 60 fps to 45. Where the governor has to leave things out they go in every second frame
+  (`live_or_not` in gfx_shadow.c): at Ustengrav 26 of 60 frames were late before. A dragon covers 4 to 9 tiles, a pass has 4: with more of them near,
+  the frame of the blur has a pass as well (`mv_more`).
 - **Contributions**: #205 and #211 went in with limits (what they add costs time in every frame; both are bounded now), #210 not. Compare speeds with AI off:
   with it two runs of the same build differ by more than most changes do.
 - **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows

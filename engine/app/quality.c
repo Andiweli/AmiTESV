@@ -142,6 +142,7 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->vblank_interval = 2;
         q->frame_budget_ms = 33.3f;
         q->frame_dt = 1.f / 30.f;
+        q->shadows_live = 1;
     }
     if (id == OSK_QUALITY_VISUALS) { /* twice the time for a frame goes into how far one sees */
         q->detail_radius = 2;           /* 5x5 cells with all that is in them, Skyrim's uGridsToLoad */
@@ -167,7 +168,6 @@ void osk_quality_preset(OskQuality *q, OskQualityId id) {
         q->nm_lod_px = 120.f;
         q->lodblk_px = 9.f;
         q->shadows_far = 1;
-        q->shadows_live = 1;
         q->ptc_radius = 7000.f;
         q->ptc_px = 60000.f;
         q->ptc_px_max = 240000.f;

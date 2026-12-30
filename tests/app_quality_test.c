@@ -87,7 +87,7 @@ int main(void) {
     CHECK(pf.id == OSK_QUALITY_M3 && osk_quality_mode(7) == OSK_QUALITY_M3);
     CHECK(vi.vblank_interval == 2 && ba.vblank_interval == 2 && vi.render_w == 960 && ba.render_h == 544);
     CHECK(feq(ba.frame_dt, 1.f / 30.f) && feq(ba.frame_budget_ms, 33.3f));
-    ba.id = pf.id, memcpy(ba.name, pf.name, sizeof ba.name), ba.vblank_interval = pf.vblank_interval, ba.frame_dt = pf.frame_dt, ba.frame_budget_ms = pf.frame_budget_ms;
+    ba.id = pf.id, memcpy(ba.name, pf.name, sizeof ba.name), ba.vblank_interval = pf.vblank_interval, ba.frame_dt = pf.frame_dt, ba.frame_budget_ms = pf.frame_budget_ms, ba.shadows_live = pf.shadows_live;
     CHECK(!memcmp(&ba, &pf, sizeof pf));
     for (int k = 0; k < 3; k++) CHECK(vi.lod_switch_cells[k] > 1.5f * pf.lod_switch_cells[k]);
     CHECK(vi.detail_radius > pf.detail_radius && vi.lod_radius_cells > pf.lod_radius_cells && vi.lod_obj_radius_cells > pf.lod_obj_radius_cells);
@@ -97,7 +97,7 @@ int main(void) {
     CHECK(osk_quality_parse(&q, "visuals lodblk=12") == 1 && q.id == OSK_QUALITY_VISUALS && feq(q.lodblk_px, 12.f));
     CHECK(q.shadows_live == 1);
     CHECK(osk_quality_parse(&q, "visuals shadows_live=0") == 1 && q.shadows_live == 0);
-    CHECK(osk_quality_parse(&q, "battery") == 1 && q.shadows_live == 0);
+    CHECK(osk_quality_parse(&q, "battery") == 1 && q.shadows_live == 1);
     CHECK(osk_quality_parse(&q, "m3") == 1 && q.shadows_live == 0);
     printf("test_app_quality: ok\n");
     return 0;

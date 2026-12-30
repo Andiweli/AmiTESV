@@ -325,12 +325,16 @@ static void clean_run(void) {
 /* ---- live shadows ----------------------------------------------------------------------------------------------------------------- */
 
 /* Somebody runs, and the camera with him, so that the map is made anew all the time: with live shadows his is drawn in every
- * frame all the same. (Nothing that stands still throws one here: every caster drawn is his.) */
-static void live_run(void) {
+ * frame all the same, and in every second one while the governor is at its limit. (Nothing that stands still throws one here: every
+ * caster drawn is his.) */
+static void live_run(int busy) {
     renderer_start(0);
+    OskGfxConfig c = {0};
+    c.vblank_interval = 1, c.gov_budget_ms = busy ? 0.1f : 0.0f, c.gov_max_px = 42.0f;
+    osk_gfx_set_detail(&c);
     const OskGpuTexture t = texture(64);
     const OskGpuMesh person = mesh(OSK_VF_SKINNED, 9, 2, OSK_SHADER_LIT, 0, t, 0, 0);
-    u32 drawn[2] = {0, 0};
+    u32 drawn[2] = {0, 0}, last = 0;
     for (u32 f = 0; f < 600u; f++) {
         const int live = f < 200u || f >= 400u; /* the mode is changed on the way, and back */
         if (f % 200u == 0u) osk_gfx_set_shadows(1, live);
@@ -349,12 +353,15 @@ static void live_run(void) {
             s_list.shadow_has_static = (want & OSK_SH_WANT_STATIC) != 0;
         }
         render(&v);
+        const u32 n = osk_gfx_extra_stats()->shadow_draws, before = last;
+        last = n;
         if (f % 200u < 20u) continue;
-        const u32 n = osk_gfx_extra_stats()->shadow_draws;
+        CHECK((osk_gfx_extra_stats()->gov.cull_px > 12.0f) == busy);
         drawn[live] += n != 0;
-        if (live) CHECK(n);
+        if (live) CHECK(n || (busy && before));
     }
-    CHECK(drawn[1] == 360u && drawn[0] && drawn[0] < 90u);
+    CHECK(busy ? drawn[1] >= 180u && drawn[1] < 220u : drawn[1] == 360u);
+    CHECK(drawn[0] && drawn[0] < 90u);
     check_clean("live shadows");
     G->mesh_destroy(G->user, person);
     G->texture_destroy(G->user, t);
@@ -407,7 +414,8 @@ int main(void) {
     static u64 frame_mem[(8u << 20) / 8u];
     osk_frame_init(frame_mem, sizeof frame_mem);
     clean_run();
-    live_run();
+    live_run(0);
+    live_run(1);
     broken_run(GXC_INDEX_RANGE, BREAK_INDEX);
     broken_run(GXC_BAD_VERTEX, BREAK_UV);
     broken_run(GXC_BAD_UNIFORM, BREAK_NOTHING);

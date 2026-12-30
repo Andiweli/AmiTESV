@@ -306,7 +306,8 @@ void osk_gfx_set_sunmap(const u8 *pixels, u32 w, u32 h, f32 ox, f32 oy, f32 span
 void osk_gfx_shadow_prepare(const OskFrameView *view, const OskDrawList *list);
 int osk_gfx_shadow_wants_casters(void); /* bitmask: OSK_SH_WANT_MOVERS | OSK_SH_WANT_STATIC */
 void osk_gfx_set_shadow_quality(u32 quality);
-/* The settings menu's switch. live = people's shadows are drawn anew in every frame (quality 4), for modes of 30 fps.
+/* The settings menu's switch. live = the shadows of what moves are drawn anew in every frame (quality 4), for modes of 30 fps; in every
+ * second one while the governor has to leave things out.
  * ux0:data/opensk/shadow_quality.txt (0..4) wins over it. */
 void osk_gfx_set_shadows(int on, int live);
 
