@@ -18,7 +18,9 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 ### People and merchants
 
 - Merchants sell where and when they should: in their shop or at their stall and during its hours, no longer in the street or at the inn. Hunters and others without a shop sell what they carry
-- Whoever goes through a door with you stands beside you afterwards, no longer behind a wall or in the rock
+- A merchant whose chest is completely empty gets goods and gold again at your next visit, in older saved games, too
+- Whoever goes through a door with you stands beside you afterwards, no longer behind a wall, in the rock or in a counter
+- In a conversation you look at the face of the person, also when they sit, for example Balgruuf on his throne
 - Guards walk their patrols from post to post, and garrisons stand where they belong*
 - People who wait for you sitting stay where they are, instead of following you through every door*
 - Followers and others keep quiet when they should*
@@ -35,6 +37,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 ### Quests
 
 - Many quests that could get stuck can be finished, main quest included: fights that never ended, scenes that started again and again, Odahviing out of reach after Dragonrend, Pavo Attius killed on his way home
+- Odahviing in the trap of Dragonsreach: Irileth and the guards leave him alone once he is caught, and the main quest goes on
 - Gates that stayed shut after loading a saved game open again
 - The wind on the way to the Throat of the World stops after Clear Skies
 - After 10 or 30 days, places are as new again with everything in them: ore veins, traps and ambushes, too
@@ -47,6 +50,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 - Animals sleep, graze and lie down*
 - Hawks fly their rounds, and Dwemer fans and gears turn. So do the great Dwemer machines, for example at the Tower of Mzark*
 - The dead that belong to a place lie as its makers laid them, for example in cages and on racks, instead of falling over*
+- Shallow rivers look like water by night, too, and no longer like a dry bed
 - Water in rooms and caves mirrors the room instead of nothing. The sky no longer shows a hole behind light bars and hanging roots
 - Distant land no longer has holes in walled cities, and torches on walls keep their flames when much is burning
 
