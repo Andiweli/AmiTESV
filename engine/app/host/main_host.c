@@ -976,7 +976,10 @@ int main(int argc, char **argv) {
     mock_submit_set_quality(q.mesh_lod_px, q.gov_budget_ms, q.gov_base_ms, q.gov_max_px, q.gov_lod_max);
     g_frame_dt = q.frame_dt;
     if (gxs_init(&cfg, &q)) return 1; /* osk-sim-gxm: the real renderer, checked (engine/gfx/gxmcheck) */
-    if (osk_app_init(&cfg) != OSK_OK) { fprintf(stderr, "init failed\n"); return save_test_dir ? 77 : 1; } /* 77 = ctest skip */
+    if (getenv("OSK_READ_AHEAD")) osk_app_read_ahead(cfg.data_root); /* as main_vita.c does */
+    const OskResult started = osk_app_init(&cfg);
+    osk_pak_ahead_end();
+    if (started != OSK_OK) { fprintf(stderr, "init failed\n"); return save_test_dir ? 77 : 1; } /* 77 = ctest skip */
     osk_ui_map_load(data);
     side_player_init(data);
     if (people_levels) return people_census(people_levels, people_file);
