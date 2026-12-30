@@ -183,6 +183,7 @@ struct Pack {
     u32 form = 0;
     std::string edid;
     u32 pkdt_flags = 0;
+    u8 quiet = 0;  // PKDT @8: what he may not say of himself
     u8 type = 0, speed = 0;
     s8 month = -1, dow = -1, hour = -1, minute = 0;
     u8 date = 0;
@@ -362,7 +363,7 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
                     continue;
                 }
                 if (phase == 0) {
-                    if (st == tag("PKDT") && s.size >= 8) { p.pkdt_flags = rd32(s.data); p.type = s.data[4]; p.speed = s.data[6]; }
+                    if (st == tag("PKDT") && s.size >= 8) { p.pkdt_flags = rd32(s.data); p.type = s.data[4]; p.speed = s.data[6]; p.quiet = s.size > 8 ? (u8)~s.data[8] : 0; }
                     else if (st == tag("PSDT") && s.size >= 12) {
                         p.month = (s8)s.data[0]; p.dow = (s8)s.data[1]; p.date = s.data[2]; p.hour = (s8)s.data[3];
                         p.minute = (s8)s.data[4]; std::memcpy(&p.duration, s.data + 8, 4);
@@ -544,6 +545,7 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
         row.month = p.month; row.day_of_week = p.dow; row.date = p.date; row.hour = p.hour; row.minute = p.minute;
         row.duration = p.duration;
         row.pkdt_flags = p.pkdt_flags;
+        row.keeps_quiet = p.quiet;
         row.quest = p.quest;
         row.flags = (u8)((p.quest ? OSK_PKAI_F_QUEST : 0) | (treep && treep != &p ? OSK_PKAI_F_TEMPLATE : 0) |
                          (p.vmad_frag ? OSK_PKAI_F_HAS_FRAGMENTS : 0) | (p.type == 19 ? OSK_PKAI_F_IS_TEMPLATE : 0) |

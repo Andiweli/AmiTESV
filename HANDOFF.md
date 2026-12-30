@@ -2379,6 +2379,13 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Who waits sitting for the player** (template ForceGreetFromSitting and two like it, 28 packages: Balgruuf, Paarthurnax, Kodlak, Astrid, guards) has its trigger as
   "*Trigger Location" and a chair for a place; the converter read neither, so they walked up from anywhere and came along through every door (a guard of
   Solitude's docks in Dragonsreach). Stage questai 12; test `left_behind()` in ingame_effects.cpp.
+- **A post named by a link** (package_records.cpp, `OSK_SCHED_F_TREE`; stage records 28). A garrison is set down in rows before its gate, and packages without a
+  location (AmbushPatrolLinkedRef…, DefaultMasterPackage's tree) send each to a linked reference. Such rows were dropped as "stays near", so Fort Snowhawk stood
+  outside and its necromancers never sprang their ambush. The row stays now and the tree is asked at run time. With it: links are taken by their keyword, not the
+  first; levelled people have the packages of their list; who names no default package list has the game's (DOBJ PLST); a package's conditions see that package's
+  data before he runs it (`pkg_conds_ok`), and IsLinkedTo knows package data. 448 people more have a routine. Patrols still stop at their first marker.
+- **Who keeps quiet** (PKDT's interrupt flags, `keeps_quiet`; stage questai 13): no greeting without bit 0, no idle chatter without bit 7 (TESV.exe 0x716100,
+  0x6ac730). A follower's package allows no hellos; Lydia said "I've got your back" every twenty seconds.
 - **On the alert** (Actor.SetAlert, 29 scripts: the Alik'r in Whiterun, the brawl in Jorrvaskr, the jarl's children with the Ebony Blade): the weapon stays in
   hand as with the package's flag (`fill_dir`; TESV.exe 0x6dc790). The state was kept, and nobody read it.
 - **The picture of a save** (PR #216, THMB, 72 KB): one saved from the journal is made when that menu has just closed (`s_since_menu` in main_vita.c).

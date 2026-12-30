@@ -434,6 +434,7 @@ struct OskQuestSys {
     u8 lcrt_built;
     u8 vt_memo_list;        /* GetIsVoiceType: last parameter was a FLST (unknown) */
     u32 vt_memo_form;
+    u32 cond_ref, cond_pkg; /* whose package's conditions are asked now: its data, whether he runs it yet or not */
     /* world */
     f32 player_pos[3];
     u32 player_world, player_cell;

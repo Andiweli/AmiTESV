@@ -5909,6 +5909,14 @@ static void cb_shout(u32 ref, u32 what) {
     if (!c || CB.clock < c->shout_at) return;
     if (osk_dialogue_bark(ref, what, 1)) c->shout_at = CB.clock + 1.f + 2.f * cb_rand();
 }
+/* What he is at just now (his quest's package, else his day's) keeps him from it: a follower does not greet whom he goes with. */
+static int cb_keeps_quiet(u32 ref, u32 bit) {
+    const OskQuestSys *qs = osk_quest_app_sys();
+    OskActorSimInfo day;
+    u32 pkg = qs ? osk_quest_ai_current_package(qs, ref) : 0;
+    if (qs && !pkg && osk_actors_sim_info(ref, &day)) pkg = day.package;
+    return qs && osk_quest_package_quiet(qs, pkg, bit);
+}
 /* Each of those about in turn: greets the player who comes close (fAIGreetingTimer, fAIMinGreetingDistance), talks to
  * itself (fIdleChatterCommentTimer), and in a fight says that it begins, taunts (fCombatDialogueTaunt...) and that it is over. */
 static void cb_voices(f32 dt, int quiet) {
@@ -5958,11 +5966,11 @@ static void cb_voices(f32 dt, int quiet) {
 #ifdef OSK_HOST
     if (getenv("OSK_HELLO_TEST")) near = 3000.f;
 #endif
-    if (d < near && fabsf(dz) < 100.f && CB.clock >= c->hello_at && !(c->flags & OSK_CBT_F_HOSTILE)) {
+    if (d < near && fabsf(dz) < 100.f && CB.clock >= c->hello_at && !(c->flags & OSK_CBT_F_HOSTILE) && !cb_keeps_quiet(ref, 0)) {
         if (osk_dialogue_bark(ref, CB_SAYS('H', 'E', 'L', 'O'), 0)) c->hello_at = CB.clock + 20.f, c->chat_at = fmaxf(c->chat_at, CB.clock + 10.f);
     } else if (d < 900.f && CB.clock >= c->chat_at) {
-        osk_dialogue_bark(ref, CB_SAYS('I', 'D', 'L', 'E'), 0);
-        c->chat_at = CB.clock + 5.f + 25.f * cb_rand();
+        if (!cb_keeps_quiet(ref, 7)) osk_dialogue_bark(ref, CB_SAYS('I', 'D', 'L', 'E'), 0);
+        c->chat_at = CB.clock + 10.f + 10.f * cb_rand(); /* (fIdleChatterCommentTimer, .._Max) */
     }
 }
 /* What flies for an AMMO (its PROJ's model); *a is its row, zeroed where it has none. */
@@ -16819,7 +16827,7 @@ static void mq_frame(f32 dt) {
             if (osk_quest_trigger_spot(qs, trig, A.player.pos, mq_stands, NULL, sp)) con_go(sp, A.player.heading, w, c);
             else mq_go(tp, A.player.heading, w, c);
             BOT.n = 0;
-        } else if ((who = osk_quest_greet_player_goal(qs, k_mq, k_mq_n, tp, &gw, &gc, &within)) != 0 &&
+        } else if ((who = greeter_waits(qs, tp, &gw, &gc, &within)) != 0 &&
                    (hypotf(tp[0] - A.player.pos[0], tp[1] - A.player.pos[1]) > within * 0.8f || (side_on() && gw == w && gc == c && fabsf(tp[2] - A.player.pos[2]) > 250.f)) && /* (another floor) */
                    (!side_on() || (gw == w && gc == c) || MQ.since > 120.f) && !(side_on() && gw == w && gc == c && feel_start(tp)) && !(side_on() && side_meet(who, within, tp, gw, gc))) { /* (he waits for the water to lift him to the way out, TG08B 50) */
             MQ.travels++;

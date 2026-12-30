@@ -1052,6 +1052,7 @@ u32 osk_quest_ai_directives(const OskQuestSys *qs, OskQuestAiDirective *out, u32
 /* Directives filtered to a single space (world/cell), always including OSK_PLAYER_REF: skips fill_dir for actors elsewhere. */
 u32 osk_quest_ai_directives_space(const OskQuestSys *qs, u32 world, u32 cell, OskQuestAiDirective *out, u32 cap);
 int osk_quest_ai_directive(const OskQuestSys *qs, u32 ref, OskQuestAiDirective *out); /* 0 = not tracked */
+int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit); /* who does that keeps from it: bit 0 hello to the player, 7 idle chatter */
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref);                       /* 0 = none */
 void osk_quest_ai_evaluate(OskQuestSys *qs, u32 ref);                                  /* EvaluatePackage */
 /* Advances packages, trigger volumes and emulated animation events by dt (called by osk_quest_sys_update). */

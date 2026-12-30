@@ -109,6 +109,17 @@ void ig_orders(const std::string &data) { // 20
     ig_idle(60);
     IG_CHECK(osk_quest_takes_orders(ig_qs(), LYDIA), "Lydia is with him");
 
+    { // "I've got your back", every twenty seconds: her package (PlayerFollowerPackage) allows no hellos, only idle chatter
+        OskDialogueStats was, now;
+        ig_until(600, [] { return flat(whereabouts(LYDIA), ig_player()) < 140.f; });
+        osk_dialogue_stats(&was);
+        float nearest = 1e9f;
+        for (int i = 0; i < 60; i++) ig_approach_actor(LYDIA), ig_idle(45), nearest = std::min(nearest, flat(whereabouts(LYDIA), ig_player()));
+        osk_dialogue_stats(&now);
+        IG_CHECK(nearest < 170.f && now.hellos == was.hellos, "she does not greet whom she goes with (%u hellos, %u lines in all, %.0f away)", now.hellos - was.hellos, now.barks - was.barks, (double)nearest);
+        IG_CHECK(osk_quest_package_quiet(ig_qs(), 0x5C84Bu, 0) && !osk_quest_package_quiet(ig_qs(), 0x5C84Bu, 7) && !osk_quest_package_quiet(ig_qs(), 0x3EAB9u, 0), "her package says so, others' do not");
+    }
+
     // ---- let go at once: a talk
     ig_approach_actor(LYDIA);
     ig_press(OSK_BTN_CROSS, 20);

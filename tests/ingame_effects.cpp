@@ -234,6 +234,36 @@ static void left_behind() {
     ig_menus_close();
 }
 
+/* Fort Snowhawk's people are placed in rows before its gate; what they are at takes each to a post on the walls and inside. */
+// A garrison is set down in rows before its gate; a link of each names his post (a tester found all of Fort Snowhawk outside, its
+// necromancers peaceful: their ambush waits for them inside)
+static void at_their_posts() {
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {-57500.f, 67000.f, -11500.f}, 0.f), "Fort Snowhawk loads");
+    ig_idle(120);
+    const auto near = [](u32 ref, u32 world, u32 cell, IgV3 post, float within) {
+        OskActorSimInfo i{};
+        if (!osk_actors_sim_info(ref, &i)) return false;
+        const bool there = i.world == world && i.cell == cell && ig_dist({i.pos[0], i.pos[1], i.pos[2]}, post) < within;
+        if (!there) ig_note("%08X at %.0f %.0f %.0f world %X cell %X", ref, (double)i.pos[0], (double)i.pos[1], (double)i.pos[2], i.world, i.cell);
+        return there;
+    };
+    static const struct { u32 ref, world, cell; IgV3 post; const char *what; } k[] = {
+        {0xD5C65, IG_TAMRIEL, 0, {-56190.f, 68755.f, -12327.f}, "a necromancer keeps his yard"},      // AmbushPatrolLinkedRef...: a target, no location
+        {0xD5C4B, IG_TAMRIEL, 0, {-58050.f, 68521.f, -11908.f}, "another his tower"},                  // no list of his own: the game's default
+        {0xD5C52, IG_TAMRIEL, 0, {-58699.f, 69904.f, -11876.f}, "a bowman his wall"},                  // DefaultMasterPackage: a link its tree goes to
+        {0xD77A6, 0, 0x15276, {-333.f, -226.f, -512.f}, "one stands guard indoors"},
+        {0xD77B7, 0, 0x563E2, {-781.f, -145.f, -513.f}, "one in the prison"},
+    };
+    for (const auto &w : k) IG_CHECK(near(w.ref, w.world, w.cell, w.post, 600.f), "%s", w.what);
+    constexpr u32 NECRO = 0xD5C66u;
+    f32 cross = 0.f;
+    osk_quest_actor_value(ig_qs(), NECRO, OSK_AV_AGGRESSION, 0, &cross);
+    IG_CHECK(cross == 0.f, "a necromancer in ambush bides his time (aggression %.0f)", (double)cross);
+    ig_stand({-58227.f, 70000.f, -12250.f}, 0.f), ig_idle(180);
+    osk_quest_actor_value(ig_qs(), NECRO, OSK_AV_AGGRESSION, 0, &cross);
+    IG_CHECK(cross >= 1.f && osk_quest_actor_hostile(ig_qs(), NECRO), "and is after him who steps up to it (aggression %.0f)", (double)cross);
+}
+
 static void quest_things() {
     constexpr u32 TG01 = 0x1F326u, PRAWN = 0x16BD9u, URN = 0xA0306u, SUPPLIES = 0xDAB04u, CHEST = 0x9C614u, ANY_CHEST = 0x99D87u;
     IG_CHECK(ig_travel(0, PRAWN, {-80.f, -230.f, 70.f}, 3.14f), "the Pawned Prawn loads");
@@ -273,11 +303,12 @@ void ig_effects(const std::string &data) { // 24
     const char *only = std::getenv("OSK_INGAME_ONLY");
     if (only && !strcmp(only, "storm")) { storm(); return; }
     if (only && !strcmp(only, "things")) { quest_things(), notes(); return; }
+    if (only && !strcmp(only, "posts")) { at_their_posts(); return; }
     if (only && !strcmp(only, "left")) { left_behind(); return; }
     if (only && !strcmp(only, "perks")) { perks(), perk_spells(); return; }
     OskInventory *inv = osk_inv_player();
 
-    left_behind(), quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
+    at_their_posts(), left_behind(), quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
 
     // ---- a soul
     ig_console("player.additem 2e4e2 1");

@@ -217,6 +217,11 @@ static void side_into(u32 trigger, const f32 at[3], u32 world, u32 cell) {
 static int side_meet(u32 who, f32 within, const f32 at[3], u32 world, u32 cell) {
     return side_off_to(OSK_SIDE_VISIT, who, within > 1700.f ? 1200u : within < 150.f ? 100u : (u32)(within * 0.7f), at, world, cell);
 }
+/* who waits to greet him: in the quests he plays, else in the one he has turned to on the way (the North Gate's guard, DialogueRiftenGateGuards) */
+static u32 greeter_waits(OskQuestSys *qs, f32 pos[3], u32 *world, u32 *cell, f32 *within) {
+    const u32 who = osk_quest_greet_player_goal(qs, k_mq, k_mq_n, pos, world, cell, within), q = side_quest();
+    return who || !side_on() || !q ? who : osk_quest_greet_player_goal(qs, &q, 1, pos, world, cell, within);
+}
 static void side_done(const char *how) {
     BOT.stuck_t = BOT.out_t = 0.f, s_bot_jump = 0;
     static const char *const k[] = {"nothing", "walk into", "use", "take", "visit", "kill", "loot", "give to", "break", "leave by", "talk to", "wait", "did", "cast at", "put on", "craft at", "rob", "order", "arrested by", "shout", "buy from"};
@@ -846,6 +851,14 @@ next:
     osk_side_brain->next(qs, q, A.player.pos, DR.interior ? 0 : DR.cur_world, DR.interior ? DR.interior_cell : 0, &SIDE.g);
     if (SIDE.g.how == OSK_SIDE_DID) return;
     if (SIDE.g.how == OSK_SIDE_NOTHING) { SIDE.over = 1; return; }
+    if (SIDE.g.how == OSK_SIDE_TALK) { /* before he asks round: to who waits for him */
+        f32 at_him[3], within = 0.f;
+        u32 gw = 0, gc = 0;
+        const u32 who = greeter_waits(qs, at_him, &gw, &gc, &within);
+        const OskSideGoal talk = SIDE.g;
+        if (who && who != talk.ref && gw == (DR.interior ? 0 : DR.cur_world) && gc == cell && side_meet(who, within, at_him, gw, gc)) return;
+        SIDE.g = talk;
+    }
     side_begin();
     OSK_LOGI("side: %s %d: next: how %u %08x %s (item %08x, %.1f h) at (%.0f %.0f %.0f) world %08x cell %08x", osk_quest_edid(qs, q), osk_quest_get_stage(qs, q),
              (unsigned)SIDE.g.how, (unsigned)SIDE.g.ref, SIDE.g.ref ? osk_quest_ref_name(qs, SIDE.g.ref) : "", (unsigned)SIDE.g.item, (double)SIDE.g.hours,

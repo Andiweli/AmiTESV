@@ -65,6 +65,15 @@ static int conds_ok(OskQuestSys *qs, OskRecCondRef r, const OskCondCtx *ctx) {
     const OskRecCond *pool = (const OskRecCond *)((const u8 *)qs->t.aicn + h->rows_offset);
     return osk_quest_cond_eval_list(qs, pool + r.first, r.count, ctx);
 }
+/* ... of a package or of a step in it: "package data" is that package's, also before he runs it (DefaultMasterPackage patrols from
+ * a link "if linked to it": its whole tree was judged by what he did just then, and said no). */
+static int pkg_conds_ok(OskQuestSys *qs, OskRecCondRef r, const OskCondCtx *ctx, u32 pkg) {
+    const u32 ref = qs->cond_ref, was = qs->cond_pkg;
+    qs->cond_ref = ctx->subject, qs->cond_pkg = pkg;
+    const int ok = conds_ok(qs, r, ctx);
+    qs->cond_ref = ref, qs->cond_pkg = was;
+    return ok;
+}
 int osk_q_trig_row(const OskQuestSys *qs, u32 form) {
     if (!qs->t.trig) return -1;
     const OskRecTrig *t = (const OskRecTrig *)osk_rec_find(qs->t.trig, form);
@@ -537,7 +546,7 @@ static int input_spot(OskQuestSys *qs, AiActor *a, const OskRecPkaiInput *in, Sp
 
 static int leaf_runnable(OskQuestSys *qs, AiActor *a, const OskRecPkaiLeaf *lf) {
     OskCondCtx ctx = {a->quest, a->ref, OSK_PLAYER_REF, NULL, 0, 0, 0, NULL};
-    return conds_ok(qs, lf->cond, &ctx);
+    return pkg_conds_ok(qs, lf->cond, &ctx, a->pkg);
 }
 
 /* ---------------------------------------------------------------- horses ("Ride Horse if Possible?") */
@@ -2692,7 +2701,7 @@ static int pkg_ok(OskQuestSys *qs, u32 pkg, u32 quest, u32 ref, int need_sched) 
     if (!p) return 0;
     if (need_sched && !sched_ok(qs, p)) return 0;
     OskCondCtx ctx = {p->quest ? p->quest : quest, ref, OSK_PLAYER_REF, NULL, 0, 0, 0, NULL};
-    return conds_ok(qs, p->cond, &ctx);
+    return pkg_conds_ok(qs, p->cond, &ctx, pkg);
 }
 
 /* Who acts in the running scenes: one walk over them per update (the intro's has 251 actions), not one per actor. */
@@ -6415,6 +6424,10 @@ int osk_quest_ai_directive(const OskQuestSys *qs, u32 ref, OskQuestAiDirective *
     const int i = ai_slot_of(qs, ref);
     if (i >= 0 && qs->ai[i].pkg) { fill_dir(qs, &qs->ai[i], out); return 1; }
     return fill_restrained_dir(qs, ref, out);
+}
+int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit) {
+    const OskRecPkai *p = pkg ? pkai_of(qs, pkg) : NULL;
+    return p && (p->keeps_quiet >> bit & 1u);
 }
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref) {
     const int i = ai_slot_of(qs, ref);
