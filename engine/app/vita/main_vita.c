@@ -65,6 +65,7 @@
 #include "hud/hud.h"
 #include <osk/hud.h>
 #include "platform/file.h"
+#include "platform/file_list.h"
 #include "platform/input.h"
 #include "platform/platform.h"
 #include "platform/thread.h"
@@ -1605,6 +1606,7 @@ int main(void) {
         else osk_log_set_async(1);
     }
     OSK_LOGI("OpenSK Vita starting");
+    osk_file_list_begin("ux0:data/opensk/"); /* until the title is there */
     env_load();
     if (file_present("ux0:data/opensk/dragon_trace.txt")) setenv("OSK_DRAGON_TRACE", "1", 1); /* for scripts/dragon_trace.py */
     osk_usb_link_start();
@@ -2000,6 +2002,7 @@ int main(void) {
         }
 
         if (s_ffwd) dt = 1.f / 30.f;
+        if (frame == 2) osk_file_list_end(); /* the first pictures ask for the last switches */
 
         /* T-RT: menus, loading and captures use gfx / the world outside osk_app_frame: serial frames
          * (RaceMenu only reads/writes CPU UI state in rm_frame and syncs via osk_gfx_rt_record before rm_draw). */
