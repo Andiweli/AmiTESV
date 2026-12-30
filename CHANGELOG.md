@@ -28,6 +28,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 ### Fighting, magic and items
 
 - Enemies give up after some distance. Those with both a spell and a blade or claws, such as spiders and Falmer, come close instead of keeping away for ever
+- Dragons keep clear of towers and walls, do not bite or breathe fire through them, and come down to land instead of dropping out of the sky
 - Perks that cast a spell work, for example Paralyzing Strike, Bullseye and Disarming Bash*
 - Resistances, blessings and two potions of the same kind add up as in the original. Harmful food and raw ingredients do harm, and items with five or more effects have all of them
 - Items with a script, such as the Ring of Hircine, notice that you put them on, however you got them
@@ -42,6 +43,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 - The wind on the way to the Throat of the World stops after Clear Skies
 - After 10 or 30 days, places are as new again with everything in them: ore veins, traps and ambushes, too
 - If you fall into a hole nobody can leave, you are put back on the last path you stood on
+- Whoever pays a fine in Whiterun stands in the street before the jail afterwards, no longer below it
 - 25 more lines on the statistics page count
 
 ### The world

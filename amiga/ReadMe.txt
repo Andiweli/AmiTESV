@@ -42,6 +42,9 @@ New in 1.4.0
   - Enemies give up after some distance. Those with both a spell and a
     blade or claws, such as spiders and Falmer, come close instead of
     keeping away for ever.
+  - Dragons keep clear of towers and walls, do not bite or breathe
+    fire through them, and come down to land instead of dropping out
+    of the sky.
   - Perks that cast a spell work, for example Paralyzing Strike,
     Bullseye and Disarming Bash*.
   - Resistances, blessings and two potions of the same kind add up as in
@@ -65,6 +68,8 @@ New in 1.4.0
     them: ore veins, traps and ambushes, too.
   - If you fall into a hole nobody can leave, you are put back on the
     last path you stood on.
+  - Whoever pays a fine in Whiterun stands in the street before the
+    jail afterwards, no longer below it.
   - 25 more lines on the statistics page count.
   - Books and notes show their pictures: treasure maps, the black hand,
     painted letters*. No book has an extra page with stray text at its
