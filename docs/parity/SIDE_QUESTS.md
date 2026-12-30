@@ -14,7 +14,7 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**347 of 360 are played to the end**, 9 more with a hand, 4 are not; 25 are cut.
+**347 of 360 are played to the end**, 10 more with a hand, 3 are not; 25 are cut.
 
 ## Companions: 21 of 22
 
@@ -27,26 +27,26 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | C04 | yes | 200 |  |
 | C05 | yes | 200 |  |
 | C06 | yes | 200 |  |
-| CR01 | yes | 20 |  |
+| CR01 | yes |  |  |
 | CR02 | yes |  |  |
 | CR03 | cut |  | nothing starts it: no node of the story manager, no script, no dialogue |
 | CR04 | yes |  |  |
 | CR05 | yes | 20 |  |
-| CR06 | yes | 20 |  |
+| CR06 | helped | 20 | set down behind the door 428 units on: no way there on foot |
 | CR07 | yes | 20 |  |
 | CR08 | yes | 25 |  |
-| CR09 | yes | 20 |  |
+| CR09 | yes |  |  |
 | CR10 | yes |  |  |
 | CR11 | yes |  |  |
-| CR12 | helped | 20 | set down behind the door 3578 units on: no way there on foot |
+| CR12 | yes | 200 |  |
 | CR13 | yes | 200 |  |
-| CR14 | yes | 200 |  |
+| CR14 | yes |  |  |
 | DA02KillObj | cut |  | "Boethiah's Bidding": only a property of DA02's script names it, and no line of that script uses it |
 | CompanionsMiscObjective | yes |  |  |
 | CompanionsRadiantMiscObjective | cut |  | nothing in the game's data sets another stage of it |
 | C00VilkasTrainingQuest | yes | 200 |  |
 
-## College of Winterhold: 27 of 31
+## College of Winterhold: 28 of 31
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -55,10 +55,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MG03 | yes | 200 |  |
 | MG04 | yes | 200 |  |
 | MG05 | yes | 200 |  |
-| MG07 | helped | 200 | helped in a fight: fight with 00091895 over 300 s, beaten down to 10% health |
-| MG08 | yes | 200 |  |
+| MG07 | helped | 200 | helped in a fight: fight with 00091891 over 300 s, beaten down to 10% health |
+| MG08 | helped | 200 | helped in a fight: 0001e7d8 out of his reach 25 s, killed |
 | MGR21 | yes | 200 |  |
-| MGR30 | helped | 200 | helped in a fight: ff00139d out of his reach 25 s, killed |
+| MGR30 | yes | 200 |  |
 | MGRAppJzargo01 | yes | 200 |  |
 | MGRAppOnmund01 | yes | 200 |  |
 | MGRArniel01 | yes | 200 |  |
@@ -79,23 +79,23 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MGR11 | yes | 255 |  |
 | MGR12 | cut |  | nothing in the game's data starts it |
 | MGR20 | yes | 200 |  |
-| MGR20B | helped | 200 | set down behind the door 5887 units on: no way there on foot |
+| MGR20B | yes | 200 |  |
 | MGRAppBrelyna01 | yes | 200 |  |
-| MG03_dunFellglowKeepQST | helped | 255 | carried to 0001c1b9, who waits to greet him |
+| MG03_dunFellglowKeepQST | helped | 255 | helped in a fight: fight with 00091891 over 300 s, beaten down to 10% health |
 | MGRitual05 | yes | 200 |  |
 
-## Thieves Guild: 32 of 34
+## Thieves Guild: 31 of 34
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| TG00MaulHandler | no | 10 | stage 10, running: no way on, at (-35 -268 64) cell 00016bdf world 00016bb4; open objective: 10 "Talk to Brynjolf about joining the Thieves Guild" |
+| TG00MaulHandler | no | 10 | stage 10, running: no way on, at (-91 -206 135) cell 00016bdf world 00016bb4; open objective: 10 "Talk to Brynjolf about joining the Thieves Guild" |
 | TG00MiscHandler | yes |  |  |
 | TG02B | yes | 200 |  |
 | TG04EECHandler | yes |  |  |
 | TG04Post | yes | 200 |  |
 | TGCrownMisc | yes | 200 |  |
 | TGFenceCaravan | yes | 200 |  |
-| TGLarceny | no | 80 | stage 80, running: 2400 s without a new stage, at (-1405 -4307 -0) cell 00016bd0 world 00016bb4; open objective: 20 "Return the Queen Bee Statue to Delvin"; 30 "Return the Honningbrew Decanter to Delvin" |
+| TGLarceny | no | 80 | stage 80, running: 2400 s without a new stage, at (94 2125 -124) cell 00016bcf world 00016bb4; open objective: 20 "Return the Queen Bee Statue to Delvin"; 30 "Return the Honningbrew Decanter to Delvin" |
 | TG03SP | yes | 200 |  |
 | TG00 | yes | 200 |  |
 | TG01 | yes | 200 |  |
@@ -118,7 +118,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | TGRHC | yes | 200 |  |
 | TGRNT | yes | 200 |  |
 | TGRSL | yes | 200 |  |
-| TGTQ01 | yes | 200 |  |
+| TGTQ01 | helped | 200 | set down 8350 units on: no way there on foot |
 | TGTQ02 | yes | 200 |  |
 | TGTQ03 | yes | 200 |  |
 | TGTQ04 | yes | 200 |  |
@@ -177,7 +177,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DA03 | yes | 200 |  |
 | DA04 | yes | 200 |  |
 | DA05 | yes | 200 |  |
-| DA06 | helped | 200 | set down behind the door 711 units on: no way there on foot |
+| DA06 | helped | 200 | set down behind the door 820 units on: no way there on foot |
 | DA07 | yes | 100 |  |
 | DA08 | yes | 60 |  |
 | DA09 | yes | 500 |  |
@@ -222,11 +222,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | T03 | yes | 200 |  |
 | t02 | yes | 200 |  |
 | BardsCollegePoeticEdda | cut |  | nothing in the game's data starts it |
-| MS01 | yes |  |  |
-| MS02 | yes | 100 |  |
+| MS01 | yes | 95 |  |
+| MS02 | helped | 100 | carried to 000198fd, who waits to greet him |
 | MS03 | yes | 275 |  |
 | MS04 | yes | 1000 |  |
-| MS05 | helped | 300 | taken to the spot 00016e90, 109 away: no way there on foot |
+| MS05 | yes | 300 |  |
 | MS06 | yes | 250 |  |
 | MS07 | yes | 250 |  |
 | MS08 | yes | 200 |  |
@@ -284,7 +284,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CW03 | yes | 255 |  |
 | CWCampaignObj | cut |  | belongs to CWCampaign, which only CWScript.StartNewCampaign starts, and nothing calls that (the war's old campaigns) |
 | CWFortSiegeCapital | cut | 9999 | the battle for a small hold's capital: CWScript.CreateMissions sends its keyword only when a hold's own counter is at 99, and sets it to 0 itself for every hold but Solitude's and Windhelm's, whose capitals have the other siege (CWFinale only sets stages of it, for its soldiers) |
-| CWFortSiegeFort | yes | 9999 |  |
+| CWFortSiegeFort | yes | 300 |  |
 | CWMission03 | yes | 255 |  |
 | CWMission04 | yes | 255 |  |
 | CWMission07 | yes | 255 |  |
@@ -300,7 +300,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CWMiscObj | cut |  | nothing in the game's data starts it |
 | CWPostWhiterunObj | yes | 100 |  |
 
-## Freeform and favors: 107 of 107
+## Freeform and favors: 105 of 107
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -316,11 +316,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | Favor110 | yes | 200 |  |
 | Favor151 | yes | 15 |  |
 | Favor153 | yes | 15 |  |
-| Favor154 | yes | 200 |  |
+| Favor154 | helped | 200 | set down behind the door 299 units on: no way there on foot |
 | Favor157 | yes | 15 |  |
-| Favor158 | yes | 15 |  |
+| Favor158 | helped | 15 | set down behind the door 1596 units on: no way there on foot |
 | Favor204 | yes | 15 |  |
-| Favor205 | yes |  |  |
+| Favor205 | yes | 200 |  |
 | Favor250 | yes | 20 |  |
 | Favor252 | yes | 20 |  |
 | Favor253 | yes | 20 |  |
@@ -415,7 +415,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | TutorialBlacksmithing | yes | 110 |  |
 | TutorialEnchanting | cut | 100 | nothing in the game's data starts it |
 
-## Radiant and world events: 22 of 25
+## Radiant and world events: 24 of 25
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -425,18 +425,18 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | BQ04 | yes | 200 |  |
 | WE100ObjA | yes | 255 |  |
 | WE100ObjB | yes | 255 |  |
-| WE100ObjC | yes | 255 |  |
-| WE100ObjD | helped | 255 | set down behind the door 3136 units on: no way there on foot |
+| WE100ObjC | helped | 255 | helped in a fight: 00058787 out of his reach 25 s, killed |
+| WE100ObjD | yes | 255 |  |
 | WE100ObjE | yes | 255 |  |
 | WE100ObjF | yes | 255 |  |
 | WE100ObjG | yes | 255 |  |
 | WE100ObjH | yes | 255 |  |
-| WE100ObjI | helped | 255 | set down behind the door 5948 units on: no way there on foot |
-| WE100ObjJ | no |  | stage 0, running: 2400 s without a new stage, at (5595 -4283 -663) cell 0005f536 world 0000003c |
+| WE100ObjI | yes | 255 |  |
+| WE100ObjJ | yes | 255 |  |
 | WEDA02 | yes |  |  |
 | WIAddItem07 | yes | 100 |  |
 | WIAssault02 | yes | 100 |  |
-| WICastMagic02 | yes | 255 |  |
+| WICastMagic02 | yes |  |  |
 | WICastMagic03 | yes |  |  |
 | WICastMagic04 | yes | 255 |  |
 | WIChangeLocation03 | yes | 255 |  |

@@ -2396,7 +2396,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Contributions**: #205 and #211 went in with limits (what they add costs time in every frame; both are bounded now), #210 not. Compare speeds with AI off:
   with it two runs of the same build differ by more than most changes do.
 - **Known small differences** (looked at next to the original): water in caves is less clear, the floor of ice caves lighter, snow gusts stronger, no shadows
-  of lamps indoors, the mist of Markarth's abandoned house bluish, Markarth's waterfalls pinkish.
+  of lamps indoors, the flames of the Dwemer fire pillars thin in Performance, the mist of Markarth's abandoned house bluish, Markarth's waterfalls pinkish.
 
 ## 1.3.0 (2026-12-28; branch lead/1.2.1, began as 1.2.1)
 
