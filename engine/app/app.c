@@ -4643,7 +4643,7 @@ static void app_crime_calm_guards(void) {
  * out (the door's lock, a way round): then it is an escape, with its own bounty and story event. */
 static void qg_player_moved(void *user, const f32 pos[3], f32 rot_z, u32 world, u32 cell);
 static int fast_travel_hours(const f32 pos[3]);
-static struct { u32 world, cell; f32 pos[3]; u32 out_world, out_cell; f32 out_pos[3]; u8 there, has_out, escaping; } s_jail; /* cell + release marker */
+static struct { u32 world, cell; f32 pos[3]; u32 out_world, out_cell; f32 out_pos[3], rot, out_rot; u8 there, has_out, escaping; } s_jail; /* cell + release marker */
 static int app_in_jail(void) { return osk_crime_jail_phase(&s_crime, NULL) == OSK_JAIL_IN_CELL; }
 static int app_jail_find(OskHold hold) { /* s_jail: where the hold's cell is (follow FACT.JAIL XTEL into the cell!) */
     OskQuestSys *qs = osk_quest_app_sys();
@@ -4655,7 +4655,13 @@ static int app_jail_find(OskHold hold) { /* s_jail: where the hold's cell is (fo
     if (jd && (jd->dest_cell || jd->dest_world)) {
         memcpy(s_jail.pos, jd->dest_pos, sizeof s_jail.pos);
         s_jail.world = jd->dest_world, s_jail.cell = jd->dest_cell;
-        memcpy(s_jail.out_pos, jd->pos, sizeof s_jail.out_pos);
+        s_jail.rot = jd->dest_rot_z;
+        /* Outside it is where the way back out leads. The marker itself hangs in the air, or is under the street (Whiterun's,
+         * 166 units: who paid a fine there stood below the town and got nowhere). */
+        const OskRecDoor *back = jd->dest_door ? (const OskRecDoor *)osk_rec_find(dt, jd->dest_door) : NULL;
+        const int way = back && back->dest_door == fx->jail_marker;
+        memcpy(s_jail.out_pos, way ? back->dest_pos : jd->pos, sizeof s_jail.out_pos);
+        s_jail.out_rot = way ? back->dest_rot_z : 0.f;
         s_jail.out_world = jd->world, s_jail.out_cell = jd->cell, s_jail.has_out = 1;
     } else if (!osk_quest_ref_position(qs, fx->jail_marker, s_jail.pos, &s_jail.world, &s_jail.cell)) {
         return 0;
@@ -4669,7 +4675,7 @@ static int app_jail_find(OskHold hold) { /* s_jail: where the hold's cell is (fo
 static int app_jail_go(OskHold hold) {
     if (!app_jail_find(hold)) return 0;
     mount_to_marker();
-    qg_player_moved(NULL, s_jail.pos, 0.f, s_jail.world, s_jail.cell);
+    qg_player_moved(NULL, s_jail.pos, s_jail.rot, s_jail.world, s_jail.cell);
     return 1;
 }
 static void app_jail_leave(void) { /* to the jail's door, outside (s_jail) */
@@ -4678,7 +4684,7 @@ static void app_jail_leave(void) { /* to the jail's door, outside (s_jail) */
     memset(&od, 0, sizeof od);
     od.world = s_jail.out_world ? s_jail.out_world : DR.cur_world;
     od.interior_cell = s_jail.out_cell;
-    if (door_dest_exists(&od)) qg_player_moved(NULL, s_jail.out_pos, 0.f, s_jail.out_world, s_jail.out_cell);
+    if (door_dest_exists(&od)) qg_player_moved(NULL, s_jail.out_pos, s_jail.out_rot, s_jail.out_world, s_jail.out_cell);
 }
 static void app_jail_serve(void) {
     OskHold hold = OSK_HOLD_WHITERUN;

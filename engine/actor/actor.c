@@ -4045,6 +4045,7 @@ static int furn_pick(Actor *a, const f32 around[3], f32 radius, u32 mask, u32 on
     return 1;
 }
 
+static struct { u32 ref, frame; } s_tested; /* whom osk_actors_test_furniture has in hand: his package does not call him away meanwhile */
 int osk_actors_test_furniture(u32 actor, u32 ref, const OskCollisionWorld *col, char *what, u32 cap) {
     static const char *const st[] = {"none", "goes", "turns", "enters", "at it", "leaves"};
     OskNavFurnView fv[64];
@@ -4062,6 +4063,7 @@ int osk_actors_test_furniture(u32 actor, u32 ref, const OskCollisionWorld *col, 
         if (actor ? a->ref_id == actor : d2 < near2) who = a, near2 = d2;
     }
     if (!who) return 0;
+    s_tested.ref = who->ref_id, s_tested.frame = G.frame;
     if (!(who->furn_state && who->furn_ref == ref)) {
         if (who->furn_state) furn_cancel(who);
         furn_pick(who, f->pos, 400.f, ~0u, ref, col);
@@ -6009,7 +6011,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         return;
     }
     /* T-QUEST: a quest package directs this actor: walk there (navmesh path), then stay around it */
-    if (a->q_dir) {
+    if (a->q_dir && !(s_tested.ref == a->ref_id && G.frame - s_tested.frame < 3u)) {
         f32 gx = a->q_goal[0] - a->pos[0], gy = a->q_goal[1] - a->pos[1];
         f32 rx = a->q_goal[0] - a->q_req[0], ry = a->q_goal[1] - a->q_req[1];
         /* T-QUEST2: hysteresis over the travel arrival tolerance (12 exact / 48 non-exact): keep a 24 / 64 floor so

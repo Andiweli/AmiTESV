@@ -666,6 +666,11 @@ static void law() {
         bool stolen = false;
         for (u32 i = 0; i < osk_inv_player()->n; i++) stolen = stolen || (osk_inv_player()->s[i].flags & OSK_INVF_STOLEN);
         IG_CHECK(!stolen, "what was stolen is taken away");
+        // led to the jail and let go at its door (27065 599 -1753): on the street, not where the marker is, 166 under it
+        ig_until(900, [] { return std::fabs(ig_player().x - 27064.6f) < 300.f && std::fabs(ig_player().y - 599.f) < 300.f; });
+        ig_idle(60);
+        const auto let = ig_player();
+        IG_CHECK(std::fabs(let.x - 27064.6f) < 300.f && std::fabs(let.y - 599.f) < 300.f && let.z > -1800.f, "let go at the jail's door, on the street (%.0f %.0f %.0f)", (double)let.x, (double)let.y, (double)let.z);
     } else IG_CHECK(false, "the guard stops the player (bounty %u)", (unsigned)owed);
 
     // blows before a guard's eyes: 40 for an assault; then the jail
