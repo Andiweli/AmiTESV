@@ -2385,7 +2385,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   first; levelled people have the packages of their list; who names no default package list has the game's (DOBJ PLST); a package's conditions see that package's
   data before he runs it (`pkg_conds_ok`), and IsLinkedTo knows package data. 448 people more have a routine.
 - **Patrols of the day** (`walk_round` in actor.c, `osk_quest_package_round`): a guard goes from marker to marker, stands at each as long as it says (XPRD, in
-  AREF's `param`; stage questai 13) and begins anew after the last; with one marker only he keeps to it. He used to stroll about at the first.
+  AREF's `param`; stage questai 14) and begins anew after the last; with one marker only he keeps to it. He used to stroll about at the first.
 - **Who keeps quiet** (PKDT's interrupt flags, `keeps_quiet`; stage questai 13): no greeting without bit 0, no idle chatter without bit 7 (TESV.exe 0x716100,
   0x6ac730). A follower's package allows no hellos; Lydia said "I've got your back" every twenty seconds.
 - **On the alert** (Actor.SetAlert, 29 scripts: the Alik'r in Whiterun, the brawl in Jorrvaskr, the jarl's children with the Ebony Blade): the weapon stays in

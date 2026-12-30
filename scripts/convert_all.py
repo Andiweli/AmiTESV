@@ -159,7 +159,7 @@ OPTIONAL_STAGES = ["pvs"]
 #   glaciers and windows with both layers of their material).
 #   anims v13 (anims_turn.osk: how bears, sabre cats and dogs lie, cows graze and Falmer squat; the storm atronach steps out of its portal).
 #   records v27 (PRKE: the spells of perks: Paralyzing Strike, Bullseye, the bleeding of axes, Falmer poison .. were read as text and did nothing).
-STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 13, "questai": 13, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 13, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 21, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
