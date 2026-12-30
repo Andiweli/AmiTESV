@@ -420,17 +420,22 @@ static void emit(void *user, const SwfQuad *q) {
         if (s_picture > 0) L.host.poly(s_picture, q);
         return;
     }
-    if (q->img == SWF_SAVE_PICTURE) { if (ui_swf_save_shown() > 0) L.host.poly(ui_swf_save_shown(), q); return; }
+    if (q->img == SWF_SAVE_PICTURE) {
+        if (ui_swf_save_shown() > 0) L.host.poly(ui_swf_save_shown(), q);
+        return;
+    }
     if (q->img == SWF_BUTTONS) { if (ui_swf_buttons()) L.host.poly(ui_swf_buttons(), q); return; }
     L.host.poly(ui_swf_quad_image(q, M.img, M.nimg), q);
 }
 #ifdef OSK_AMIGA
-static void draw_pointer(void) {
+static int draw_pointer(void) {
     f32 at[2];
-    if (osk_ui_screen() == OSK_UI_MAP && ui_map_pointed(at, NULL)) swf_pointer(at[0] - 5.f, at[1] - 3.f, emit, NULL); /* (its tip is that far in) */
+    if (osk_ui_screen() != OSK_UI_MAP || !ui_map_pointed(at, NULL)) return 0;
+    swf_pointer(at[0] - 5.f, at[1] - 3.f, emit, NULL); /* (its tip is that far in) */
+    return 1;
 }
 #else
-static void draw_pointer(void) {}
+static int draw_pointer(void) { return 0; }
 #endif
 int osk_ui_swf_draw(void) {
     const OskUiScreen s = on_screen();
@@ -439,7 +444,8 @@ int osk_ui_swf_draw(void) {
     if (M.cur < 0 || s != k_menus[M.cur].screen) return menu_of(s) >= 0;
     if (W.p && W.menu->draw) W.menu->draw();
     if (W.p) swf_draw(W.p, emit, NULL);
-    if (s_movie[1].cur < 0) draw_pointer();
+    if (s_movie[1].cur < 0 && draw_pointer()) return 1; /* (the mouse's in place of the one in the middle) */
+    if (W.p && W.menu->over) W.menu->over();
     return 1;
 }
 void osk_ui_swf_draw_box(void) {

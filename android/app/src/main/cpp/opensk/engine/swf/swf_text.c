@@ -256,6 +256,7 @@ void swfi_text_free(Text *t) {
     reset(t);
     free(t->g);
     free(t->ln);
+    free(t->quads);
     free(t);
 }
 
@@ -328,6 +329,7 @@ static void layout(P *p, Text *t, float k) {
             OskLetterPic lp;
             const int wide = !g && osk_letters_get(c, fs, fs, &lp);
             if (!g && !wide) g = glyph(p, sz, c == 0xA0 ? ' ' : '?');
+            if (wide && lp.rise > l->asc) l->asc = lp.rise;
             float adv = (wide ? lp.advance : (g ? wf(g[1].v) : 0) * ks) + f->spacing;
             if (osk_letter_break(prev, c)) { /* between two letters of a language without spaces */
                 brk = at;
@@ -371,6 +373,7 @@ static void layout(P *p, Text *t, float k) {
 }
 void swfi_text_layout(P *p, Text *t) {
     t->dirty = 0;
+    t->laid++;
     layout(p, t, 1.f);
     if (t->shrink && t->len) {
         float w = t->x1 - t->x0 - 3.f, h = t->y1 - t->y0 - 1.f, k = 1.f;
@@ -397,6 +400,19 @@ void swfi_text_layout(P *p, Text *t) {
         t->y1 = t->y0 + t->th + 4.f;
 }
 
+static void keep_quad(Text *t, const SwfQuad *q) {
+    if (t->nquads == t->cquads) {
+        const u32 nc = t->cquads ? t->cquads * 2 : 64;
+        SwfQuad *nq = realloc(t->quads, nc * sizeof *nq);
+        if (!nq) {
+            t->kept = 0;
+            return;
+        }
+        t->quads = nq;
+        t->cquads = nc;
+    }
+    t->quads[t->nquads++] = *q;
+}
 void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float *add, SwfEmit emit, void *user, const float *clip,
                     const OskLeU32 *shadow) {
     if (t->dirty) swfi_text_layout(p, t);
@@ -404,6 +420,20 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
     float a = mul[3] * (float)t->alpha / 255.f + add[3];
     if (a <= 0.004f) return;
     if (a > 1) a = 1;
+    struct TextDrawn now;
+    memset(&now, 0, sizeof now);
+    memcpy(now.m, m, sizeof now.m), memcpy(now.mul, mul, sizeof now.mul), memcpy(now.add, add, sizeof now.add), memcpy(now.clip, clip, sizeof now.clip);
+    now.box[0] = t->x0, now.box[1] = t->y0, now.box[2] = t->x1, now.box[3] = t->y1;
+    now.scale = p->scale, now.shadow = shadow, now.laid = t->laid, now.scroll_line = t->scroll_line, now.valign = t->valign, now.alpha = t->alpha;
+    const int same = !memcmp(&now, &t->drawn, sizeof now);
+    if (same && t->kept) {
+        for (u32 i = 0; i < t->nquads; i++) emit(user, &t->quads[i]);
+        p->quads += t->nquads;
+        return;
+    }
+    t->drawn = now;
+    t->kept = (u8)same;
+    t->nquads = 0;
     float sx = hypotf(m[0], m[1]), sy = hypotf(m[2], m[3]), oy = t->y0 + 2.f;
     float h = t->y1 - t->y0;
     if (t->valign == 1) oy = t->y0 + (h - t->th) * 0.5f;
@@ -437,17 +467,20 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         float k = gp->size / wf(sz[0].v), gx, gy, gw, gh; /* the picture, from the pen */
         float bx = t->x0 + gp->x, by = oy + gp->y;
         SwfQuad q;
+        int own = 0;
         if (g) {
             gx = wf(g[2].v), gy = wf(g[3].v), gw = wf(g[4].v), gh = wf(g[5].v);
             q.img = (int)(page + g[10].v);
             q.u0 = wf(g[6].v), q.v0 = wf(g[7].v), q.u1 = wf(g[8].v), q.v1 = wf(g[9].v);
         } else {
             OskLetterPic lp;
+            t->kept = 0; /* (its picture may go or come) */
             if (!osk_letters_get(gp->gi, gp->size, want, &lp)) continue;
             k = 1.f;
             gx = lp.x, gy = lp.y, gw = lp.w, gh = lp.h;
             q.img = SWF_LETTERS - lp.image;
             q.u0 = lp.u0, q.v0 = lp.v0, q.u1 = lp.u1, q.v1 = lp.v1;
+            own = lp.own;
         }
         if (gw <= 0) continue;
         const float v0 = q.v0, v1 = q.v1;
@@ -473,7 +506,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         }
         u32 col = 0;
         for (int j = 0; j < 3; j++) {
-            float v = (float)(gp->rgb >> (j * 8) & 255u) / 255.f * mul[j] + add[j];
+            float v = (own ? 1.f : (float)(gp->rgb >> (j * 8) & 255u) / 255.f) * mul[j] + add[j];
             v = v < 0 ? 0 : v > 1 ? 1 : v;
             col |= (u32)(v * 255.f + 0.5f) << (j * 8);
         }
@@ -486,6 +519,7 @@ void swfi_text_draw(P *p, Text *t, const float *m, const float *mul, const float
         q.add = 0;
         q.rgba = col | (u32)(qa * 255.f + 0.5f) << 24;
         p->quads++;
+        if (t->kept) keep_quad(t, &q);
         emit(user, &q);
     }
 }
@@ -749,7 +783,9 @@ NATIVE(t_charbounds) {
     Text *t = self_text(self);
     if (!t) return V_undef();
     if (t->dirty) swfi_text_layout(p, t);
-    u32 at = t_bytes(t, swfi_int(p, ARG(0)));
+    const s32 letter = swfi_int(p, ARG(0));
+    if (letter < 0 || t_bytes(t, letter) >= t->len) return V_undef(); /* no such letter: how the book finds its last page */
+    const u32 at = t_bytes(t, letter);
     for (u32 i = 0; i < t->nln; i++)
         if (at < t->ln[i].at + t->ln[i].len || i + 1 == t->nln) {
             Obj *o = swfi_newobj(p);
