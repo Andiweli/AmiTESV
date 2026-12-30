@@ -611,6 +611,22 @@ static u16 *brim_levels(GlMesh *g, const OskMeshLevels *l, const u16 *ib, u32 *i
     return out;
 }
 
+#ifdef OSK_AMIGA
+/* Distant trees: each block of them measures its widths by its own widest tree. By one measure for all they look alike, and go into
+ * one batch. The corner's side and its share of the width are multiplied in the shader: together they are as fine as before. */
+static void tree_widths(OskSynthVert *v, u32 n, OskMaterial *m) {
+    const f32 most = 4096.f;
+    if (!(m->env_scale > 0.f && m->env_scale < most)) return;
+    for (u32 i = 0; i < n; i++) {
+        const f32 w = v[i].col[3] * m->env_scale / most; /* (of 255) */
+        const int a = w > 254.f ? 255 : (int)ceilf(w);
+        const f32 side = a ? 127.f * w / (f32)a : 0.f;
+        v[i].nrm[0] = (s8)(v[i].nrm[0] < 0 ? -(int)(side + .5f) : (int)(side + .5f));
+        v[i].col[3] = (u8)a;
+    }
+    m->env_scale = most;
+}
+#endif
 static OskGpuMesh mesh_create(void *user, void *cookie, const OskMaterialTextures *textures) {
     Pend *c = (Pend *)cookie;
     const u8 *p = (const u8 *)c->p;
@@ -640,6 +656,9 @@ static OskGpuMesh mesh_create(void *user, void *cookie, const OskMaterialTexture
     g->mats = (OskMaterial *)malloc((h->material_count ? h->material_count : 1) * sizeof *g->mats);
     if (!g->subs || !g->mats) { mesh_kill(g); return 0; }
     memcpy(g->mats, mt, h->material_count * sizeof *mt);
+#ifdef OSK_AMIGA
+    if (g->synth == OSK_SYNTH_TREELOD && h->material_count == 1) tree_widths((OskSynthVert *)(void *)((u8 *)c->p + h->vertex_offset), h->vertex_count, &g->mats[0]);
+#endif
     const OskMeshLodTable *lt = osk_meshlod_table(h, c->size);
     const OskMeshLodRange *lr = lt ? osk_meshlod_ranges(lt) : NULL;
     u32 icount = h->index_count;
@@ -711,7 +730,12 @@ static OskGpuMesh mesh_create(void *user, void *cookie, const OskMaterialTexture
     mesh_buffers(g, p + h->vertex_offset, h->vertex_count * stride, ib, icount * 2);
     int lit = 0;
     for (u32 i = 0; i < g->sub_count; i++) lit |= (g->subs[i].kind == K_LIT || gl_fx_kind(&g->subs[i])) && g->subs[i].index_count;
-    if (lit && !g->synth && g->layout != OSK_VF_SKINNED) {
+    int own = g->synth; /* (these are drawn by themselves) */
+#ifdef OSK_AMIGA
+    for (u32 i = 0; i < g->sub_count; i++)
+        if ((g->subs[i].kind == K_TREELOD || g->subs[i].kind == K_WATER) && g->subs[i].index_count) lit = 1, own = 0;
+#endif
+    if (lit && !own && g->layout != OSK_VF_SKINNED) {
         g->cpu_ib = h->vertex_count * stride;
         g->cpu = (u8 *)malloc(g->cpu_ib + icount * 2);
         if (g->cpu) memcpy(g->cpu, p + h->vertex_offset, g->cpu_ib), memcpy(g->cpu + g->cpu_ib, ib, icount * 2);

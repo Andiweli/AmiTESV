@@ -511,6 +511,13 @@ static u32 nearest_there(u32 key) {
     return there(k) ? k : key;
 }
 #endif
+int gl_snow_cut_there(void) { /* the batches' programs for snowy things with holes: not in a folder "shaders" from before 1.4.0 */
+#ifdef OSK_AMIGA
+    return nearest_there(K_LIT | PF_SNOW | PF_AT | PF_BATCH | PF_FOLD) == (K_LIT | PF_SNOW | PF_AT | PF_BATCH | PF_FOLD);
+#else
+    return 0;
+#endif
+}
 
 GlProg *gl_prog(u32 key) {
     static u32 idx[512]; /* open addressing: program number + 1 */
@@ -545,7 +552,9 @@ GlProg *gl_prog(u32 key) {
     const char *vs = lichen ? k_lichen_vs : k_src[k].vs, *const sn = "uniform vec4 uSn;\n";
     if (k == K_LIT && (key & (PF_SNOW | PF_BATCH)) == (PF_SNOW | PF_BATCH)) { /* it has the amount of snow in its vertices (part_write), and no uniform for it */
         const char *const at = strstr(vs, sn);
-        snprintf(text, sizeof text, "%.*s#define uSn vec4(vec3(0.0),(aCol.a-0.25)/0.3)\n%s", (int)(at - vs), vs, at + strlen(sn));
+        /* What is cut out needs its opacity too: that is with the share of the sun, which is all or nothing here (below 0) */
+        snprintf(text, sizeof text, "%.*s#define uSn vec4(vec3(0.0),(aCol.a-0.25)/0.3)\n%s%s", (int)(at - vs), vs,
+                 key & PF_AT ? "#undef SUNC\n#undef mAL\n#define NOVA\n#define SUNC (uD[11].rgb*step(0.0,aNrm.w))\n#define mAL (uD[11].a*abs(aNrm.w))\n" : "", at + strlen(sn));
         vs = text;
     } else if (k == K_LIT && key & (PF_SNOW | PF_EDGE)) {
         memcpy(text, k_lit_vs, sizeof k_lit_vs);

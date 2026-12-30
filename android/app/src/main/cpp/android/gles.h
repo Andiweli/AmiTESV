@@ -180,7 +180,7 @@ void gl_tex_free(OskGpuTexture h);
 int gl_res_init(void);
 
 void gl_batch_begin(void); /* gles_batch.c */
-int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now, int only_ready);
+int gl_batch_add(const OskDrawItem *it, const GlSub *d, const GlMesh *g, u32 key, const u8 *glow, u32 lights, const OskMeshLodRange *runs, u32 nr, const f32 c[3], f32 r, f32 now, int only_ready);
 void gl_batch_flush(void);
 /* The cloud banks around the mountains: over a hundred see-through draws of one look. As they have one colour, their order among
  * themselves makes no difference, so a batch can take them (those behind everything else that is see-through). */
@@ -191,12 +191,13 @@ static inline int gl_veil_kind(const GlSub *d, u32 key) {
  * dozen looks. They go into batches where they are too far away for their order to show (FX_NEAR, gles_draw.c). */
 static inline int gl_fx_kind(const GlSub *d) { return d->kind == K_EFFECT && d->blend && !d->no_test && !d->decal && !d->soft; }
 void gl_batch_draw_veil(const GlSub *d, u32 key, const f32 (*mb)[4], const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi);
-void gl_batch_draw(const GlSub *d, u32 key, u32 lights, const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi, f32 d0, f32 d1);
+void gl_batch_draw(const GlSub *d, u32 key, const u8 *tint, f32 light, u32 lights, const f32 org[3], GLuint vbo, const void *at, u32 count, u32 lo, u32 hi, f32 d0, f32 d1);
 #ifdef OSK_AMIGA
 #define LIT_BATCHES /* batches also where lamps are: the processor is late there, never the GPU */
 #endif
 #define BATCH_LIGHTS 8u /* a batch's program has room for that many */
 const f32 *gl_snow(u32 look); /* NULL = none */
+int gl_snow_cut_there(void); /* gles_core.c */
 void gl_unpack_rgb(f32 out[4], f32 c, f32 k); /* a colour in one number, 0xRRGGBB */
 f32 gl_clip_dist(const f32 c[3]); /* gles_draw.c */
 f32 gl_px_scale(void); /* pixels = size / distance x this */
