@@ -14,8 +14,8 @@ interiors, people, animations, sound, menus and the optional extras the game mou
   --threads N        converter threads (default: all cores)
   --redo A,B         run these stages again even if they finished before (--redo all = everything)
   --only A,B         run only these stages (they must have what they need from earlier stages)
-  --skip A,B         leave these stages out. Only pvs is optional: --skip pvs saves about 1-2 hours, at some speed
-                     in the walled cities
+  --skip A,B         leave these stages out. Only film and pvs are optional: without film there is no logo film before the
+                     title, --skip pvs saves about 1-2 hours, at some speed in the walled cities
   --list             print the stages and exit
 
 Every stage writes its files under a temporary name, renames them when complete and leaves a mark in DIR/.stages/,
@@ -23,7 +23,7 @@ so an interrupted run continues where it stopped. Each stage's output goes to DI
 Lines starting with "@@ " are for the installer (scripts/opensk_install.py): @@ BEGIN n, @@ STAGE i n name text,
 @@ SKIP name, @@ DONE name seconds, @@ FAIL name log, @@ END ok.
 
-Needs: ffmpeg for music and voices (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg), about 17 GB of
+Needs: ffmpeg for music, voices and the logo film (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg), about 17 GB of
 free space during the run (about 7 GB at the end). Time on an Apple silicon Mac: about 10-15 minutes for everything the
 game needs, then about 1-2 hours for the optional last stage (pvs; stop it any time, the rest stays complete). Nothing
 it writes may be shared: it is derived from your copy of the game.
@@ -44,9 +44,10 @@ EXE = ".exe" if WINDOWS else ""
 # pvs is optional and last: the game runs without its file (mounted when present), and it takes longer than all the
 # others together, so the data is complete and can be copied while it still runs. Every other stage makes files the
 # game needs as tested on HARDWARE.
+# film is optional too: the game starts without intro.mp4, and a Skyrim without its Video folder has none to give.
 STAGES = ("records scripts questai env world anims horses werewolf killmoves tails actors player doors meshes world2 waters lodblk collision navmesh chargen wardrobe audio "
-          "voices effects ui worldmap lodsnow occmesh actorlod textail relayout atsolid pvs physics").split()
-OPTIONAL_STAGES = ["pvs"]
+          "voices effects ui worldmap lodsnow occmesh actorlod textail relayout atsolid film pvs physics").split()
+OPTIONAL_STAGES = ["film", "pvs"]
 # The format of each stage's files. A stage's mark records the format it was made at; a stage made at an older format
 # runs again, so an install converted by an older release gets every file the engine now needs (and the stages that
 # follow from those files: lodsnow, actorlod, textail, relayout, atsolid). Raise a stage's number when its converter's output
@@ -261,6 +262,7 @@ STAGE_DESC = {
     "textail": "Small texture fallbacks",
     "relayout": "Reorder the big files for faster loading",
     "atsolid": "Leaves and grass that can be drawn solid",
+    "film": "The logo film before the title (needs ffmpeg)",
 }
 UI_MOVIES = ("bartermenu book bookmenu containermenu craftingmenu dialoguemenu favoritesmenu giftmenu hudmenu "
              "inventorymenu levelupmenu loadingmenu lockpickingmenu magicmenu map messagebox quest_journal "
@@ -284,6 +286,8 @@ def stage_outs(s, extra_voices=True):
         return list(WORLD_OUTS)
     if s == "voices":
         return ["voices_quests.osk", "voices_generic.osk"] if extra_voices else []
+    if s == "film":  # intro.mp4, when there is a film to make it of
+        return []
     if s == "ui":
         o = ("hud.osk menus.osk racemenu.osk skillsky.osk map.osk ui_records.osk menu_meshes.osk menu_textures.osk "
              "menu_lock.osk menu_lock_tex.osk menu_books.osk menu_books_tex.osk menu_notes.osk menu_notes_tex.osk "
@@ -880,6 +884,26 @@ class Converter:
                  self.o("records.osk"), "--actor-records", self.o("actor_records.osk"), "--exclude-pak",
                  self.o("voices.osk"), "--quest-pak", "voices_quests.osk", "--lang", self.lang, "--ffmpeg", self.ffmpeg)
 
+    def stage_film(self):
+        # Skyrim's logo film as the Vita's own player takes it: engine/app/vita/boot_film.c
+        tmp, out = self.o("intro.mp4.tmp"), self.o("intro.mp4")
+        bik = self.data
+        for name in ("video", "bgs_logo.bik"):  # on Linux the case of the names matters
+            bik = next((bik + "/" + n for n in (sorted(os.listdir(bik)) if os.path.isdir(bik) else []) if n.lower() == name), "")
+            if not bik:
+                self.echo("no Video/BGS_Logo.bik in the Data folder: the game starts without the film")
+                return
+        rc = self.call([self.ffmpeg, "-v", "error", "-nostdin", "-y", "-i", bik, "-map", "0:v:0", "-map", "0:a:0?",
+                        "-vf", "scale=960:544:force_original_aspect_ratio=decrease,pad=960:544:(ow-iw)/2:(oh-ih)/2",
+                        "-c:v", "libx264", "-profile:v", "baseline", "-level", "3.1", "-refs", "1", "-pix_fmt", "yuv420p", "-crf", "18",
+                        "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", tmp])
+        if rc == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+            replace(tmp, out)
+            return
+        if os.path.isfile(tmp):
+            os.remove(tmp)
+        say("convert_all: ffmpeg could not make the logo film (logs/film.log says why); the game starts without it")
+
     def stage_doors(self):
         self.run(self.t("osk-doors"), "--data", self.data, "--variants", self.o("mesh_variants.txt"), "--out",
                  self.o("doors.osk.tmp"), "--textures-needed", self.o("doors_textures_needed.txt"))
@@ -1324,9 +1348,9 @@ def main(argv):
     def want_stage(s):
         return s not in skip and (not only or s in only)
 
-    if any(want_stage(s) for s in ("audio", "voices")) and not ffmpeg:
+    if any(want_stage(s) for s in ("audio", "voices", "film")) and not ffmpeg:
         how = "winget install Gyan.FFmpeg" if WINDOWS else "brew install ffmpeg"
-        die(f"ffmpeg not found; it decodes Skyrim's music and voices. Install it ({how}) or set FFMPEG=/path")
+        die(f"ffmpeg not found; it decodes Skyrim's music, voices and logo film. Install it ({how}) or set FFMPEG=/path")
     free_gb = shutil.disk_usage(out).free // (1 << 30)
     if free_gb < 17:
         print(f"convert_all: warning: only {free_gb} GB free on the output disk; a full run needs about 17 GB",
@@ -1399,6 +1423,9 @@ def main(argv):
                     m.write(f"format {s} {stage_format_done(os.path.join(stages_dir, s + '.done'))}\n")
             for f in sorted(files):
                 m.write(f"file {f} {files[f]}\n")
+            film = os.path.join(out, "intro.mp4")
+            if done("film") and os.path.isfile(film):  # to copy, but the game does not miss it: whoever wants no film removes it
+                m.write(f"extra intro.mp4 {os.path.getsize(film)}\n")
         replace(tmp, os.path.join(out, "opensk_manifest.txt"))
 
     n = sum(1 for s in STAGES if want_stage(s))

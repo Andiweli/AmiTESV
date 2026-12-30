@@ -52,7 +52,7 @@ TITLE_ID = "OSKV00001"
 VITA_DIR = "ux0:data/opensk/"
 NEEDED_GAME_FILES = ["Skyrim.esm", "Update.esm", "Skyrim - Meshes.bsa", "Skyrim - Textures.bsa", "Skyrim - Animations.bsa",
                      "Skyrim - Interface.bsa", "Skyrim - Misc.bsa", "Skyrim - Sounds.bsa", "Update.bsa"]  # and the voices: convert_all.has_voices
-PAK_EXT = (".osk", ".oswf", ".oswz")
+PAK_EXT = (".osk", ".oswf", ".oswz", ".mp4")
 # files the game keeps in its folder that are not test switches
 KEEP_ON_VITA = {"log.txt", "data_root.txt", "opensk_manifest.txt"}
 F_NOCACHE = getattr(fcntl, "F_NOCACHE", 48) if sys.platform == "darwin" else None
@@ -201,7 +201,7 @@ def read_manifest(out):
     files, complete = {}, False
     for line in lines:
         parts = line.split()
-        if len(parts) == 3 and parts[0] == "file":
+        if len(parts) == 3 and parts[0] in ("file", "extra"):  # extra: what the game does not ask for
             files[parts[1]] = int(parts[2])
         elif parts[:2] == ["complete", "yes"]:
             complete = True
@@ -446,7 +446,7 @@ def compare_uncached(card, src):
         os.close(b)
 
 
-OLD_KEEP = {"pvs.osk"}  # an optional stage's output: still right when that stage is turned off later
+OLD_KEEP = {"pvs.osk", "intro.mp4"}  # an optional stage's output: still right when that stage is turned off later
 
 
 def vita_leftovers(vol, current=None):

@@ -19,6 +19,7 @@ static void manifest(const char *stage, int by, int size, int complete) {
     for (const OskDataFormat *d = osk_data_formats; d->stage; d++)
         if (strcmp(d->stage, stage) || by != -99) fprintf(f, "format %s %d\n", d->stage, d->format + (strcmp(d->stage, stage) ? 0 : by));
     fprintf(f, "file data_check_a.osk %d\n", size);
+    fprintf(f, "extra not_there.mp4 7\n"); /* what the game runs without is not asked for */
     fclose(f);
 }
 int main(void) {

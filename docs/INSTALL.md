@@ -17,7 +17,7 @@ are for your own use and must never be shared.
 | Memory card | about **7 GB free** (5 GB without the extra voices: then most people outside Riverwood and Whiterun are silent) |
 | A computer | a **Mac** (macOS 12 or newer, Apple silicon or Intel) or a **Windows PC** (Windows 10 or 11, 64-bit), with about **17 GB free** while converting (about 7 GB after) |
 | Skyrim | the **2011** game (Legendary Edition data), installed with Steam. Skyrim Special Edition does **not** work |
-| ffmpeg | for Skyrim's music and voices. Mac: `brew install ffmpeg` ([Homebrew](https://brew.sh)). Windows: the installer offers to install it (`winget install Gyan.FFmpeg`) |
+| ffmpeg | for Skyrim's music, voices and the logo film before the title. Mac: `brew install ffmpeg` ([Homebrew](https://brew.sh)). Windows: the installer offers to install it (`winget install Gyan.FFmpeg`) |
 | Python 3 | Mac: comes with the Xcode command line tools (`xcode-select --install`). Windows: included in the download |
 | A USB cable | to copy the files to the Vita |
 
@@ -134,7 +134,7 @@ Tests don't cover the whole game, so you may find problems. Please report them a
 - `ux0:data/opensk/log.txt` from the Vita (copy it over USB with VitaShell);
 - your Vita model, and the release version (the installer's title line, or `VERSION` in its folder).
 
-Never attach converted game files (`.osk`, `.oswf`, `.oswz`): they are made from Skyrim's data.
+Never attach converted game files (`.osk`, `.oswf`, `.oswz`, `intro.mp4`): they are made from Skyrim's data.
 
 ## Controls
 
