@@ -6,6 +6,7 @@ Coming from 1.4.0, replace the program only.
 
 - The frame rate no longer drops to 1 frame per second after a long walk. The game keeps the models and textures of places you have left, so that it need not read them again. After about 20 minutes they filled the memory of the Amiga, and it stayed full until a menu was opened. Now the oldest of them go before the memory runs short
 - `Saves/log.txt` says every 30 seconds how much memory is free
+- The converter has the number 1.4.0a, too. It is the same as 1.4.0, so there is nothing to convert again
 
 ## 1.4.0
 
