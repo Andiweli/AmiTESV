@@ -8,8 +8,8 @@ This is the real game. What is in it depends on the folder "Data":
     and an invisible border around it.
 
 New in 1.4.0
-  - Coming from 1.3.0b, replace the program AmiTESV. The folders libs
-    and shaders and your saved games stay.
+  - Coming from 1.3.0b, replace the program AmiTESV and the folder
+    shaders. The folder libs and your saved games stay.
   - The points marked with * need new game data: eight files, about 140
     MB. Unpack the converter 1.4.0 over the old one, run it again and
     copy what is in Data-new-only into Data on the Amiga. The game also
@@ -24,7 +24,8 @@ New in 1.4.0
   - The lockpick stays in the round part of the keyhole while the lock
     turns.
   - Distant waterfalls and rapids cost less frame rate, for example on
-    the road above the falls east of Riverwood.
+    the road above the falls east of Riverwood. Villages, towns and
+    forests cost a little less, too.
   - Merchants sell where and when they should: in their shop or at their
     stall and during its hours, no longer in the street or at the inn.
     Hunters and others without a shop sell what they carry.
@@ -81,6 +82,7 @@ New in 1.4.0
     example in cages and on racks, instead of falling over*.
   - Shallow rivers look like water by night, too, and no longer like a
     dry bed.
+  - Ice and snow in ice caves are as bright as they should be.
   - Water in rooms and caves mirrors the room instead of nothing. The
     sky no longer shows a hole behind light bars and hanging roots.
   - Distant land no longer has holes in walled cities, and torches on

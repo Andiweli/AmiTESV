@@ -2,7 +2,7 @@
 
 ## 1.4.0
 
-Based on OpenSK-Vita 1.4.0. Coming from 1.3.0b, replace the program. The folders `libs` and `shaders` and your saved games stay.
+Based on OpenSK-Vita 1.4.0. Coming from 1.3.0b, replace the program **and** the folder `shaders`. The folder `libs` and your saved games stay.
 
 The points marked with * need new game data: eight files, about 140 MB. Unpack the converter 1.4.0 over the old one, run it again and copy what is in `Data-new-only` into `Data` on the Amiga. The game also runs with the old data, these points are then missing.
 
@@ -14,6 +14,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 ### Frame rate
 
 - Distant waterfalls and rapids cost less frame rate, for example on the road above the falls east of Riverwood. Their spray and foam are hundreds of small pieces, which are now drawn together instead of one by one
+- Villages, towns and forests cost a little less frame rate: distant trees, water, lit windows, moss, dirt and snowy edges are drawn together, too
 
 ### People and merchants
 
@@ -53,6 +54,7 @@ The points marked with * need new game data: eight files, about 140 MB. Unpack t
 - Hawks fly their rounds, and Dwemer fans and gears turn. So do the great Dwemer machines, for example at the Tower of Mzark*
 - The dead that belong to a place lie as its makers laid them, for example in cages and on racks, instead of falling over*
 - Shallow rivers look like water by night, too, and no longer like a dry bed
+- Ice and snow in ice caves are as bright as they should be. They were too dark, with bright rims
 - Water in rooms and caves mirrors the room instead of nothing. The sky no longer shows a hole behind light bars and hanging roots
 - Distant land no longer has holes in walled cities, and torches on walls keep their flames when much is burning
 
