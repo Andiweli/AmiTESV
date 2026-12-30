@@ -191,6 +191,27 @@ class InstallerCopyTest(unittest.TestCase):
         self.assertEqual(inst.compare_uncached(os.path.join(dest, inst.MANIFEST), os.path.join(self.out, inst.MANIFEST)), "")
         self.assertFalse([n for _, n in inst.vita_leftovers(vol, files) if "manifest" in n])
 
+    def test_the_logo_film(self):
+        """copied like the rest, and nobody's leftover: also one of the player's own stays"""
+        vol = self.vita()
+        dest = inst.vita_target(vol)[0]
+        os.makedirs(dest, exist_ok=True)
+        film = os.path.join(dest, "intro.mp4")
+        with open(film, "wb") as f:
+            f.write(b"my own")
+        files, _ = inst.manifest_state(self.out)
+        self.assertEqual(inst.vita_leftovers(vol, files), [])
+        with open(os.path.join(self.out, "intro.mp4"), "wb") as f:
+            f.write(b"the converter's")
+        with open(os.path.join(self.out, inst.MANIFEST), "a") as f:
+            f.write("extra intro.mp4 15\n")
+        files, problem = inst.manifest_state(self.out)
+        self.assertEqual((files, problem), (dict(self.files, **{"intro.mp4": 15}), ""))
+        self.assertEqual(wait(inst.CopyJob({"out": self.out}, vol, files)), "ok")
+        with open(film, "rb") as f:
+            self.assertEqual(f.read(), b"the converter's")
+        self.assertEqual(inst.vita_leftovers(vol, files), [])
+
     def test_files_of_an_older_version(self):
         """An unchanged v0.6.0 conversion is not ready to copy: the game reads newer formats."""
         v060 = {"records": 5, "scripts": 2, "questai": 2, "actors": 3, "player": 4, "meshes": 2, "world": 2, "world2": 2,

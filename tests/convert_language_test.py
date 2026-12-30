@@ -162,6 +162,34 @@ if [ "$tool" = osk-soundscape ]; then echo x > "$out/soundscape.osk"; fi
             self.assertEqual((out / 'occmesh.osk').read_text(), 'new\n')
             self.assertIn('@@ SKIP occmesh', run())
 
+    def test_the_logo_film(self):
+        """Made when the game has one; without it, or with an ffmpeg that cannot, the conversion goes on."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cmd = self.make(root, ['Skyrim - Voices.bsa'], ['English'])
+            cmd[-1] = 'film'
+            out, ffmpeg = root / 'out', root / 'ffmpeg'
+            def run(does, *extra):
+                ffmpeg.write_text(f'#!/bin/bash\n{does}\n')
+                ffmpeg.chmod(0o755)
+                r = subprocess.run(cmd + list(extra), text=True, capture_output=True, check=True, env=dict(os.environ, FFMPEG=str(ffmpeg)))
+                self.assertFalse((out / 'intro.mp4.tmp').exists())
+                return r.stdout, (out / 'opensk_manifest.txt').read_text()
+            makes = 'echo "$*" > "$(dirname "$0")/told"; echo film > "${@: -1}"'
+            text, listed = run(makes)
+            self.assertIn('@@ DONE film', text)
+            self.assertFalse((out / 'intro.mp4').exists() or 'intro.mp4' in listed or (root / 'told').exists())
+            (root / 'Data' / 'Video').mkdir()
+            (root / 'Data' / 'Video' / 'BGS_LOGO.BIK').write_bytes(b'x')
+            text, listed = run('echo half > "${@: -1}"; exit 1', '--redo', 'film')
+            self.assertIn('could not make the logo film', text)
+            self.assertFalse((out / 'intro.mp4').exists() or 'intro.mp4' in listed)
+            text, listed = run(makes, '--redo', 'film')
+            self.assertEqual((out / 'intro.mp4').read_text(), 'film\n')
+            self.assertIn('Data/Video/BGS_LOGO.BIK', (root / 'told').read_text())
+            self.assertIn('extra intro.mp4 5\n', listed)
+            self.assertIn('@@ SKIP film', run('exit 1')[0])
+
     def test_unclear_installs_are_refused(self):
         code, out, _ = self.convert(['Skyrim - Voices.bsa'], ['German', 'French'])
         self.assertNotEqual(code, 0)

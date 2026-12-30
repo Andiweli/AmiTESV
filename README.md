@@ -105,6 +105,9 @@ The older `scripts/build_data.sh` (Riverwood and Whiterun, into `~/OpenSK-Vita-d
 Install the VPK and copy the converted `.osk`, `.oswf` and `.oswz` files to `ux0:data/opensk/` (the installer does
 both). To keep them somewhere else, put that path in `ux0:data/opensk/data_root.txt`.
 
+**The logo film before the title** is `intro.mp4` in the same folder, made by the converter from `Data/Video/BGS_Logo.bik` (`convert_all.py --only film`
+makes it alone: H.264 Baseline, at most 960x544). The game loads while it plays; any button ends it. Without the file the game starts without it.
+
 - **In the emulator:** `scripts/vita3k_run.sh --vpk build/vita/engine/app/OpenSKVita.vpk`
 - **On a real Vita:** unattended speed tests over Wi-Fi are in [docs/VITA_AUTOMATION.md](docs/VITA_AUTOMATION.md)
 
