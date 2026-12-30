@@ -2232,6 +2232,7 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
   - Small bone palettes, shared blocks for animated materials, and the detail control's cut rule: gfx_submit.c.
 - **Known cuts** (the owner's decision, for speed; the original has them):
   - *The cloud banks around the mountains* (775 see-through models the weathers list, new in 1.3.0) are not drawn, as in 1.2: `g_osk_world_clouds` in world.c.
+    Settings > Performance > Mountain Clouds draws them all the same (off unless chosen).
     With everything above they still took up to 3 ms of the graphics chip and 1 to 2 ms of the render thread in wide views (Karthwasten: 26 late frames of 540
     against 5). They are only worth trying again with much cheaper pixels: the palette read is a third of it, one triangle a bank still costs half, a branch
     round the clear pixels made it slower, a formula for the palette is off by up to 25 / 255. Half of the thread's share is fx_clear.h's lists.

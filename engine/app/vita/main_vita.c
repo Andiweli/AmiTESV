@@ -719,6 +719,7 @@ static void apply_settings(void) {
         osk_quality_log(&Q, "settings");
     }
     osk_gfx_set_shadows(!st->no_shadows, Q.shadows_live != 0);
+    g_osk_world_clouds = st->mountain_clouds != 0;
 }
 
 /* A save's picture: under a menu that of the world behind it, else the one asked for a moment ago. */

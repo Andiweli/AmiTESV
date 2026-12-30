@@ -309,7 +309,7 @@ enum {
     OPT_HUD_SIZE = OPT_VOLUME + 4, OPT_SUB_SIZE,
     OPT_SAVE_REST, OPT_SAVE_WAIT, OPT_SAVE_TRAVEL, OPT_SAVE_CHAR,
     OPT_FADE_ACTOR, OPT_FADE_ITEM, OPT_FADE_OBJECT, OPT_TALK_SIZE, OPT_FOV,
-    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_MOUNTAINS
+    OPT_SHADOWS, OPT_MODE, OPT_FPS, OPT_MOUNTAINS, OPT_CLOUDS
 };
 /* issue #4: HUD and subtitle size sliders (0..1 on the slider = 1 .. the largest size) */
 static f32 clamp01(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
@@ -358,6 +358,7 @@ static double opt_get(int id) {
     case OPT_MODE: return s->mode == 1 ? 0 : s->mode == 2 ? 2 : 1; /* the row's order */
     case OPT_FPS: return s->fps_counter != 0;
     case OPT_MOUNTAINS: return !s->plain_mountains;
+    case OPT_CLOUDS: return s->mountain_clouds != 0;
     default: return 0;
     }
 }
@@ -395,6 +396,7 @@ static void opt_set(int id, double v) {
     case OPT_MODE: s->mode = v < 0.5 ? 1 : v < 1.5 ? 0 : 2; break;
     case OPT_FPS: s->fps_counter = v != 0; break;
     case OPT_MOUNTAINS: s->plain_mountains = v == 0; break;
+    case OPT_CLOUDS: s->mountain_clouds = v != 0; break;
     default: return;
     }
     if (W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
@@ -472,6 +474,7 @@ static void performance_options(SwfVal list) {
     ensure_steps(list, "Graphics Mode", mode, OSK_ARRAY_COUNT(mode), OPT_MODE, 1);
     ensure_opt(list, "Shadows", 2, OPT_SHADOWS, 1);
     ensure_opt(list, "Distant Mountains", 2, OPT_MOUNTAINS, 1);
+    ensure_opt(list, "Mountain Clouds", 2, OPT_CLOUDS, 0);
 }
 /* The movie's page of settings has three rows and knows what each opens. A fourth, Performance: the list gets one more line, and
  * the page's own handler, which opens whatever is in the options' list for a row it does not know, finds ours in there. */
