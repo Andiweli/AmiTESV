@@ -104,7 +104,7 @@ void gl_frame_block(const OskFrameView *v) {
         f[F_LOD][i] = v->env_valid ? v->tree_lod_light[i] : v->ambient_color[i] + v->sun_color[i] * z;
     }
     f[F_WATER][3] = v->interior || v->sky_mode == OSK_SKY_NONE ? 0.f : 1.f;
-    if (v->env_valid && v->sky_mode == OSK_SKY_NONE && v->room_mirror[0] + v->room_mirror[1] + v->room_mirror[2] > 0.f) { /* a room's water mirrors the room */
+    if (v->env_valid && v->interior && v->sky_mode != OSK_SKY_INDOORS && v->room_mirror[0] + v->room_mirror[1] + v->room_mirror[2] > 0.f) { /* a room's water mirrors the room */
         for (int r = F_SKY0; r < F_SKY0 + 3; r++) memcpy(f[r], v->room_mirror, 12);
         f[F_WATER][3] = 1.f;
     }

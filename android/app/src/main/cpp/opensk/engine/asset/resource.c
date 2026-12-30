@@ -1484,6 +1484,9 @@ static void lod_snow_patch_buf(u64 key, u8 *p, u32 size, u32 *verts_out, int *pa
  * they came out as black plates. Only the blocks that have any (one triangle in 60) get the test: it costs a tiled GPU a lot. A
  * mountain's rock (the shapes with vertex colours) has none. After lod_snow_patch, which leaves the normal map of tested ones out. */
 static void lod_holes_patch(u64 key, OskMaterial *mats, u32 nmat) {
+#ifndef OSK_AMIGA /* (elsewhere asset/lod_holes.h parts a block's triangles with holes from its others: a draw more, which the Amiga feels) */
+    (void)key, (void)mats, (void)nmat;
+#else
     static const u32 k_blocks[] = {
 #include "asset/lod_holes.inc"
     };
@@ -1500,6 +1503,7 @@ static void lod_holes_patch(u64 key, OskMaterial *mats, u32 nmat) {
         mats[i].flags |= OSK_MAT_ALPHA_TEST;
         mats[i].alpha_ref = 128;
     }
+#endif
 }
 
 static void lod_snow_apply_stats(int patched, u32 verts, int stale) {
