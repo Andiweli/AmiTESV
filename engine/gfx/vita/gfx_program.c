@@ -1351,9 +1351,11 @@ int gfx_program_water(int idx, int mode) {
     s16 *tab = s_water[mode];
     if (!tab[idx]) {
         int t = -1;
-        if (p->abi && !strcmp(p->vname, "water_v") && !strcmp(p->fname, "water_f")) {
-            if (mode == 0) t = twin_get("water_v", "water_noglint_f", p->layout, p->blend);
-            else if (mode == 1) t = twin_get("water_far_v", "water_far_f", p->layout, GFX_BLEND_NONE);
+        const int flow = p->abi && !strcmp(p->vname, "water_flow_v");
+        if (p->abi && (flow || !strcmp(p->vname, "water_v")) && !strcmp(p->fname, "water_f")) {
+            if (mode == 0) t = twin_get(p->vname, "water_noglint_f", p->layout, p->blend);
+            else if (mode == 1) t = flow ? -1 : /* 8200 units away a stream keeps its program */
+                                               twin_get("water_far_v", "water_far_f", p->layout, GFX_BLEND_NONE);
             else t = twin_get("water_far_noglint_v", "water_far_noglint_f", p->layout, GFX_BLEND_NONE);
         }
         tab[idx] = (s16)(t >= 0 ? t + 1 : -1);
@@ -1680,6 +1682,8 @@ static const struct { const char *vs, *fs; u8 layout; u16 blend; } k_prewarm[] =
     {"treelod_v", "lit_nosh_f", 1, 0},
     {"water_v", "water_f", 1, 1},
     {"water_v", "water_f", 2, 1},
+    {"water_flow_v", "water_f", 1, 1},
+    {"water_flow_v", "water_f", 2, 1},
     {"precip_v", "precip_f", 1, 3}, /* gfx_weather.c, same: not on the first rain */
 };
 
@@ -1738,7 +1742,7 @@ static void programs_prewarm(void) {
         if (pi >= 0) made++;
         if (pi >= 0 && gfx_program_inst(pi) >= 0) twins++; /* T-M2 instanced twin */
         if (pi >= 0 && (!strcmp(k_prewarm[i].vs, "lodmsn_v") || !strcmp(k_prewarm[i].vs, "treelod_v"))) gfx_program_nosm(pi);
-        if (pi >= 0 && !strcmp(k_prewarm[i].vs, "water_v")) {
+        if (pi >= 0 && !strncmp(k_prewarm[i].vs, "water", 5)) {
             for (int wm = 0; wm < 3; wm++) if (gfx_program_water(pi, wm) >= 0) made++;
         }
         if (pi >= 0) { /* T-ALPHA: depth / colour twins of alpha-tested programs, lit twins of normal-mapped ones */
