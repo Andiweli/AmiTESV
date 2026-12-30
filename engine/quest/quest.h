@@ -1524,6 +1524,8 @@ typedef struct OskQuestAppConfig {
 } OskQuestAppConfig;
 void osk_quest_app_default_config(OskQuestAppConfig *cfg);
 OskResult osk_quest_init(const OskQuestAppConfig *cfg);
+struct OskPakAhead;
+u32 osk_quest_app_ahead(struct OskPakAhead *out, u32 cap); /* what osk_quest_init will read, for osk_pak_ahead_start (asset/pak.h); returns the count */
 /* Per frame: player position + world, scripts run for at most budget_us (app: 1500). Uses the world/cell given to
  * osk_quest_set_player_space (default: cfg.world_form_id, exterior). */
 void osk_quest_update(f32 dt, const f32 player_pos[3], u32 budget_us);

@@ -234,6 +234,28 @@ static void mount(const char *name) {
     else OSK_LOGW("app: missing pak %s", path);
 }
 
+void osk_app_read_ahead(const char *data_root) {
+    /* in the order they are mounted in; one that is missing here is only opened later */
+    static const char *const first[] = {
+        "world_tamriel.osk", "worlds.osk", "interiors.osk", "meshes.osk", "chargen.osk", "chargen_tex.osk", "meshes_lodblk.osk", "meshes_fix.osk", "variants.osk",
+        "textures.osk", "textures_tail.osk", "landhide.osk", "cellwater.osk", "lights.osk", "ui_records.osk", "menu_meshes.osk", "menu_textures.osk",
+        "menu_particles.osk", "menu_lock.osk", "menu_lock_tex.osk", "menu_books.osk", "menu_books_tex.osk", "menu_notes.osk", "menu_notes_tex.osk", "pvs.osk",
+        "env.osk", "fpcam.osk", "roomenv.osk", "sky.osk", "stars.osk", "stars_tex.osk", "skyfx.osk", "emittance.osk", "snow.osk", "snow_tex.osk", "combatsnd.osk",
+        "worldmap.osk", "effpal.osk", "particles.osk", "particles_tex.osk", "magicfx.osk", "magicfx_tex.osk", "atsolid.osk", "lodsnow.osk", "actorlod.osk",
+        "collision.osk", "physics.osk", "sounds.osk", "music.osk", "voices.osk", "voices_quests.osk", "voices_generic.osk", "soundscape.osk", "actor_records.osk",
+        "anims.osk", "anims_turn.osk", "horses.osk", "werewolf.osk", "killmoves.osk", "ragdoll.osk", "tails.osk", "actors.osk", "actors_npc.osk",
+        "actors_npc_tex.osk", "actors_npc_fix.osk", "actors_npc_fix_tex.osk", "actors_static.osk", "actors_static_tex.osk", "wardrobe.osk", "wardrobe_tex.osk",
+        "navmesh.osk", "navroute.osk"};
+    static const char *const last[] = {"doors.osk", "player_anims.osk", "player_moves.osk", "arrows.osk", "player_skin.osk", "bows.osk"};
+    OskPakAhead a[OSK_PAK_AHEAD_MAX];
+    u32 n = 0;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(first); i++) a[n++] = (OskPakAhead){first[i], OSK_PAK_AHEAD_OPEN};
+    n += osk_quest_app_ahead(a + n, OSK_PAK_AHEAD_MAX - n - (OSK_ARRAY_COUNT(last) + 1u));
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(last); i++) a[n++] = (OskPakAhead){last[i], OSK_PAK_AHEAD_OPEN};
+    a[n++] = (OskPakAhead){"player_moves.osk", OSK_PAK_AHEAD_ALL}; /* 225 clips of 14 KB, 3.5 MB */
+    osk_pak_ahead_start(data_root, a, n);
+}
+
 /* ------------------------------------------------------------------ collision terrain streaming */
 static u64 terrain_key(s32 gx, s32 gy) {
     u32 tw = osk_world_terrain_world();

@@ -38,6 +38,7 @@
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include "app/app.h"
+#include "asset/pak.h"
 #include "asset/resource.h"
 #include "app/app_script.h"
 #include "app/data_check.h"
@@ -66,6 +67,7 @@
 #include "hud/hud.h"
 #include <osk/hud.h>
 #include "platform/file.h"
+#include "platform/file_list.h"
 #include "platform/input.h"
 #include "platform/platform.h"
 #include "platform/thread.h"
@@ -1631,6 +1633,7 @@ int main(void) {
         else osk_log_set_async(1);
     }
     OSK_LOGI("OpenSK Vita starting");
+    osk_file_list_begin("ux0:data/opensk/"); /* until the title is there */
     env_load();
     if (file_present("ux0:data/opensk/dragon_trace.txt")) setenv("OSK_DRAGON_TRACE", "1", 1); /* for scripts/dragon_trace.py */
     osk_usb_link_start();
@@ -1642,6 +1645,7 @@ int main(void) {
                  cr == OSK_OK ? "ok" : "FAILED", ck.cpu_mhz, ck.bus_mhz, ck.gpu_mhz, ck.gpu_xbar_mhz, ck.batt_pct,
                  ck.charging, ck.batt_temp_raw);
     }
+    if (!file_present("ux0:data/opensk/data_root.txt")) osk_app_read_ahead(osk_data_root());
 
     /* T-M3 quality profile: ux0:data/opensk/quality.txt ("m1" | "m2" | "m3" [key=value ...]); absent = m3:
      * 60 fps is the shipped setting (m1, 30 fps, only when asked for) */
@@ -1761,9 +1765,11 @@ int main(void) {
             osk_gfx_debug_text(16, 16, 0xff4040ffu, "OpenSK: app init failed - copy paks to %s", ac.data_root);
             osk_gfx_end_frame();
         }
+        osk_pak_ahead_end();
         osk_log_flush();
         return 1;
     }
+    osk_pak_ahead_end();
     osk_gfx_set_actor_lod(osk_app_actor_lod_px()); /* T-ACTORLOD */
     { /* T-SNOW: the ramps of the projected-snow table (0 = no snow.osk, or snow.txt 0) */
         u32 nr = 0;
@@ -2026,6 +2032,7 @@ int main(void) {
         }
 
         if (s_ffwd) dt = 1.f / 30.f;
+        if (frame == 2) osk_file_list_end(); /* the first pictures ask for the last switches */
 
         /* T-RT: menus, loading and captures use gfx / the world outside osk_app_frame: serial frames
          * (RaceMenu only reads/writes CPU UI state in rm_frame and syncs via osk_gfx_rt_record before rm_draw). */

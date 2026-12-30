@@ -10,6 +10,8 @@ if(VITA)
     if(TARGET osk_shaders)
       target_link_libraries(osk PRIVATE osk_shaders)
     endif()
+    # platform/file_list.h: while the game starts, one read of its folder answers what would each be a search through it
+    target_link_options(osk PRIVATE -Wl,--wrap=sceIoOpen,--wrap=sceIoGetstat,--wrap=sceIoMkdir,--wrap=sceIoRmdir,--wrap=sceIoRemove,--wrap=sceIoRename)
     if(EXISTS $ENV{VITASDK}/arm-vita-eabi/include/taihen.h) # test runs over the USB cable (vita/usblink.c)
       target_compile_definitions(osk PRIVATE OSK_USB_LINK=1)
       target_link_libraries(osk PRIVATE taihen_stub_weak SceKernelModulemgr_stub)

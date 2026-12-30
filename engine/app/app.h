@@ -114,6 +114,9 @@ OskGpuTexture osk_app_snow_glow(void); /* for osk_gfx_set_snow_glow, each frame 
 OskGpuTexture osk_app_snow_noise(void); /* for osk_gfx_set_snow_noise, each frame */
 f32 osk_app_actor_lod_px(void); /* T-ACTORLOD: actor_lod.txt / OSK_ACTOR_LOD, 0 = off; the mains give it to the renderer */
 OskResult osk_app_init(const OskAppConfig *cfg);
+/* The paks osk_app_init and the quests will want are opened and read from now on, on a thread of its own: call it as early
+ * as the data folder is known, and osk_pak_ahead_end (asset/pak.h) once the game is loaded. Without it all is the same, later. */
+void osk_app_read_ahead(const char *data_root);
 /* One frame of simulation + visibility. dt in seconds (clamped). */
 void osk_app_set_bot(int on); /* a test player follows the quest markers */
 void osk_app_test_die(void);
