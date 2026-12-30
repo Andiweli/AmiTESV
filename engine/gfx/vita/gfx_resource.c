@@ -1724,6 +1724,9 @@ static void tex_sampling_palette(OskGpuTexture h, u32 level) {
     if (i < 0 || h == s_default_tex || h == s_default_normal) return;
     SceGxmTexture *t = &s_tex[i].tex;
     const GfxTextureObj *o = &s_tex[i];
+    /* `level` is the whole table's. Until that is read there is a tail of 16 x 16: its own third level, 2 x 2, gives some opacity where
+     * the picture has none, and the title's fog was a heap of bright squares for its first seconds. */
+    level = level > o->first ? level - o->first : 0u;
     if (level && level < o->mips && o->owned && sceGxmTextureGetType(t) == SCE_GXM_TEXTURE_SWIZZLED && sceGxmTextureGetWidth(t) == o->width) { /* (once) */
         SceGxmTexture small;
         const u8 *data = (const u8 *)sceGxmTextureGetData(t) + gfx_tl_level_offset(o->format, o->width, o->height, level);
@@ -1874,7 +1877,7 @@ static OskGpuTexture api_texture_create(void *user, void *cookie, u32 first_mip)
     if (err < 0) { GFX_LOGE("texture_create: sceGxmTextureInit 0x%08X", err); return 0; }
     tex_sampling(&t, mips);
     OskGpuTexture handle = tex_register(&t, &p->mem, w, hh, mips, h->format);
-    if (handle) p->kind = PEND_FREE;
+    if (handle) p->kind = PEND_FREE, s_tex[gfx_handles_index(&s_tex_h, handle)].first = (u8)first_mip;
     return handle;
 }
 

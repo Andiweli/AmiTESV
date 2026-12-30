@@ -528,6 +528,7 @@ typedef struct GfxTextureObj {
     GfxMem mem;
     u16 width, height;
     u8 mips, format, owned;
+    u8 first;                /* how many of the picture's larger levels are not here (yet) */
 } GfxTextureObj;
 
 /* Shared material blocks (gfx_resource.c over engine/gfx/gfx_matpool.c): identical OskShMaterial blocks are
