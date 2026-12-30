@@ -80,6 +80,8 @@ New in 1.4.0
     great Dwemer machines, for example at the Tower of Mzark*.
   - The dead that belong to a place lie as its makers laid them, for
     example in cages and on racks, instead of falling over*.
+  - Streams and channels flow along their beds, in Whiterun, Markarth and
+    on the tundra. Their waves ran across the bed or uphill.
   - Shallow rivers look like water by night, too, and no longer like a
     dry bed.
   - Ice and snow in ice caves are as bright as they should be.

@@ -152,6 +152,8 @@ static const TextEdit k_thin_fs[] = {
     {"gl_FragColor=vec4(grd(c),a)", "gl_FragColor=vec4(grd(c),vL.a)"}};
 /* PF_SNOWPX with holes: its vL.a is the light on the snow, not how solid the thing is */
 static const TextEdit k_snow_cut_fs[] = {{"float a=t.a*vL.a;", "float a=t.a;"}};
+/* PF_FLOW: where the water is in its bed, not where in the world */
+static const TextEdit k_flow_vs[] = {{"vec4(w.xy*uMt[5].x+uOff.xy,w.xy*uMt[5].y+uOff.zw)", "vec4(aUv*uMt[5].x+uOff.xy,aUv*uMt[5].y+uOff.zw)"}};
 static const char *edited(char *out, size_t cap, const char *in, const TextEdit *e, u32 n) {
     if (in != out) snprintf(out, cap, "%s", in);
     for (u32 i = 0; i < n; i++) {
@@ -518,6 +520,15 @@ int gl_snow_cut_there(void) { /* the batches' programs for snowy things with hol
     return 0;
 #endif
 }
+int gl_flow_there(void) { /* the same with the program for water that flows along its bed: without it all of it goes on as it did */
+#ifdef OSK_AMIGA
+    static int is = -1;
+    if (is < 0) nearest_there(K_WATER), is = !s_there_n || there(K_WATER | PF_FLOW); /* (the first reads keys.txt) */
+    return is;
+#else
+    return 1;
+#endif
+}
 
 GlProg *gl_prog(u32 key) {
     static u32 idx[512]; /* open addressing: program number + 1 */
@@ -580,6 +591,7 @@ GlProg *gl_prog(u32 key) {
         fs = edited(ftext, sizeof ftext, fs, k_thin_fs, OSK_ARRAY_COUNT(k_thin_fs));
     } else if (k == K_LIT && (key & (PF_LODSNOW | PF_SNOWPX | PF_AT)) == (PF_LODSNOW | PF_SNOWPX | PF_AT))
         fs = edited(ftext, sizeof ftext, fs, k_snow_cut_fs, OSK_ARRAY_COUNT(k_snow_cut_fs));
+    else if (k == K_WATER && (key & PF_FLOW)) vs = edited(text, sizeof text, vs, k_flow_vs, OSK_ARRAY_COUNT(k_flow_vs));
     else if (k == K_UI && (key & PF_SMOOTH)) vs = k_smooth_vs, fs = k_smooth_fs;
     const GLuint v = compile(GL_VERTEX_SHADER, def, ui ? "" : k_vs_head, "", vs, key);
     const GLuint f = compile(GL_FRAGMENT_SHADER, def, ui ? "" : k_fs_head, ui ? "" : k_cut_fs, fs, key);

@@ -60,6 +60,7 @@ enum { K_LIT, K_TERRAIN, K_LODLAND, K_TREELOD, K_GRASS, K_WATER, K_EFFECT, K_PAR
 #define PF_SHADE PF_ADD      /* K_TERRAIN, K_LIT: the shadows of things lie on it (gles_shade.c) */
 #define PF_SMOOTH PF_SNOW    /* K_UI: a picture of the size of the screen with smoother edges (FXAA) */
 #define PF_THIN PF_ADD       /* K_GRASS: every plant fades in at a distance of its own */
+#define PF_FLOW PF_NOVA      /* K_WATER: its pattern runs along the mesh's texture coordinates (OSK_MAT_WATER_FLOW) */
 #define PF_LAYERS(n) ((u32)(n) << 23) /* terrain, 1..5 */
 
 typedef struct GlProg {
@@ -198,6 +199,7 @@ void gl_batch_draw(const GlSub *d, u32 key, const u8 *tint, f32 light, u32 light
 #define BATCH_LIGHTS 8u /* a batch's program has room for that many */
 const f32 *gl_snow(u32 look); /* NULL = none */
 int gl_snow_cut_there(void); /* gles_core.c */
+int gl_flow_there(void);
 void gl_unpack_rgb(f32 out[4], f32 c, f32 k); /* a colour in one number, 0xRRGGBB */
 f32 gl_clip_dist(const f32 c[3]); /* gles_draw.c */
 f32 gl_px_scale(void); /* pixels = size / distance x this */
