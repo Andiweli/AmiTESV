@@ -227,7 +227,8 @@ static int r_trap_hit(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 who = self_of(qs, c);
     const f32 dmg = af(c, 1, 0.f), push = af(c, 2, 0.f), stagger = af(c, 10, 0.f);
-    if (dmg > 0.f) osk_q_av_mod(qs, who, OSK_AV_IDX_HEALTH, -dmg);
+    /* (57 of armour in two pieces take 12.84 % off it in the game, as off any blow) */
+    if (dmg > 0.f) osk_q_av_mod(qs, who, OSK_AV_IDX_HEALTH, -dmg * (qs->wf.through_armor ? qs->wf.through_armor(qs->wf.user, who) : 1.f));
     if (who && (push > 0.f || stagger > 0.f) && qs->wf.push_actor_away) qs->wf.push_actor_away(qs->wf.user, arg_of(qs, c, 0), who, 0.f); /* (0: staggers) */
     return done(c);
 }

@@ -318,6 +318,143 @@ static void quest_things() {
     IG_CHECK(osk_quest_objective_state(ig_qs(), 0xD9B66u, 10) & OSK_QOBJ_COMPLETED, "the quest goes on");
 }
 
+static void oculory() { // the crystal of Mzulft: placed, heated and cooled, the mirrors turned (Revealing the Unseen)
+    constexpr u32 MG06 = 0x1F256u, MZULFT = 0x54B6Fu, ARM = 0x94ABDu, FLAMES = 0x12FCDu, FROSTBITE = 0x2B96Bu;
+    const IgV3 stand = {-3325.f, 6819.f, 2330.f}, crystal = {-3389.f, 6718.f, 2560.f};
+    const char *how = std::getenv("OCUL_HOW") ? std::getenv("OCUL_HOW") : "";
+    const auto again = [&] { // what may come between two steps
+        if (strchr(how, 's')) {
+            const std::vector<u8> img = ig_save();
+            const u32 done = ig_frame()->transitions_done;
+            IG_CHECK(osk_app_load_state(img.data(), (u32)img.size()) == OSK_OK && ig_settle(done), "saved and loaded");
+        }
+        if (strchr(how, 'l')) IG_CHECK(ig_travel(IG_TAMRIEL, 0, AT, 0.f) && (ig_idle(90), ig_travel(0, MZULFT, stand, 3.14f)), "away and back");
+        ig_idle(60);
+    };
+    const auto stage = [&] { return osk_quest_get_stage(ig_qs(), MG06); };
+    IG_CHECK(ig_travel(0, MZULFT, stand, 3.14f), "the Oculory loads");
+    ig_console("setstage MG06 40"), ig_idle(120);
+    again();
+    ig_stand(stand, 0.f), ig_idle(30);
+    ig_aim(crystal);
+    ig_note("offered %08x '%s'", ig_offered(), ig_prompt().c_str());
+    ig_press(OSK_BTN_CROSS, strchr(how, 'q') ? 5 : 60);
+    IG_CHECK(ig_until(60, [&] { return stage() == 50; }), "the crystal goes into the armillary: stage %d", stage());
+    if (strchr(how, 'q')) again(); // in the middle of it
+    IG_CHECK(ig_until(900, [&] { return ig_var(ARM, "::ReadyForSpells_var") == 1 && ig_var(ARM, "::Positionvar_var") == 1; }), "it takes it up (%d, %d)", ig_var(ARM, "::ReadyForSpells_var"), ig_var(ARM, "::Positionvar_var"));
+    again();
+    if (strchr(how, 'h')) { // the stream held on it
+        for (u32 sp : {FROSTBITE, FLAMES, FROSTBITE, FLAMES}) {
+            ig_stand(stand, 0.f), osk_quest_add_spell(ig_qs(), IG_PLAYER, sp, 1), ig_arm(IG_SPELL, sp);
+            ig_aim(crystal);
+            for (int i = 0; i < 10; i++) ig_hold(OSK_BTN_R, 60), ig_note("held %d s: position %d", i + 1, ig_var(ARM, "::Positionvar_var"));
+            ig_idle(120);
+        }
+    }
+    int at = ig_var(ARM, "::Positionvar_var");
+    for (int i = 0; i < 12 && (at != 4 || i < 4); i++) {
+        const u32 sp = at < 4 || (at == 4 && i < 4) ? FROSTBITE : FLAMES;
+        ig_stand(stand, 0.f), ig_idle(20);
+        osk_quest_add_spell(ig_qs(), IG_PLAYER, sp, 1), ig_idle(20);
+        ig_arm(IG_SPELL, sp);
+        ig_aim(crystal);
+        ig_hold(OSK_BTN_R, 40);
+        const int want = at + (sp == FROSTBITE ? 1 : -1);
+        ig_until(600, [&] { return ig_var(ARM, "::Positionvar_var") == want; });
+        at = ig_var(ARM, "::Positionvar_var");
+        IG_CHECK(at == want, "spell %d: position %d, wanted %d", i, at, want);
+        ig_idle(120), ig_lower();
+        again();
+    }
+    for (u32 button : {0x9BC57u, 0x9BC58u, 0x9BC59u}) {
+        int n = 0, still = 0;
+        const char *const ready = button == 0x9BC57u ? "::Dome01Ready_var" : button == 0x9BC58u ? "::Dome02Ready_var" : "::Dome03Ready_var";
+        for (; n < 16 && !ig_var(MG06, ready); n++) {
+            if (!ig_approach(button)) { ig_note("%08x is not offered", button); break; }
+            ig_press(OSK_BTN_CROSS, 90);
+            OskWorldPropState st;
+            const u32 dome = 0x94ABCu - (button - 0x9BC57u);
+            char ice[8];
+            snprintf(ice, sizeof ice, "Ice0%d", n + 1);
+            if (!osk_world_prop_state(dome, &st) || !st.anim || strcasecmp(st.anim, ice) || !st.animating) ig_note("dome %08x stands (%s)", dome, st.anim ? st.anim : ""), still++;
+            ig_idle(210);
+        }
+        IG_CHECK(!still, "the dome turns each time");
+        IG_CHECK(ig_var(MG06, ready) == 1, "the button %08x: right after %d times, lenses %d %d %d, stage %d", button, n, ig_var(MG06, "::Dome01Ready_var"), ig_var(MG06, "::Dome02Ready_var"), ig_var(MG06, "::Dome03Ready_var"), stage());
+        if (button != 0x9BC59u) again();
+    }
+    IG_CHECK(ig_until(300, [&] { return stage() == 55; }), "the light falls on the map: stage %d", stage());
+}
+
+static void burns_and_spikes() { // the traps that hurt where nothing solid touches one: spikes one falls on, the flames of the Dwemer pillar, gas
+    constexpr u32 ROOM = 0x243DFu, PILLAR = 0x1FB62u;
+    const auto health = [] { return osk_app_combat_info()->av[OSK_AV_HEALTH]; };
+    const auto undress = [] { for (const char *it : {"12e49", "12e4b", "12e46", "12e4d", "12eb6", "13952", "1394b"}) ig_console((std::string("player.unequipitem ") + it).c_str()); };
+    IG_CHECK(ig_travel(0, ROOM, {1440.f, -1164.f, 40.f}, 0.f), "the room of the traps loads");
+    ig_console("tgm"), ig_console("player.setav health 2000"), ig_console("player.setav healrate 0"), undress(), ig_idle(60);
+    const auto fall = [&] {
+        const f32 before = health();
+        ig_travel(0, ROOM, {1440.f, -1164.f, 20.f}, 0.f), ig_idle(180);
+        return before - health();
+    };
+    const f32 a = fall(), stood = health();
+    ig_idle(300);
+    IG_CHECK(a > 60.f && a < 400.f, "the spikes hurt who falls on them (%.0f)", (double)a);
+    IG_CHECK(health() > stood - 1.f, "and not who stands there (%.0f -> %.0f)", (double)stood, (double)health());
+    ig_console("player.additem 13952 1"), ig_console("player.equipitem 13952"), ig_console("player.additem 1394b 1"), ig_console("player.equipitem 1394b"), ig_idle(60);
+    const f32 armed = fall();
+    IG_CHECK(armed > 70.f && armed < 0.95f * a, "armour helps against them (%.1f, %.1f without)", (double)armed, (double)a);
+    undress(), ig_idle(30);
+    ig_travel(0, ROOM, {6088.7f, 700.f, 490.f}, 0.f), ig_idle(120);
+    const f32 b = health();
+    ig_stand({6088.7f, 981.6f, 490.f}, 0.f), ig_idle(60); // its plate
+    ig_stand({6272.f + 200.f, 1152.f, 490.f}, 0.f);
+    f32 low = b;
+    std::string anim;
+    for (int i = 0; i < 40; i++) {
+        ig_idle(15);
+        OskWorldPropState st;
+        if (osk_world_prop_state(PILLAR, &st) && st.anim) anim = st.anim;
+        if (i < 6) low = health();
+    }
+    IG_CHECK(anim == "Trans01", "the pillar has come up and turns (%s)", anim.c_str());
+    IG_CHECK(health() < b - 5.f, "its flames burn who stands by it (%.1f, %.1f -> %.1f)", (double)b, (double)low, (double)health());
+    ig_travel(0, ROOM, {-1137.f, -2582.f, 400.f}, 0.f), ig_idle(300);
+    const f32 c = health();
+    ig_idle(300);
+    IG_CHECK(c > 0.f && health() < c - 5.f, "gas harms who stays in it (%.0f -> %.0f, at %.0f)", (double)c, (double)health(), (double)ig_player().z);
+    ig_console("tgm"), ig_console("player.setav health 100");
+}
+
+static void mzark() { // the machine of the elder scroll: its rings and its hub turn at the levers, and the scroll comes down
+    constexpr u32 MZARK = 0x2D4E3u, STAND = 0x1BA5Fu, RINGS = 0xA0332u, HUB = 0xA0334u, LENS = 0xA0333u;
+    const auto plays = [](u32 ref) { OskWorldPropState st; return osk_world_prop_state(ref, &st) && st.anim ? std::string(st.anim) : std::string(); };
+    IG_CHECK(ig_travel(0, MZARK, {-7850.f, -290.f, 16984.f}, -1.57f), "the Tower of Mzark loads");
+    ig_console("setstage DA04 20"), ig_idle(120);
+    IG_CHECK(ig_approach(STAND), "the stand of the lexicon");
+    ig_press(OSK_BTN_CROSS, 300);
+    IG_CHECK(plays(STAND) == "SetDown", "the lexicon is in (%s)", plays(STAND).c_str());
+    const auto push = [&](u32 button, u32 thing, const char *anim, f32 seconds, const char *what) {
+        IG_CHECK(ig_approach(button), "%s: its lever", what);
+        ig_press(OSK_BTN_CROSS, 1);
+        const bool turns = ig_until(120, [&] { return plays(thing) == anim; });
+        OskWorldPropState st;
+        osk_world_prop_state(thing, &st);
+        IG_CHECK(turns && std::fabs(st.duration - seconds) < 0.05f, "%s: %s, %.2f s", what, plays(thing).c_str(), st.duration);
+        ig_idle((int)(seconds * 60.f) + 90);
+    };
+    push(0x1BA5Du, RINGS, "Pos02", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos03", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos04", 3.f, "the rings");
+    push(0x1BA5Bu, RINGS, "Rev03", 3.f, "the rings back"), push(0x1BA5Du, RINGS, "Pos04", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos05", 3.f, "the rings");
+    push(0x1BA5Cu, HUB, "Trigger01", 4.f, "the hub");
+    const std::vector<u8> img = ig_save(); // its script counts from one again (OnLoad), so it stands as at first; the rings stay
+    const u32 done = ig_frame()->transitions_done;
+    IG_CHECK(osk_app_load_state(img.data(), (u32)img.size()) == OSK_OK && ig_settle(done) && (ig_idle(60), plays(HUB).empty() || plays(HUB) == "@rest") && plays(RINGS) == "Pos05",
+             "after a load: the hub %s, the rings %s", plays(HUB).c_str(), plays(RINGS).c_str());
+    push(0x1BA5Cu, HUB, "Trigger01", 4.f, "the hub"), push(0x1BA5Cu, HUB, "Trigger02", 7.23f, "the hub");
+    push(0x1BA5Eu, HUB, "Complete", 3.3f, "the hub opens");
+    IG_CHECK(ig_until(1200, [&] { return plays(LENS) == "Lower"; }), "the lens comes down (%s)", plays(LENS).c_str());
+}
+
 void ig_effects(const std::string &data) { // 24
     if (!ig_boot(data, IG_TAMRIEL, AT, 0.f, 13.f)) { IG_CHECK(false, "the game starts in the hills"); return; }
     ig_until(900, ig_arrived), ig_idle(60);
@@ -325,12 +462,15 @@ void ig_effects(const std::string &data) { // 24
     const char *only = std::getenv("OSK_INGAME_ONLY");
     if (only && !strcmp(only, "storm")) { storm(); return; }
     if (only && !strcmp(only, "things")) { quest_things(), notes(); return; }
+    if (only && !strcmp(only, "ocul")) { oculory(); return; }
+    if (only && !strcmp(only, "mzark")) { mzark(); return; }
+    if (only && !strcmp(only, "traps")) { burns_and_spikes(); return; }
     if (only && !strcmp(only, "posts")) { at_their_posts(); return; }
     if (only && !strcmp(only, "left")) { left_behind(); return; }
     if (only && !strcmp(only, "perks")) { perks(), perk_spells(); return; }
     OskInventory *inv = osk_inv_player();
 
-    left_behind(), quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
+    oculory(), mzark(), burns_and_spikes(), left_behind(), quest_things(), notes(), ig_travel(IG_TAMRIEL, 0, AT, 0.f), ig_idle(60);
 
     // ---- a soul
     ig_console("player.additem 2e4e2 1");

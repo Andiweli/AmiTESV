@@ -10143,6 +10143,12 @@ static void q3_set_motion_type(void *user, u32 ref, s32 mode) {
     (void)user;
     app_phys_set_motion_type(ref, mode);
 }
+static f32 q3_through_armor(void *user, u32 actor) {
+    (void)user;
+    const OskCombatant *c = actor == 0x14u ? NULL : osk_combatant_get(actor);
+    if (!CB.ok || (actor != 0x14u && !c)) return 1.f;
+    return 1.f - (c ? osk_combat_armor_reduction(c->def.armor_rating, c->def.armor_pieces, &CB.gmst) : osk_combat_armor_reduction(CB.pc.def.armor_rating, CB.pc.def.armor_pieces, &CB.gmst));
+}
 static void q3_push_actor_away(void *user, u32 src, u32 actor, f32 force) {
     (void)user;
     if (!actor || (src && actor == src)) return;
@@ -13070,6 +13076,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.sound_play = q3_sound_play;
         wf.sound_stop = q3_sound_stop;
         wf.push_actor_away = q3_push_actor_away;
+        wf.through_armor = q3_through_armor;
         wf.form_name = q3_form_name;
         wf.edid_form = q3_edid_form;
         wf.names_aliases = q3_names_aliases;

@@ -159,8 +159,12 @@ OPTIONAL_STAGES = ["pvs"]
 #   glaciers and windows with both layers of their material).
 #   anims v13 (anims_turn.osk: how bears, sabre cats and dogs lie, cows graze and Falmer squat; the storm atronach steps out of its portal).
 #   records v27 (PRKE: the spells of perks: Paralyzing Strike, Bullseye, the bleeding of axes, Falmer poison .. were read as text and did nothing).
-STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 13, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 21, "ui": 9, "audio": 5, "voices": 4,
+#   records v28 (whether a placed door, chest or lever comes back with its place; the pictures of books; who keeps his post).
+#   doors v14 (the domes of the Oculory, rings and hub of the Tower of Mzark, the fire pillars of Irkngthand and hinge triggers: each
+#   stood still, and the Oculory's armillary had two lights too many) and effects v22 (particles.osk: those pillars' flames go round
+#   with the ring they come out of).
+STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 22, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
 

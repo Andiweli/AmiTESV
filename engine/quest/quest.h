@@ -577,6 +577,8 @@ typedef struct OskQuestWorldFns {
     void (*sound_stop)(void *user, s32 instance);
     /* (appended, optional) ObjectReference.PushActorAway(akActorToPush, afKnockbackForce) */
     void (*push_actor_away)(void *user, u32 source_ref, u32 actor_ref, f32 force); /* off its feet; force 0: only staggers */
+    /* What share of a blow gets through the armour somebody wears, 0..1 (a trap's: ProcessTrapHit). Optional. */
+    f32 (*through_armor)(void *user, u32 actor_ref);
     /* (appended, optional) Actor.SetOutfit(akOutfit, abSleepOutfit) */
     void (*set_outfit)(void *user, u32 actor_ref, u32 outfit_form, int sleep_outfit);
     /* issue #22: the base form (NPC_ / LVLN) a placed actor has, for the many that are in no quest table. 0 = unknown.
