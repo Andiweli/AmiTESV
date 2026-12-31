@@ -14,9 +14,9 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**70 of 110 are played to the end**, 10 more with a hand, 30 are not; 3 are cut.
+**88 of 109 are played to the end**, 17 more with a hand, 4 are not; 4 are cut.
 
-## Dawnguard: 5 of 14
+## Dawnguard: 10 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -26,76 +26,76 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
-| DLC1VQElder | no | 10 | the run's time was up at stage 10 |
-| DLC1VQElderHandler | no | 20 | the run's time was up at stage 20 |
-| DLC1VQ04 | no | 30 | stage 30, running: 2400 s without a new stage, at (1683 1998 2149) cell 00000000 world 02007202; open objective: 30 "Investigate the moondial" |
-| DLC1VQ05 | no |  | did not begin |
+| DLC1VQElder | yes | 200 |  |
+| DLC1VQElderHandler | yes | 200 |  |
+| DLC1VQ04 | yes | 200 |  |
+| DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
 | DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
-| DLC1VQ06 | no |  | did not begin |
-| DLC1VQ07 | no |  | did not begin |
-| DLC1VQ08 | no |  | did not begin |
+| DLC1VQ06 | yes | 200 |  |
+| DLC1VQ07 | helped | 200 | set down behind the door 1172 units on: no way there on foot |
+| DLC1VQ08 | yes | 200 |  |
 
-## Dawnguard, the vampires' side: 1 of 3
+## Dawnguard, the vampires' side: 3 of 3
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC1VampireBaseIntro | no | 30 | stage 30, running: 2400 s without a new stage, at (-3483 956 6623) cell 02005eab world 0000003c; open objective: 30 "Fill the Chalice from the spring" |
+| DLC1VampireBaseIntro | yes | 200 |  |
 | DLC1VampireTutorial | yes | 200 |  |
-| DLC1VQ03Vampire | no |  | did not begin |
+| DLC1VQ03Vampire | yes | 200 |  |
 
-## Dawnguard, the hunters' work: 7 of 9
+## Dawnguard, the hunters' work: 9 of 9
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC1HunterBaseStage2 | yes | 200 |  |
 | DLC1RH01 | yes | 255 |  |
 | DLC1RH02 | yes | 255 |  |
-| DLC1RH03 | yes |  |  |
-| DLC1RH04 | yes |  |  |
-| DLC1RH05 | yes |  |  |
-| DLC1RH06 | no |  | did not begin |
-| DLC1RH07 | yes |  |  |
-| DLC1RH08 | no |  |  |
+| DLC1RH03 | yes | 255 |  |
+| DLC1RH04 | yes | 255 |  |
+| DLC1RH05 | yes | 100 |  |
+| DLC1RH06 | yes | 255 |  |
+| DLC1RH07 | yes | 255 |  |
+| DLC1RH08 | yes | 255 |  |
 
-## Dawnguard, the vampires' work: 0 of 11
-
-| quest | played to the end | stage | reason |
-|---|---|---|---|
-| DLC1Radiant | no |  | not played yet |
-| DLC1RV01 | no |  | not played yet |
-| DLC1RV02 | no |  | not played yet |
-| DLC1RV03 | no |  | not played yet |
-| DLC1RV04 | no |  | not played yet |
-| DLC1RV05 | no |  | not played yet |
-| DLC1RV06 | no |  | not played yet |
-| DLC1RV07 | no |  | not played yet |
-| DLC1RV08 | no |  | not played yet |
-| DLC1RV09 | no |  | not played yet |
-| DLC1RV10 | no |  | not played yet |
-
-## Dawnguard, beside the story: 2 of 7
+## Dawnguard, the vampires' work: 8 of 10
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC01SoulCairnHorseQuest2 | no |  | not played yet |
+| DLC1Radiant | cut |  | hands out the errands (DLC1RH, DLC1RV) and never ends |
+| DLC1RV01 | yes | 255 |  |
+| DLC1RV02 | yes | 255 |  |
+| DLC1RV03 | helped | 200 | set down behind the door 1897 units on: no way there on foot |
+| DLC1RV04 | yes | 100 |  |
+| DLC1RV05 | yes | 100 |  |
+| DLC1RV06 | yes | 255 |  |
+| DLC1RV07 | yes | 100 |  |
+| DLC1RV08 | helped | 255 | set down behind the door 3121 units on: no way there on foot |
+| DLC1RV09 | yes | 255 |  |
+| DLC1RV10 | yes | 255 |  |
+
+## Dawnguard, beside the story: 4 of 7
+
+| quest | played to the end | stage | reason |
+|---|---|---|---|
+| DLC01SoulCairnHorseQuest2 | yes | 255 |  |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | no | 190 | stage 190, running: 2400 s without a new stage, at (13256 7229 1353) cell 02005734 world 0000003c; open objective: 190 "Find the Aetherium Forge" |
+| DLC1LD | no | 200 | stage 200, running: 2400 s without a new stage, at (12184 9854 753) cell 02005734 world 0000003c; open objective: 200 "Defeat the Guardians of the Forge" |
 | DLC1Surgery | yes | 50 |  |
-| DLC1VQDragon | no |  | stage 0, running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
+| DLC1VQDragon | yes | 60 |  |
 | DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |
-| DLC1VQFVBooks | no | 30 | stage 30, running: no way on, at (117691 112488 -6912) cell 00000000 world 0000003c; open objective: 10 "Bring Ancient Falmer Tome to Urag-gro Shub" |
-| DLC1VQSaint | no |  | stage 0, running: no way on, at (-171943 153692 -12936) cell 00000000 world 0000003c |
+| DLC1VQFVBooks | helped | 200 | set down behind the door 4008 units on: no way there on foot |
+| DLC1VQSaint | helped | 200 | set down behind the door 244 units on: no way there on foot |
 
-## Hearthfire: 3 of 6
+## Hearthfire: 1 of 6
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| BYOHHouseFalkreath | helped | 1010 | the workbench 03003066 (67 away, -2 up) never under the crosshair |
-| BYOHHousePale | yes | 130 |  |
-| BYOHHouseHjaalmarch | yes | 130 |  |
+| BYOHHouseFalkreath | helped | 1120 | the workbench 03003066 (63 away, -2 up) never under the crosshair |
+| BYOHHousePale | helped | 1120 | the workbench 0300c3b0 (96 away, -1 up) never under the crosshair |
+| BYOHHouseHjaalmarch | helped | 1120 | the workbench 0300a534 (96 away, -9 up) never under the crosshair |
 | BYOHHouseBuilding | yes | 150 |  |
 | BYOHHouseBanditAttack2 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
-| BYOHRelationshipAdoptable | no |  | stage 0, running: 2400 s without a new stage, at (-84130 7806 -4141) cell 00000000 world 0000003c |
+| BYOHRelationshipAdoptable | no |  |  |
 
 ## Dragonborn: 5 of 7
 
@@ -109,7 +109,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2MQ05 | helped | 1100 | set down behind the door 952 units on: no way there on foot |
 | DLC2MQ06 | yes | 550 |  |
 
-## Raven Rock: 11 of 12
+## Raven Rock: 12 of 12
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -121,7 +121,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2RRFavor01 | yes | 200 |  |
 | DLC2RRFavor02 | yes | 200 |  |
 | DLC2RRFavor03 | yes | 200 |  |
-| DLC2RRFavor04 | helped | 200 | set down 8668 units on: no way there on foot |
+| DLC2RRFavor04 | yes | 200 |  |
 | DLC2RRFavor05 | yes | 30 |  |
 | DLC2RRFavor06 | yes | 200 |  |
 | DLC2RRFavor07 | yes | 200 |  |
