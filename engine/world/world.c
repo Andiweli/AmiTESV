@@ -3527,8 +3527,9 @@ static int occ_own(f32 area, f32 dist) { return area >= 0.2f * (dist * dist + 25
 
 /* One drawable ref of this build (`full` = drawn where and how the cell has it: it may hide others). */
 static void oa_add_ref_bounds(u32 ci, u32 i, u32 mi, OskResMesh m, const f32 bmin[3], const f32 bmax[3], const f32 *wm, f32 dist, int full) {
-    const u16 bad_flags = OSK_REFF_MARKER | OSK_REFF_FLORA | OSK_REFF_LIGHT | OSK_REFF_ACTIVATOR | OSK_REFF_CONTAINER |
-                          OSK_REFF_DISABLED | OSK_REFF_ENABLE_PARENT | OSK_REFF_BATCHED | OSK_REFF_DOOR;
+    /* (an activator, a container or what a quest switches hides too, as long as the cell draws it at rest: the front of the
+     * Forgotten Vale's castle is part of an activator of 29 shapes, and the hall behind it was all drawn, 22 ms of it) */
+    const u16 bad_flags = OSK_REFF_MARKER | OSK_REFF_FLORA | OSK_REFF_LIGHT | OSK_REFF_DISABLED | OSK_REFF_BATCHED | OSK_REFF_DOOR;
     const CellSlot *s = &W.cells[ci];
     if (!s->occ_hid || OA.buf->count >= OSK_OCC_ASYNC_MAX) return;
     OskOccAsyncObj *o = &OA.buf->obj[OA.buf->count];
@@ -3657,9 +3658,7 @@ static void occ_neon_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 
     if (ncand > OCC_CAND_MAX) ncand = OCC_CAND_MAX;
     memset(s_used_occ, 0, ncand);
 
-    const u16 bad_flags = OSK_REFF_MARKER | OSK_REFF_FLORA | OSK_REFF_LIGHT | OSK_REFF_ACTIVATOR |
-                          OSK_REFF_CONTAINER | OSK_REFF_DISABLED | OSK_REFF_ENABLE_PARENT | OSK_REFF_BATCHED |
-                          OSK_REFF_DOOR;
+    const u16 bad_flags = OSK_REFF_MARKER | OSK_REFF_FLORA | OSK_REFF_LIGHT | OSK_REFF_DISABLED | OSK_REFF_BATCHED | OSK_REFF_DOOR; /* (as in oa_add_ref_bounds) */
     u32 npicks = 0;
     for (u32 k = 0; k < ncand; k++) {
         const OccCand *c = &WO.cand[k];
