@@ -9883,11 +9883,14 @@ static struct {
 static int cb_quiet(void) { return QG.riding || (QG.controls & (OSK_QCTL_ACTIVATE | OSK_QCTL_MOVEMENT)) != 0; } /* a scene has the player: nobody greets */
 static int activation_off(void) { return (QG.controls & OSK_QCTL_ACTIVATE) != 0; }
 static void qg_hold_black(void) { QG.fade = QG.fade_to = 1.f; QG.fade_wait = 0.f; QG.fade_dark_t = 0.f; }
-/* Farther across the same land than what is solid about him reaches: nothing holds him there yet. */
+/* Farther across the same land than what is solid about him reaches, or near and still nothing there to stand on (a street
+ * can belong to the cell behind: Solitude's before Castle Dour): nothing holds him there yet. */
 static int land_is_far(const f32 pos[3]) {
     for (int k = 0; k < 2; k++)
         if (fabsf(floorf(pos[k] / OSK_CELL_SIZE) - floorf(A.player.pos[k] / OSK_CELL_SIZE)) > (f32)SCOL_RADIUS) return 1;
-    return 0;
+    const f32 from[3] = {pos[0], pos[1], pos[2] + 64.f}, down[3] = {0.f, 0.f, -1.f};
+    OskRayHit hit;
+    return A.col && !osk_collision_raycast(A.col, from, down, 64.f + 256.f, &hit);
 }
 static void qg_player_moved(void *user, const f32 pos[3], f32 rot_z, u32 world, u32 cell) {
     (void)user;
