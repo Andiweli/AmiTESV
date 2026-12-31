@@ -1273,7 +1273,7 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     case OSK_CF_GET_DISABLED: *v = (f32)(subj && osk_quest_ref_disabled(qs, subj)); return 1;
     case OSK_CF_GET_DEAD_COUNT: { u32 *k = osk_q_kv(qs, KV_ITEM, 0xDEADu, p1, 0); *v = k ? (f32)*k : 0.f; return 1; }
     case OSK_CF_GET_IN_CELL: { u32 cell = 0; osk_q_ref_loc(qs, subj, NULL, NULL, NULL, &cell); *v = (f32)(cell && cell == p1); return 1; }
-    case OSK_CF_GET_IN_WORLDSPACE: { u32 w = 0; osk_q_ref_loc(qs, subj, NULL, NULL, &w, NULL); *v = (f32)(w && w == p1); return 1; }
+    case OSK_CF_GET_IN_WORLDSPACE: { u32 w = 0; osk_q_ref_loc(qs, subj, NULL, NULL, &w, NULL); *v = (f32)(w && (w == p1 || (is_flst(qs, p1) && osk_q_form_in_list(qs, p1, w)))); return 1; } /* (or a list of them) */
     case OSK_CF_IS_IN_INTERIOR: { u32 cell = 0; osk_q_ref_loc(qs, subj, NULL, NULL, NULL, &cell); *v = (f32)(cell != 0); return 1; }
     case OSK_CF_GET_IN_CURRENT_LOC: *v = (f32)loc_is_or_child(qs, ref_location(qs, subj), p1); return 1;
     case OSK_CF_GET_IN_CURRENT_LOC_ALIAS: {

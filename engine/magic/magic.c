@@ -2791,7 +2791,9 @@ static void update_projectiles(OskMagic *m, f32 dt) {
                 int placed = 0;
                 for (u32 k = 0; k < s->effect_count; k++) {
                     const OskMagicEffect *e = &s->effects[k];
-                    if (e->skipped || (e->asks && !e->gate.on) || !osk_magic_gate_open(m, &e->gate, pc, 1u, &none)) continue;
+                    if (e->skipped) continue; /* asked of the caster: nobody is where it lands (Durnehviir, the soul horse, Karstaag) */
+                    if (e->asks && m->hooks.holds ? !m->hooks.holds(m->hooks.user, e, pc, pc)
+                                                  : (e->asks && !e->gate.on) || !osk_magic_gate_open(m, &e->gate, pc, 1u, &none)) continue;
                     f32 km, kd;
                     dual_factors(m, s, e, p->dual, &km, &kd);
                     f32 mag = e->magnitude * km;

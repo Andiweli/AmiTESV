@@ -114,13 +114,14 @@ static const Step k_steps[] = {
     /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
     {"DLC1VampireTutorial", 30, 40, OSK_SIDE_SHOUT, 0, 0x0200283Bu, 0}, {"DLC1VampireTutorial", 30, 40, OSK_SIDE_WAIT, 0, 0, -120}, {"DLC1VampireTutorial", 50, 50, OSK_SIDE_SHOUT, 0, 0x0200CD5Cu, 0},
     /* The Ancestor Glade: the knife, the bark of a tree, seven swarms of moths that follow it, and the scrolls in the light */
+    {"@2004346", 0, 0, OSK_SIDE_USE, 0x0200C179u, 0, -1}, /* Darkfall Cave: a lever under its floor that moves nothing */
     {"DLC1VQ06", 10, 19, OSK_SIDE_USE, 0x02010A2Cu, 0, 0}, {"DLC1VQ06", 20, 29, OSK_SIDE_USE, 0x02019329u, 0, 0},
     {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Cu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Bu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C640u, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C641u, 0, 0},
     {"DLC1VQ06", 50, 69, OSK_SIDE_VISIT, 0x02009051u, 60, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WEAR, 0, 0x020118F9u, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WAIT, 0, 0, -60},
     /* the Moth Priest, beaten: the vampires' charm makes him the court's thrall */
     {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_USE, 0x02007B88u, 0x101, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, /* (it holds him for half a minute, once a day) */
     /* Durnehviir is called to the fields by the western watchtower, three times: each time he teaches a word */
-#define CALLS(st) {"DLC1VQDragon", st, st, OSK_SIDE_VISIT, 0x000DB889u, 500, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_SHOUT, 0, 0x020030D2u, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, -60}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, 2}
+#define CALLS(st) {"DLC1VQDragon", st, st, OSK_SIDE_VISIT, 0x00109826u, 500, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_SHOUT, 0, 0x020030D2u, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, -60}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, 2}
     CALLS(35), CALLS(40), CALLS(50),
     /* Castle Volkihar's moondial: the three crests lie about the courtyard */
     {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011722u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011721u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011720u, 0, 0},
