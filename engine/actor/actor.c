@@ -7845,7 +7845,8 @@ static f32 fight_half_len(const Actor *a, f32 radius, f32 half_len) {
     const f32 most = 0.8f * a->combat_reach - 24.f - radius;
     return a->combat_reach <= 0.f || half_len <= most ? half_len : most > 0.f ? most : 0.f;
 }
-static const Actor *s_sep_of[MAX_ACTORS];
+#define SEP_DRAGON 96u /* (three dragons about) */
+static const Actor *s_sep_of[MAX_ACTORS + SEP_DRAGON];
 static f32 chase_stop(const Actor *a);
 static int sep_ground(void *user, u32 i, f32 p[3]) { /* the walkers' ground rules */
     const Actor *a = s_sep_of[i];
@@ -7857,21 +7858,33 @@ static int sep_ground(void *user, u32 i, f32 p[3]) { /* the walkers' ground rule
     p[2] += dz;
     return 1;
 }
+/* A dragon on the ground gives way to nobody: they go round what its body has at their height. */
+static u32 sep_dragon(const Actor *a, u32 i, OskBody *b, const Actor **of, u32 cap) {
+    OskBodyRound c[40];
+    const u32 k = a->hover > 100.f ? 0u : osk_body_solid(body_of(a)->solid, a->scale, a->pos, a->heading, a->pos[2] + 22.f, a->pos[2] + 106.f, 22.f, c, cap < 40u ? cap : 40u);
+    for (u32 j = 0; j < k; j++) {
+        memset(&b[j], 0, sizeof b[j]);
+        b[j].pos[0] = c[j].x, b[j].pos[1] = c[j].y, b[j].pos[2] = a->pos[2];
+        b[j].radius = c[j].radius, b[j].height = 128.f * a->scale, b[j].group = 2u + i;
+        of[j] = a;
+    }
+    return k;
+}
 /* Pushes loaded actors whose bodies overlap apart (game/collision.h osk_bodies_separate). Those someone else places
  * (seats and beds, carts, scripted poses, harnessed and ridden horses, bleedout, staggering blows) hold their ground
  * and the others go round; who rides in a vehicle, flies, lies dead or falls takes no part, and neither do the two of a
  * killmove. The player is not one of them: he is stopped by the actors instead (player.h OskBlocker). */
 static u32 actors_separate(const OskCollisionWorld *col, f32 dt) {
-    static OskBody b[MAX_ACTORS]; /* (main thread) */
+    static OskBody b[MAX_ACTORS + SEP_DRAGON]; /* (main thread) */
     u32 n = 0;
     if (!(dt > 0.f)) return 0;
-    for (u32 i = 0; i < G.cfg.max_actors && n < MAX_ACTORS; i++) {
+    for (u32 i = 0; i < G.cfg.max_actors && n < OSK_ARRAY_COUNT(b); i++) {
         if (!G.actor_refs[i]) continue;
         Actor *a = &G.actors[i];
         if (a->sep_touch > 0.f) a->sep_touch -= dt;
         if (a->sep_ghost > 0.f) { a->sep_ghost -= dt; continue; }
-        if (!a->active || is_beast(a) || a->combat_dead || a->rag || a->knocked_down || a->km_on || (a->q_dir == 2 && !steps_in(a)) ||
-            (G.sets[a->set].set_flags & OSK_ASET_DRAGON)) continue;
+        if (!a->active || is_beast(a) || a->combat_dead || a->rag || a->knocked_down || a->km_on || (a->q_dir == 2 && !steps_in(a))) continue;
+        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) { n += sep_dragon(a, i, b + n, s_sep_of + n, SEP_DRAGON + i - n); continue; }
         const OskBodyShape *s = body_of(a);
         OskBody *o = &b[n];
         memset(o, 0, sizeof *o);
@@ -10026,7 +10039,7 @@ static const f32 *chase_way(Actor *a, const OskCollisionWorld *col, f32 d, int t
         a->chase_look = 0.35f + 0.1f * rng_f(&a->rng);
         a->chase_direct = (u8)(!there && chase_clear(a, col, d));
         a->chase_wall = 0;
-        if (there && col && !a->combat_soft && a->combat_reach <= 300.f) { /* near enough, but bars or a wall between them (the skeever bit through Bleak Falls' shut gate) */
+        if (there && col && !a->combat_soft && a->combat_reach <= OSK_ACTOR_REACH_FAR) { /* near enough, but bars or a wall between them (the skeever bit through Bleak Falls' shut gate) */
             a->chase_wall = 1;
             for (int up = 0; up < 2 && a->chase_wall; up++) { /* (a stone it can strike over is none) */
                 const f32 o[3] = {a->pos[0], a->pos[1], a->pos[2] - a->hover + fminf(0.7f * body_of(a)->height * a->scale, 100.f) + 30.f * (f32)up};
@@ -10355,7 +10368,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dx = a->combat_target[0] - a->pos[0], dy = a->combat_target[1] - a->pos[1], d = sqrtf(dx * dx + dy * dy);
     const int flees = a->flees && !a->combat_soft && a->keep_cornered <= 0.f && d > 1.f;
     const int level = fabsf(a->combat_target[2] - a->pos[2]) <= CHASE_LEVEL || a->hover > 0.f; /* a blow does not reach another floor */
-    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= 300.f && !(a->arm_kind == AK_BOW && !a->by_hand); /* (else: shoots, or just swings) */
+    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= OSK_ACTOR_REACH_FAR && !(a->arm_kind == AK_BOW && !a->by_hand); /* (else: shoots, or just swings) */
     const int casts = a->keep_max > 0.f && style_of(a)->magic > 0.5f; /* its hands are for its spells, as long as it has magicka for them */
     if (!flees) a->hides = 0;
     else if (flee_hides(a, (AnimSet *)S, col, d, dt)) return 1;
@@ -10416,7 +10429,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     }
     /* the way there: straight while nothing stands between, else over the navmesh */
     f32 ax = dx, ay = dy;
-    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || a->combat_soft || a->combat_reach > 300.f), dt);
+    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || a->combat_soft || a->combat_reach > OSK_ACTOR_REACH_FAR), dt);
     { /* OSK_CHASE_TRACE: once a second how each chase goes */
         const int on = chase_trace();
         if (on && (G.frame % (on > 1 ? 1u : 30u)) == 0) /* (2: every frame) */
@@ -10429,7 +10442,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dh = wrap_pi(atan2f(ax, ay) - a->heading), turn = CHASE_TURN * dt;
     a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));
     a->mode = MODE_FACE;
-    const int bow = a->combat_soft || a->combat_reach > 300.f;
+    const int bow = a->combat_soft || a->combat_reach > OSK_ACTOR_REACH_FAR;
     if (d <= a->combat_reach && (bow || (level && !a->chase_wall))) {
         a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
         a->run_w = approach(a->run_w, 0.f, dt * 4.f);
@@ -11811,6 +11824,7 @@ static void actor_body(const Actor *a, OskActorState *o) {
     const OskBodyShape *b = body_of(a);
     o->body_class = b->cls;
     o->body_radius = b->radius * a->scale, o->body_height = b->height * a->scale;
+    o->body_solid = b->solid, o->body_scale = a->scale;
     o->body_half_len = fight_half_len(a, o->body_radius, b->half_len * a->scale);
 }
 static void fill_loaded_actor_state(const Actor *a, u32 ref, OskActorState *o) {

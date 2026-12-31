@@ -197,8 +197,15 @@ typedef enum OskBodyClass {
 } OskBodyClass;
 typedef struct OskBodyShape {
     u8 cls;                /* OskBodyClass */
+    u8 solid;              /* its controller is several capsules (osk_body_solid): 1 the dragon's, 2 the mammoth's, 0 none */
     f32 radius, half_len, height;
 } OskBodyShape;
+/* What stands in the way of a person there: circles on the ground round which an upright capsule of radius `r`, whose middle line
+ * goes from z0 to z1, has to go. Only what is as high as that counts: he walks under a mammoth's head. Returns how many (<= cap). */
+typedef struct OskBodyRound { f32 x, y, radius; } OskBodyRound;
+u32 osk_body_solid(u32 solid, f32 scale, const f32 pos[3], f32 heading, f32 z0, f32 z1, f32 r, OskBodyRound *out, u32 cap);
+/* How far from its middle that person stands when he touches it, seen from the way (dx, dy); 0 = it is not in his way at all. */
+f32 osk_body_solid_reach(u32 solid, f32 scale, const f32 pos[3], f32 heading, f32 z0, f32 z1, f32 r, f32 dx, f32 dy);
 /* How much of its height is in the water when an actor floats: deeper than that it swims (MEASURED in the real game). */
 #define OSK_SWIM_SHARE 0.7f
 /* By the race's skeleton (".../actors/<body>/character assets.../skeleton*.hkx" or .nif, any case; NULL or a body not

@@ -6429,6 +6429,33 @@ static void cb_stand(const OskCombatant *c, u32 i, int at, const f32 to[3], OskC
     s->foe_range = CB.caps[i].radius + (at >= 0 ? CB.caps[at].radius : 24.f) + fmaxf(shoots, at >= 0 ? (o ? o->reach : 0.f) : osk_pcombat_reach(&CB.pc, &CB.gmst));
 }
 /* One character's blow lands on another. */
+/* How far from a dragon's middle somebody stands who comes at it from there: its body is solid (osk_body_solid). */
+static f32 cb_dragon_side(u32 i, const f32 from[3]) {
+    OskActorState s;
+    if (!osk_actors_get_loaded(CB.cap_ref[i], &s) || !s.body_solid) return CB.caps[i].radius;
+    const f32 *p = CB.caps[i].feet;
+    return osk_body_solid_reach(s.body_solid, s.body_scale, p, s.heading, p[2] + 22.f, p[2] + 106.f, 22.f, from[0] - p[0], from[1] - p[1]);
+}
+/* The capsules as the player's blows find them: of a dragon or a mammoth the part of its body he stands before. */
+static const OskCombatCapsule *cb_before_him(void) {
+    static OskCombatCapsule caps[OSK_ARRAY_COUNT(CB.caps)];
+    const f32 *p = A.player.pos, yaw = A.camera.yaw;
+    memcpy(caps, CB.caps, sizeof caps[0] * CB.cap_n);
+    for (u32 i = 0; i < CB.cap_n; i++) {
+        OskActorState s;
+        const f32 dx = caps[i].feet[0] - p[0], dy = caps[i].feet[1] - p[1];
+        if (caps[i].radius < 100.f || dx * dx + dy * dy > 700.f * 700.f || !osk_actors_get_loaded(CB.cap_ref[i], &s) || !s.body_solid) continue;
+        OskBodyRound c[40];
+        const u32 n = osk_body_solid(s.body_solid, s.body_scale, s.pos, s.heading, p[2] + 22.f, p[2] + 106.f, 22.f, c, OSK_ARRAY_COUNT(c));
+        f32 best = 1e9f;
+        for (u32 k = 0; k < n; k++) {
+            const f32 x = c[k].x - p[0], y = c[k].y - p[1], off = fabsf(remainderf(atan2f(x, y) - yaw, 6.2831853f));
+            const f32 d = hypotf(x, y) - c[k].radius + (off > 0.7f ? 60.f : 0.f); /* (what he looks at first) */
+            if (d < best) best = d, caps[i].feet[0] = c[k].x, caps[i].feet[1] = c[k].y, caps[i].radius = c[k].radius;
+        }
+    }
+    return caps;
+}
 static int cb_in_strike(const OskCombatant *c, const f32 at[3]);
 static void cb_npc_hit_npc(OskCombatant *c, u32 i) {
     const int j = cb_cap(c->foe);
@@ -6437,7 +6464,7 @@ static void cb_npc_hit_npc(OskCombatant *c, u32 i) {
     const f32 *p = CB.caps[i].feet, *q = CB.caps[j].feet;
     const f32 dx = q[0] - p[0], dy = q[1] - p[1], d2 = dx * dx + dy * dy;
     if (c->ranged && osk_actors_has_bow(c->ref_id)) { cb_npc_looses(c, i, q, CB.caps[j].height * 0.6f); return; }
-    const f32 rr = c->reach + CB.caps[i].radius + CB.caps[j].radius;
+    const f32 rr = c->reach + CB.caps[i].radius + (CB.cap_dragon[j] ? fmaxf(CB.caps[j].radius, cb_dragon_side((u32)j, p)) : CB.caps[j].radius);
     if (d2 > rr * rr || fabsf(q[2] - p[2]) > 160.f || !cb_in_strike(c, q)) return;
     cb_npc_strikes(c, t);
 }
@@ -8210,7 +8237,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         int landed = 0;
         u8 bhit[64] = {0};
         f32 eye[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + 95.f};
-        if (osk_combat_arc_hits_3d(eye, A.camera.yaw, A.camera.pitch, 130.f, 0.70f, 0.55f, CB.caps, CB.cap_n, bhit)) {
+        if (osk_combat_arc_hits_3d(eye, A.camera.yaw, A.camera.pitch, 130.f, 0.70f, 0.55f, cb_before_him(), CB.cap_n, bhit)) {
             OskHit bh = osk_pcombat_make_bash_hit(&CB.pc, CB.pc.bash_event >= 2, &CB.gmst);
             for (u32 bi = 0; bi < CB.cap_n; bi++)
                 if (bhit[bi]) {
@@ -8390,12 +8417,12 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                 /* Immediate 3D pitch-aware 1st-person hit registration (eliminates +120 ms window-close latency). */
                 u8 hit[64] = {0};
                 if (osk_combat_arc_hits_3d(F->view.cam_pos, A.camera.yaw, A.camera.pitch, osk_pcombat_reach(&CB.pc, &CB.gmst),
-                                           0.70f, 0.45f, CB.caps, CB.cap_n, hit))
+                                           0.70f, 0.45f, cb_before_him(), CB.cap_n, hit))
                     cb_apply_hits(hit, power);
             }
         }
         u8 hit[64] = {0};
-        if (blade && CB.blade_prev && osk_combat_sweep_blade(CB.hilt_prev, CB.tip_prev, hilt, tip, 8.f, CB.caps, CB.cap_n, 4, hit))
+        if (blade && CB.blade_prev && osk_combat_sweep_blade(CB.hilt_prev, CB.tip_prev, hilt, tip, 8.f, cb_before_him(), CB.cap_n, 4, hit))
             cb_apply_hits(hit, power);
     } else if (CB.window_open && CB.swing_n == 0) {
         u8 hit[64] = {0};
@@ -8409,7 +8436,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             app_phys_hit(at, v, reach * 0.6f);
         }
         osk_combat_arc_hits(o, cb_strikes_to(), s_mount.active ? fmaxf(osk_pcombat_reach(&CB.pc, &CB.gmst), MOUNT_ATTACK_RANGE) : osk_pcombat_reach(&CB.pc, &CB.gmst),
-                            0.87f, CB.caps, CB.cap_n, hit);
+                            0.87f, cb_before_him(), CB.cap_n, hit);
         cb_apply_hits(hit, CB.swing_power);
         if (!CB.swing_n) /* it hit nobody: what is there hears it (OnHit), and may break */
             cb_strikes_object(&F->view, osk_pcombat_reach(&CB.pc, &CB.gmst) + 60.f, osk_item_base(CB.weapon_form), CB.swing_power ? OSK_QHIT_POWER : 0u,
@@ -8589,7 +8616,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (tg == 2 && CB.cap_flies[fk] && !dragon && !(c->ranged && osk_actors_has_bow(c->ref_id))) tg = 3; /* out of a blade's reach: it waits for it to land */
         if (tg) {
             f32 reach = c->reach * 0.8f + CB.caps[i].radius;
-            if (tg == 2 && CB.cap_dragon[fk]) reach = fminf(reach + CB.caps[fk].radius * 0.8f, 290.f); /* (from its surface; 300 and more is an archer's) */
+            if (tg == 2 && CB.cap_dragon[fk]) reach = fminf(reach + cb_dragon_side((u32)fk, CB.caps[i].feet), OSK_ACTOR_REACH_FAR); /* (from where its body stops them) */
             if (c->ranged) cb_near(c, to, CB.caps[i].feet, CB.caps[i].radius);
             if (tg >= 3) reach = 1e5f;
             else if (c->ranged && osk_actors_has_bow(c->ref_id)) {
@@ -10661,17 +10688,25 @@ static u64 cart_exit_for(u64 clip) {
     return 0;
 }
 /* Issue #4: the loaded NPCs near the player are solid to him (Skyrim's character controllers). Not the dead (one
- * walks over bodies), dragons (their own fight code) or while a script walks him (MQ101's line to the block). */
+ * walks over bodies) or while a script walks him (MQ101's line to the block). */
 static u32 player_blockers(OskBlocker *out, u32 cap) {
     OskActorState as[64];
     const u32 na = osk_actors_list(as, 64);
     u32 n = 0;
     for (u32 i = 0; i < na && n < cap; i++) {
         const OskActorState *a = &as[i];
-        if (!a->loaded || a->dead || a->dragon || a->cap_radius <= 0.f || (s_mount.active && a->ref_id == s_mount.horse_ref)) continue;
+        if (!a->loaded || a->dead || a->cap_radius <= 0.f || (s_mount.active && a->ref_id == s_mount.horse_ref)) continue;
         if (DR.interior ? a->cell != DR.interior_cell : a->world != DR.cur_world) continue;
         const f32 dx = a->pos[0] - A.player.pos[0], dy = a->pos[1] - A.player.pos[1], half = a->body_half_len > 0.f ? a->body_half_len : 0.f;
         if (dx * dx + dy * dy > (400.f + half) * (400.f + half)) continue;
+        if (a->body_solid) { /* a dragon, a mammoth: no bigger than its trunk, legs and wings are at his height */
+            const OskCapsule me = osk_player_capsule(&A.player);
+            OskBodyRound c[40];
+            const u32 k = osk_body_solid(a->body_solid, a->body_scale, a->pos, a->heading, A.player.pos[2] + me.radius, A.player.pos[2] + me.height - me.radius, me.radius, c, 40);
+            for (u32 j = 0; j < k && n < cap; j++, n++)
+                out[n] = (OskBlocker){{c[j].x, c[j].y, A.player.pos[2]}, c[j].radius, me.height};
+            continue;
+        }
         f32 r = a->body_radius > 0.f ? a->body_radius : a->cap_radius * 0.75f; /* (the pose-fitted picking capsule holds the arms) */
         r = r < 14.f ? 14.f : r > 120.f ? 120.f : r;
         const u32 k = half > 1.f ? 1u + (u32)ceilf(2.f * half / (1.2f * r)) : 1u; /* a horse is longer than wide: one behind the other */
@@ -18844,8 +18879,8 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
                     mv = &auto_in;
                 }
                 if (mv && side_on()) held_in = *mv; /* (the test player's stick) */
-                static OskBlocker blk[32]; /* issue #4 */
-                osk_player_set_blockers(&A.player, blk, QG.walk ? 0u : player_blockers(blk, 32));
+                static OskBlocker blk[96]; /* issue #4 (a dragon is 20 of them) */
+                osk_player_set_blockers(&A.player, blk, QG.walk ? 0u : player_blockers(blk, OSK_ARRAY_COUNT(blk)));
                 A.player.health_max = CB.pc.av.base[0];
                 if (s_no_clip) player_no_clip(mv, pdt);
                 else player_step(mv, pdt), player_fell_out(pdt);

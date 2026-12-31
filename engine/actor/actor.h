@@ -325,6 +325,7 @@ int osk_actors_command(u32 ref_id, u32 cmd);
 /* Hostile behaviour: run towards target (feet position, refreshed every frame by the caller) and attack within reach.
  * target NULL or reach <= 0 stops it. */
 void osk_actors_set_combat_target(u32 ref_id, const f32 target[3], f32 reach);
+#define OSK_ACTOR_REACH_FAR 600.f /* no blade goes farther (a dragon's side is 380 from its middle): more is an archer's */
 /* After the above: the weapon is out and the target is faced (arrows are shot at it), but walking somewhere comes first. */
 void osk_actors_combat_soft(u32 ref_id);
 /* After the above, for one that warns the target off instead of attacking: it stops, faces it with its weapon out and does nothing
@@ -904,6 +905,8 @@ typedef struct OskActorState {
     /* the room its body takes, scaled (game/collision.h OskBody): half-width, half the length of its back along the
      * heading (0: people), height. cap_radius of a creature is the round average of these. Loaded actors only. */
     f32 body_radius, body_half_len, body_height;
+    f32 body_scale;          /* ... and `body_solid` (OskBodyShape.solid): what people run into where that is no simple shape */
+    u8 body_solid;
 } OskActorState;
 int osk_actors_get(u32 ref_id, OskActorState *out);
 /* A quest has let go of it at that place: 1 = its schedule has something for it to do and takes it from there. */
