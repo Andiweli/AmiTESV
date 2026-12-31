@@ -233,7 +233,7 @@ static void sp_talked_out(u32 who) {
 static OskSideGoal *g_sp_goal;
 static int sp_does(u32 how, u32 ref, u32 item) { /* what the replay's player would do by a call: the app's does it himself */
     u32 w = 0, c = 0;
-    if (how == APP_IS_GATE && side_puzzle_leave(g_bot.cell, ref)) return 1;
+    if (how == APP_IS_GATE && side_puzzle_leave(g_bot.cell, ref, 0)) return 1;
     if (how == APP_IS_GATE) {
         /* a nameless thing with the two-state script (default2StateActivator): scripts and levers open it, no hand can */
         OskScriptValue v;
@@ -1270,7 +1270,7 @@ act: {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (a quest keeps it there until its time: Served Cold's letter) */
         return;
     }
-    if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref))) {
+    if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref, 1))) {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (that is not for him: something else next) */
         return;
     }

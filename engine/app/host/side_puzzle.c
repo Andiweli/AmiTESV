@@ -239,7 +239,7 @@ static const Step k_steps[] = {
     {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
-    {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D434u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D485u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D486u, 0, -1}, /* (each switch turns two of the bridges: only in the order below) */
+    {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D434u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D485u, 0, -2}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D486u, 0, -2}, /* (each switch turns two of the bridges: only in the order below) */
     /* (the aqueduct: the first and the third switch let all three bridges down, a cube beyond them lets the water down, another opens the door below) */
     {"DLC2MQ04", 410, 419, OSK_SIDE_VISIT, 0x0401D486u, 200, 0}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -30},
     {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
@@ -273,6 +273,7 @@ static const Step k_steps[] = {
     SCRYE("DLC2BlackBook04Quest", 0x04038974u), SCRYE("DLC2BlackBook04Quest", 0x040389B2u), SCRYE("DLC2BlackBook04Quest", 0x040389BDu), SCRYE("DLC2BlackBook04Quest", 0x040376BCu), SCRYE("DLC2BlackBook04Quest", 0x040389C5u),
     READS("DLC2BlackBook03Quest", 0x04016FE9u, 0x04016E2Du), READS("DLC2BlackBook04Quest", 0x0401EE1Au, 0x0401E99Cu), 
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu, 0x0401E99Du), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
+    {"DLC2BlackBook06Quest", 0, 0, OSK_SIDE_USE, 0x0401816Au, 0, 16 + 128}, /* (the chain by the gate, on the way from Ahzidal's hall: the ledge above is no way) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u, 0x0401E99Eu), READS("DLC2BlackBook07Quest", 0x0401EE1Eu, 0x0401E99Fu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
     {"DLC2RR02", 40, 40, OSK_SIDE_VISIT, 0x04018287u, 110, 0}, /* (he must be within 200 of her to know her) */
@@ -606,14 +607,14 @@ static int step_for(const OskQuestSys *qs, const Step *s, const char *id, s32 st
     if (s->quest[0] == '@') return (u32)strtoul(s->quest + 1, NULL, 16) == qs->player_cell;
     return !strcmp(s->quest, id) && stage >= s->from && stage <= s->to;
 }
-/* Levers of a puzzle that are right as they are now: pulled already (amount bit 4: once only), or better left alone (-1). */
+/* Levers of a puzzle that are right as they are now: pulled already (amount bit 4: once only), or better left alone (-1; -2: but for the quest's own steps). */
 static u32 s_pulled[32], s_npulled;
-int side_puzzle_leave(u32 cell, u32 ref) {
+int side_puzzle_leave(u32 cell, u32 ref, int step) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
         if (s->ref != ref || !(s->how == OSK_SIDE_USE || (s->how == OSK_SIDE_TAKE && s->amount > 0.f)) || s->quest[0] != '@' || (u32)strtoul(s->quest + 1, NULL, 16) != cell) continue;
-        if (s->amount < 0.f) return 1;
-        for (u32 k = 0; ((int)s->amount & 4) && k < s_npulled && k < 32; k++) if (s_pulled[k] == ref) return 1;
+        if (s->amount < 0.f && !(step && s->amount == -2.f)) return 1;
+        for (u32 k = 0; s->amount > 0.f && ((int)s->amount & 4) && k < s_npulled && k < 32; k++) if (s_pulled[k] == ref) return 1;
     }
     return 0;
 }
@@ -631,7 +632,7 @@ int side_puzzle_shut_away(OskQuestSys *qs, u32 ref) {
 int side_puzzle_first(OskQuestSys *qs, u32 cell, OskSideGoal *g) {
     for (u32 i = 0; cell && i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
-        if (s->quest[0] != '@' || s->amount < 0.f || !((int)s->amount & 32) || (u32)strtoul(s->quest + 1, NULL, 16) != cell || side_puzzle_leave(cell, s->ref)) continue;
+        if (s->quest[0] != '@' || s->amount < 0.f || !((int)s->amount & 32) || (u32)strtoul(s->quest + 1, NULL, 16) != cell || side_puzzle_leave(cell, s->ref, 0)) continue;
         if (put(qs, g, s->how, s->ref, s->item)) return 1;
     }
     return 0;
@@ -670,7 +671,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
         u32 w = 0, c = 0;
         if (!osk_quest_ref_position(qs, alias_ref(qs, quest, 2), p, &w, &c) || c != 0x16203u) return -1;
     }
-    if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref)) return -1;
+    if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref, 1)) return -1;
     if (s->how == OSK_SIDE_TAKE && s->amount < 0.f) return -1;
     if (s->how == OSK_SIDE_USE && s->amount > 0.f && (int)s->amount & 128) /* (it stays used: he fell off the pedestals' floor and comes back for the last one) */
         for (u32 i = 0; i < s_npulled && i < 32; i++) if (s_pulled[i] == ref) return -1;
