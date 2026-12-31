@@ -1038,6 +1038,9 @@ void osk_inv_set_learnt_fn(void (*fn)(int av, f32 xp)) { s_learnt_fn = fn; }
 static void (*s_used_fn)(u32 form, const OskItemEffect *fx, u32 n);
 void osk_inv_set_used_fn(void (*fn)(u32 form, const OskItemEffect *fx, u32 n)) { s_used_fn = fn; }
 
+static void (*s_found_fn)(u32 form, u32 mgef);
+void osk_inv_set_found_fn(void (*fn)(u32 form, u32 mgef)) { s_found_fn = fn; }
+
 OskResult osk_inv_use(u32 form) {
     player_init_once();
     if (osk_inv_find(&P.inv, form) < 0) return OSK_ERR_NOT_FOUND;
@@ -1066,7 +1069,12 @@ OskResult osk_inv_use(u32 form) {
             if (inv_read_mgef(it.effects[i].mgef, &gm) && gm.flags & OSK_MGEF_F_HOSTILE) resisted = 2;
     }
     for (u32 i = 0; i < n; i++) consumable_effect(form, &it.effects[i], resisted);
-    if (it.kind == OSK_ITEM_INGREDIENT && n > 0) osk_ingr_learn(form, (1u << n) - 1u);
+    if (it.kind == OSK_ITEM_INGREDIENT && n > 0) { /* 0x6ea720: each that is new is told */
+        const u32 knew = osk_ingr_known(form);
+        osk_ingr_learn(form, (1u << n) - 1u);
+        for (u32 i = 0; s_found_fn && i < n; i++)
+            if (!(knew >> i & 1u)) s_found_fn(form, it.effects[i].mgef);
+    }
     if (it.kind == OSK_ITEM_INGREDIENT && s_learnt_fn) { /* TESV.exe 0x406070: a twentieth of what all its effects cost */
         static OskRecGmstCache c;
         f32 cost = 0.f;

@@ -303,6 +303,11 @@ static void poison_ask(u32 poison) {
 static void inv_activate_hand(const OskInvStack *s, int hand) {
     OskItemInfo it;
     osk_items_get(s->form, &it);
+    if ((it.kind == OSK_ITEM_POTION || it.kind == OSK_ITEM_POISON || it.kind == OSK_ITEM_FOOD || it.kind == OSK_ITEM_INGREDIENT || it.kind == OSK_ITEM_SCROLL) &&
+        osk_inv_quest_item(s)) { /* TESV.exe 0x6d2330: it would be gone */
+        msgf("%s", ui_text("sNoEatQuestItem", "You can not eat quest items."));
+        return;
+    }
     switch (it.kind) {
     case OSK_ITEM_WEAPON:
     case OSK_ITEM_ARMOR:

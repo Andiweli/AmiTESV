@@ -9417,6 +9417,17 @@ static void quest_on_consumed(u32 form, const OskItemEffect *fx, u32 n) {
     quest_on_equip_item(form);
     for (u32 i = 0; i < n; i++) quest_on_effect_ex(0x14u, form, fx[i].mgef, 0x14u, (f32)fx[i].duration, fx[i].magnitude);
 }
+static void ingredient_shows(u32 form, u32 mgef) { /* TESV.exe 0x6ea720 */
+    char fx[OSK_NAME_LEN] = "", text[2 * OSK_NAME_LEN + 64];
+    const char *f = ui_text("sDiscoveredIngredientEffectEating", "%s discovered from %s"), *a = strstr(f, "%s"), *b = a ? strstr(a + 2, "%s") : NULL;
+    OskItemInfo it;
+    osk_items_get(form, &it);
+    ui_mgef_name(mgef, fx, sizeof fx);
+    if (b) snprintf(text, sizeof text, "%.*s%s%.*s%s%s", (int)(a - f), f, fx, (int)(b - a - 2), a + 2, it.name, b + 2);
+    else snprintf(text, sizeof text, "%s: %s", it.name, fx);
+    osk_ui_notice(text);
+    (void)cb_named_sound("UIAlchemyLearnEffect", NULL);
+}
 static void quest_on_effect_over(u32 ref, u32 mgef) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (qs) osk_quest_magic_effect_over(qs, ref, mgef);
@@ -14202,6 +14213,7 @@ static void items_init(void) {
     osk_inv_set_learnt_fn(app_skills_use);
     osk_inv_set_resist_fn(app_magic_player_resists);
     osk_inv_set_used_fn(quest_on_consumed);
+    osk_inv_set_found_fn(ingredient_shows);
     osk_inv_set_charge_fn(osk_quest_app_enchant_amount);
     app_magic_set_soul_capture_fn(osk_inv_soul_trap_capture);
     osk_ui_set_trade_cb(app_on_trade);

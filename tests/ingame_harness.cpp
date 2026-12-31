@@ -551,6 +551,11 @@ void ig_menus_close() {
     ig_idle(4);
 }
 double ig_movie(const std::string &path) { return ui_swf.p ? swf_tonum(ui_swf.p, swf_path(ui_swf.p, path.c_str())) : NAN; }
+std::string ig_movie_text(const std::string &path) {
+    const SwfVal v = ui_swf.p ? swf_path(ui_swf.p, path.c_str()) : SwfVal{};
+    const char *t = v.t ? swf_tostr(ui_swf.p, v) : nullptr;
+    return t ? t : "";
+}
 std::string ig_sel() {
     if (!ui_swf.p) return "";
     for (const char *list : {"Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc", "Menu.ItemList", "DialogueMenu_mc.TopicListHolder.List_mc"}) {
