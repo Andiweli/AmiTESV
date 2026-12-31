@@ -197,3 +197,66 @@ void ig_visions(const std::string &data) {
     ig_budget("visions");
     ig_shutdown();
 }
+
+// Scenario 37: the other quests that do so: the College standing still (MG04), the Psijic in Mzulft (MG06), the Elder Scroll at the Time-Wound (MQ206)
+void ig_visions_others(const std::string &data) {
+    constexpr u32 MG04 = 0x1F254, STILL = 0x76F39, QUARANIR = 0x2BA3D, MG06 = 0x1F256, MQ206 = 0x36193, SCROLL = 0x2D513;
+    constexpr u32 HALL = 0x1380E, QUARTERS = 0xCAB92, MZULFT = 0x54B6F;
+    constexpr IgV3 AT_HIM = {-65.f, -700.f, 10.f}, PSIJIC = {-649.f, 6439.f, 1330.f}, WOUND = {56044.f, -47760.f, 35800.f};
+    if (!ig_boot(data, IG_TAMRIEL, {92196.f, 91650.f, -12775.f}, 0.f, 12.f)) { IG_CHECK(false, "the game starts"); return; }
+    ig_read_boxes(true);
+    ig_hurry(true);
+    ig_idle(30);
+    const std::vector<u8> first = ig_save();
+    struct Vision {
+        const char *name; u32 quest; int from;         // the stage it is at
+        std::function<bool()> to;                      // how it ends
+        std::function<void()> begin; std::function<void()> meanwhile; // what the player does every second in it
+        std::vector<int> saves;
+        u32 world, cell; IgV3 at; int frames;          // how long he watches
+    };
+    const auto talk = [&](u32 who) {
+        const OskDialogueView *v = osk_dialogue_active() ? osk_dialogue_view() : nullptr;
+        u32 pick = 0; // what he has not asked yet
+        for (u32 i = 0; v && i < v->nchoices; i++) if (v->choice_new[i]) { pick = i; break; }
+        if (v && v->nchoices) osk_dialogue_choose(pick);
+        else if (v) ig_press(OSK_BTN_CROSS, 8);
+        else ig_talk_to(who);
+    };
+    const Vision all[] = {
+        {"the College stands still", MG04, 30, [&] { return osk_quest_get_stage(ig_qs(), MG04) >= 40; }, [] { osk_quest_start(ig_qs(), STILL); }, [&] { talk(QUARANIR); }, {1, 20, 60, 150, 400}, 0, QUARTERS, AT_HIM, 6000},
+        {"the Psijic in Mzulft", MG06, 60, [&] { return !osk_quest_scene_playing(ig_qs(), 0x34CCD) && osk_quest_ref_disabled(ig_qs(), 0x34CC9) == 1; }, [&] { ig_stand(PSIJIC, 0.f); }, nullptr, {1, 10, 40, 80, 130, 200, 300, 450}, 0, MZULFT, {PSIJIC.x, PSIJIC.y - 200.f, PSIJIC.z}, 2400},
+        {"the Elder Scroll", MQ206, 10, [&] { return osk_quest_get_stage(ig_qs(), MQ206) >= 30; }, [&] {
+             ig_stand(WOUND, 0.f), ig_console("player.additem 2D513 1"), ig_idle(30);
+             osk_quest_item_equipped(ig_qs(), 0x14u, SCROLL, 0); }, nullptr, {1, 30, 90, 150, 200, 260, 330, 420, 700}, IG_TAMRIEL, 0, WOUND, 16000},
+    };
+    (void)HALL;
+    for (const Vision &v : all) {
+        if (std::getenv("IG_ONLY") && std::string(v.name).find(std::getenv("IG_ONLY")) == std::string::npos) continue;
+        if (!back(first, 30)) { IG_CHECK(false, "loads"); return; }
+        char set[64];
+        for (int s : {10, 20, 30, 40, 50, 60}) if (s <= v.from) std::snprintf(set, sizeof set, "setstage %08X %d", (unsigned)v.quest, s), ig_console(set), ig_idle(20);
+        IG_CHECK(ig_travel(v.world, v.cell, v.at, 0.f), "%s: there", v.name);
+        ig_console("tgm");
+        ig_idle(200);
+        const std::vector<u8> before = ig_save();
+        std::vector<std::pair<std::string, std::function<void(int)>>> ways = {{"as told", nullptr}, {"a menu in between", [](int k) { if (k % 300 == 30 && k < 1300) ig_press(OSK_BTN_START, 20), ig_menus_close(); }},
+            {"CIRCLE now and then", [](int k) { if (k % 200 == 10 && k < 1300) ig_press(OSK_BTN_CIRCLE, 4), ig_menus_close(); }}, {"saved every second", [](int k) { if (k % 30 == 29 && k < 1200) again(1); }}};
+        for (int at : v.saves) ways.push_back({"saved after " + std::to_string(at) + " frames", [at](int k) { if (k == at) again(1); }});
+        for (const auto &w : ways) {
+            if (!back(before, 60)) { IG_CHECK(false, "loads"); return; }
+            v.begin();
+            if (&w == &ways[0]) { const IgV3 p = ig_player(); ig_note("%s: he is at %.0f %.0f %.0f", v.name, (double)p.x, (double)p.y, (double)p.z); }
+            const auto over = [&] { return v.to() && !osk_quest_player_controls(ig_qs()) && !osk_quest_is_running(ig_qs(), STILL); };
+            int k = 0;
+            for (; k < v.frames && !(k > 60 && over()); k++) {
+                if (w.second) w.second(k);
+                if (v.meanwhile && k > 460 && k % 12 == 0) v.meanwhile();
+                ig_idle(1);
+            }
+            IG_CHECK(over(), "%s, %s: over after %d frames (stage %d, controls %X)", v.name, w.first.c_str(), k, osk_quest_get_stage(ig_qs(), v.quest), (unsigned)osk_quest_player_controls(ig_qs()));
+        }
+    }
+    ig_budget("visions");
+    ig_shutdown();
+}

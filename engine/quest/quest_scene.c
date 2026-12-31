@@ -559,7 +559,9 @@ static int cond_on_player(OskQuestSys *qs, u32 quest, const OskRecCond *c) {
     switch (c->func) {
     case OSK_CF_GET_STAGE: case OSK_CF_GET_STAGE_DONE: case OSK_CF_GET_VM_QUEST_VARIABLE: return osk_quest_is_running(qs, c->param1);
     case OSK_CF_GET_CURRENT_TIME: return 1;
-    case OSK_CF_GET_DEAD: { /* a fight goes on until it is won (Jyrik under Saarthal: Tolfdir went to the Eye after 20 s of it) */
+    case OSK_CF_GET_DEAD: { /* a fight goes on until it is won (Jyrik under Saarthal: Tolfdir went to the Eye after 20 s of it); not one he only
+                             * looks on at (MQ206: the heroes' finishing move on the dragon may fail) */
+        if (qs->player_controls & OSK_QCTL_FIGHTING) return 0;
         const u32 who = c->run_on == OSK_COND_RUN_ALIAS ? (c->param3 >= 0 ? osk_quest_alias_ref(qs, quest, (u32)c->param3) : 0)
                         : c->run_on == OSK_COND_RUN_REFERENCE ? c->reference : 0;
         return who && osk_quest_ref_disabled(qs, who) <= 0 && c->op == OSK_COND_EQ && c->value.f == 1.f && !(c->flags & OSK_COND_F_USE_GLOBAL);
