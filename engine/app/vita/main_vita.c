@@ -2372,8 +2372,8 @@ int main(void) {
         }
         osk_ui_swf_picture(local);
         OSK_ZONE_END();
-        OskAppLootRequest loot; /* I1: CROSS on a container / corpse -> transfer screen (pauses the game) */
-        if (osk_app_take_loot_request(&loot) && !osk_ui_active() &&
+        OskAppLootRequest loot; /* I1: CROSS on a container / corpse -> transfer screen (pauses the game); a script's (the first use of a bookshelf) waits for the box that is up, as all below */
+        if (!osk_ui_active() && osk_app_take_loot_request(&loot) &&
             osk_ui_open_container(loot.ref, loot.base, loot.kind, (int)loot.owned, loot.name, loot.auto_close_s))
             osk_app_pause(1);
         u32 furn, who, npc;
@@ -2382,16 +2382,16 @@ int main(void) {
         if (am && osk_app_mq_state() == 1) OSK_LOGI("mq: no menu %d with %08x", am, (unsigned)who); /* the run neither buys nor trains */
         else if (am && actor_menu(am, who, npc, name)) osk_app_pause(1);
         u32 lock_ref, lock_level;
-        if (osk_app_take_lock_request(&lock_ref, &lock_level) && !osk_ui_active()) {
+        if (!osk_ui_active() && osk_app_take_lock_request(&lock_ref, &lock_level)) {
             osk_ui_open_lock(lock_ref, lock_level);
             osk_app_pause(1);
         }
         u32 book, book_ref;
         int book_take, book_steal;
-        if (osk_app_take_book_request(&book, &book_ref, &book_take, &book_steal) && !osk_ui_active() &&
+        if (!osk_ui_active() && osk_app_take_book_request(&book, &book_ref, &book_take, &book_steal) &&
             osk_ui_open_book(book, book_ref, book_take, book_steal))
             osk_app_pause(1);
-        if (osk_app_take_use_request(&furn) && !osk_ui_active()) use_furniture(furn);
+        if (!osk_ui_active() && osk_app_take_use_request(&furn)) use_furniture(furn);
         ui_context(&ctx, F);
         ctx.map_shown = map != NULL;
         ctx.local = map ? osk_app_local_map() : NULL;
