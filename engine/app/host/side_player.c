@@ -1032,6 +1032,36 @@ static int sp_courier(OskQuestSys *qs, u32 ref, OskSideGoal *g) {
     if (!k) OSK_LOGI("side: %08x comes with the courier: he goes to town", (unsigned)ref);
     return 1;
 }
+/* "Wait for a message from Ralis": the days until it is written, then to a town where the courier can find him, and nowhere else before */
+static int sp_message(OskQuestSys *qs, u32 q, OskSideGoal *g) {
+    static u32 of, st, n;
+    const OskRecQust *r = &qs->qrows[osk_q_index(qs, q)];
+    const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, r->objectives, 8);
+    int waits = 0;
+    for (u32 k = 0; o && k < r->objectives.count && osk_quest_is_running(qs, q); k++) {
+        char say[128] = "";
+        const int is = osk_quest_objective_state(qs, q, o[k].index);
+        if (is <= 0 || !(is & OSK_QOBJ_DISPLAYED) || (is & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED))) continue;
+        osk_quest_objective_text(qs, q, o[k].index, say, sizeof say);
+        waits |= !strncmp(say, "Wait for a message", 18);
+    }
+    if (!waits) return 0;
+    const f32 due = osk_quest_next_game_timer_hours(qs, q);
+    if (due >= 0.f) { g->how = OSK_SIDE_WAIT, g->hours = fminf(due + 0.05f, 24.f), g->sleeping = 1; return 1; }
+    if (osk_quest_global(qs, 0x39FBBu) < 1.f) return 0; /* (WICourierItemCount: nothing for him) */
+    if (of != q || st != (u32)osk_quest_get_stage(qs, q)) of = q, st = (u32)osk_quest_get_stage(qs, q), n = 0;
+    if (n >= 16) return 0;
+    const u32 k = n++;
+    if (k & 1) { g->how = OSK_SIDE_WAIT, g->secs = 45.f; return 1; }
+    const int over = qs->player_cell ? qs->player_cell >> 24 == 4u : qs->player_world == 0x04000800u;
+    u32 w = 0, c = 0;
+    g->how = OSK_SIDE_VISIT, g->item = 700;
+    g->ref = over ? (k / 2 & 1 ? 0x040143E2u : 0x04019AC9u) : k / 2 & 1 ? 0x37F60u : 0x1A704u; /* Raven Rock and the Skaal's village; before Dragonsreach, before the Blue Palace */
+    if (!osk_quest_ref_position(qs, g->ref, g->pos, &w, &c)) return 0;
+    g->world = c ? 0 : w, g->cell = c;
+    if (!k) OSK_LOGI("side: the courier has something for him: he goes to town");
+    return 1;
+}
 static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
     sp_vars(qs);
     if (getenv("OSK_SIDE_DEBUG") && osk_q_index(qs, q) >= 0) { /* whom and what its aliases hold */
@@ -1049,7 +1079,7 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     g_want_stage = SP.wq != SP.tq && osk_quest_is_running(qs, q) ? SP.want : 0;
     replay_dialogue_targets(qs, q, st, 1);
     if (g_letter && sp_courier(qs, g_letter, g)) return;
-    if (sp_hour(qs, q, g) || sp_key(qs, g) || sp_gate(qs, g) || sp_tale(qs, q, g) || sp_beaten(qs, g) || sp_job_taken(qs, q, g) || sp_small(qs, q, g) || side_puzzle(qs, q, st, g) || side_steal(qs, q, st, g) || sp_job_draw(qs, q, g) || sp_war(qs, q, g)) return;
+    if (sp_hour(qs, q, g) || sp_message(qs, q, g) || sp_key(qs, g) || sp_gate(qs, g) || sp_tale(qs, q, g) || sp_beaten(qs, g) || sp_job_taken(qs, q, g) || sp_small(qs, q, g) || side_puzzle(qs, q, st, g) || side_steal(qs, q, st, g) || sp_job_draw(qs, q, g) || sp_war(qs, q, g)) return;
     const u32 foe = sp_kill(qs, q);
     if (foe) {
         u32 w = 0, c = 0;
@@ -1235,11 +1265,18 @@ static int sp_sail(OskQuestSys *qs, u32 world, u32 cell, OskSideGoal *g) {
     OSK_LOGI("side: to the ship for %s", to ? "Solstheim" : "Windhelm");
     return 1;
 }
+static int sp_lies_over_sea(OskQuestSys *qs, const OskQuestTarget *t) { /* the thing itself, not the door the marker shows on the way to it */
+    const u32 at = t->container ? t->container : t->alias_ref;
+    f32 p[3];
+    u32 w = t->world, c = t->cell;
+    if (at && !osk_quest_ref_position(qs, at, p, &w, &c)) w = t->world, c = t->cell;
+    return sp_shore(w, c) + sp_shore(qs->player_world, qs->player_cell) == 1;
+}
 static int sp_overseas(OskQuestSys *qs, u32 q) { /* all its markers are on the other side of the sea */
     OskQuestTarget t[8];
     const u32 n = osk_q_index(qs, q) >= 0 ? bot_targets(qs, q, t, 8) : 0;
     u32 over = 0;
-    for (u32 i = 0; i < n; i++) over += sp_shore(t[i].world, t[i].cell) + sp_shore(qs->player_world, qs->player_cell) == 1;
+    for (u32 i = 0; i < n; i++) over += (u32)sp_lies_over_sea(qs, &t[i]);
     return n && over == n;
 }
 static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
@@ -1248,7 +1285,7 @@ static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell,
         bot_targets(qs, q, t, 8);
         memset(g, 0, sizeof *g);
         g_sp_goal = g;
-        if (sp_sail(qs, t[0].world, t[0].cell, g)) return;
+        if (sp_sail(qs, sp_shore(qs->player_world, qs->player_cell) ? 0x3Cu : SOLSTHEIM, 0, g)) return;
     }
     sp_next(qs, q, pos, world, cell, g);
     if (g->how && g->how != OSK_SIDE_WAIT && g->how != OSK_SIDE_DID && g->ref) {
@@ -1395,7 +1432,7 @@ static u32 sp_targets(OskQuestSys *qs, u32 q, OskQuestTarget *t, u32 cap) {
         if (d < hang.best - 60.f) hang.best = d, hang.at = qs->fx_clock;
         if (qs->fx_clock - hang.at > 40.f) { memmove(&t[i], &t[i + 1], (--n - i) * sizeof *t), i--; }
     }
-    for (u32 i = 0; i < n; i++) if (sp_shore(t[i].world, t[i].cell) + sp_shore(qs->player_world, qs->player_cell) == 1) t[i--] = t[--n]; /* (over the sea: sp_go) */
+    for (u32 i = 0; i < n; i++) if (sp_lies_over_sea(qs, &t[i])) t[i--] = t[--n]; /* (over the sea: sp_go) */
     for (u32 i = 0; i < n; i++) sp_around(qs, &t[i]);
     for (u32 i = 0; i < n; i++)
         if (!t[i].door && t[i].alias_ref && t[i].in_player_space && osk_rec_find(qs->t.door, t[i].alias_ref)) t[i].door = t[i].alias_ref;

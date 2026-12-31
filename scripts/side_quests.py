@@ -156,8 +156,8 @@ if DLC:
         "volkihar": ("Dawnguard, the vampires' side", "DLC1VQ02 DLC1VampireTutorial DLC1VampireBaseIntro DLC1VQ03Vampire DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
         "aetherium": ("", "DLC1LD_Misc DLC1LD"),
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
-        "ravenrock": ("", "DLC2RR01 DLC2RR02 DLC2RR03Intro DLC2RR03"),
-        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"), "blackbooks": ("", "DLC2TTR1"),
+        "ravenrock": ("", "DLC2RR01 DLC2RR03Intro DLC2RR03 DLC2RR02"),
+        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01"), "rieklings": ("", "DLC2MHMisc DLC2MH02"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
@@ -174,6 +174,7 @@ if DLC:
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
+    SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000"  # (two of his errands are for adepts; they come in the order of his story node)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
