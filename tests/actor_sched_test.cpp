@@ -239,6 +239,19 @@ int main() {
     g_alias_filled = 0;
     CHECK(osk_sched_sim_step(&t, &s, hr + 5.02f, 0, OSK_SCHED_ALLOW_CONDITIONAL, house, nullptr, nullptr) == 1);
     CHECK(osk_sched_loc_eq(s.loc, ext) && s.pos[0] == 3000.f);
+    // a running quest has a package for him: he stays where he is (Dexion, the Moth Priest the vampires hold), however long
+    g_stage = 10;
+    static int busy;
+    busy = 1;
+    hk.busy = [](void *, u32) { return busy; };
+    osk_sched_set_hooks(&hk);
+    CHECK(osk_sched_sim_step(&t, &s, hr + 5.03f, 0, allow, house, nullptr, nullptr) == 0 && !(s.flags & OSK_SIM_F_TRAVEL));
+    CHECK(osk_sched_sim_step(&t, &s, hr + 11.f, 0, allow, house, nullptr, nullptr) == 0 && osk_sched_loc_eq(s.loc, ext) && s.pos[0] == 3000.f);
+    busy = 0;
+    CHECK(osk_sched_sim_step(&t, &s, hr + 17.f, 0, allow, house, nullptr, nullptr) == 1 && osk_sched_loc_eq(s.loc, cellar));  // the quest is done with him
+    hk.busy = nullptr;
+    osk_sched_set_hooks(&hk);
+    g_stage = 0;
     // a loaded actor only records the hour
     s.slot = 1;
     CHECK(osk_sched_sim_step(&t, &s, hr + 6.f, 0, allow, house, nullptr, nullptr) == 0 && s.last_hour == hr + 6.f);

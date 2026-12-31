@@ -74,6 +74,8 @@ void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user);
 /* Where a reference is by now, when that is not where the game's files have it (osk_quest_ref_gone_to): 1 and the place. */
 typedef int (*OskActorRefMovedFn)(void *user, u32 ref, u32 *world, u32 *cell, f32 pos[3]);
 void osk_actors_set_ref_moved_fn(OskActorRefMovedFn fn, void *user);
+/* 1 = a running quest has a package for him: his own day does not take him away from where he is, near or far. */
+void osk_actors_set_busy_fn(int (*fn)(void *user, u32 ref), void *user);
 /* What a package lets its people do about the place it has them in, OSK_AMAY_* (as OSK_QMAY_* of engine/quest). */
 enum { OSK_AMAY_EAT = 1, OSK_AMAY_SLEEP = 2, OSK_AMAY_TALK = 4, OSK_AMAY_MARKERS = 8, OSK_AMAY_SIT = 16, OSK_AMAY_WANDER = 32, OSK_AMAY_SPECIAL = 64, OSK_AMAY_ALL = 127 };
 typedef u32 (*OskActorPackMayFn)(void *user, u32 pack_form);

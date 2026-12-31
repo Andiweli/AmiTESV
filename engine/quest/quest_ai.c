@@ -700,6 +700,26 @@ static u32 patrol_start(OskQuestSys *qs, AiActor *a, Spot *at) {
         if ((in[i].kind == OSK_AIIN_SINGLE_REF || in[i].kind == OSK_AIIN_TARGET_SELECTOR) && input_spot(qs, a, &in[i], at, &ref, &rad)) return ref;
     return 0;
 }
+/* Where it was on its round. There are places for only so many people: who gives his up (far from the player, in a game with much
+ * going on) and gets one again goes on from there, as after a save. He used to begin anew, at the marker closest to him: the
+ * caravans turned back each time, on the road between Whiterun and Markarth for good. */
+static u32 round_id(const AiActor *a) { return a->pkg ^ (u32)a->leaf << 20; }
+static void round_at(OskQuestSys *qs, const AiActor *a) {
+    osk_q_x_set(qs, a->ref, OSK_QX_ROUND, a->node);
+    osk_q_x_set(qs, a->ref, OSK_QX_ROUND_OF, a->node ? round_id(a) : 0u);
+}
+static void round_over(OskQuestSys *qs, u32 ref) {
+    if (!osk_q_x(qs, ref, OSK_QX_ROUND_OF)) return;
+    osk_q_x_set(qs, ref, OSK_QX_ROUND, 0u);
+    osk_q_x_set(qs, ref, OSK_QX_ROUND_OF, 0u);
+}
+static u32 round_was_at(OskQuestSys *qs, const AiActor *a, Spot *at) {
+    const u32 node = osk_q_x(qs, a->ref, OSK_QX_ROUND_OF) == round_id(a) ? osk_q_x(qs, a->ref, OSK_QX_ROUND) : 0u;
+    Spot s;
+    if (!node || !ref_spot(qs, node, &s)) return 0;
+    *at = s;
+    return node;
+}
 /* The marker of the round that is closest to where it stands (*at: where that is). */
 static u32 patrol_nearest(OskQuestSys *qs, const AiActor *a, u32 start, Spot *at) {
     Spot me, s;
@@ -865,7 +885,12 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
         break;
     case OSK_AIPROC_PATROL:
         a->node = have_tgt ? tgt_ref : 0;
-        if (have_tgt && patrol_says(qs, a, PATROL_NEAREST)) a->node = patrol_nearest(qs, a, a->node, &tgt);
+        if (have_tgt) {
+            const u32 was = round_was_at(qs, a, &tgt);
+            if (was) a->node = was;
+            else if (patrol_says(qs, a, PATROL_NEAREST)) a->node = patrol_nearest(qs, a, a->node, &tgt);
+            round_at(qs, a);
+        }
         if (have_tgt) { memcpy(a->goal, tgt.pos, 12); a->goal_world = tgt.world; a->goal_cell = tgt.cell; a->kind = OSK_QAI_DIR_GOTO; }
         a->radius = 50.f; /* Skyrim PatrolStaticPathing template default Patrol Radius = 50 */
         break;
@@ -2551,13 +2576,15 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
             Spot s;
             if (!next || next == a->node || !ref_spot(qs, next, &s)) {
                 next = repeats ? patrol_start(qs, a, &s) : 0; /* at its end: from the start again */
-                if (!next || next == a->node) { fin = 1; break; }
+                if (!next || next == a->node) { round_over(qs, a->ref); fin = 1; break; }
             }
             a->node = next;
             memcpy(a->goal, s.pos, 12);
             a->goal_world = s.world;
             a->goal_cell = s.cell;
             if (next == a->target && !repeats) fin = 1; /* loop closed */
+            if (fin) round_over(qs, a->ref);
+            else round_at(qs, a);
             if (!a->target) a->target = a->node;
         }
         break;
@@ -3142,6 +3169,7 @@ static void evaluate_now(OskQuestSys *qs, AiActor *a) {
         pkg_fragment(qs, a, old, OSK_SCR_FK_CHANGE);
     }
     (void)old_quest;
+    if (old) round_over(qs, a->ref); /* something else to do: the next round begins anew */
     if (pkg && !old) from_his_day(qs, a);
     a->pkg = pkg;
     a->quest = quest;
@@ -3798,6 +3826,15 @@ static void turn_of(OskQuestSys *qs, u32 ref) {
     leaf_begin(qs, &a);
     dismount(qs, &a);
     if (a.here || a.target == OSK_PLAYER_REF) return;
+    if (a.proc == OSK_AIPROC_PATROL && a.node && s_turn.left && same_space(cur.world, cur.cell, a.goal_world, a.goal_cell) && dist2d(cur.pos, a.goal) <= a.radius) { /* there: on to the next marker of his round, one an hour (about what he would walk) */
+        Spot s;
+        u32 next = linked_ref(qs, a.node, 0);
+        if ((!next || next == a.node || !ref_spot(qs, next, &s)) && (next = patrol_says(qs, &a, PATROL_REPEATS) ? patrol_start(qs, &a, &s) : 0) == 0) return;
+        a.node = next;
+        memcpy(a.goal, s.pos, 12);
+        a.goal_world = s.world, a.goal_cell = s.cell;
+        round_at(qs, &a);
+    }
     if (same_space(cur.world, cur.cell, a.goal_world, a.goal_cell) && dist2d(cur.pos, a.goal) <= a.radius) return;
     const RefState *r = osk_q_ref(qs, ref, 0);
     if (r && (r->flags & RS_MOVED) && same_space(r->world, r->cell, a.goal_world, a.goal_cell) && dist2d(r->pos, a.goal) <= a.radius) return;
@@ -6958,6 +6995,22 @@ int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit) {
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref) {
     const int i = ai_slot_of(qs, ref);
     return i >= 0 ? qs->ai[i].pkg : 0;
+}
+int osk_quest_actor_has_task(void *user, u32 ref) {
+    OskQuestSys *qs = (OskQuestSys *)user;
+    if (!qs || !qs->t.pkai || !ref) return 0;
+    const int i = ai_slot_of(qs, ref);
+    if (i >= 0 && qs->ai[i].pkg) return qs->ai[i].src == AI_SRC_ALIAS || qs->ai[i].src == AI_SRC_SCENE;
+    u32 k = 0; /* not followed (yet): only who fills an alias with packages is looked at */
+    while (k < qs->nqapk && !(qs->alias_fill[qs->qapk[k].slot] == ref && (qs->qstate[qs->qapk[k].qi].flags & QS_RUNNING))) k++;
+    if (k == qs->nqapk || ref_dead(qs, ref) || osk_quest_ref_disabled(qs, ref)) return 0;
+    AiActor a;
+    u32 quest, scene;
+    s16 act;
+    u8 src;
+    memset(&a, 0, sizeof a);
+    a.ref = ref;
+    return pick(qs, &a, &quest, &scene, &act, &src) && (src == AI_SRC_ALIAS || src == AI_SRC_SCENE);
 }
 void osk_quest_ai_evaluate(OskQuestSys *qs, u32 ref) {
     if (!qs->t.pkai || !ref) return;

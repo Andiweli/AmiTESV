@@ -389,6 +389,13 @@ int osk_sched_sim_step(const OskSchedTables *t, OskSimActor *s, f32 hour, int do
         else if (elapsed > 0.f) s->activity_hours += elapsed;
         return 0;
     }
+    const OskSchedHooks *h = osk_sched_hooks();
+    if (h && h->busy && h->busy(h->user, s->ref)) {
+        s->flags &= (u8)~(OSK_SIM_F_DEFERRED | OSK_SIM_F_TRAVEL);
+        s->travel_left = 0.f;
+        s->road_hop = 0;
+        return 0;
+    }
     if (!timed || jump) {
         s->road_hop = 0;
         s->activity = next_act;

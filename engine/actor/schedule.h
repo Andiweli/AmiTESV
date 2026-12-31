@@ -51,6 +51,9 @@ typedef struct OskSchedHooks {
     /* Where a reference is by now, if that is not where the game's files have it (a person who went off, a marker a script
      * moved): 1 and the location + position; 0 it is where it was put. */
     int (*moved)(void *user, u32 ref, OskSchedLoc *loc, f32 pos[3]);
+    /* 1 = a running quest has a package for this one: it goes before his own day, wherever the player is, so he does not
+     * leave on his own. Asked only as he would leave. */
+    int (*busy)(void *user, u32 ref);
     void *user;
 } OskSchedHooks;
 void osk_sched_set_hooks(const OskSchedHooks *h);  /* NULL clears */

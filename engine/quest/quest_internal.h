@@ -121,6 +121,7 @@ enum { OSK_QX_FLAGS = 0 /* OSK_QAS_* */, OSK_QX_SCALE, OSK_QX_LANDING, OSK_QX_EX
        OSK_QX_MET /* the level it was met at | the hour << 8 (quest_level.c) */,
        OSK_QX_RIDDEN /* a horse the player rode away on: once another is the player's it goes home */,
        OSK_QX_HUNG /* OskQuestThing.hung */,
+       OSK_QX_ROUND /* the marker its Patrol goes to */, OSK_QX_ROUND_OF /* which Patrol that is (round_id) */,
        /* ref 0 */
        OSK_QX_LAST_HORSE = 64, OSK_QX_CHARGEN, OSK_QX_GAMEFLAGS /* OSK_QG_* */, OSK_QX_PERK_POINTS, OSK_QX_CAMERA_TARGET,
        OSK_QX_SEED /* this game's own: whom the levelled lists of people give in it (quest_level.c) */ };

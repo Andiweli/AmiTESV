@@ -1239,6 +1239,7 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
  * Travel / Patrol / Escort / Carry procedure in its tree): 1 and world (exterior; cell 0) or cell (interior; world 0) +
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
 int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out); /* what it has him use his weapon on where he is (fires_*); 0 nothing */
+int osk_quest_actor_has_task(void *qs, u32 ref); /* a running quest (an alias he fills, a scene) has a package for him now: that goes before his own day */
 int osk_quest_ref_gone_to(void *qs, u32 ref, u32 *world, u32 *cell, f32 pos[3]); /* where it is, if that is not where it was put down */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
 /* What a package that has its people about a place lets them do there: OSK_QMAY_* (OSK_QMAY_ALL when it says nothing of it). */

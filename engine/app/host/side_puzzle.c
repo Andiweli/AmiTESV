@@ -390,6 +390,7 @@ static const Step k_steps[] = {
     {"T03", 70, 70, OSK_SIDE_TALK, 0x1A69Fu, 0, 0},
     {"MS06", 150, 150, OSK_SIDE_LEAVE, 0x9AF54u, 0, 0}, /* (by the back door: the walls that turn have their levers on the other side) */
     {"FreeformMarkarthO", 10, 10, OSK_SIDE_TRIGGER, 0x8DB70u, 0, 0}, /* (Nimhe hangs over her nest until he walks into it) */
+    {"TG02", 45, 45, OSK_SIDE_CAST, 0x25D95u, FLAMES, 0}, {"TG02", 45, 45, OSK_SIDE_CAST, 0x9EC17u, FLAMES, 0}, {"TG02", 45, 45, OSK_SIDE_CAST, 0xA31E5u, FLAMES, 0}, {"TG02", 45, 45, OSK_SIDE_CAST, 0xA31E6u, FLAMES, 0}, /* (Goldenglow's hives: only fire burns them) */
     {"MG07", 20, 40, OSK_SIDE_CAST, 0xF4973u, 0x12FCDu, -1}, {"MG07", 20, 40, OSK_SIDE_CAST, 0xF4986u, FROSTBITE, -1}, /* (Labyrinthian: a door under ice, a door in flames) */
     {"MG01", 20, 20, OSK_SIDE_CAST, AL(6), 0x43323u, 0}, {"MG01", 21, 21, OSK_SIDE_CAST, 0x37A60u, 0x204C3u, 0},
     {"MG01", 22, 22, OSK_SIDE_CAST, AL(6), 0x12FD0u, 0}, {"MG01", 23, 23, OSK_SIDE_CAST, AL(6), 0x4DEEAu, 0}, {"MG01", 24, 24, OSK_SIDE_CAST, AL(11), 0x4D3F2u, 0},
