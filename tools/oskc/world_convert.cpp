@@ -157,7 +157,18 @@ std::vector<WorldInfo> list_worlds(const esm::LoadOrder &lo) {
         auto it = idx.find(r.parent_world);
         if (it == idx.end()) continue;
         WorldInfo &w = v[it->second];
-        if (r.type == tag("REFR")) { w.refs++; continue; }
+        if (r.type == tag("REFR")) {
+            w.refs++;
+            const auto *at = (r.flags & (esm::REC_DELETED | 0x800u)) || !lo.read(r, d) ? nullptr : d.find(tag("DATA")); // (not what starts disabled)
+            if (!at || at->size < 12) continue;
+            f32 p[2];
+            std::memcpy(p, at->data, 8);
+            const int x = (int)std::floor(p[0] / 4096.f), y = (int)std::floor(p[1] / 4096.f);
+            const bool none = w.used[2] < w.used[0];
+            w.used[0] = none ? x : std::min(w.used[0], x), w.used[1] = none ? y : std::min(w.used[1], y);
+            w.used[2] = none ? x : std::max(w.used[2], x), w.used[3] = none ? y : std::max(w.used[3], y);
+            continue;
+        }
         if (r.type != tag("CELL") || (r.flags & esm::REC_PERSISTENT) || !lo.read(r, d)) continue;
         const auto *xclc = d.find(tag("XCLC"));
         if (!xclc || xclc->size < 8) continue;

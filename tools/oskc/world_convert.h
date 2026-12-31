@@ -75,6 +75,7 @@ struct WorldInfo {
     std::string edid, name;
     int cells = 0, refs = 0;         // exterior cells with a grid (XCLC), winning REFRs
     int min_x = 0, min_y = 0, max_x = -1, max_y = -1; // grid bounds of those cells (max < min: none)
+    int used[4] = {0, 0, -1, -1};    // min x, y, max x, y of the cells something is placed in
 };
 std::vector<WorldInfo> list_worlds(const esm::LoadOrder &lo);
 

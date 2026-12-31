@@ -1052,7 +1052,7 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
         if (!base.open(extra->skip_pak, &e)) { std::fprintf(stderr, "cannot read %s: %s\n", extra->skip_pak.c_str(), e.c_str()); return 1; }
         for (auto &en : base.entries()) skip.insert(en.key);
     }
-    std::unique_ptr<oska::BsaArchive> meshes;
+    std::unique_ptr<oska::BsaSet> meshes;
     HkxBsa base_bsa;
     if (extra && !extra->base_bsa.empty()) {
         std::string e;
@@ -1086,6 +1086,10 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
         std::string rest;
         std::getline(ls, rest);
         while (!rest.empty() && rest[0] == ' ') rest.erase(0, 1);
+        if (const size_t cut = rest.find(".hkx"); cut != std::string::npos && osk_anim_set_optional(rest.c_str())) {
+            const std::string sk = rest.substr(0, cut + 4);
+            if (!bsa.find(sk) && !(kind == "skeleton" && bsa.find(sk.substr(0, sk.rfind('/')) + "/skeleton.hkx"))) continue;
+        }
         if (kind == "extend") {  // T-CHARS4: "extend <out .hkx>|<base .hkx>|<skeleton .nif>|<bone name prefix>"
             std::vector<std::string> f;
             for (size_t a = 0, b; a <= rest.size(); a = b + 1) {
@@ -1098,8 +1102,8 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
             auto bi = skels.find(basep);
             if (bi == skels.end()) { fails << "extend " << outp << ": base " << basep << " not loaded\n"; n_fail++; continue; }
             if (!meshes) {
-                meshes.reset(new oska::BsaArchive);
-                if (!extra || extra->meshes_bsa.empty() || !meshes->open(extra->meshes_bsa)) {
+                meshes.reset(new oska::BsaSet);
+                if (!extra || extra->meshes_bsa.empty() || !meshes->open_with_plugins(extra->meshes_bsa)) {
                     fails << "extend " << outp << ": no meshes archive (--meshes)\n";
                     n_fail++;
                     meshes.reset();
@@ -1112,7 +1116,7 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
             oska::NifParseOptions po;
             po.ref_root = false; // skeleton / body part space
             po.node_worlds = true;
-            if (!nf || !meshes->extract(*nf, nd, &err) || !oska::nif_parse(nd.data(), nd.size(), po, nfile, err)) {
+            if (!nf || !meshes->extract(nifp, nd, &err) || !oska::nif_parse(nd.data(), nd.size(), po, nfile, err)) {
                 fails << "extend " << outp << ": " << nifp << ": " << (err.empty() ? "not in archive" : err) << "\n";
                 n_fail++;
                 continue;
@@ -1137,7 +1141,8 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
             std::string path = hkx_norm_path(rest), err;
             HkxPack pk;
             std::vector<HkxSkeleton> sks;
-            if (!load_pack(bsa.find(path) || !extra || extra->base_bsa.empty() ? bsa : base_bsa, path, pk, nullptr, &err) || !hkx_read_skeletons(pk, sks, &err) || sks.empty()) {
+            const std::string from = bsa.find(path) || !osk_anim_set_optional(path.c_str()) ? path : path.substr(0, path.rfind('/')) + "/skeleton.hkx";
+            if (!load_pack(bsa.find(path) || !extra || extra->base_bsa.empty() ? bsa : base_bsa, from, pk, nullptr, &err) || !hkx_read_skeletons(pk, sks, &err) || sks.empty()) {
                 fails << "skeleton " << path << ": " << (err.empty() ? "no hkaSkeleton" : err) << "\n";
                 n_fail++;
                 continue;
@@ -1150,15 +1155,15 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
             HkxSkeleton whole = e.sk;
             std::string trail;
             if (extra && !extra->meshes_bsa.empty() && !meshes) {
-                meshes.reset(new oska::BsaArchive);
-                if (!meshes->open(extra->meshes_bsa)) meshes.reset();
+                meshes.reset(new oska::BsaSet);
+                if (!meshes->open_with_plugins(extra->meshes_bsa)) meshes.reset();
             }
             const std::string beside = path.substr(0, path.rfind('.')) + ".nif";
             std::vector<u8> nd;
             oska::NifFile nfile;
             oska::NifParseOptions po;
             po.ref_root = false, po.node_worlds = true;
-            if (const oska::BsaFile *nf = meshes ? meshes->find(beside) : nullptr; nf && meshes->extract(*nf, nd, &err) && oska::nif_parse(nd.data(), nd.size(), po, nfile, err)) {
+            if (const oska::BsaFile *nf = meshes ? meshes->find(beside) : nullptr; nf && meshes->extract(beside, nd, &err) && oska::nif_parse(nd.data(), nd.size(), po, nfile, err)) {
                 std::vector<std::string> more;
                 for (const auto &l : nfile.lags) {
                     std::vector<std::string> way; // up to a bone the .hkx has

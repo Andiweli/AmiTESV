@@ -1,5 +1,6 @@
 #include "bsa.h"
 
+#include "plugin_list.h"
 #include "util.h"
 
 #include <osk/hash.h>
@@ -11,6 +12,7 @@
 #include <zlib.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -247,6 +249,30 @@ bool BsaSet::open_data_dir(const std::string &data_dir, const std::vector<std::s
         if (!add(p, err)) return false;
     std::string up = data_dir + "/Update.bsa";
     if (file_exists(up) && !add(up, err)) return false;
+    for (const std::string &p : plugin_archives(data_dir))
+        if (!add(p, err)) return false;
+    return true;
+}
+
+std::vector<std::string> plugin_archives(const std::string &data_dir) {
+    std::vector<std::string> out;
+    const char *env = std::getenv("OSKC_PLUGINS");
+    if (!env || !*env) return out;
+    std::map<std::string, std::string> have;
+    for (const std::string &n : list_dir(data_dir)) have[to_lower(n)] = data_dir + "/" + n;
+    for (const std::string &p : osk::esm::default_plugins(data_dir)) {
+        const std::string l = to_lower(p);
+        if (l == "skyrim.esm" || l == "update.esm") continue;
+        if (auto it = have.find(l.substr(0, l.rfind('.')) + ".bsa"); it != have.end()) out.push_back(it->second);
+    }
+    return out;
+}
+
+bool BsaSet::open_with_plugins(const std::string &path, std::string *err) {
+    if (!add(path, err)) return false;
+    const size_t cut = path.find_last_of("/\\");
+    for (const std::string &p : plugin_archives(cut == std::string::npos ? "." : path.substr(0, cut)))
+        if (!add(p, err)) return false;
     return true;
 }
 

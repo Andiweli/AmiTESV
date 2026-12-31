@@ -61,15 +61,21 @@ private:
 // translated voices in "Skyrim - Voices.bsa" itself; the other names come from installs with several languages.
 std::vector<std::string> language_archives(const std::string &data_dir, const std::string &name, const std::string &lang);
 
+// The archives of the plugins after Skyrim.esm and Update.esm (OSKC_PLUGINS, plugin_list.h), in load order: "Dawnguard.bsa" ...
+// Empty without the variable: a conversion of Skyrim alone reads the same archives whatever else lies in the folder.
+std::vector<std::string> plugin_archives(const std::string &data_dir);
+
 // Ordered set of archives; later archives override earlier ones (Update.bsa over Skyrim - *.bsa).
 class BsaSet {
 public:
     bool add(const std::string &path, std::string *err = nullptr);
     void add_archive(std::unique_ptr<BsaArchive> a);
-    // Opens Skyrim - <names>.bsa then Update.bsa (if present) from a Data directory. With a language, that language's
+    // Opens Skyrim - <names>.bsa, Update.bsa (if present) and plugin_archives() from a Data directory. With a language, that language's
     // archives of the same names override them (and may stand in for a missing one).
     bool open_data_dir(const std::string &data_dir, const std::vector<std::string> &names, std::string *err,
                        const std::vector<std::string> &optional_names = {}, const std::string &lang = {});
+    // One archive by its path, and over it the plugin_archives() beside it.
+    bool open_with_plugins(const std::string &path, std::string *err = nullptr);
     const BsaFile *find(const std::string &path, const BsaArchive **owner = nullptr) const;
     bool extract(const std::string &path, std::vector<u8> &out, std::string *err = nullptr) const;
     // All visible (non-overridden) paths, sorted.

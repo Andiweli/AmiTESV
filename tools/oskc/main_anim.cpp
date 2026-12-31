@@ -147,8 +147,8 @@ static int cmd_fpcam(const HkxBsa &bsa, const char *out, std::vector<std::string
 // The ways the cameras go that show a finishing move (a NIF each, Camera Shot records): the same payload as fpcam, where the camera
 // is and how it is turned; "<path>#fov": x is half the picture's height one unit ahead.
 static int cmd_killcam(const char *meshes_bsa, const char *out, const std::vector<std::string> &list) {
-    oska::BsaArchive ar;
-    if (!ar.open(meshes_bsa)) { std::fprintf(stderr, "cannot read %s\n", meshes_bsa); return 1; }
+    oska::BsaSet ar;
+    if (!ar.open_with_plugins(meshes_bsa)) { std::fprintf(stderr, "cannot read %s\n", meshes_bsa); return 1; }
     const f32 hz = 30.f;
     std::map<u64, std::vector<f32>> tracks;
     for (const std::string &name : list) {
@@ -158,7 +158,7 @@ static int cmd_killcam(const char *meshes_bsa, const char *out, const std::vecto
         std::string err;
         oska::NifFile nif;
         oska::NifParseOptions po;
-        if (!f || !ar.extract(*f, d, &err) || !oska::nif_parse(d.data(), d.size(), po, nif, err)) { std::fprintf(stderr, "%s: %s\n", path.c_str(), err.c_str()); return 1; }
+        if (!f || !ar.extract(path, d, &err) || !oska::nif_parse(d.data(), d.size(), po, nif, err)) { std::fprintf(stderr, "%s: %s\n", path.c_str(), err.c_str()); return 1; }
         const oska::seq::File file{d, nif};
         oska::seq::Track move;
         oska::NifShaderAnim fov;

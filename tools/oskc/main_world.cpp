@@ -691,6 +691,16 @@ int main(int argc, char **argv) {
             for (const auto &x : infos) if (x.edid == wname) wi = &x;
             if (!wi || wi->cells == 0) { std::fprintf(stderr, "error: worldspace %s has no exterior cells\n", wname.c_str()); return 1; }
             o.min_x = wi->min_x; o.max_x = wi->max_x; o.min_y = wi->min_y; o.max_y = wi->max_y;
+            // Solstheim has 34,000 cells of sea floor and bare rock (900 MB) that nobody gets to: 12 cells about whatever is
+            // placed are enough, seen from there the distant blocks show the rest
+            if (all_worlds && wi->cells > 8000 && wi->used[2] >= wi->used[0]) {
+                const int far = 12;
+                o.min_x = std::max(o.min_x, wi->used[0] - far), o.min_y = std::max(o.min_y, wi->used[1] - far);
+                o.max_x = std::min(o.max_x, wi->used[2] + far), o.max_y = std::min(o.max_y, wi->used[3] + far);
+                const int cut = std::max({o.min_x - wi->min_x, o.min_y - wi->min_y, wi->max_x - o.max_x, wi->max_y - o.max_y});
+                for (int &m : o.lod_margin) m += cut;
+                o.tree_lod_margin += cut;
+            }
         }
         world::Result res;
         if (!world::convert_world(lo, o, res, &err)) { std::fprintf(stderr, "error: %s: %s\n", wname.c_str(), err.c_str()); return 1; }

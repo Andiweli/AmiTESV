@@ -3,8 +3,11 @@
 // reader is on main this file can be replaced by it.
 #pragma once
 
+#include "bsa.h"
+
 #include <osk/types.h>
 
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -16,10 +19,13 @@ struct HkxBsaFile {
     u64 offset = 0;
     u32 size = 0;
     bool compressed = false;
+    int over = -1;  // from the overlaid archives (HkxBsa::open)
 };
 
 class HkxBsa {
 public:
+    // The archive, and over it the .hkx and .txt files of the plugins' archives beside it (oska::plugin_archives); with any of those
+    // also Update.bsa's tables of the clips' own movement, which know the DLCs' projects.
     bool open(const std::string &path, std::string *err);
     const std::vector<HkxBsaFile> &files() const { return files_; }
     const HkxBsaFile *find(const std::string &path) const;  // any case / slash spelling
@@ -28,6 +34,7 @@ public:
 private:
     std::vector<u8> blob_;  // whole archive (Animations.bsa is ~42 MB; fine for a desktop tool)
     u32 flags_ = 0;
+    std::vector<std::shared_ptr<oska::BsaArchive>> over_;
     std::vector<HkxBsaFile> files_;
     std::unordered_map<std::string, size_t> index_;
 };

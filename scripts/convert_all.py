@@ -9,7 +9,8 @@ interiors, people, animations, sound, menus and the optional extras the game mou
   --bin DIR          the converters (default: bin/ of a release, else build/host/tools/oskc of a checkout)
   --lang LANGUAGE    text and voice language: English, German, French, Italian, Spanish, Polish, Czech, Russian, Chinese (Japanese: untested)
                      (detected from Data/Strings; English when it is there too)
-  --no-extra-voices  leave out voices_quests.osk and voices_generic.osk (about 2.3 GB: every voice line but those of the first main quests,
+  --dlc auto|none    Dawnguard, Hearthfire and Dragonborn: those found in the Data folder (auto, the default), or none of them
+  --no-extra-voices  leave out voices_quests.osk, voices_generic.osk and voices_dlc.osk (about 2.9 GB: every voice line but those of the first main quests,
                      Riverwood and Whiterun's quests; people elsewhere are then silent)
   --threads N        converter threads (default: all cores)
   --redo A,B         run these stages again even if they finished before (--redo all = everything)
@@ -614,7 +615,7 @@ class Converter:
         self.run(W, "--lang", L, "--data", D, "--world", "Tamriel", "--whole", "--out", self.o("world_tamriel.osk.tmp"))
         self.publish("world_tamriel.osk")
         self.run_tee(self.o("logs/worlds_list.txt"), W, "--lang", L, "--data", D, "--all-worlds", "--exclude-worlds",
-                     "CWTestHold,CWSiegeTestWorld,FXLightWorldSpace,Tamriel", "--exclude-pak",
+                     "CWTestHold,CWSiegeTestWorld,FXLightWorldSpace,TestMeganWorld,Tamriel", "--exclude-pak",
                      self.o("world_tamriel.osk"), "--out", self.o("worlds.osk.tmp"))
         self.publish("worlds.osk")
         # exit 3 = a requested cell not found (never with --all-interiors)
@@ -870,6 +871,9 @@ class Converter:
         self.rmtree(S)
 
     def stage_voices(self):
+        dlc = self.o("voices_dlc.osk")  # (written only when there are any)
+        if os.path.isfile(dlc):
+            os.remove(dlc)
         if not self.extra_voices:
             for f in ("voices_quests.osk", "voices_generic.osk"):
                 try:
@@ -1200,6 +1204,17 @@ def strings_dir(data):
     return os.path.join(data, "Strings")
 
 
+# The game's own plugins after Update.esm, in load order: what each is called, and its archive.
+DLCS = (("Dawnguard.esm", "Dawnguard", "Dawnguard.bsa"), ("HearthFires.esm", "Hearthfire", "HearthFires.bsa"),
+        ("Dragonborn.esm", "Dragonborn", "Dragonborn.bsa"))
+
+
+def dlcs_there(data):
+    """the DLCs whose plugin and archive are both in the Data folder: [(plugin, name)]"""
+    have = {n.lower(): n for n in os.listdir(data)}
+    return [(have[esm.lower()], name) for esm, name, bsa in DLCS if esm.lower() in have and bsa.lower() in have]
+
+
 def has_strings(data, lang):
     target = f"skyrim_{lang}.strings".lower()
     d = strings_dir(data)
@@ -1223,6 +1238,10 @@ def thousands_of_letters(data, lang):
     return len(re.findall(rb"[\xe3-\xe9][\x80-\xbf][\x80-\xbf]", text)) >= 1000
 
 
+def done_marks(stages_dir):
+    return glob.glob(os.path.join(glob.escape(stages_dir), "*.done"))
+
+
 def build_id(bin_dir):
     try:
         with open(os.path.join(bin_dir, "BUILD_ID")) as f:
@@ -1240,10 +1259,10 @@ def parse_args(argv):
     a = {"data": None, "out": os.environ.get("OSK_INSTALL_OUT") or os.path.join(os.path.expanduser("~"),
                                                                                  "OpenSK-Vita-install"),
          "bin": os.environ.get("OSK_BIN", ""), "extra_voices": True, "threads": "", "lang": "", "redo": "", "only": "",
-         "skip": "", "list": False}
+         "skip": "", "list": False, "dlc": "auto"}
     i = 0
     takes = {"--data": "data", "--out": "out", "--bin": "bin", "--lang": "lang", "--threads": "threads",
-             "--redo": "redo", "--only": "only", "--skip": "skip"}
+             "--redo": "redo", "--only": "only", "--skip": "skip", "--dlc": "dlc"}
     while i < len(argv):
         x = argv[i]
         if x in takes:
@@ -1294,6 +1313,15 @@ def main(argv):
         if len(found) > 1:
             print(f"convert_all: {' and '.join(found)} strings found; using English (pass --lang {found[1]} to select "
                   f"{found[1]})", file=sys.stderr, flush=True)
+    if a["dlc"] not in ("auto", "none"):
+        die("--dlc takes auto or none")
+    dlcs = dlcs_there(data) if a["dlc"] == "auto" else []
+    plugins = ["Skyrim.esm", "Update.esm"] + [esm for esm, _ in dlcs]
+    # every converter reads this one (tools/oskc/plugin_list.h); without a DLC they are left at their defaults
+    if dlcs:
+        os.environ["OSKC_PLUGINS"] = ",".join(plugins)
+    else:
+        os.environ.pop("OSKC_PLUGINS", None)
     if not has_voices(data):  # osk-audio --lang opens the neutral archive and the chosen language's
         die(f'"{data}" has no "Skyrim - Voices.bsa". OpenSK-Vita needs Skyrim (2011) with its original archives.')
     if not has_strings(data, lang):
@@ -1369,8 +1397,20 @@ def main(argv):
     # "German 2": since 1.1 every text is UTF-8 and the menus' own labels are in the language too; before, only English came out right
     # "Chinese 3": since 1.1.3 the thousands of letters of Chinese and Japanese are in a file of their own (letters.osk)
     lang_mark = lang + " 3" if thousands_of_letters(data, lang) else lang if lang.lower() == "english" else lang + " 2"
+    # ... and so do other plugins: nearly every file holds records or models of all of them
+    try:
+        with open(os.path.join(stages_dir, "plugins")) as f:
+            previous_plugins = f.read().strip()
+    except OSError:
+        previous_plugins = "Skyrim.esm,Update.esm"
+    changed = []
     if previous_lang.lower() != lang_mark.lower():
-        say(f"convert_all: language changed from {previous_lang} to {lang_mark}; completed stages will be rebuilt")
+        changed.append(f"language changed from {previous_lang} to {lang_mark}")
+    if previous_plugins.lower() != ",".join(plugins).lower():
+        changed.append("the DLCs changed" if any(done_marks(stages_dir)) else "")
+    if changed:
+        if any(changed):
+            say(f"convert_all: {' and '.join(x for x in changed if x)}; completed stages will be rebuilt")
         for s in STAGES:
             try:
                 os.remove(os.path.join(stages_dir, s + ".done"))
@@ -1380,9 +1420,10 @@ def main(argv):
             os.remove(os.path.join(out, "opensk_manifest.txt"))
         except OSError:
             pass
-    with open(os.path.join(stages_dir, "language.tmp"), "w", newline="\n") as f:
-        f.write(lang_mark + "\n")
-    replace(os.path.join(stages_dir, "language.tmp"), os.path.join(stages_dir, "language"))
+    for name, text in (("language", lang_mark), ("plugins", ",".join(plugins))):
+        with open(os.path.join(stages_dir, name + ".tmp"), "w", newline="\n") as f:
+            f.write(text + "\n")
+        replace(os.path.join(stages_dir, name + ".tmp"), os.path.join(stages_dir, name))
     t0 = time.time()
 
     conv = Converter({"data": tool_path(data), "out": tool_path(out), "bin": tool_path(bin_dir),
@@ -1409,14 +1450,18 @@ def main(argv):
                         files[f] = os.path.getsize(os.path.join(out, f))
                     except OSError:
                         files[f] = 0
-            if s == "ui" and os.path.isfile(os.path.join(out, "letters.osk")):  # only some languages have it
-                files["letters.osk"] = os.path.getsize(os.path.join(out, "letters.osk"))
+            # only some languages have the first, only the DLCs the second
+            for stage, f in (("ui", "letters.osk"), ("voices", "voices_dlc.osk")):
+                if s == stage and os.path.isfile(os.path.join(out, f)):
+                    files[f] = os.path.getsize(os.path.join(out, f))
         tmp = os.path.join(out, "opensk_manifest.txt.tmp")
         with open(tmp, "w", newline="\n") as m:
             m.write("# OpenSK-Vita converted data. Derived from your copy of Skyrim: for your own use, never share it.\n")
             m.write("made " + time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
             m.write("converters " + converters_id + "\n")
             m.write(f"skyrim_esm_bytes {esm_bytes}\n")
+            for esm, _ in dlcs:
+                m.write(f"plugin {esm} {os.path.getsize(os.path.join(data, esm))}\n")
             m.write("complete " + ("yes" if complete else "no") + "\n")
             for s in STAGES:  # the game compares them with what it reads (engine/app/data_check.c)
                 if done(s) and s not in OPTIONAL_STAGES:
@@ -1430,6 +1475,7 @@ def main(argv):
 
     n = sum(1 for s in STAGES if want_stage(s))
     say(f"convert_all: Skyrim data  {data}", f"convert_all: output       {out}", f"convert_all: language     {lang}",
+        f"convert_all: DLCs         {', '.join(name for _, name in dlcs) or 'none'}",
         f"convert_all: converters   {bin_dir}", f"convert_all: ffmpeg       {ffmpeg or '(not found)'}", f"@@ BEGIN {n}")
     i = 0
     ran = set()

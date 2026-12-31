@@ -242,7 +242,7 @@ void osk_app_read_ahead(const char *data_root) {
         "menu_particles.osk", "menu_lock.osk", "menu_lock_tex.osk", "menu_books.osk", "menu_books_tex.osk", "menu_notes.osk", "menu_notes_tex.osk", "pvs.osk",
         "env.osk", "fpcam.osk", "roomenv.osk", "sky.osk", "stars.osk", "stars_tex.osk", "skyfx.osk", "emittance.osk", "snow.osk", "snow_tex.osk", "combatsnd.osk",
         "worldmap.osk", "effpal.osk", "particles.osk", "particles_tex.osk", "magicfx.osk", "magicfx_tex.osk", "atsolid.osk", "lodsnow.osk", "actorlod.osk",
-        "collision.osk", "physics.osk", "sounds.osk", "music.osk", "voices.osk", "voices_quests.osk", "voices_generic.osk", "soundscape.osk", "actor_records.osk",
+        "collision.osk", "physics.osk", "sounds.osk", "music.osk", "voices.osk", "voices_quests.osk", "voices_generic.osk", "voices_dlc.osk", "soundscape.osk", "actor_records.osk",
         "anims.osk", "anims_turn.osk", "horses.osk", "werewolf.osk", "killmoves.osk", "ragdoll.osk", "tails.osk", "actors.osk", "actors_npc.osk",
         "actors_npc_tex.osk", "actors_npc_fix.osk", "actors_npc_fix_tex.osk", "actors_static.osk", "actors_static_tex.osk", "wardrobe.osk", "wardrobe_tex.osk",
         "navmesh.osk", "navroute.osk"};
@@ -3000,8 +3000,8 @@ static void audio_init(void) {
     osk_audio_set_occlusion_fn(app_audio_occlusion, NULL);
     osk_soundscape_set_ref_enabled_fn(app_soundscape_ref_enabled, NULL);
     /* voices_quests.osk / voices_generic.osk: the whole game's voice lines that voices.osk lacks, in two so that each stays
-     * below 2 GB; soundscape.osk is mounted by the soundscape (6/8) */
-    static const char *packs[] = {"sounds.osk", "music.osk", "voices.osk", "voices_quests.osk", "voices_generic.osk"};
+     * below 2 GB, and the DLCs' lines; soundscape.osk is mounted by the soundscape (6/8) */
+    static const char *packs[] = {"sounds.osk", "music.osk", "voices.osk", "voices_quests.osk", "voices_generic.osk", "voices_dlc.osk"};
     int mounted = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(packs); i++) {
         char path[512];

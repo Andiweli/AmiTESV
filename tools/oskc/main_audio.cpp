@@ -1,7 +1,8 @@
 // osk-audio: Skyrim sounds, music and voices -> sounds.osk / music.osk / voices.osk (IMA ADPCM).
 // --slice-voices (H3): voices_generic.osk = every voice line somebody in the game can speak (voice_select.h;
 // --slice-location: only the people around a place), minus the files already in voices.osk, same codec/rate as voices.osk.
-// --quest-pak voices_quests.osk: the quests' lines go to a pak of their own, so that neither passes 2 GB.
+// --quest-pak voices_quests.osk: the quests' lines go to a pak of their own, so that neither passes 2 GB; the DLCs'
+// lines to a third, voices_dlc.osk.
 #include "plugin_list.h"
 #include "audio_encode.h"
 #include "bsa.h"
@@ -353,6 +354,16 @@ int run_slice(const Options &o) {
     if (o.quest_pak.empty()) quest_lines = 0;
     else parts.push_back({o.quest_pak, {paths.begin(), paths.begin() + (std::ptrdiff_t)quest_lines}});
     parts.push_back({o.slice_pak, {paths.begin() + (std::ptrdiff_t)quest_lines, paths.end()}});
+    if (!o.quest_pak.empty()) { // the DLCs' lines: a third one
+        Part own{"voices_dlc.osk", {}};
+        for (Part &p : parts) {
+            const auto dlc = [](const std::string &x) { return !starts_with(x, "sound/voice/skyrim.esm/") && !starts_with(x, "sound/voice/update.esm/"); };
+            const auto cut = std::stable_partition(p.paths.begin(), p.paths.end(), [&](const std::string &x) { return !dlc(x); });
+            own.paths.insert(own.paths.end(), cut, p.paths.end());
+            p.paths.erase(cut, p.paths.end());
+        }
+        if (!own.paths.empty()) parts.push_back(std::move(own));
+    }
     const std::unordered_map<std::string, FileInfo> none;
     u64 budget = (u64)(o.budget_mb * 1e6), used = 0;
     bool ok = true;
