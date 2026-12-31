@@ -32,6 +32,10 @@ public:
     bool open(const std::string &path);
     // Parses an in-memory archive (tests).
     bool open_memory(std::vector<u8> bytes, const std::string &name = "<memory>");
+    // The loose files under a Data folder that carry writing (carries_writing), as if they were an archive.
+    void open_loose(const std::string &data_dir);
+    // Forgets the files that carry no writing.
+    void keep_writing();
 
     const std::string &path() const { return path_; }
     const std::string &error() const { return err_; }
@@ -50,6 +54,7 @@ private:
     std::string path_, err_;
     int fd_ = -1;
     std::vector<u8> mem_;  // when opened from memory
+    std::vector<std::string> disk_;  // loose files: where file `offset` lies
     u64 file_size_ = 0;
     u32 version_ = 0, flags_ = 0;
     std::vector<BsaFile> files_;
@@ -65,13 +70,22 @@ std::vector<std::string> language_archives(const std::string &data_dir, const st
 // Empty without the variable: a conversion of Skyrim alone reads the same archives whatever else lies in the folder.
 std::vector<std::string> plugin_archives(const std::string &data_dir);
 
+// Signs, books, maps, graves and the dragons' letters, as a texture, picture or model ("textures/clutter/signage/roadsigns/..").
+// Translations bring these as loose files or in an archive of their own.
+bool carries_writing(const std::string &path);
+// The archives the game's settings beside the Data folder name (Skyrim_default.ini, Skyrim.ini: sResourceArchiveList and List2)
+// besides Bethesda's, in that order.
+std::vector<std::string> settings_archives(const std::string &data_dir);
+
 // Ordered set of archives; later archives override earlier ones (Update.bsa over Skyrim - *.bsa).
 class BsaSet {
 public:
     bool add(const std::string &path, std::string *err = nullptr);
     void add_archive(std::unique_ptr<BsaArchive> a);
-    // Opens Skyrim - <names>.bsa, Update.bsa (if present) and plugin_archives() from a Data directory. With a language, that language's
-    // archives of the same names override them (and may stand in for a missing one).
+    // Opens Skyrim - <names>.bsa Update.bsa (if present) and plugin_archives() from a Data directory. With a language (given, or OSK_LANG in the
+    // environment: convert_all.py sets it for every converter), that language's archives of the same names override them (and
+    // may stand in for a missing one). Over all of them, as in the game: archives the settings name and loose files, but of
+    // these only what carries writing (carries_writing). Other mods stay out: a body's texture without its model looks broken.
     bool open_data_dir(const std::string &data_dir, const std::vector<std::string> &names, std::string *err,
                        const std::vector<std::string> &optional_names = {}, const std::string &lang = {});
     // One archive by its path, and over it the plugin_archives() beside it.
