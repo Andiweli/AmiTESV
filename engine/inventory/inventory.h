@@ -540,6 +540,8 @@ void osk_loot_give(u32 ref, u32 form, s32 n, int dead);
 u32 osk_loot_given(u32 ref, u32 *form, u32 cap);
 int osk_loot_laid(u32 ref, u32 form);
 /* Somebody was robbed of something worn or held: what is gone is not on the body any more, now and after a load. */
+/* The pieces of the outfit somebody whose things are open was given by its record (ExtraOutfitItem). Returns how many. */
+u32 osk_loot_outfit(u32 ref, u32 *form, u32 cap);
 void osk_loot_rob(u32 ref);
 int osk_loot_robbed(u32 ref);         /* 2 = that was said, 1 = it has not all it had perhaps (it was gone through), 0 no */
 int osk_loot_has(u32 ref, u32 form);  /* this thing, tempered or not, is there (or nobody has looked yet) */

@@ -876,7 +876,7 @@ static int open_train(u32 ref, u32 npc) {
 
 /* A menu with somebody: 1 = opened. */
 static int actor_menu(int menu, u32 ref, u32 npc, const char *name) {
-    if (menu == OSK_QMENU_CARRY) return osk_ui_open_container(ref, npc, OSK_CONT_KIND_CORPSE, 0, name, 0.f);
+    if (menu == OSK_QMENU_CARRY) return osk_ui_open_trade(ref, npc, name);
     if (menu == OSK_QMENU_TRAIN) return open_train(ref, npc);
     if (menu != OSK_QMENU_BARTER) return 0;
     OskMerchantInfo mi;

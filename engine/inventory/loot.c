@@ -484,6 +484,18 @@ u32 osk_loot_given(u32 ref, u32 *form, u32 cap) {
     return n;
 }
 
+u32 osk_loot_outfit(u32 ref, u32 *form, u32 cap) {
+    const ContSlot *s = ref ? find(ref) : NULL;
+    OskLootPerson who;
+    memset(&who, 0, sizeof who);
+    if (!s || s->kind != OSK_CONT_KIND_CORPSE || !cap) return 0;
+    const int known = s_person_fn && s_person_fn(ref, s->base, &who);
+    u32 all[64], from = 0, n = 0;
+    const u32 got = inv_roll_person(known && who.inventory ? who.inventory : s->base, ref, s->level, all, OSK_ARRAY_COUNT(all), &from);
+    for (u32 i = from; i < got && n < cap; i++) form[n++] = all[i];
+    return n;
+}
+
 void osk_loot_rob(u32 ref) {
     ContSlot *s = ref ? find(ref) : NULL;
     if (s && s->kind == OSK_CONT_KIND_CORPSE) s->robbed = 1, osk_loot_touch(ref);

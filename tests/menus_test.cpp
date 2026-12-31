@@ -1030,17 +1030,27 @@ static void pickpocket_menu() {
     step();
     ask("ItemTransfer", {2147483647});
     EXPECT(s_pocket.n == 1 && s_pocket.form == LILY && s_pocket.count == 2 && s_pocket.value == 8);
-    // what is in the hand takes Misdirection, and the list says so
+    // what is in the hand is only shown to who has Misdirection
     for (int perk = 0; perk < 2; perk++) {
         if (perk) osk_skills_add_perk(&s_sk, OSK_PERK_MISDIRECTION);
         open(SWORD, 1, 0);
         his->s[0].flags |= OSK_INVF_EQUIPPED, his->revision++;
         step();
         const std::string LIST = "Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList";
-        EXPECT((shown((LIST + ".0.pickpocketChance").c_str()) == "0") == !perk);
+        EXPECT((shown((LIST + ".length").c_str()) == "0") == !perk);
+        EXPECT(!perk || shown((LIST + ".0.pickpocketChance").c_str()) != "0");
         if (!perk) ask("ItemTransfer", {1});
         EXPECT(!s_pocket.ok && osk_inv_count(his, SWORD) == 1);
     }
+    // nor what the game says is on them; a second one is
+    s_sk = keep;
+    osk_ui_set_worn_fn([](u32, u32 form) { return (int)(form == SWORD); });
+    for (s32 n : {1, 2}) {
+        open(SWORD, n, 0), his->revision++, step();
+        EXPECT(shown("Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList.length") == (n == 1 ? "0" : "1"));
+        if (n == 2) EXPECT(shown("Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList.0.count") == "1");
+    }
+    osk_ui_set_worn_fn(nullptr);
     // all at once is no way to do it
     open(ROSE, 1, 0);
     ask("TakeAllItems");

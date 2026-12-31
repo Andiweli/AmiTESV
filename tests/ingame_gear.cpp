@@ -1,6 +1,7 @@
 // Scenario 40: what a follower is given, puts on, takes off and shows, through the trade menu with the pad.
 #include "ingame_harness.h"
 #include <algorithm>
+#include <map>
 extern "C" {
 #include "ui/ui_swf_int.h"
 }
@@ -42,13 +43,40 @@ void tell(u32 ref, const char *when) {
     ig_note("%s: weapon %s (seen: %s), daedric %s, robbed %d, has%s", when, name_of(weapon(ref)).c_str(), name_of(in_hand(ref)).c_str(), on.c_str(), osk_loot_robbed(ref), has.c_str());
 }
 
+// What the menu lists of somebody's: form -> how many. pick: their pockets, else the trade with a companion.
+std::map<u32, int> offers(u32 ref, bool pick) {
+    std::map<u32, int> out;
+    int stacks = 0;
+    OskActorState s{};
+    if (!state(ref, &s)) return out;
+    if (pick) osk_ui_set_pickpocket(1, ref, 15, 0, 0), osk_ui_open_container(ref, s.npc_id, OSK_CONT_KIND_CORPSE, 1, "Pockets", 0.f);
+    else osk_ui_open_trade(ref, s.npc_id, "Follower");
+    osk_app_pause(1);
+    IG_CHECK(ig_menu_up(OSK_UI_CONTAINER), "the menu comes up");
+    ig_idle(5);
+    const OskInventory *v = ui_inv_container(nullptr);
+    for (u32 i = 0; v && i < v->n; i++) if (const s32 n = v->s[i].count - ui_inv_kept(&v->s[i], pick); n > 0 && osk_item_shown(v->s[i].form)) out[osk_item_base(v->s[i].form)] += n, stacks++;
+    int listed = 0;
+    const SwfVal rows = swf_path(ui_swf.p, "Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList");
+    for (int i = 0, n = (int)swf_tonum(ui_swf.p, swf_get(ui_swf.p, rows, "length")); i < n; i++) {
+        char k[8];
+        std::snprintf(k, sizeof k, "%d", i);
+        listed += ((unsigned)swf_tonum(ui_swf.p, swf_get(ui_swf.p, swf_get(ui_swf.p, rows, k), "filterFlag")) & 1023u) != 0;
+    }
+    IG_CHECK(listed == stacks, "%d rows listed, %d to be had", listed, stacks);
+    for (int k = 0; k < 20 && osk_ui_active(); k++) ig_press(OSK_BTN_CIRCLE, 12);
+    osk_ui_set_pickpocket(0, 0, 0, 0, 0), osk_app_pause(0);
+    return out;
+}
+std::vector<u32> outfit(u32 ref) { u32 f[32]; return std::vector<u32>(f, f + osk_loot_outfit(ref, f, 32)); }
+
 struct Who { u32 ref; const char *name; };
 constexpr Who ALL[] = {{0xA2C94, "Lydia"}, {0x1348C, "Faendal"}, {0x13491, "Sven"}, {0xE1BA9, "Jenassa"}, {0x1B084, "Roggi"}, {0x91918, "Uthgerd"}, {0x1C1A3, "J'zargo"},
     {0x1B08D, "Derkeethus"}, {0xB9988, "Belrand"}, {0xB9986, "Marcurio"}, {0x19E1F, "Lob"}, {0x1BB8E, "Eola"}, {0x198FA, "Cosnach"}, {0xCD92D, "Kharjo"}, {0xA2C96, "Calder"}, {0x4B22E, "Illia"}};
 void trade(u32 ref, const std::vector<u32> &take, const std::vector<u32> &give) { // through the menu, all in one visit
     OskActorState s{};
     if (!state(ref, &s)) return;
-    osk_ui_open_container(ref, s.npc_id, OSK_CONT_KIND_CORPSE, 0, "Follower", 0.f), osk_app_pause(1);
+    osk_ui_open_trade(ref, s.npc_id, "Follower"), osk_app_pause(1);
     if (!ig_menu_up(OSK_UI_CONTAINER)) { IG_CHECK(false, "the trade menu comes up"); return; }
     for (int way = 0; way < 2; way++)
         for (const u32 form : way ? give : take) {
@@ -76,6 +104,20 @@ void follower(const Who &w) {
     if (std::getenv("IG_TRACE")) tell(w.ref, "as they are");
     for (const u32 f : armour) osk_inv_add(osk_inv_player(), f, 1, 0);
     for (const u32 f : {SWORD, HAMMER, BOW}) osk_inv_add(osk_inv_player(), f, 1, 0);
+    std::map<u32, int> has = offers(w.ref, false);
+    const std::vector<u32> theirs = outfit(w.ref);
+    IG_CHECK(!theirs.empty() && std::none_of(theirs.begin(), theirs.end(), [&](u32 f) { return has.count(f); }), "%s: the own %d pieces are not offered", w.name, (int)theirs.size());
+    IG_CHECK(!own || has.count(own), "%s: the own weapon is", w.name);
+    if (!theirs.empty()) { // another one of those goes over and comes back, the own one stays
+        osk_inv_add(osk_inv_player(), theirs[0], 1, 0);
+        trade(w.ref, {}, {theirs[0]});
+        IG_CHECK(offers(w.ref, false)[theirs[0]] == 1, "%s: a second %s can be had back", w.name, name_of(theirs[0]).c_str());
+        trade(w.ref, {theirs[0]}, {});
+        IG_CHECK(!offers(w.ref, false).count(theirs[0]) && osk_loot_has(w.ref, theirs[0]), "%s: the own %s stays", w.name, name_of(theirs[0]).c_str());
+    }
+    has = offers(w.ref, true);
+    for (const u32 f : theirs) IG_CHECK(!osk_q_is_equipped(ig_qs(), w.ref, f) || !has.count(f), "%s: %s cannot be picked off the body", w.name, name_of(f).c_str());
+    IG_CHECK(!own || !has.count(own), "%s: nor the weapon", w.name);
     trade(w.ref, {}, armour);
     IG_CHECK(ig_until(240, [&] { return has_on(true); }), "%s puts on the better armour", w.name);
     trade(w.ref, own ? std::vector<u32>{own} : std::vector<u32>{}, {SWORD});

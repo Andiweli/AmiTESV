@@ -134,7 +134,7 @@ static void context() {
     c->perks = osk_app_player_perks();
 }
 static bool actor_menu(int menu, u32 ref, u32 npc, const char *name) {
-    if (menu == OSK_QMENU_CARRY) return osk_ui_open_container(ref, npc, OSK_CONT_KIND_CORPSE, 0, name, 0.f) != 0;
+    if (menu == OSK_QMENU_CARRY) return osk_ui_open_trade(ref, npc, name) != 0;
     if (menu == OSK_QMENU_TRAIN) {
         OskRecNpc n;
         OskRecClas k;

@@ -14164,6 +14164,7 @@ static void app_on_trade(s32 gold_value, int is_buy) {
     app_skills_action(OSK_SKA_BARTER, (f32)(gold_value > 0 ? gold_value : 1));
 }
 
+static int app_worn(u32 ref, u32 form) { return items_q_equipped(NULL, ref, form) > 0; }
 static void app_on_pickpocket(u32 target_ref, int success, u32 item_form, s32 count, s32 item_value) {
     (void)item_form;
     app_jail_escaping();
@@ -14202,6 +14203,7 @@ static void items_init(void) {
     app_magic_set_soul_capture_fn(osk_inv_soul_trap_capture);
     osk_ui_set_trade_cb(app_on_trade);
     osk_ui_set_pickpocket_cb(app_on_pickpocket);
+    osk_ui_set_worn_fn(app_worn);
     const char *const warm[] = {"UFRN", "UHRV", "UOWN", "ULCK", "UNAM", "UALI", "DAUT", "STRU"}; /* read now, not in a frame */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(warm); i++) ui_tab(warm[i]);
     osk_witems_set_use_fn(use_kind);
