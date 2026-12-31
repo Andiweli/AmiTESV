@@ -1264,6 +1264,7 @@ u32 osk_quest_greet_player_goal(OskQuestSys *qs, const u32 *quests, u32 nquests,
 u32 osk_quest_door_near(const OskQuestSys *qs, u32 world, u32 cell, const f32 pos[3], f32 max_dist, f32 door_pos[3]);
 /* Trigger volumes containing `ref` (player included), up to cap. */
 u32 osk_quest_triggers_at(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap);
+void osk_quest_body_moves(OskQuestSys *qs, u32 ref); /* a dead body falls or is dragged: the volumes it comes into and leaves (their OnTriggerEnter, OnTriggerLeave) */
 /* Combat events from the game (or the replay's abstract fights): OnHit on the victim, OnCombatStateChanged
  * (0 not in combat, 1 in combat, 2 searching) on the actor; both reach its alias scripts too. */
 void osk_quest_actor_hit(OskQuestSys *qs, u32 victim, u32 aggressor, u32 weapon);

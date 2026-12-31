@@ -10673,15 +10673,37 @@ int osk_actors_dragon_allow_flying(u32 ref, int allow) {
     if (!allow) a->d_rend_req = 1; /* airborne: comes down where it is */
     return 1;
 }
+static int rag_again(Actor *a) { /* one at rest goes limp once more, from how it lies */
+    if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) return 0;
+    const u8 placed = a->rag_placed, was = a->rag;
+    if (a->rag_slot) rag_drop(a);
+    a->rag_placed = 0;
+    if (rag_begin_ex(a, 1)) return 1;
+    a->rag_placed = placed, a->rag = was == RAG_LANDED ? RAG_LIES : was;
+    return 0;
+}
+u32 osk_actors_floor_gone(const f32 c[3], f32 radius) {
+    u32 n = 0;
+    for (u32 i = 0; G.col && i < G.cfg.max_actors; i++) {
+        Actor *a = &G.actors[i];
+        if (!a->active || !a->combat_dead || (a->rag != RAG_LIES && a->rag != RAG_LANDED)) continue;
+        const f32 d[3] = {a->pos[0] - c[0], a->pos[1] - c[1], a->pos[2] - c[2]}, l = radius + 40.f, o[3] = {a->pos[0], a->pos[1], a->pos[2] + 10.f}, down[3] = {0.f, 0.f, -1.f};
+        OskRayHit h;
+        if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < l * l && !osk_collision_raycast(G.col, o, down, 60.f, &h)) n += (u32)rag_again(a);
+    }
+    return n;
+}
+u32 osk_actors_limp(u32 *refs, u32 cap) {
+    u32 n = 0;
+    for (u32 i = 0; i < G.cfg.max_actors && n < cap; i++)
+        if (G.actors[i].active && G.actors[i].combat_dead && G.actors[i].rag == RAG_FALLS && !G.actors[i].rag_placed) refs[n++] = G.actors[i].ref_id;
+    return n;
+}
 f32 osk_actors_hold(u32 ref, const f32 at[3], const f32 to[3], f32 now[3]) {
     Actor *a = find_actor(ref);
     if (!a || !a->combat_dead) return 0.f;
     if (at && to && (a->rag == RAG_LIES || a->rag == RAG_LANDED)) {
-        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) return 0.f;
-        const u8 placed = a->rag_placed, was = a->rag;
-        if (a->rag_slot) rag_drop(a);
-        a->rag_placed = 0;
-        if (!rag_begin_ex(a, 1)) { a->rag_placed = placed, a->rag = was == RAG_LANDED ? RAG_LIES : was; return 0.f; }
+        if (!rag_again(a)) return 0.f;
     }
     if (a->rag != RAG_FALLS || !a->rag_slot) return 0.f;
     OskRagdoll *r = &G.rags[a->rag_slot - 1];

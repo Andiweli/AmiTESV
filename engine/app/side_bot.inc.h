@@ -238,6 +238,7 @@ static void side_done(const char *how) {
     SIDE.more = SIDE.g.more, SIDE.hurry = SIDE.g.more && SIDE.g.how == OSK_SIDE_USE;
     SIDE.t = SIDE.at_t = SIDE.idle_t = 0.f;
     BOT.n = 0, BOT.plan_t = 0.f;
+    memset(&s_bot_drag, 0, sizeof s_bot_drag);
     bot_bow_stop();
 }
 /* everything out of a container or off a body, as "take all" does; 1 = `item` (a base, 0 any) is his now */
@@ -368,6 +369,30 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     if (g->how == OSK_SIDE_CAST && !g->ref) {
         if (!SIDE.hit && bot_cast_start(g->item, NULL)) SIDE.hit = 1;
         else if (!SIDE.hit || !bot_casting()) side_done(SIDE.hit ? "on himself" : "cannot cast it");
+        return;
+    }
+    if (g->how == OSK_SIDE_DRAG) { /* to the body, a hold of it, and with it to the place */
+        f32 at[3], now[2];
+        const f32 *p = A.player.pos;
+        if (SIDE.t > 120.f || !osk_quest_ref_position(qs, g->item, at, NULL, NULL)) { SIDE.ok = 0, side_done("cannot drag it"); return; }
+        if (!SIDE.hit) { /* (where it lies, not where it was placed) */
+            OskActorState as;
+            if (osk_actors_get_loaded(g->ref, &as)) memcpy(g->pos, as.pos, 12), SIDE.place = 1;
+            if (hypotf(g->pos[0] - p[0], g->pos[1] - p[1]) > 110.f) { s_bot_drag.on = 0, SIDE.at_t = 0.f; return; }
+            SIDE.at_t += dt, memcpy(s_bot_drag.at, g->pos, 12);
+            BOT.stuck_t = 0.f;
+            if (fmodf(SIDE.at_t, 1.5f) < dt) OSK_LOGI("side: a hand to %08x: the crosshair is on %08x (kind %d)", (unsigned)g->ref, (unsigned)IT.target.ref, (int)IT.target.type);
+            if (CB.pc.weapon_drawn) { CB.pc.weapon_drawn = 0; return; }
+            const f32 k = fmodf(SIDE.at_t, 1.5f); /* (pressed anew when the hand found nothing) */
+            s_bot_drag.on = k > 0.3f, s_bot_drag.at[2] += 10.f * (f32)((int)(SIDE.at_t / 1.5f) % 4);
+            if (!s_bot_drag.on) s_bot_drag.was = 0;
+            if (s_grab.active && s_grab.ref_id == g->ref) SIDE.hit = 1, s_bot_drag.on = 2, memcpy(g->pos, at, 12), BOT.n = 0, BOT.plan_t = 0.f;
+            return;
+        }
+        if (!s_grab.active) { SIDE.hit = 0, s_bot_drag.on = s_bot_drag.was = 0; return; } /* (it caught on something) */
+        const f32 far = cosf(A.camera.pitch) * s_grab.hold_dist;
+        now[0] = p[0] + sinf(A.camera.yaw) * far, now[1] = p[1] + cosf(A.camera.yaw) * far;
+        if (hypotf(now[0] - at[0], now[1] - at[1]) < 40.f) side_done("dragged there");
         return;
     }
     if (g->how == OSK_SIDE_SLABS) {
@@ -516,13 +541,17 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     }
     if (!side_targets(qs, &t, 1)) return;
     const f32 dx = t.pos[0] - A.player.pos[0], dy = t.pos[1] - A.player.pos[1], dz = t.pos[2] - A.player.pos[2], d = hypotf(dx, dy);
-    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? fmaxf(700.f, g->from) : 220.f);
+    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how == OSK_SIDE_SHOOT ? 500.f : g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? fmaxf(700.f, g->from) : 220.f);
     static u32 felt; /* outside, close by, and yet the way leads back in by a door: first up there with his own feet (the brazier over the lighthouse's hatch) */
     if (SIDE.t <= dt) felt = 0;
     if (g->ref && g->how != OSK_SIDE_LEAVE && felt != g->ref && !g->cell && !DR.interior && g->world == DR.cur_world && t.door && t.door != g->ref && A.player.grounded &&
         hypotf(g->pos[0] - A.player.pos[0], g->pos[1] - A.player.pos[1]) < 600.f && fabsf(g->pos[2] - A.player.pos[2]) < 900.f) {
         felt = g->ref;
         if (feel_start(g->pos)) return;
+    }
+    if (g->how == OSK_SIDE_VISIT && here && g->from > 0.f && d < g->from) {
+        if (d < (f32)g->item) { feel_end(), side_done("there"); return; }
+        if (!feel_on()) feel_straight(t.pos);
     }
     if (g->how == OSK_SIDE_VISIT && here && (SIDE.t > 3.f || t.alias_ref == g->ref) && d < (g->item ? (f32)g->item : 1200.f) && !(SIDE.place && fabsf(dz) > 150.f)) { /* (item: how near) */ side_done("there"); return; }
     if (choice) SIDE.hit = SIDE.used = s_pc.did == g->ref;
@@ -694,6 +723,13 @@ static void side_act(OskQuestSys *qs, f32 dt) {
             else SIDE.hit = 0, SIDE.at_t = 0.f; /* something was in between: from closer by */
         }
         else if (osk_quest_ref_is_actor(qs, g->ref)) memcpy(s_bot_spell.at, t.pos, 12), s_bot_spell.at[2] += 45.f; /* (he moves) */
+        break;
+    case OSK_SIDE_SHOOT:
+        if (!SIDE.hit && SIDE.at_t > 1.f) {
+            const OskCellRef *r = bot_drawn_ref(g->ref);
+            if (!bot_bow_thing(g->ref, r && r->sphere[3] > 0.f ? r->sphere : t.pos)) side_done("no bow");
+            else SIDE.hit = 1;
+        } else if (SIDE.hit && (!s_bot_bow.ref || s_bot_bow.shots >= 2u)) side_done("shot at");
         break;
     case OSK_SIDE_BREAK:
         if (SIDE.at_t > 1.f && s_bot_break.t <= 0.f) {

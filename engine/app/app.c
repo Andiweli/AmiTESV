@@ -839,6 +839,7 @@ static u32 scol_add(const SColMesh *sm, const f32 world[12], u32 group, u32 owne
 }
 /* A ref that appeared, went (a script, its enable parent: Helgen before and after the dragon) or swung open since its
  * cell came in: its collision follows. */
+static struct { u32 n; f32 s[16][4]; } s_floor_gone; /* the solid things that went this frame, as spheres: what lay on them falls (phys_frame) */
 static void scol_ref_set(SColCell *cc, u32 i, int want) {
     const OskCellRef *r = &cc->c->refs[i];
     const int have = cc->in[i >> 3] >> (i & 7u) & 1;
@@ -850,6 +851,7 @@ static void scol_ref_set(SColCell *cc, u32 i, int want) {
         cc->instances -= k;
         SC.instances -= k < SC.instances ? k : SC.instances;
         cc->in[i >> 3] &= (u8)~(1u << (i & 7u));
+        if (k && s_floor_gone.n < OSK_ARRAY_COUNT(s_floor_gone.s)) memcpy(s_floor_gone.s[s_floor_gone.n++], r->sphere, 16);
         return;
     }
     const SColMesh *sm = r->base_form_id == SCOL_WALL_BASE ? NULL : scol_find(cc->c->mesh_keys[r->mesh_index], 0);
@@ -971,6 +973,15 @@ static void phys_frame(f32 dt) {
     static struct { u32 ref; f32 pos[3]; } last[32];
     static u32 nlast;
     const int paused = app_paused();
+    for (u32 i = 0; i < s_floor_gone.n && dt > 0.f; i++) { /* a trap door, a bridge: the dead and the loose things that lay on it */
+        const u32 fell = osk_actors_floor_gone(s_floor_gone.s[i], s_floor_gone.s[i][3]) + app_phys_floor_gone(A.col, s_floor_gone.s[i], s_floor_gone.s[i][3]);
+        if (fell) OSK_LOGI("app: the floor went from under %u at (%.0f %.0f %.0f)", (unsigned)fell, (double)s_floor_gone.s[i][0], (double)s_floor_gone.s[i][1], (double)s_floor_gone.s[i][2]);
+    }
+    if (dt > 0.f) s_floor_gone.n = 0;
+    if (!paused && dt > 0.f && osk_quest_app_sys()) { /* the dead that fall or are dragged set off what they come into */
+        u32 limp[8];
+        for (u32 i = 0, n = osk_actors_limp(limp, 8); i < n; i++) osk_quest_body_moves(osk_quest_app_sys(), limp[i]);
+    }
     if (!paused && A.camera.mode != OSK_CAMERA_FREE) {
         const OskGameSettings *gs = A.player.settings;
         app_phys_char(A.player.pos, gs ? gs->radius : 22.f, gs ? gs->height : 128.f, A.player.vel);
@@ -8052,6 +8063,16 @@ static u32 bot_foe(void) { /* the first hostile one near him, 0 if none */
 #include "app/side_bow.inc.h"
 /* What bars the test player's way and breaks (Bleak Falls' webs: he was set down past them, Arvel stayed hanging with the
  * Golden Claw and the claw door stayed shut): he strikes it until it is gone, as a player does. */
+static struct { int on, was; f32 at[3]; } s_bot_drag; /* a body he takes hold of at `at` and pulls along (2: he has it) */
+static void bot_drag(OskInput *in) {
+    f32 d[3];
+    for (int k = 0; k < 3; k++) d[k] = s_bot_drag.at[k] - A.player.pos[k];
+    d[2] -= osk_player_eye_height(&A.player);
+    A.camera.mode = OSK_CAMERA_FIRST;
+    if (s_bot_drag.on == 1) A.camera.yaw = atan2f(d[0], d[1]), A.camera.pitch = atan2f(d[2], hypotf(d[0], d[1]) + 1.f), in->lx = in->ly = 0.f;
+    else A.camera.pitch = -0.6f;
+    in->buttons = in->pressed = 0;
+}
 static struct { f32 t, swing, at[3]; u32 ref; } s_bot_break; /* ref: a thing the quest wants struck (T03's roots) */
 static int bot_breakable(const OskRayHit *h) {
     const OskQuestSys *qs = osk_quest_app_sys();
@@ -8154,6 +8175,8 @@ static const OskInput *combat_filter_input(const OskInput *in, OskInput *tmp) {
     } else if (s_bot && A.frame.dt > 0.f && bot_foe()) {
         cb_autoplay(tmp, s_clock.player);
     } else if (s_bot && A.frame.dt > 0.f && s_bot_bow.ref && bot_bow(tmp, s_clock.player)) {
+    } else if (s_bot && A.frame.dt > 0.f && s_bot_drag.on) {
+        bot_drag(tmp);
     } else if (s_bot && A.frame.dt > 0.f && s_bot_break.t > 0.f) {
         bot_break(tmp, s_clock.player);
     }
@@ -15058,6 +15081,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     if (!app_paused()) items_autoloot(&IT.in, dt);
     if (!s_bot_press) s_bot_press_for = 0;
     if (s_bot_press) s_bot_press = 0, IT.in.pressed |= OSK_BTN_CROSS;
+    if (s_bot_drag.on && ++s_bot_drag.was >= 20) IT.in.buttons |= OSK_BTN_CROSS, IT.in.pressed |= s_bot_drag.was == 20 ? OSK_BTN_CROSS : 0u; /* (first the look at it, then the hand) */
     u64 tp = osk_time_us();
     const int orders = orders_frame(&F->view, &IT.in, dt);
     if (!orders) items_target(&F->view);

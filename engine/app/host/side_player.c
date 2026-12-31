@@ -1357,6 +1357,8 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x47AC5u) return (int)i; /* the beaten brawler's: what the fight was for, not the threat again */
     for (u32 i = 0; i < v->nchoices; i++) /* Lord Harkon's gift: taken by who goes on with the vampires (DLC1VQ03Vampire), else refused */
         if ((v->choice_topic[i] == 0x02003B9Bu && sp_in_line(0x02004C3Du)) || (v->choice_topic[i] == 0x02003B9Au && !sp_in_line(0x02004C3Du))) return (int)i;
+    if (sp_in_line(0x04027E15u)) /* Ancarion's offers: he is to be a customer, so nobody sends him off (DLC2SV02AncarionMerchant) */
+        for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x0402455Au || v->choice_topic[i] == 0x04024559u || v->choice_topic[i] == 0x04024558u) return (int)i;
     int c = replay_choice(qs, q, v);
     const OskRecInfo *line = c < 0 && v->info ? (const OskRecInfo *)osk_rec_find(qs->t.info, v->info) : NULL;
     const u32 *links = line && line->choices.count ? (const u32 *)osk_rec_list(qs->t.info, line->choices, 1) : NULL;

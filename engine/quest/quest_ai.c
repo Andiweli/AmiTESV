@@ -4597,6 +4597,9 @@ static void triggers_update(OskQuestSys *qs, f32 dt) {
     }
 }
 
+void osk_quest_body_moves(OskQuestSys *qs, u32 ref) {
+    if (qs && qs->ntrig_grid && osk_quest_ref_dead(qs, ref) && !ai_find(qs, ref)) trig_check_ref(qs, ref, NULL);
+}
 u32 osk_quest_triggers_at(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap) {
     u32 n = 0;
     for (u32 i = 0; i < qs->ntrig_in && n < cap; i++) if (qs->trig_in[i].ref == ref) out[n++] = qs->trig_in[i].trig;

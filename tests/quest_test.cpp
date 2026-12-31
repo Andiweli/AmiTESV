@@ -2080,6 +2080,17 @@ static void test_mq101_triggers_and_scenes() {
         CHECK(inside(TRIG_KW, conj) && inside(TRIG_ALL, conj));
         osk_quest_conjured(qs, conj, 0);
         CHECK(!inside(TRIG_KW, conj) && !inside(TRIG_ALL, conj));
+        // a dead body that falls or is dragged into one sets it off (the trap door of Vahlok's tomb), and leaves it again
+        const u32 body = 0xFF800003u;
+        place_ref(body, out, 0x3C, 0);
+        osk_q_ref(qs, body, 1)->flags |= RS_DEAD;
+        CHECK(osk_quest_ref_dead(qs, body) && !inside(TRIG_ALL, body));
+        place_ref(body, in, 0x3C, 0);
+        osk_quest_body_moves(qs, body);
+        CHECK(inside(TRIG_ALL, body));
+        place_ref(body, out, 0x3C, 0);
+        osk_quest_body_moves(qs, body);
+        CHECK(!inside(TRIG_ALL, body));
     }
 
     // Subtest B: Escort waiting when player is behind vs running when player is PAST goal in Keep courtyard!

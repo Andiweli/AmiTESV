@@ -69,13 +69,31 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 /* Vahlok's tomb: a handle lights a path of slabs over a pit, one after another, and each goes out again soon after. */
 static const struct { u32 handle, slab, behind; u16 from, done; } k_light[4] = {{0x0401ADD0u, 0x0401ADD1u, 0x0401ADD2u, 402, 335},
     {0x04024BE3u, 0x04024BE4u, 0x04026608u, 600, 610}, {0x04024BF0u, 0x04024BEEu, 0x04026607u, 610, 620}, {0x04024BF6u, 0x04024BF4u, 0x04026604u, 620, 630}};
+/* ... and before that: a body on a trap door; an arrow, a blade and a flame, each to its statue; nine plates, each stepped on once. */
+#define PLATE(ref) {320, 325, OSK_SIDE_VISIT, ref, 25}
+static const struct { u16 from, done; u8 how; u32 ref, item; } k_vahlok[] = {
+    {300, 305, OSK_SIDE_DRAG, 0x0401AD31u, 0x0401AD2Bu}, {300, 305, OSK_SIDE_USE, 0x0401AD2Au, 0}, {300, 305, OSK_SIDE_WAIT, 0x0401AD2Au, 0},
+    {310, 315, OSK_SIDE_SHOOT, 0x04017378u, 0}, {310, 315, OSK_SIDE_BREAK, 0x04017377u, 0}, {310, 315, OSK_SIDE_CAST, 0x04017379u, 0x12FCDu},
+    {320, 325, OSK_SIDE_VISIT, 0x040347D2u, 90}, PLATE(0x04027111u), PLATE(0x04027110u), PLATE(0x0402710Fu), PLATE(0x04027114u), PLATE(0x04027113u), PLATE(0x04027112u), PLATE(0x04027115u), PLATE(0x04027116u), PLATE(0x04027117u),
+    /* (between them: both halves of the claw, off those who keep them, to their keyholes; the door of rings and Vahlok's hall) */
+    {305, 310, OSK_SIDE_USE, 0x0401AC2Du, 0}, {305, 310, OSK_SIDE_TRIGGER, 0x04025AA2u, 0}, {315, 40, OSK_SIDE_LOOT, 0x0401CABAu, 0x0401CAC0u}, {315, 320, OSK_SIDE_USE, 0x0401ACE5u, 0}, {315, 320, OSK_SIDE_TRIGGER, 0x04025AB6u, 0}, {325, 40, OSK_SIDE_LOOT, 0x0401CAC2u, 0x0401CAC1u},
+    {40, 401, OSK_SIDE_USE, 0x04025037u, 0}, {40, 402, OSK_SIDE_USE, 0x04025033u, 0}, {630, 100, OSK_SIDE_USE, 0x0401CACBu, 0}, {100, 45, OSK_SIDE_TRIGGER, 0x0401CAD3u, 0}};
 static int vahlok_at(const OskQuestSys *qs) { /* the path he is to cross, -1 none */
     for (int i = 0; i < 4; i++) if (osk_quest_stage_done(qs, 0x04019B4Au, k_light[i].from) && !osk_quest_stage_done(qs, 0x04019B4Au, k_light[i].done)) return i;
     return -1;
 }
 static int vahlok(OskQuestSys *qs, OskSideGoal *g) {
-    static u32 turn;
+    static u32 turn, at;
     const int i = vahlok_at(qs);
+    if (i < 0) for (u32 n = 0; n < OSK_ARRAY_COUNT(k_vahlok); n++, at = (at + 1u) % OSK_ARRAY_COUNT(k_vahlok)) {
+        if (!osk_quest_stage_done(qs, 0x04019B4Au, k_vahlok[at].from) || osk_quest_stage_done(qs, 0x04019B4Au, k_vahlok[at].done)) continue;
+        if (k_vahlok[at].how == OSK_SIDE_LOOT && osk_inv_count(osk_inv_player(), k_vahlok[at].item)) continue;
+        const int k = (int)at++ % (int)OSK_ARRAY_COUNT(k_vahlok), r = put(qs, g, k_vahlok[k].how, k_vahlok[k].ref, k_vahlok[k].item);
+        g->more = 1, at %= OSK_ARRAY_COUNT(k_vahlok);
+        if (k_vahlok[k].how == OSK_SIDE_WAIT) g->secs = 6.f, g->ref = 0;
+        if (k_vahlok[k].item == 25u) g->from = 210.f; /* (from one plate to the next straight: the mesh goes round the field) */
+        return r;
+    }
     if (i < 0) return osk_quest_stage_done(qs, 0x04019B4Au, 335) && !osk_quest_stage_done(qs, 0x04019B4Au, 600) && put(qs, g, OSK_SIDE_VISIT, 0x04026609u, 150); /* (from the first on to the others) */
     if (turn++ & 1u) return put(qs, g, OSK_SIDE_SLABS, k_light[i].slab, k_light[i].behind);
     const int r = put(qs, g, OSK_SIDE_USE, k_light[i].handle, 0);
@@ -168,6 +186,7 @@ static const Step k_steps[] = {
     GEM(0x04021485u), GEM(0x04021460u), GEM(0x04021486u), GEM(0x04021488u), GEM_WAIT(14), GEM_FOE(0x04027525u), GEM_FOE(0x04027529u), GEM_FOE(0x04027528u),
     GEM_FOE(0x04027524u), GEM_FOE(0x0402751Fu), GEM_WAIT(12),
     /* (the Black Books where they lie: read there) */
+    {"DLC2TGQuest", 0, 5, OSK_SIDE_TALK, 0x0401828Fu, 0, 0}, /* (Glover Mallory, the guild's man in Raven Rock) */
     READS("DLC2BlackBook03Quest", 0x04016FE9u), READS("DLC2BlackBook04Quest", 0x0401EE1Au), 
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
@@ -313,6 +332,7 @@ static const Step k_steps[] = {
     /* a wizard's duel, a student's wards (Restoration), who hires a brawler, who thanks a killer; two games with children, in the daytime */
 #define TOWNS(q) {q, 0, 0, OSK_SIDE_VISIT, 0x13482u, 900, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x1A67Cu, 900, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, 24}, {q, 0, 0, OSK_SIDE_VISIT, 0x1B38Du, 1500, 0}, \
         {q, 0, 0, OSK_SIDE_VISIT, 0x198C0u, 900, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, 24}
+    TOWNS("DLC2EbonyWarriorQuest"),
     TOWNS("WIChangeLocation03"), {"WIChangeLocation03", 100, 199, OSK_SIDE_KILL, AL(4), 0, 0},
     TOWNS("WIChangeLocation04"), {"WIChangeLocation04", 100, 199, OSK_SIDE_CAST, 0, 0x211F0u, 0}, {"WIChangeLocation04", 100, 199, OSK_SIDE_CAST, 0, 0x211F0u, 0}, {"WIChangeLocation04", 100, 199, OSK_SIDE_CAST, 0, 0x211F0u, 0}, {"WIChangeLocation04", 100, 199, OSK_SIDE_CAST, 0, 0x211F0u, 0},
     {"WIAssault02", 0, 0, OSK_SIDE_VISIT, 0x19A2Fu, 700, 0}, {"WIAssault02", 0, 0, OSK_SIDE_KILL, 0x19A2Fu, 1, 0}, {"WIAssault02", 0, 0, OSK_SIDE_WAIT, 0, 0, 24},
@@ -620,6 +640,7 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
 int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {
     const char *id = osk_q_index(qs, quest) < 0 ? "" : osk_quest_edid(qs, quest);
     const s32 st = osk_quest_get_stage(qs, quest);
+    if (!strcmp(id, "DLC2SV01")) for (u32 i = 0; i < OSK_ARRAY_COUNT(k_vahlok); i++) if (osk_quest_stage_done(qs, 0x04019B4Au, k_vahlok[i].from) && !osk_quest_stage_done(qs, 0x04019B4Au, k_vahlok[i].done)) return 1;
     if (!strcmp(id, "DLC2SV01") && (vahlok_at(qs) >= 0 || (osk_quest_stage_done(qs, 0x04019B4Au, 335) && !osk_quest_stage_done(qs, 0x04019B4Au, 600)))) return 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if ((k_steps[i].how == OSK_SIDE_USE || k_steps[i].how == OSK_SIDE_VISIT || k_steps[i].how == OSK_SIDE_SHOUT || k_steps[i].how == OSK_SIDE_LEAVE) && k_steps[i].amount > 0.f && (int)k_steps[i].amount & 16 && step_for(qs, &k_steps[i], id, st)) return side_puzzle_step(qs, quest, 0);

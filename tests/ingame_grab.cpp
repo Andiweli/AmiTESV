@@ -136,6 +136,7 @@ void ig_grab(const std::string &data) {
     ig_idle(300);
     osk_actors_get_loaded(ref, &a);
     IG_CHECK(limp(ref) > 1, "and lies still again (rag %u)", (unsigned)limp(ref));
+    if (osk_actors_get_loaded(ref, &a)) IG_CHECK(!osk_actors_floor_gone(a.pos, 200.f) && limp(ref) > 1, "something beside it goes: it lies on, the ground is there");
     const IgV3 now = {a.pos[0], a.pos[1], a.pos[2] + 8.f};
     near_to(now);
     ig_aim(now, 60);
