@@ -29,6 +29,9 @@
 #include <osk/pvs.h>
 #include <osk/world.h>
 
+#if !defined(_WIN32)
+#include <sys/resource.h>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -2143,6 +2146,15 @@ bool write_part(const std::string &out, u32 id, const std::vector<u8> &payload) 
     return true;
 }
 
+// Without a graphics card every core is busy here for an hour or more: the other converters go first then.
+static void step_back() {
+#if defined(_WIN32)
+    SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
+#else
+    setpriority(PRIO_PROCESS, 0, 15);
+#endif
+}
+
 // The passes of a batch wait for one another inside the GPU (cull, draw, reduce, cull ...), so one queue alone leaves it idle for
 // about half the time; several fill the gaps. Each has buffers of its own, about 700 MB. They take the worlds in parts, so all
 // of them have work to the end.
@@ -2185,7 +2197,10 @@ int bake_parts(const std::string &dir, const std::vector<u32> &ids, const Params
     if (gpus.empty()) std::printf("osk-pvs: no Vulkan GPU used, using fast CPU backend\n");
     else std::printf("osk-pvs: using Vulkan GPU (%s), %zu worlds at a time\n", gpus[0]->gpuName.c_str(), gpus.size());
     std::fflush(stdout);
-    if (gpus.empty()) gpus.emplace_back(nullptr);
+    if (gpus.empty()) {
+        step_back();
+        gpus.emplace_back(nullptr);
+    }
     struct Step { size_t world; u32 part, parts; };
     std::vector<std::unique_ptr<Baking>> bakings(todo.size());
     std::vector<u32> left(todo.size(), 0);

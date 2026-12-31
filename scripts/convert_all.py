@@ -1495,7 +1495,7 @@ class Run:
         self.running = set()
         self.ran = set()
         self.started = 0
-        self.failed = None  # the first stage that did: (name, log, blocked programs)
+        self.failed = None  # the first stage that did: (name, log)
         self.cond = threading.Condition()
 
     @staticmethod
