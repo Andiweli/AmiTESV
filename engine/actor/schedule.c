@@ -159,7 +159,8 @@ int osk_sched_pick_ref(const OskSchedTables *t, const OskRecActorSched *row, f32
         if (need_dest) {
             /* alias locations and travel / carry / patrol whose destination lives in the procedure: runnable when the
              * target hook resolves them; an alias package that is a "do it here" activity runs where the actor is */
-            const int here = (e[i].flags & OSK_SCHED_F_STAY) && stay_proc(p->proc);
+            const int here = (e[i].flags & OSK_SCHED_F_STAY) && (stay_proc(p->proc) || (p->proc == OSK_PROC_TRAVEL && !(p->flags & OSK_PACKF_ALIAS) &&
+                                                                 (p->loc_type == OSK_PLOC_NEAR_SELF || p->loc_type == OSK_PLOC_NEAR_CURRENT))); /* ("stay at the current location") */
             if (!here && !hook_target(e[i].package, ref, 0, 0)) continue;
         }
         return (int)i;

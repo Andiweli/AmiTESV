@@ -6689,24 +6689,23 @@ static int fill_restrained_dir(const OskQuestSys *qs, u32 ref, OskQuestAiDirecti
 u32 osk_quest_ai_directives_space(const OskQuestSys *qs, u32 world, u32 cell, OskQuestAiDirective *out, u32 cap) {
     u32 n = 0;
     const int filter = (world || cell);
+    /* Restrained / AI-disabled actors without an active quest package hold still at their current spot: first, a house full of
+     * mannequins has no other way to say that they are none (the table of the packages may be full). */
+    for (u32 r = 0; r < qs->nrestrained && n < cap; r++) {
+        const int i = ai_slot_of(qs, qs->restrained[r]);
+        if ((i < 0 || !qs->ai[i].pkg) && fill_restrained_dir(qs, qs->restrained[r], &out[n]) && (!filter || same_space(out[n].world, out[n].cell, world, cell))) n++;
+    }
     for (u32 i = 0; i < OSK_Q_AI_MAX && n < cap; i++) {
         const u32 ref = qs->ai_ref[i];
         if (!ref) continue;
         const AiActor *a = &qs->ai[i];
         if (!a->pkg) continue;
-        if (filter && ref != OSK_PLAYER_REF && !qs->nrestrained && a->kind != OSK_QAI_DIR_FOLLOW) {
+        if (filter && ref != OSK_PLAYER_REF && !(qs->nrestrained && osk_quest_actor_restrained(qs, ref)) && a->kind != OSK_QAI_DIR_FOLLOW) {
             const u32 dw = a->walking ? (a->walk_cell ? 0u : a->walk_world) : a->fly_world ? a->fly_world : a->goal_world;
             const u32 dc = a->walking ? a->walk_cell : a->goal_cell;
             if (!same_space(dw, dc, world, cell)) continue;
         }
         fill_dir(qs, a, &out[n++]);
-    }
-    /* Restrained / AI-disabled actors without an active quest package hold still at their current spot. */
-    for (u32 r = 0; r < qs->nrestrained && n < cap; r++) {
-        const u32 ref = qs->restrained[r];
-        int found = 0;
-        for (u32 k = 0; k < n && !found; k++) found = out[k].ref == ref;
-        if (!found && fill_restrained_dir(qs, ref, &out[n])) n++;
     }
     /* Harnessed cart horses with no active package hold in place instead of falling back to random wandering. */
     for (u32 t = 0; t < qs->ntethers && n < cap; t++) {

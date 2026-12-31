@@ -714,7 +714,7 @@ static struct {
     u32 actc_world;                /* world the loaded 'actc' belongs to */
     OskSchedTables sched;
     OskSimActor *sims;             /* one per 'ASCH' row, same order (sorted by ACHR id) */
-    u32 sim_count, sim_cursor;
+    u32 sim_count, sim_cursor, wake_cursor;
     OskSchedBatchState sched_batch;
     f32 last_player_pos[3];
     OskSchedLoc loc;               /* current location */
@@ -2841,6 +2841,17 @@ static s16 sim_index(u32 ref) {
     return i < G.sim_count && G.sims[i].row ? (s16)i : (s16)-1;
 }
 
+static int sim_wake(u32 i, int now);
+static void sims_wake(u32 per_frame);
+static s16 sim_index_wake(u32 ref) {
+    const OskRecActorSched *r = G.asch ? (const OskRecActorSched *)osk_rec_find(G.asch, ref) : NULL;
+    if (r) {
+        const u32 i = (u32)(r - (const OskRecActorSched *)((const u8 *)G.asch + ((const OskRecTableHeader *)G.asch)->rows_offset));
+        if (i < G.sim_count) sim_wake(i, 0);
+    }
+    return sim_index(ref);
+}
+
 static void reserve_drop(Actor *a);
 /* A1 (defined at the end of the file) */
 static void talk_behave(Actor *a, f32 dt);
@@ -3325,7 +3336,7 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     a->female = L && (L->flags & OSK_LOOK_F_FEMALE);
     if (p) G.persons[a - G.actors] = *p, a->dressed = 1;
     a->set = (u8)set;
-    a->sim = sim_index(ref_id);
+    a->sim = sim_index_wake(ref_id);
     a->entry = -1;
     a->furn_res = -1;
     a->qi_slot = -1; /* T-INTROVIS */
@@ -3364,6 +3375,13 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
             a->q_moved = 1;
         }
         a->q_place = qst.place;
+        if (sm && qst.held && !qst.moved && !ref_dead(ref_id)) { /* a mannequin on its stand: saves of before 1.5 have it wherever it had strolled to */
+            const int e = osk_sched_pick_ref(&G.sched, sm->row, G.hour, G.dow, sched_allow(), ref_id);
+            const OskRecSchedEntry *se = e >= 0 ? osk_sched_entry(&G.sched, sm->row, (u32)e) : NULL;
+            const OskRecPackage *pk = se ? osk_sched_package(&G.sched, se->package) : NULL;
+            if (pk && pk->proc == OSK_PROC_TRAVEL && pk->loc_type == OSK_PLOC_NEAR_EDITOR && osk_sched_loc_eq(osk_sched_entry_loc(se), G.loc))
+                memcpy(a->pos, r->pos, sizeof a->pos), a->heading = r->rot[2];
+        }
     }
     a->scale = r->scale * (L->height > 0.f ? L->height : 1.f);
     look_tints(a, L);
@@ -4264,18 +4282,19 @@ static void apply_entry(Actor *a, int entry) {
         rad = rad < 256.f ? 256.f : rad > 1024.f ? 1024.f : rad; break; /* F5: furniture within this radius */
     case OSK_PROC_WAIT: case OSK_PROC_IDLE_MARKER:
         rad = 64.f; break;
-    case OSK_PROC_TRAVEL: rad = 96.f; break;
+    case OSK_PROC_TRAVEL: rad = p->loc_radius > 0 && p->loc_radius < 96 ? fmaxf((f32)p->loc_radius, 48.f) : 96.f; break;
     default: rad = rad < 128.f ? 128.f : rad > 1024.f ? 1024.f : rad; break;
     }
+    const int stands = proc == OSK_PROC_TRAVEL || proc == OSK_PROC_WAIT; /* (once there: a guard at his post, a mannequin on its stand) */
     OskSchedLoc dst;
     f32 dpos[3];
     /* issue #10: alias / procedure-tree destinations come from the schedule target hook (engine/quest) */
     if (!osk_sched_entry_dest(&G.sched, sm->row, (u32)entry, a->ref_id, &dst, dpos)) { /* sandbox where we are */
         memcpy(a->home, a->pos, sizeof a->home);
-        a->home_radius = rad < 384.f ? rad : 384.f;
+        a->home_radius = stands ? 0.f : rad < 384.f ? rad : 384.f;
         return;
     }
-    a->home_radius = rad;
+    a->home_radius = stands ? 0.f : rad;
     if (!osk_sched_loc_eq(dst, G.loc)) { /* leave: through a door if there is one, else vanish out of view */
         f32 ap[3];
         a->door_ref = osk_sched_route(&G.sched, G.loc, a->pos, dst, ap, &a->door_next, a->door_exit, &a->door_heading);
@@ -4338,6 +4357,7 @@ static void sim_respawn_cb(void *user, u32 ref) {
 static void sim_update(void) {
     if (!G.sim_count) return;
     u64 t0 = osk_time_us();
+    if (G.ref_fn) sims_wake(32);
     /* Initialize batch state on first run (last_minute < 0 triggers initial placement of all actors). */
     if (G.last_eval_hour < -50.f) {
         memset(&G.sched_batch, 0, sizeof G.sched_batch);
@@ -7113,6 +7133,36 @@ static void mount_opt(const char *name) {
     if (osk_pak_mount(path)) OSK_LOGI("actor: mounted overlay %s", path);
 }
 
+/* Who starts disabled has no day of his own until something enables him (a housecarl, a bard, the garrison a city changes to): from then on
+ * he has. `now`: at once where his day has him by this hour, else he sets off from where he was placed. */
+static int sim_wake(u32 i, int now) {
+    OskSimActor *sm = &G.sims[i];
+    if (sm->row) return 1;
+    const OskRecActorRef *r = sm->ref ? achr_row(sm->ref) : NULL;
+    if (!r) return 0;
+    if (!(r->flags & OSK_ACTOR_F_DEFAULT_ENABLED)) {
+        OskActorRefState qst;
+        ref_state(sm->ref, &qst);
+        if (!actor_enabled(r, &qst)) return 0;
+    }
+    const u32 ref = sm->ref;
+    memset(sm, 0, sizeof *sm);
+    sm->ref = ref;
+    sm->row = (const OskRecActorSched *)((const u8 *)G.asch + ((const OskRecTableHeader *)G.asch)->rows_offset) + i;
+    sm->loc.world = r->world;
+    sm->loc.cell = r->world ? 0 : r->cell;
+    memcpy(sm->pos, r->pos, sizeof sm->pos);
+    sm->heading = r->rot[2];
+    sm->entry = -1;
+    sm->last_hour = now ? -1.f : G.hour;
+    return 1;
+}
+static void sims_wake(u32 per_frame) { /* a few a frame: most of them never wake */
+    for (u32 k = 0; k < per_frame && k < G.sim_count; k++) {
+        if (++G.wake_cursor >= G.sim_count) G.wake_cursor = 0;
+        if (!G.sims[G.wake_cursor].row && G.sims[G.wake_cursor].ref) sim_wake(G.wake_cursor, 0);
+    }
+}
 static void sims_init(void) {
     const OskRecTableHeader *h = (const OskRecTableHeader *)G.asch;
     G.sim_count = h->count;
@@ -7120,21 +7170,12 @@ static void sims_init(void) {
     if (!G.sims) { G.sim_count = 0; return; }
     G.tracked += sizeof(OskSimActor) * G.sim_count;
     const u32 *keys = (const u32 *)((const u8 *)G.asch + h->keys_offset);
-    const OskRecActorSched *rows = (const OskRecActorSched *)((const u8 *)G.asch + h->rows_offset);
     u32 n = 0;
     for (u32 i = 0; i < h->count; i++) {
         const OskRecActorRef *r = achr_row(keys[i]);
-        if (!r || !(r->flags & OSK_ACTOR_F_DEFAULT_ENABLED) || !(r->flags & OSK_ACTOR_F_HAS_LOOK)) continue;
-        OskSimActor *sm = &G.sims[i];
-        sm->ref = keys[i];
-        sm->row = &rows[i];
-        sm->loc.world = r->world;
-        sm->loc.cell = r->world ? 0 : r->cell;
-        memcpy(sm->pos, r->pos, sizeof sm->pos);
-        sm->heading = r->rot[2];
-        sm->entry = -1;
-        sm->last_hour = -1.f;
-        n++;
+        if (!r || !(r->flags & OSK_ACTOR_F_HAS_LOOK)) continue;
+        G.sims[i].ref = keys[i];
+        if (r->flags & OSK_ACTOR_F_DEFAULT_ENABLED) n += (u32)sim_wake(i, 1);
     }
     G.stats.sched_actors = n;
 }
@@ -12788,20 +12829,8 @@ OskResult osk_actors_load(const void *data, u32 size) {
     p += h.dead_count * 4u;
     if (G.ok) {
         for (u32 i = 0; i < G.sim_count; i++) { /* schedules re-place everyone for the loaded clock */
-            OskSimActor *sm = &G.sims[i];
-            if (!sm->row) continue;
-            const OskRecActorRef *r = achr_row(sm->ref);
-            if (r) {
-                sm->loc.world = r->world;
-                sm->loc.cell = r->world ? 0 : r->cell;
-                memcpy(sm->pos, r->pos, sizeof sm->pos);
-                sm->heading = r->rot[2];
-            }
-            sm->entry = -1;
-            sm->slot = 0;
-            sm->flags = 0;
-            sm->last_hour = -1.f;
-            sm->travel_left = 0.f;
+            G.sims[i].row = NULL; /* (who is enabled in this save) */
+            sim_wake(i, 1);
         }
         G.last_eval_hour = -100.f;
     }

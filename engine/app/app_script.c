@@ -771,7 +771,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             }
         } else if (!strcmp(cmd, "state")) { /* REF ...: is it there, or disabled? */
             int used = 0;
-            for (const char *p = a; sscanf(p, "%x%n", &q, &used) == 1; p += used) printf("script: STATE %08x %s\n", q, osk_quest_ref_disabled(qs, q) ? "disabled" : "enabled");
+            for (const char *p = a; sscanf(p, "%x%n", &q, &used) == 1; p += used) printf("script: STATE %08x %s%s\n", q, osk_quest_ref_disabled(qs, q) ? "disabled" : "enabled", osk_quest_actor_restrained(qs, q) ? " held" : "");
         } else if (!strcmp(cmd, "hire")) { /* REF: he comes along, as after "Follow me, I need your help." */
             if (sscanf(a, "%x", &q) != 1) q = living_body(F->player_pos).ref_id;
             OskScriptVM *vm = osk_quest_app_vm();

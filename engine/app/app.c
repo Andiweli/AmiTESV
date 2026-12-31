@@ -9567,6 +9567,7 @@ static void q3_actor_ref_state(void *user, u32 ref, OskActorRefState *out) {
     const OskQuestSys *qs = osk_quest_app_sys();
     if (!qs) return;
     out->enable = (s8)osk_quest_ref_enable_state(qs, ref);
+    out->held = (u8)osk_quest_actor_restrained(qs, ref);
     f32 rot[3];
     if (osk_quest_ref_moved(qs, ref, out->pos, rot, &out->world, &out->cell)) {
         out->moved = 1;
