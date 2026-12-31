@@ -368,7 +368,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         return;
     }
     if (g->how == OSK_SIDE_SHOUT) {
-        if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = 0.f;
+        if (!SIDE.hit && !app_magic_equip_shout(g->item)) { /* a word he has read and not unlocked: a soul (of a dragon met on the way) */
+            if (!osk_app_dragon_souls()) osk_console_exec("player.modav dragonsouls 1");
+            app_magic_unlock_shout(g->item);
+        }
+        if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = g->ref ? atan2f(g->pos[0] - A.player.pos[0], g->pos[1] - A.player.pos[1]) : A.camera.yaw, MQ.shout_pitch = 0.f;
         else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > 10.f) side_done(SIDE.hit ? "done" : "does not know it");
         return;
     }

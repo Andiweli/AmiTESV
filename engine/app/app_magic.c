@@ -902,6 +902,12 @@ static void power_equip(u32 form) {
     osk_magic_set_shout(&M.m, &M.power, 1);
 }
 static void shout_equip(int event) { shout_equip_i(M.cur_shout >= 0 ? M.cur_shout : 0, event); }
+/* A dragon soul for the next word of it, as the menu's button does (the test player). */
+int app_magic_unlock_shout(u32 form) {
+    for (int i = 0; i < MAX_SHOUTS; i++)
+        if (M.shout_ok[i] && M.shouts[i].form_id == form) return M.unlock_shout ? M.unlock_shout(form, M.shout_woops[i]) : 0;
+    return 0;
+}
 int app_magic_equip_shout(u32 form) {
     for (int i = 0; i < MAX_SHOUTS; i++)
         if (M.shout_ok[i] && M.shouts[i].form_id == form) {

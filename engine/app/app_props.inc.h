@@ -116,12 +116,21 @@ static int prop_graph_of(u32 base, PropGraph *g) {
     const u32 *l = ph ? prop_list(s_clips.graphs, base, 1u, &n) : NULL;
     return prop_graph_bind(g, l, n, ph ? (const char *)s_clips.pool + ph->rows_offset : NULL, ph ? ph->count : 0);
 }
+/* The payload of a model whose graph is all in the data (a DLC's): used as it is. NULL = not one of those. */
+static const void *prop_own(u32 base, u32 *size) {
+    u32 n = 0;
+    const u32 *l = s_clips.parts ? prop_list(s_clips.parts, base, 1u, &n) : NULL;
+    if (!l || n * 4u < sizeof(OskPropAnimHeader) || !(((const OskPropAnimHeader *)(const void *)l)->flags & OSK_PROP_ANIM_OWN)) return NULL;
+    *size = n * 4u;
+    return l;
+}
 /* ... where it is the clips of the NIF that are played: of a model in world_prop_havok.h they run beside the bones' ("Open" of
  * the lens in the Tower of Mzark is a clip of its bones, and brings its light with it). */
 static int prop_graph_src(u32 base, PropGraph *g) {
     PropClipSrc s;
+    u32 n;
     memset(g, 0, sizeof *g);
-    return !(prop_clip_src(base, &s) && osk_prop_havok_find(prop_clip_str(&s, s.model->behavior))) && prop_graph_of(base, g);
+    return (prop_own(base, &n) || !(prop_clip_src(base, &s) && osk_prop_havok_find(prop_clip_str(&s, s.model->behavior)))) && prop_graph_of(base, g);
 }
 /* What a graph moves only a piece of, or a clip bends: 'PHVC' has each part's way. */
 static void *prop_havok_split(void *own, u32 *n, u32 base, const char *project) {
@@ -140,6 +149,8 @@ static const void *app_prop_clip(void *user, u64 mesh, u32 base, u32 *size) {
     *size = 0;
     if (!base) return NULL;
     if (mesh) prop_break_base(base, mesh, 400.f);
+    const void *own_graph = prop_own(base, size);
+    if (own_graph) return own_graph;
     u32 h = (base * 2654435761u) >> 21;
     while (s_clips.e[h].base && s_clips.e[h].base != base) h = (h + 1u) & (PROP_CLIP_SLOTS - 1u);
     if (!s_clips.e[h].base) {
@@ -310,7 +321,7 @@ static void prop_rests(const OskWorldCell *c) {
         if (base != last_base) {
             PropClipSrc s;
             last_base = base;
-            last_has = prop_clip_src(base, &s) &&
+            last_has = prop_own(base, &size) ? 1 : prop_clip_src(base, &s) &&
                        osk_prop_havok_seq(osk_prop_havok_find(prop_clip_str(&s, s.model->behavior)), OSK_PROP_HAVOK_REST);
         }
         if (!last_has || (qs && osk_quest_door_open(qs, c->refs[i].form_id))) continue; /* (it stands open: swing_frame has it) */
@@ -891,7 +902,7 @@ static int prop_graph_enter(u32 ref, const PropGraph *g, int s, int now) {
     WProp *p = wprop_get(ref, 1);
     for (u32 k = 0; s >= 0 && k < 8u; k++, s = prop_graph_ended(g, s)) {
         const char *clip = g->pool + g->state[s].clip, *snd = event_sound(g->pool + g->state[s].sound);
-        if (g->state[s].flags & OSK_PROPS_START && !(p && p->flags & WPROP_HELD)) {
+        if ((g->state[s].flags & (OSK_PROPS_START | OSK_PROPS_PLAYS)) == OSK_PROPS_START && !(p && p->flags & WPROP_HELD)) {
             osk_world_prop_clear(ref);
             if (p) p->flags &= ~(u32)(WPROP_ANIM | WPROP_QUIET | WPROP_PENDING), p->anim[0] = 0;
             return 0;
@@ -1377,7 +1388,7 @@ static void wprops_restore(void) {
                 if (prop_forgets(base, anim)) { p->flags &= ~(u32)WPROP_ANIM; continue; }
                 const int rest = prop_graph_src(base, &g) ? prop_graph_rest(&g, anim) : -1;
                 if (rest >= 0) anim = g.pool + g.state[rest].clip, snprintf(p->anim, sizeof p->anim, "%s", anim);
-                if (rest >= 0 && g.state[rest].flags & OSK_PROPS_START && !(p->flags & WPROP_HELD)) { p->flags &= ~(u32)WPROP_ANIM; continue; }
+                if (rest >= 0 && (g.state[rest].flags & (OSK_PROPS_START | OSK_PROPS_PLAYS)) == OSK_PROPS_START && !(p->flags & WPROP_HELD)) { p->flags &= ~(u32)WPROP_ANIM; continue; }
                 const void *mem = app_prop_clip(NULL, mi < c->mesh_count ? c->mesh_keys[mi] : 0, base, &size);
                 const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
                 q = h ? osk_prop_anim_find(h, anim) : NULL;
