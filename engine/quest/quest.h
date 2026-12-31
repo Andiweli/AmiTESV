@@ -843,6 +843,7 @@ u32 osk_quest_visuals(const OskQuestSys *qs, u32 *ref, u32 *rfct, u32 *target, f
 u32 osk_quest_body_events(const OskQuestSys *qs, u32 ref, u32 *name, f32 *ago, u32 cap);
 void osk_quest_body_whole(OskQuestSys *qs, u32 ref); /* it came back to life: none of that any more */
 u32 osk_quest_script_worn(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap);
+u32 osk_quest_script_off(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap); /* what they took off somebody (UnequipItem) */
 u32 osk_quest_dependent_refs(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap); /* AddDependentAnimatedObjectReference */
 /* Pending Game.RequestSave (1) / RequestAutoSave (2): returned once, 0 none. */
 int osk_quest_take_save_request(OskQuestSys *qs);

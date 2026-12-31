@@ -1,6 +1,7 @@
 /* What somebody from a levelled list wears and holds (inventory.h): the rules of the converter's 'NPCA' and 'ATTA'
  * (tools/oskc/actor_records.cpp, package_records.cpp), on what the lists give at the level it is met at. */
 #include "inventory/inv_internal.h"
+#include "asset/pak.h"
 
 #include <osk/anim.h>
 
@@ -162,6 +163,32 @@ static u32 better(const OskDressWho *w, u32 *piece, u32 n) {
     }
     return n;
 }
+/* What a script puts on somebody goes over whatever is in its places (the dress an adopted child was given). */
+static int shown(u32 form) {
+    OskRecArmo p;
+    OskRecArma a;
+    u32 ad[24];
+    const u32 n = osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), form, &p, sizeof p) ? osk_rec_lookup_list(inv_tab(INV_TAB_ARMO), p.addons, 1, ad, 24) : 0;
+    for (u32 i = 0; i < n; i++)
+        if (osk_rec_lookup_row(inv_tab(INV_TAB_ARMA), ad[i], &a, sizeof a) && (osk_assets_find(a.model_key[0], NULL) || osk_assets_find(a.model_key[1], NULL))) return 1;
+    return 0;
+}
+static u32 scripts_say(const OskDressWho *w, u32 *piece, u32 n) {
+    for (u32 g = 0; g < w->on_n; g++) {
+        OskRecArmo p, q;
+        u32 k = 0;
+        if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), w->on[g], &p, sizeof p) || shield_key(w->on[g]) || !shown(w->on[g])) continue;
+        for (u32 i = 0; i < n; i++)
+            if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), piece[i], &q, sizeof q) || !(q.biped_flags & p.biped_flags)) piece[k++] = piece[i];
+        n = k;
+        if (n < OSK_DRESS_WORN) piece[n++] = w->on[g];
+    }
+    return n;
+}
+static int is_off(const OskDressWho *w, u32 form) {
+    for (u32 g = 0; form && g < w->off_n; g++) if (w->off[g] == form) return 1;
+    return 0;
+}
 static int is_given(const OskDressWho *w, u32 form) {
     for (u32 g = 0; form && g < w->given_n; g++) if (w->given[g] == form) return 1;
     return 0;
@@ -174,11 +201,11 @@ int osk_loot_dress(const OskDressWho *w, OskDress *o) {
     u32 n = inv_roll_person(w->inventory, w->ref, w->level, form, ROLLED, &outfit);
     for (u32 i = outfit; i < n; i++) { /* two pieces for one place: the first */
         OskRecArmo p;
-        if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), form[i], &p, sizeof p) || p.biped_flags & taken) continue;
+        if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), form[i], &p, sizeof p) || p.biped_flags & taken || is_off(w, form[i])) continue;
         taken |= p.biped_flags;
         if (left(w, form[i], o) && own < OSK_DRESS_WORN) o->wears[own++] = form[i];
     }
-    o->wears_n = better(w, o->wears, own);
+    o->wears_n = scripts_say(w, o->wears, better(w, o->wears, own));
     for (u32 i = 0; i < o->wears_n; i++) {
         OskRecArmo p;
         if (!osk_rec_lookup_row(inv_tab(INV_TAB_ARMO), o->wears[i], &p, sizeof p)) continue;

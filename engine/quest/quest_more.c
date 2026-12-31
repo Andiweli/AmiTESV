@@ -1028,6 +1028,12 @@ u32 osk_quest_script_worn(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap) {
         if (qs->kv[i].kind == KV_EQUIP && qs->kv[i].a == ref && qs->kv[i].b && qs->kv[i].val) item[n++] = qs->kv[i].b;
     return n;
 }
+u32 osk_quest_script_off(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap) {
+    u32 n = 0;
+    for (u32 i = 0; ref && i < qs->kv_cap && n < cap; i++)
+        if (qs->kv[i].kind == KV_EQUIP && qs->kv[i].a == ref && qs->kv[i].b && !qs->kv[i].val) item[n++] = qs->kv[i].b;
+    return n;
+}
 u32 osk_quest_dependent_refs(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap) {
     u32 n = 0;
     for (u32 i = 0; ref && i < qs->kv_cap && n < cap; i++) {

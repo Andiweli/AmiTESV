@@ -476,6 +476,8 @@ typedef struct OskDressWho {
     const u32 *given;    /* what the player and scripts gave it besides: worn and taken up where it is better (osk_loot_given) */
     u32 given_n;
     u8 follows;          /* goes with the player: only then armour and clothes that were given are put on (anybody takes up a weapon) */
+    const u32 *on, *off; /* what scripts put on it, over what is there, and took off it (Actor.EquipItem, UnequipItem) */
+    u32 on_n, off_n;
 } OskDressWho;
 #define OSK_DRESS_WORN 24
 #define OSK_DRESS_HELD 3
@@ -491,6 +493,7 @@ typedef struct OskDress {
 /* Is there a weapon or something to wear among its levelled items? */
 int osk_items_levelled_gear(u32 npc);
 int osk_loot_dress(const OskDressWho *who, OskDress *out);
+void osk_loot_set_outfit_fn(u32 (*fn)(u32 ref)); /* the outfit scripts gave somebody (Actor.SetOutfit), 0 = its own: worn, and on its body */
 /* What a creature of that race looks like with one piece on: rows as OskDress.worn; the slots it takes in *covered. */
 u32 osk_items_worn_by(u32 armo, u32 race, int female, u32 (*out)[4], u32 cap, u32 *covered);
 /* Who the body is: inventory = whose things are on it (0: as osk_loot_resolve_npc has it, at `level`), base and entry where

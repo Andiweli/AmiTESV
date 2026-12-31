@@ -1802,6 +1802,12 @@ static int a_set_outfit(OskScriptCall *c, void *u) {
     if (actor) {
         u32 *v = osk_q_kv(qs, KV_OUTFIT, actor, sleep ? 1u : 0u, 1);
         if (v) *v = outfit;
+        if (!sleep) { /* it is dressed anew: what scripts put on and took off before is over */
+            u32 it[32];
+            for (int on = 0; on < 2; on++)
+                for (u32 i = 0, n = on ? osk_quest_script_worn(qs, actor, it, 32) : osk_quest_script_off(qs, actor, it, 32); i < n; i++)
+                    if (osk_q_form_type(qs, it[i]) == OSK_FOURCC('A', 'R', 'M', 'O')) osk_q_kv_remove(qs, KV_EQUIP, actor, it[i]);
+        }
         if (qs->wf.set_outfit) qs->wf.set_outfit(qs->wf.user, actor, outfit, sleep);
     }
     return done(c);

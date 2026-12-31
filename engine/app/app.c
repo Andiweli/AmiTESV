@@ -9586,6 +9586,7 @@ static int q3_player_location(u32 *loc) {
     return 0;
 }
 static void q3_went_on(void *user, u32 ref) { (void)user; osk_quest_ref_went_on(osk_quest_app_sys(), ref); }
+static void q3_set_outfit(void *user, u32 ref, u32 outfit, int sleep) { (void)user, (void)outfit; if (!sleep) dress_later(ref); }
 static int q3_let_go(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell) { (void)user; return osk_actors_let_go(ref, pos, world, cell); }
 /* T-QUEST2: LCTN at an NPC's position (the soundscape cell table: XLCN of exterior and interior cells), so location
  * conditions follow actors that walked (GetInCurrentLoc on MQ102A's friend in Riverwood). */
@@ -13423,6 +13424,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.actor_base = quest_actor_base;
         wf.location = q3_location;
         wf.let_go = q3_let_go;
+        wf.set_outfit = q3_set_outfit;
         wf.ground = q3_ground;
         wf.look_at = q3_look_at;
         wf.walker = q3_walker;
@@ -13748,11 +13750,17 @@ static OskInventory *things_of(u32 ref, int make) {
 #define PEEK_STACKS 64u
 static struct { u32 ref, t; OskInventory inv; OskInvStack s[PEEK_STACKS]; } s_peek[PEEK_N];
 static void peek_forget(void) { for (u32 i = 0; i < PEEK_N; i++) s_peek[i].ref = 0; }
+/* What is not playable never gets among somebody's things (the clothes a script dresses an adopted child in): the quests' own
+ * notes know of it. */
+static s32 or_noted(s32 n, u32 item) {
+    OskItemInfo it;
+    return n <= 0 && osk_items_get(item, &it) && !it.playable ? -1 : n;
+}
 static s32 items_q_count(void *u, u32 container, u32 item) {
     (void)u;
     if (container == OSK_FORM_PLAYER) return osk_inv_count(osk_inv_player(), item);
     OskInventory *c = things_of(container, 0);
-    if (c) return osk_inv_count(c, item);
+    if (c) return or_noted(osk_inv_count(c, item), item);
     OskQuestSys *qs = osk_quest_app_sys();
     const u32 base = osk_quest_ref_base(qs, container);
     const int chest = base && osk_items_is_container(base);
@@ -13765,7 +13773,7 @@ static s32 items_q_count(void *u, u32 container, u32 item) {
         osk_loot_peek(container, base, chest ? OSK_CONT_KIND_CONTAINER : OSK_CONT_KIND_CORPSE, &s_peek[i].inv);
         s_peek[i].ref = container, s_peek[i].t = A.frame_index;
     }
-    return osk_inv_count(&s_peek[i].inv, item);
+    return or_noted(osk_inv_count(&s_peek[i].inv, item), item);
 }
 static int worn_in_slot(u32 ref, u32 slot, f32 *v) {
     const OskDress *d = worn_by(ref);
@@ -13891,7 +13899,7 @@ static const OskDress *worn_by(u32 ref) {
 }
 static int items_q_equip(void *u, u32 actor, u32 item, int on) {
     (void)u;
-    if (actor != OSK_FORM_PLAYER) return 0;
+    if (actor != OSK_FORM_PLAYER) { if (osk_items_kind(item) == OSK_ITEM_ARMOR) dress_later(actor); return 0; }
     if (item == 0x1F4u) { /* "Unarmed", what a brawl puts in his hands: both are empty then, spells too */
         if (on) osk_inv_empty_hands(), app_magic_hold(0, OSK_APP_HAND_LEFT, 0), app_magic_hold(0, OSK_APP_HAND_RIGHT, 0);
         OSK_LOGI("items: script %s bare hands -> player", on ? "EquipItem" : "UnequipItem");

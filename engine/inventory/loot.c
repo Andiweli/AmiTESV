@@ -162,6 +162,9 @@ static u32 add_held(u32 form, const u32 *own, u32 n, OskInventory *out) {
     return add_item(out, form, 1);
 }
 
+static u32 (*s_outfit_fn)(u32 ref);
+static u32 s_outfit; /* the outfit of who is rolled, 0 = its record's */
+void osk_loot_set_outfit_fn(u32 (*fn)(u32 ref)) { s_outfit_fn = fn; }
 /* The items and the outfit of an NPC_, in this order always: what one wears and what its body has are the same rolls.
  * own = its items (what is not from a list). */
 static u32 roll_things(const OskRecNpc *n, u32 *seed, u32 level, OskInventory *out, u32 own[64 * 2], u32 *nown, u32 *outfit_at) {
@@ -171,7 +174,7 @@ static u32 roll_things(const OskRecNpc *n, u32 *seed, u32 level, OskInventory *o
     if (outfit_at) *outfit_at = s_rolled.from = s_rolled.n;
     const OskRecLookup *ot = inv_tab(INV_TAB_OTFT);
     OskRecOtft o;
-    if (n->outfit && ot && osk_rec_lookup_row(ot, n->outfit, &o, sizeof o)) {
+    if ((n->outfit || s_outfit) && ot && osk_rec_lookup_row(ot, s_outfit ? s_outfit : n->outfit, &o, sizeof o)) {
         u32 items[32];
         const u32 m = osk_rec_lookup_list(ot, o.items, 1, items, 32);
         for (u32 i = 0; i < m; i++) added += osk_loot_add_entry(items[i], 1, seed, level, out);
@@ -183,8 +186,9 @@ u32 inv_roll_person(u32 inventory, u32 ref, u32 level, u32 *form, u32 cap, u32 *
     u32 own[64 * 2], k, seed = osk_loot_seed(ref);
     if (!osk_rec_lookup_row(inv_tab(INV_TAB_NPC), inventory, &n, sizeof n)) return 0;
     s_rolled.form = form, s_rolled.cap = cap, s_rolled.n = s_rolled.from = 0;
+    s_outfit = s_outfit_fn ? s_outfit_fn(ref) : 0;
     roll_things(&n, &seed, level ? level : 1u, NULL, own, &k, outfit_at);
-    s_rolled.form = NULL;
+    s_rolled.form = NULL, s_outfit = 0;
     return s_rolled.n;
 }
 static OskLootPersonFn s_person_fn;
@@ -402,9 +406,11 @@ static u32 roll(u32 ref, u32 base, u32 kind, u32 level, u32 zone, OskInventory *
     memset(&who, 0, sizeof who);
     const int known = kind == OSK_CONT_KIND_CORPSE && s_person_fn && s_person_fn(ref, base, &who);
     if (known && !level && who.level) lv = who.level; /* as it was met at */
+    s_outfit = kind == OSK_CONT_KIND_CORPSE && s_outfit_fn ? s_outfit_fn(ref) : 0;
     if (known && who.inventory) who.level = lv, resolve_person(&who, seed, inv);
     else if (kind == OSK_CONT_KIND_CORPSE) osk_loot_resolve_npc(base, seed, lv, inv);
     else if (kind == OSK_CONT_KIND_CONTAINER) osk_loot_resolve_container(base, seed, lv, inv);
+    s_outfit = 0;
     inv_merchant_end(inv);
     if (s_extra) s_extra(ref, inv, &seed);
     return lv;
