@@ -18,6 +18,9 @@ New in 1.4.0d
   - When a picture takes longer than 0.4 seconds, Saves/log.txt says
     what the drive, the screen and the memory had to do with it: look
     for lines with "still:".
+  - Without V-Sync everything moves evenly now. At about 40 pictures a
+    second the world went on too far and too short by turns, and that
+    looked like half as many pictures.
 
 New in 1.4.0c
   - Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and
