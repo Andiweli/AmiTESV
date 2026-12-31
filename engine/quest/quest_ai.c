@@ -1599,6 +1599,7 @@ void osk_quest_hour_passes(OskQuestSys *qs, f32 seconds) {
     if (seconds > 0.f) qs->fx_clock += seconds; /* what lasts so many seconds */
     qs->skipped_t = SKIP_SETTLES_S;
     memset(qs->ai_arrived, 0, sizeof qs->ai_arrived);
+    qs->turns_due = 1;
 }
 static int arrives_now(OskQuestSys *qs, AiActor *a) {
     f32 at[3], p[3], pts[8][3];
@@ -3540,6 +3541,89 @@ void osk_quest_ref_went_on(OskQuestSys *qs, u32 ref) {
     r->flags &= ~(u32)RS_MOVED;
     osk_q_bump_enable_gen(qs);
 }
+/* ---------------------------------------------------------------- those without a slot
+ * With the DLCs some 250 people in aliases have packages, and there are OSK_Q_AI_MAX slots. Those of the lesser quests who are far
+ * from the player got none and stood where the last one had them for the rest of the game: the adopted child out in front of the
+ * house from noon on, the steward, bards and caravans wherever they were seen last. They are asked in turn what they would be at
+ * now, and are there: nobody sees how. Who would be near the player gets a slot and comes on foot. */
+#define TURN_EVERY_S 0.25f
+#define TURN_LOOKS 16u /* entries looked through per update */
+#define TURN_COMING 8u
+static struct {
+    const OskQuestSys *qs;
+    u32 i, left; /* left: entries of the round after the player waited, slept or travelled: all of them soon */
+    f32 wait;
+    u32 coming[TURN_COMING], n_coming;
+} s_turn;
+static int near_spot(const OskQuestSys *qs, const f32 pos[3], u32 world, u32 cell) {
+    return same_space(world, cell, qs->player_world, qs->player_cell) && (cell || dist2d(pos, qs->player_pos) < SCAN_NEAR);
+}
+static int is_coming(OskQuestSys *qs, u32 ref) {
+    if (s_turn.qs != qs) return 0;
+    for (u32 i = 0; i < TURN_COMING; i++) if (s_turn.coming[i] == ref) {
+        const AiActor *a = ai_find(qs, ref);
+        if (!a || !a->pkg || (a->kind == OSK_QAI_DIR_GOTO || a->kind == OSK_QAI_DIR_USE ? near_spot(qs, a->goal, a->goal_world, a->goal_cell) : 0)) return 1;
+        s_turn.coming[i] = 0;
+    }
+    return 0;
+}
+static void turn_of(OskQuestSys *qs, u32 ref) {
+    AiActor a;
+    Spot cur;
+    u32 quest, scene;
+    s16 act;
+    u8 src;
+    if (!ref_spot(qs, ref, &cur) || near_spot(qs, cur.pos, cur.world, cur.cell) || in_body(qs, ref) || is_rider(qs, ref) ||
+        osk_quest_actor_restrained(qs, ref)) return;
+    for (u32 i = 0; i < qs->ntethers; i++) if (qs->tethers[i].horse == ref) return;
+    memset(&a, 0, sizeof a);
+    a.ref = ref;
+    a.pkg = pick(qs, &a, &quest, &scene, &act, &src);
+    a.quest = quest, a.src = src;
+    const OskRecPkai *p = a.pkg && src == AI_SRC_ALIAS ? pkai_of(qs, a.pkg) : NULL;
+    if (!p || ai_flies(qs, &a)) return;
+    const u32 l = select_runnable_leaf(qs, &a, p, 0u);
+    if (l >= p->leaves.count) return;
+    switch (leaves_of(qs, p)[l].proc) {
+    case OSK_AIPROC_TRAVEL: case OSK_AIPROC_SANDBOX: case OSK_AIPROC_WANDER: case OSK_AIPROC_SIT: case OSK_AIPROC_SLEEP: case OSK_AIPROC_EAT:
+    case OSK_AIPROC_USE_IDLE_MARKER: case OSK_AIPROC_WAIT: case OSK_AIPROC_HOLD_POSITION: case OSK_AIPROC_GUARD: case OSK_AIPROC_PATROL: break;
+    default: return;
+    }
+    a.leaf = (u8)l;
+    leaf_begin(qs, &a);
+    dismount(qs, &a);
+    if (a.here || a.target == OSK_PLAYER_REF) return;
+    if (same_space(cur.world, cur.cell, a.goal_world, a.goal_cell) && dist2d(cur.pos, a.goal) <= a.radius) return;
+    const RefState *r = osk_q_ref(qs, ref, 0);
+    if (r && (r->flags & RS_MOVED) && same_space(r->world, r->cell, a.goal_world, a.goal_cell) && dist2d(r->pos, a.goal) <= a.radius) return;
+    if (near_spot(qs, a.goal, a.goal_world, a.goal_cell)) {
+        if (!is_coming(qs, ref)) s_turn.coming[s_turn.n_coming++ % TURN_COMING] = ref;
+        return;
+    }
+    set_logical(qs, ref, a.goal, a.goal_world, a.goal_cell);
+    osk_q_bump_enable_gen(qs);
+    if (quest_trace_on()) OSK_LOGI("TRACE turn %08X package %08X is at (%.0f %.0f) world %08X cell %08X", (unsigned)ref, (unsigned)a.pkg, (double)a.goal[0],
+                                   (double)a.goal[1], (unsigned)a.goal_world, (unsigned)a.goal_cell);
+}
+static void turns_step(OskQuestSys *qs, f32 dt) {
+    if (s_turn.qs != qs) { memset(&s_turn, 0, sizeof s_turn); s_turn.qs = qs; }
+    if (!qs->nqapk || qs->ai_st.tracked < OSK_Q_AI_MAX) { s_turn.left = 0; return; } /* (everybody has one) */
+    if (qs->turns_due && qs->skipped_t < 2.f) qs->turns_due = 0, s_turn.left = qs->nqapk; /* (the clock has the new hour) */
+    if (s_turn.i >= qs->nqapk) s_turn.i = 0;
+    if ((s_turn.wait -= dt) > 0.f && !s_turn.left) return;
+    for (u32 n = 0; n < TURN_LOOKS; n++) {
+        const u32 i = s_turn.i;
+        s_turn.i = i + 1u < qs->nqapk ? i + 1u : 0u;
+        if (s_turn.left) s_turn.left--;
+        if (i && qs->qapk[i].slot == qs->qapk[i - 1u].slot) continue;
+        const u32 f = qs->alias_fill[qs->qapk[i].slot];
+        if (!f || f == OSK_PLAYER_REF || !(qs->qstate[qs->qapk[i].qi].flags & QS_RUNNING) || ai_find(qs, f)) continue;
+        if (!is_actor(qs, f) || ref_dead(qs, f) || osk_quest_ref_disabled(qs, f)) continue;
+        turn_of(qs, f);
+        s_turn.wait = TURN_EVERY_S;
+        break;
+    }
+}
 static void scan_step(OskQuestSys *qs) {
     if (!s_scan.active || s_scan.qs != qs || s_scan.nquest != qs->nquest || s_scan.nqapk != qs->nqapk ||
         s_scan.nqnpk != qs->nqnpk) {
@@ -3588,7 +3672,7 @@ static void scan_step(OskQuestSys *qs) {
                 if (scan_seen_get(f) == SCAN_ST_WANT || !scan_actor_valid(qs, f)) continue;
                 if (s_scan.nwant < OSK_Q_AI_MAX - SCAN_NEAR_SLOTS) { scan_want_add(f); continue; }
                 Spot sp;
-                const int near_player = f == OSK_PLAYER_REF || (ref_spot(qs, f, &sp) && same_space(sp.world, sp.cell, qs->player_world, qs->player_cell) &&
+                const int near_player = f == OSK_PLAYER_REF || is_coming(qs, f) || (ref_spot(qs, f, &sp) && same_space(sp.world, sp.cell, qs->player_world, qs->player_cell) &&
                                                                 dist2d(sp.pos, qs->player_pos) < SCAN_NEAR);
                 if (near_player) { if (!scan_want_add(f)) break; }
                 else want_add(s_scan.late, &s_scan.nlate, f);
@@ -6281,6 +6365,7 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
             leaf_step(qs, a, dt);
         }
         qs->ai_rr = (qs->ai_rr + 7u) % OSK_Q_AI_MAX;
+        turns_step(qs, dt);
     }
     if (qs->ntethers || qs->nriders) vehicles_update(qs, dt);
     if (qs->ntrig_grid) {

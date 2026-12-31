@@ -180,9 +180,12 @@ if DLC:
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
+    HOUSE_TROPHIES = ("34cdd 3ad70 6bc00 34182 c886a 6bc02 3ad68 6bc04 3ad66 6bc0a 3ad90 3ad5d 5ace3 3ad8e 3ad72 319e4 5ad9e 5ad9f 3ad52 3ad74 3ad57 5ad99 2e6d1 3ada4 5ad9d e41b8 302ca 3ad6d 6b689 d284d "
+                      "3ad53 c8915 6bc0b 2c66f 878bb cc846 3ada3 c891b c8911 6851e cc848 cc844 c8919 68523 c8917 3ad76 3ad6f 52695 3ad75 3ad8f 3ad54 3ad71 af5fd 2e4e2 3ad6e 2e4ff")
     for _n in ("homestead", "heljarchen", "windstad"):  # what a whole house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw, ingots, leather
         SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 900), ("300306c", 900), ("3003043", 900), ("300300f", 4000), ("3003011", 300), ("3003012", 300), ("3003035", 400), ("300303f", 150),
-                            ("5ace4", 600), ("5ad93", 100), ("5ada0", 100), ("5ada1", 20), ("3003034", 100), ("33760", 100)))
+                            ("3005a69", 60), ("3005a68", 100), ("800e4", 100), ("5ace4", 600), ("5ace5", 100), ("5ad93", 100), ("5ada0", 100), ("5ada1", 20), ("33760", 100)))
+        SETUP[_n] += "".join(f";player.additem {f} 9" for f in HOUSE_TROPHIES.split())
     FRAMES.update(BYOHHouseFalkreath=12, BYOHHousePale=12, BYOHHouseHjaalmarch=12)
 
 NO_END = set()  # quests that no stage completes: they just stop

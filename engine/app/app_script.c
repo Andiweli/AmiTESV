@@ -12,6 +12,7 @@
 #include "combat/combat.h"
 #include "core/log.h"
 #include "core/profile.h"
+#include "dialogue/dialogue.h"
 #include "fx/particles.h"
 #include "inventory/inventory.h"
 #include "quest/quest.h"
@@ -21,6 +22,7 @@
 #include "world/world.h"
 #include "world/world_prop.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -149,6 +151,25 @@ static int use_step(u32 ref, f32 dt) {
     osk_app_test_aim((f32[3]){m[3], m[7], m[11] + up[k / 16 % 4] - below[k / 64 % 4]});
     spot++, t = 0.25f;
     return 0;
+}
+typedef struct ScriptVars { const char *part; } ScriptVars;
+static void print_var(void *u, const char *cls, const char *name, const OskScriptValue *v) {
+    char low[128];
+    u32 n = 0;
+    for (; ((ScriptVars *)u)->part[n] && n + 1u < sizeof low; n++) low[n] = (char)tolower((unsigned char)((ScriptVars *)u)->part[n]); /* (the names are in small letters) */
+    low[n] = 0;
+    if (n && !strstr(name, low) && !strstr(cls, low)) return;
+    if (v->type == OSK_SCR_T_FLOAT) printf("script: VAR %s.%s = %.4f\n", cls, name, (double)v->v.f);
+    else if (v->type == OSK_SCR_T_OBJECT) printf("script: VAR %s.%s = %08x%s\n", cls, name, (unsigned)v->v.u, v->aux ? " (alias)" : "");
+    else printf("script: VAR %s.%s = %d\n", cls, name, (int)v->v.i);
+}
+/* "a|b": the choice with a in it, or else the one with b; `n` = none */
+static u32 choice_with(const char *const *choice, u32 n, const char *parts) {
+    char t[256];
+    snprintf(t, sizeof t, "%s", parts);
+    for (char *q = strtok(t, "|"); q; q = strtok(NULL, "|"))
+        for (u32 i = 0; i < n; i++) if (strstr(choice[i], q)) return i;
+    return n;
 }
 int app_script_open(const char *file, AppScriptOther other) {
     memset(&SC, 0, sizeof SC);
@@ -570,7 +591,11 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             printf("script: explosion %08x: %s\n", q, osk_app_test_explode(q, v[0], v[1]) ? "goes off" : "no such record");
         }
         else if (!strcmp(cmd, "hurt")) { char t[64]; snprintf(t, sizeof t, "player.modav health -%s", a); osk_console_exec(t); }
-        else if (!strcmp(cmd, "console")) osk_console_exec(a);
+        else if (!strcmp(cmd, "console")) {
+            osk_console_clear_log();
+            osk_console_exec(a);
+            for (u32 i = osk_console_log_count(); i-- > 0;) printf("console: %s\n", osk_console_log_line(i));
+        }
         else if (!strcmp(cmd, "bot")) osk_app_set_bot(atoi(a));
         else if (!strcmp(cmd, "die")) osk_app_test_die();
         else if (!strcmp(cmd, "solve")) {
@@ -661,6 +686,66 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (sscanf(a, "%x", &q) != 1) q = body;
             if (!use_step(q, dt) && SC.waited < SC.limit) return 0;
             printf("script: %s %08x after %.1f s\n", SC.waited < SC.limit ? "uses" : "NEVER offered:", q, (double)SC.waited);
+        } else if (!strcmp(cmd, "talk")) { /* REF: stands before somebody and speaks to them */
+            static u32 was;
+            sscanf(a, "%x", &q);
+            if (SC.waited <= 0.f) was = 0;
+            if (!(osk_dialogue_active() && osk_dialogue_view()->speaker == q) && SC.waited < SC.limit) {
+                if (!osk_dialogue_active() && use_step(q, dt)) was++;
+                if (was < 6) return 0;
+            }
+            printf("script: %s %08x\n", osk_dialogue_active() ? "talks to" : "NOT heard by", q);
+        } else if (!strcmp(cmd, "visit")) { /* REF: over a loading screen to where they are now */
+            if (SC.waited <= 0.f) {
+                f32 p[3];
+                u32 w = 0, c = 0;
+                if (sscanf(a, "%x", &q) != 1 || !osk_quest_ref_position(qs, q, p, &w, &c)) printf("script: %s is nowhere\n", a);
+                else { p[1] -= 120.f, p[2] += 10.f, osk_app_travel(c ? 0 : w, c, p, 0.f); return 0; }
+            } else if (F->transition != OSK_APP_TRANSITION_NONE || SC.waited < 1.f) return 0;
+        } else if (!strcmp(cmd, "say")) { /* PART|OTHER PART: the choice with that in it, once there is one to make; "-": only reads them out */
+            static u32 turn;
+            const OskDialogueView *v = osk_dialogue_view();
+            if (SC.waited <= 0.f) turn = 0;
+            if (osk_dialogue_active() && (v->speaking || !v->nchoices) && SC.waited < SC.limit) {
+                if (v->speaking && v->turn != turn && v->line[0]) printf("script: THEY %08x: %s\n", v->info, v->line), turn = v->turn;
+                return 0;
+            }
+            const u32 pick = osk_dialogue_active() ? choice_with(v->choices, v->nchoices, a) : 0;
+            for (u32 i = 0; osk_dialogue_active() && i < v->nchoices; i++) printf("script: %s%s\n", i == pick ? "SAYS " : "     ", v->choices[i]);
+            if (!osk_dialogue_active()) printf("script: no talk (any more) to say \"%s\" in\n", a);
+            else if (pick < v->nchoices) osk_dialogue_choose(pick);
+            else if (a[0] != '-') printf("script: NOT offered: \"%s\"\n", a);
+        } else if (!strcmp(cmd, "listen")) { /* until the talk is over */
+            static u32 turn;
+            const OskDialogueView *v = osk_dialogue_view();
+            if (SC.waited <= 0.f) turn = 0;
+            if (osk_dialogue_active() && SC.waited < SC.limit) {
+                if (v->speaking && v->turn != turn && v->line[0]) printf("script: THEY %08x: %s\n", v->info, v->line), turn = v->turn;
+                if (!v->speaking && v->nchoices && SC.waited > 1.f) osk_dialogue_leave();
+                return 0;
+            }
+        } else if (!strcmp(cmd, "vars")) { /* FORM[/ALIAS] [PART]: the variables of its scripts, those with PART in their name */
+            ScriptVars sv = {strchr(a, ' ') ? strchr(a, ' ') + 1 : ""};
+            u32 alias = 0;
+            if (sscanf(a, "%x/%u", &q, &alias) == 2) alias++;
+            if (osk_quest_app_vm()) osk_script_form_each_var(osk_quest_app_vm(), q, (u16)alias, print_var, &sv);
+        } else if (!strcmp(cmd, "alias")) { /* QUEST: whom its aliases hold */
+            sscanf(a, "%x", &q);
+            printf("script: QUEST %08x %s, stage %d\n", q, osk_quest_is_running(qs, q) ? "runs" : "does not run", (int)osk_quest_get_stage(qs, q));
+            for (u32 i = 0; i < 160; i++) if (osk_quest_alias_ref(qs, q, i)) printf("script: ALIAS %u = %08x\n", i, osk_quest_alias_ref(qs, q, i));
+        } else if (!strcmp(cmd, "who")) { /* REF ...: where they are and what they do */
+            for (char *t = strtok((char *)a, " "); t; t = strtok(NULL, " ")) {
+                OskActorSimInfo si = {0};
+                OskActorState as = {0};
+                f32 p[3] = {0};
+                u32 w = 0, c = 0;
+                q = (u32)strtoul(t, NULL, 16);
+                (void)osk_quest_ref_position(qs, q, p, &w, &c);
+                osk_actors_sim_info(q, &si), osk_actors_get(q, &as);
+                printf("script: WHO %08x quest %.0f %.0f %.0f %08x/%08x | %s%s%.0f %.0f %.0f %08x/%08x package %08x proc %u quest package %08x%s%s\n", q, (double)p[0], (double)p[1], (double)p[2], w, c,
+                       osk_quest_ref_disabled(qs, q) ? "OFF " : "", as.loaded ? "loaded " : "", (double)as.pos[0], (double)as.pos[1], (double)as.pos[2], as.world, as.cell, si.package, si.proc, osk_quest_ai_current_package(qs, q),
+                       as.rests == 2 ? " in bed" : as.rests ? " seated" : "", as.dead ? " dead" : "");
+            }
         } else if (!strcmp(cmd, "hire")) { /* REF: he comes along, as after "Follow me, I need your help." */
             if (sscanf(a, "%x", &q) != 1) q = living_body(F->player_pos).ref_id;
             OskScriptVM *vm = osk_quest_app_vm();

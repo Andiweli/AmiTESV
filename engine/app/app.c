@@ -20844,6 +20844,17 @@ static int con_inventory(u32 ref, char *out, u32 cap) {
     if (!inv->n) con_out(out, cap, "Nothing");
     return 1;
 }
+typedef struct ConVars { char *out; u32 cap; } ConVars;
+static void con_var(void *u, const char *cls, const char *name, const OskScriptValue *v) {
+    const ConVars *c = (const ConVars *)u;
+    (void)cls;
+    if (!strncmp(name, "::", 2)) name += 2; /* (an auto property's, "::Name_var") */
+    const size_t n = strlen(name), show = n > 4 && !strcmp(name + n - 4, "_var") ? n - 4 : n;
+    if (v->type == OSK_SCR_T_INT) con_out(c->out, c->cap, "\n  %.*s = %d", (int)show, name, (int)v->v.i);
+    else if (v->type == OSK_SCR_T_BOOL) con_out(c->out, c->cap, "\n  %.*s = %s", (int)show, name, v->v.i ? "True" : "False");
+    else if (v->type == OSK_SCR_T_FLOAT) con_out(c->out, c->cap, "\n  %.*s = %.4f", (int)show, name, (double)v->v.f);
+    else if (v->type == OSK_SCR_T_OBJECT) con_out(c->out, c->cap, "\n  %.*s = (%08X)", (int)show, name, (unsigned)v->v.u);
+}
 static int con_quest_state(const char *id, int stages, char *out, u32 cap) {
     u32 f = 0;
     OskQuestSys *qs = osk_quest_app_sys();
@@ -20861,6 +20872,8 @@ static int con_quest_state(const char *id, int stages, char *out, u32 cap) {
         const int st = osk_quest_objective_state(qs, f, ob[i * 8u]);
         if (st > 0) con_out(out, cap, "\n  objective %u (state %d): %s", (unsigned)ob[i * 8u], st, text);
     }
+    ConVars vars = {out, cap};
+    if (!stages && osk_quest_app_vm()) osk_script_form_each_var(osk_quest_app_vm(), f, 0, con_var, &vars);
     return 1;
 }
 static int con_to_quest_target(const char *id) {
