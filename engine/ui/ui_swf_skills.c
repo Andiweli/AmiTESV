@@ -275,7 +275,7 @@ static void card(void) {
             else snprintf(name, sizeof name, "%s", raw_name);
         }
         if (!V.form) snprintf(skill, sizeof skill, "%s <font face='$EverywhereBoldFont' size='24' color='#FFFFFF'>%d</font>", sname, level);
-        if (!maxed) {
+        if (!maxed && !V.form) { /* (nothing of the kind for a form's perks: TESV.exe 0x88e5e0) */
             if (need > 0.f && base < need) {
                 snprintf(req, sizeof req, "%s <font face='$EverywhereBoldFont' size='24' color='#FF4444'>%.0f</font>", ui_say("Requires"), (double)need);
             } else if (need_perk) {

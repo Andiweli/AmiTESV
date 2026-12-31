@@ -6,7 +6,7 @@
 
 enum { SU_NONE = 0, SU_TO, SU_ENTER, SU_LOOP, SU_EXIT };
 enum { SK_FRONT = 0, SK_LEFT, SK_RIGHT, SK_TABLE, SK_STOOL, SK_JARL, SK_CART, SK_FORGE, SK_ANVIL, SK_BENCH, SK_WHEEL, SK_TAN, SK_ALCHEMY, SK_ENCHANT, SK_COOK,
-       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_FLOAT_UP, SK_FLOAT_DOWN, SK_COUNT };
+       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_FLOAT_UP, SK_FLOAT_DOWN, SK_OVEN, SK_COUNT };
 #define SU_LOOPS 3
 /* "?" stands for the sex's folder. No enter clip: he is at it at once; no loop: it is over with the first one (a lever). */
 static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam; } kSit[SK_COUNT] = {
@@ -35,6 +35,7 @@ static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam;
     [SK_MILL] = {NULL, {"craftingmillpush"}, NULL, 1},
     [SK_FLOAT_UP] = {"dlc02/idletelvannitower_floatup", {NULL}, NULL, 0}, /* the shaft of Tel Mithryn */
     [SK_FLOAT_DOWN] = {"dlc02/idletelvannitower_floatdown", {NULL}, NULL, 0},
+    [SK_OVEN] = {"byoh/aoovenenter", {"byoh/aoovenidle", "byoh/aoovenidlerest"}, "byoh/aoovenexit", 1}, /* Hearthfire (isCraftingOven) */
 };
 /* Furniture whose keyword picks another graph state than its kind does (isJarlChair, isPickaxe*, ActivatorLever, isGrainMill). The
  * levers and chains with "FurntiureNoPlayerAnim" are not here: he works them without a move of his own, as in the original. */
@@ -45,6 +46,7 @@ static const struct { u32 base; u8 kind; } kSitBase[] = {
     {0x0403A491u, SK_ORE_FLOOR}, {0x0403A492u, SK_ORE_TABLE}, {0x0403C71Au, SK_ORE_TABLE}, {0x0403A493u, SK_ORE_WALL}, /* Dragonborn's Stalhrim */
     {0x04039CB9u, SK_FLOAT_UP}, {0x0403A641u, SK_FLOAT_DOWN},
     {0x00102010u, SK_FOUNTAIN}, {0x0001A2ADu, SK_ANVIL}, /* the converter takes both for a forge, by their names */
+    {0x0300283Fu, SK_OVEN},
 };
 static const f32 kSeatUp = 34.f; /* a seat's marker lies this high above the floor he stands on (engine/actor SEAT_UP) */
 

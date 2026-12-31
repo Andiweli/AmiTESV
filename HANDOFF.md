@@ -2200,6 +2200,40 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - **Tested** with an invented Chinese (random common characters in every text) through the menus on the Mac and in Vita3K; there is no real Chinese copy here.
   Names are typed on the on-screen keyboard with Latin and Cyrillic letters only.
 
+## 1.5 (2026-12-31; branch lead/1.5): the add-ons, Special Edition as a source, and the reports since 1.4
+
+**Data.** `convert_all.py --dlc auto|none`: Dawnguard (02), Hearthfire (03) and Dragonborn (04) are read when their files are there. Update.esm is 01.
+Tools run by hand need `OSKC_PLUGINS="skyrim.esm,update.esm,dawnguard.esm,hearthfires.esm,dragonborn.esm"` (empty for the base game only). In raw
+records an add-on's own forms have the plugin's local number (02), not the game's. Data of 1.4 still works (`data_check.c`: the second number is
+the oldest format accepted). A folder for tests on the Vita: `ux0:data/opensk/data_root.txt` with the path of another data folder; saves and
+settings stay in `ux0:data/opensk`.
+
+**The original as a reference.** With all add-ons as well as without; functions are named by their address in TESV.exe 1.9.32 in the comments.
+
+**Test player for the add-ons.** `python3 scripts/side_quests.py --dlc [--only LINE,QUEST]`, table in `docs/parity/SIDE_QUESTS_DLC.md`. The steps
+no marker tells are in `engine/app/host/side_puzzle.c`. "By hand" means that he was set on his way; those need a look before a line counts as played.
+
+**Rules that hold for the whole game now, not only for the add-ons:**
+
+- Conditions of story events are asked about the people of the event. An alias keeps a person whose own package has nothing to say.
+- Somebody whom a script has moved goes home once his day or his packages have something for him (`home_again`, `put_step` in quest_ai.c); of
+  people out of sight a few take their turn each frame and all of them every game hour. There are 96 places for packages in work; turns are taken.
+- People who stroll or work at a place do what the package allows (`may` flags: sit, sleep, eat, idle), and let go of the anvil when it is over.
+- Whoever fights or has been beaten to his knees is, for quests too, where the fight took him (`q3_ref_position`). Everybody else with a package
+  is where the quest system has him, and the body follows.
+- Spells for either hand take turns between the hands. A script's spell lasts as long as its record says (`osk_q_spell_lands`), and one that
+  raises the dead reaches the dead.
+- Overriding packages in a fight (bosses who fly off, talk, or kneel) go before fighting; deaths that a scene shows are put off until it is over.
+- Hidden objectives do not count as done; "Completed:" and "Failed:" are said once.
+- A horse stays with its rider when enemies come near.
+- Things that hang on machines go with them (REFR XATR). What hangs on a weapon rack is taken down as it was.
+- Texts of effects are put together as the original does (`<mag>`, `<dur>`, hidden effects left out).
+- Maps: Solstheim has its own; places of small worlds lie where Skyrim's map has them; the camera begins as the original's.
+
+**Known and left for later:** finishing moves for each creature of the add-ons with each weapon; the clips of vampire coffins and of rieklings at
+their furniture; crossbows on horseback; Karstaag's own spell; armour that fades in over a second is there at once; two objectives joined by "or"
+are shown without the word; a few bodies (spriggan matron, Wrathman, magic anomaly) have parts in a lighter colour than the original.
+
 ## 1.4 (first meant as 1.3.1) (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
 
 - **What had made 1.3 slow** (each measured on the Vita, none of it paid for with quality):

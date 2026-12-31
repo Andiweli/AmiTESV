@@ -35,6 +35,7 @@
  * streaming is idle (window captures, compare with osk-view via img-diff). T-PARTICLES: optional trailing tokens
  * cell=CELL (interior, x y z cell-local) or world=WRLD (another exterior worldspace) travel there first, as the GPU
  * matrix poses do; "settled" then also waits for the arrival. */
+#include <psp2/appmgr.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include "app/app.h"
@@ -1754,6 +1755,10 @@ int main(void) {
             OSK_LOGI("app: pak folder %s (data_root.txt)", ac.data_root);
         }
     }
+    { /* (a save or a log that will not go onto a full card is told apart by this) */
+        uint64_t size = 0, left = 0;
+        if (sceAppMgrGetDevInfo("ux0:", &size, &left) >= 0) OSK_LOGI("boot: the card has %u of %u MB free", (unsigned)(left >> 20), (unsigned)(size >> 20));
+    }
     /* E5: residency budgets from the renderer's real GPU pools (the fixed 48 + 64 + 6 MB defaults exceeded them) */
     osk_gfx_suggest_budgets(&ac.budget_mesh_mb, &ac.budget_texture_mb, &ac.budget_terrain_mb);
     ac.budget_spare_mb = osk_gfx_spare_mb();
@@ -2367,8 +2372,8 @@ int main(void) {
         }
         osk_ui_swf_picture(local);
         OSK_ZONE_END();
-        OskAppLootRequest loot; /* I1: CROSS on a container / corpse -> transfer screen (pauses the game) */
-        if (osk_app_take_loot_request(&loot) && !osk_ui_active() &&
+        OskAppLootRequest loot; /* I1: CROSS on a container / corpse -> transfer screen (pauses the game); a script's (the first use of a bookshelf) waits for the box that is up, as all below */
+        if (!osk_ui_active() && osk_app_take_loot_request(&loot) &&
             osk_ui_open_container(loot.ref, loot.base, loot.kind, (int)loot.owned, loot.name, loot.auto_close_s))
             osk_app_pause(1);
         u32 furn, who, npc;
@@ -2377,16 +2382,16 @@ int main(void) {
         if (am && osk_app_mq_state() == 1) OSK_LOGI("mq: no menu %d with %08x", am, (unsigned)who); /* the run neither buys nor trains */
         else if (am && actor_menu(am, who, npc, name)) osk_app_pause(1);
         u32 lock_ref, lock_level;
-        if (osk_app_take_lock_request(&lock_ref, &lock_level) && !osk_ui_active()) {
+        if (!osk_ui_active() && osk_app_take_lock_request(&lock_ref, &lock_level)) {
             osk_ui_open_lock(lock_ref, lock_level);
             osk_app_pause(1);
         }
         u32 book, book_ref;
         int book_take, book_steal;
-        if (osk_app_take_book_request(&book, &book_ref, &book_take, &book_steal) && !osk_ui_active() &&
+        if (!osk_ui_active() && osk_app_take_book_request(&book, &book_ref, &book_take, &book_steal) &&
             osk_ui_open_book(book, book_ref, book_take, book_steal))
             osk_app_pause(1);
-        if (osk_app_take_use_request(&furn) && !osk_ui_active()) use_furniture(furn);
+        if (!osk_ui_active() && osk_app_take_use_request(&furn)) use_furniture(furn);
         ui_context(&ctx, F);
         ctx.map_shown = map != NULL;
         ctx.local = map ? osk_app_local_map() : NULL;

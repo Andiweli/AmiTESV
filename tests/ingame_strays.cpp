@@ -134,6 +134,16 @@ void ig_strays(const std::string &data) {
         IG_CHECK(in_the_keep() && people() == there, "he does not come along (%u people)", (unsigned)people().size());
         ig_menus_close();
     }
+    { // a script had Arcadia in the keep; she belongs in her shop, where all her packages keep her, and is back there once nobody looks
+        const u32 ARCADIA = 0x1A66D, SHOP = 0x165B6;
+        const f32 p[3] = {DOOR.x, DOOR.y, DOOR.z};
+        osk_quest_ref_place(ig_qs(), ARCADIA, p, 0.f, 0, KEEP);
+        f32 at[3], rot[3];
+        u32 w = 0, c = 0;
+        IG_CHECK(osk_quest_ref_moved(ig_qs(), ARCADIA, at, rot, &w, &c) && c == KEEP, "Arcadia is put into the keep");
+        IG_CHECK(ig_until(6000, [&] { return !osk_quest_ref_moved(ig_qs(), ARCADIA, at, rot, &w, &c) || c == SHOP; }), "and goes home from there");
+        IG_CHECK(back(save, 300), "the barrow's game again");
+    }
     crimes(save);
     ig_budget("strays");
     ig_shutdown();

@@ -342,6 +342,7 @@ u32 osk_quest_item_taken(OskQuestSys *qs, u32 ref, u32 base, s32 count, u32 cont
     OskScriptValue a[4];
     memset(a, 0, sizeof a);
     if (ref) {
+        if (!container) osk_q_thing_taken(qs, ref);
         RefState *r = osk_q_ref(qs, ref, 1);
         if (r) {
             r->flags |= RS_DISABLED_SET | RS_DISABLED;

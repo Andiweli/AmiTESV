@@ -1967,6 +1967,7 @@ static void test_damaged(const Env &e) {
     CHECK(refused > rounds / 4 && ran && bound);
 }
 
+
 int main() {
     test_reader();
     Env e;

@@ -758,7 +758,9 @@ static int r_activate(OskScriptCall *c, void *u) {
     const int seat = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_is_furniture(qs, f);
     /* a load door a script uses for the player takes them through: Nocturnal's portals out of the Twilight Sepulcher */
     const int gate = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_door_partner(qs, f) != 0;
-    if (f && (ab(c, 1, 0) || (person && !blocked) || seat || gate) && qs->cb.default_activate) qs->cb.default_activate(qs->cb.user, f, aref(qs, c, 0));
+    /* a container he reaches through something else: the bookshelves and potion racks of his homes, a planter's soil */
+    const int box = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_q_fdir(qs, osk_q_ref_base(qs, f)) == OSK_FOURCC('C', 'O', 'N', 'T');
+    if (f && (ab(c, 1, 0) || (person && !blocked) || seat || gate || box) && qs->cb.default_activate) qs->cb.default_activate(qs->cb.user, f, aref(qs, c, 0));
     if (f && (!blocked || ab(c, 1, 0))) {
         osk_q_activate_children(qs, f); /* T-QUEST7 */
         osk_q_door_swing(qs, f);
@@ -1833,6 +1835,12 @@ static int a_set_outfit(OskScriptCall *c, void *u) {
     if (actor) {
         u32 *v = osk_q_kv(qs, KV_OUTFIT, actor, sleep ? 1u : 0u, 1);
         if (v) *v = outfit;
+        if (!sleep) { /* it is dressed anew: what scripts put on and took off before is over */
+            u32 it[32];
+            for (int on = 0; on < 2; on++)
+                for (u32 i = 0, n = on ? osk_quest_script_worn(qs, actor, it, 32) : osk_quest_script_off(qs, actor, it, 32); i < n; i++)
+                    if (osk_q_form_type(qs, it[i]) == OSK_FOURCC('A', 'R', 'M', 'O')) osk_q_kv_remove(qs, KV_EQUIP, actor, it[i]);
+        }
         if (qs->wf.set_outfit) qs->wf.set_outfit(qs->wf.user, actor, outfit, sleep);
     }
     return done(c);

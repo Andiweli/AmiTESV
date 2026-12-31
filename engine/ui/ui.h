@@ -337,9 +337,6 @@ void osk_ui_control_names(char *out, u32 cap, const char *text);
 /* The settings' control list on the pad's state, before the game sees it (not in menus: their keys stay). */
 void osk_ui_controls_apply(OskInput *in);
 
-/* Staff Enchanter workbench mode (Dragonborn / Skyrim parity). */
-int osk_ui_open_staff_enchanter(u32 furniture);
-
 /* ---- the map's places (ui_map.c), the journal (ui_records.c) ---- */
 typedef struct OskUiMarker {
     OskMapMarker at;
@@ -413,6 +410,7 @@ void osk_ui_open_lock_ex(u32 ref, u32 level, u32 key_form); /* with optional key
 void osk_ui_open_train(int skill, int max, const char *name); /* a trainer teaches the skill up to level max */
 void osk_ui_open_train_npc(int skill, int max, const char *name, u32 trainer_ref, u32 trainer_base);
 int osk_ui_open_craft(u32 furniture); /* a workbench; 0 = it is none */
+void osk_ui_craft_print(void); /* not on the Vita: prints what the open workbench offers */
 void osk_ui_open_inventory(void); /* from the game (CIRCLE returns to the game) */
 /* T-QUEST6: reading a book from the inventory (the app passes it to the quest scripts: OnRead / OnEquipped -- MQ206's
  * Elder Scroll at the Time-Wound). 0 = there is nothing to read (a spell tome is used up). NULL = no hook. */

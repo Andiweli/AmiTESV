@@ -248,6 +248,7 @@ int osk_quest_is_quest_item(const OskQuestSys *qs, u32 ref); /* a running quest'
 u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id);        /* filled form, 0 = empty */
 void osk_quest_alias_force(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form);
 f32 osk_quest_global(const OskQuestSys *qs, u32 glob);
+int osk_quest_global_named(const OskQuestSys *qs, const char *edid, u32 len, f32 *v); /* by its editor id, 0 = no such */
 void osk_quest_set_global(OskQuestSys *qs, u32 glob, f32 v);
 const char *osk_quest_name(const OskQuestSys *qs, u32 quest);   /* FULL or editor id, "" */
 /* Text replacement for journal / objective / dialogue text: <Alias=X> (and <Alias.ShortName=X>...), <Global=X>,
@@ -335,6 +336,7 @@ u32 osk_quest_story_cast(OskQuestSys *qs, u32 caster, u32 target, u32 spell);
 /* The bed or workbench the player uses and its base form: most are in none of the quests' tables, and the lessons ask what
  * kind of bench a thing was made at (HasKeyword). */
 void osk_quest_ref_used(OskQuestSys *qs, u32 ref, u32 base);
+int osk_quest_ref_destroyed(const OskQuestSys *qs, u32 ref); /* nothing to use any more (SetDestroyed: a trophy base with its trophy on it) */
 u32 osk_quest_story_craft(OskQuestSys *qs, u32 bench, u32 item);
 u32 osk_quest_story_assault(OskQuestSys *qs, u32 victim, u32 attacker, int crime);
 u32 osk_quest_story_dead_body(OskQuestSys *qs, u32 finder, u32 body);
@@ -720,7 +722,7 @@ enum {
     OSK_QDO_IMPACT /* a = IPDS, s = node, f = pick direction xyz, length, b = apply node rotation | local << 1 */,
     OSK_QDO_TERRAIN_EFFECT /* s = "model\nattach bone" */, OSK_QDO_RUMBLE /* f = power, seconds, falloff radius */,
     OSK_QDO_SYNCED_ANIM /* s = "event\nother event", a = other ref */, OSK_QDO_RAGDOLL /* a = 1 add to world, 0 remove */,
-    OSK_QDO_MOVE_TO_NODE /* a = target, s = node */, OSK_QDO_INTERACTION_LOCATION /* a = target */,
+    OSK_QDO_MOVE_TO_NODE /* a = target, s = node */, OSK_QDO_DROPPED /* a = item: ref is made of one the player has, which he has no more */, OSK_QDO_INTERACTION_LOCATION /* a = target */,
     OSK_QDO_INTERRUPT_CAST, OSK_QDO_FAST_TRAVEL_ENABLE /* a = on */, OSK_QDO_DESTROYED /* a = on */,
     OSK_QDO_DEPENDENT_ANIM /* a = ref, b = add */, OSK_QDO_SHADER /* a = EFSH, b = play, f[0] = seconds (< 0 until stopped) */,
     OSK_QDO_SHADER_PARTICLES /* a = SPGD, b = apply, f = transition */,
@@ -854,6 +856,7 @@ u32 osk_quest_visuals(const OskQuestSys *qs, u32 *ref, u32 *rfct, u32 *target, f
 u32 osk_quest_body_events(const OskQuestSys *qs, u32 ref, u32 *name, f32 *ago, u32 cap);
 void osk_quest_body_whole(OskQuestSys *qs, u32 ref); /* it came back to life: none of that any more */
 u32 osk_quest_script_worn(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap);
+u32 osk_quest_script_off(const OskQuestSys *qs, u32 ref, u32 *item, u32 cap); /* what they took off somebody (UnequipItem) */
 u32 osk_quest_dependent_refs(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap); /* AddDependentAnimatedObjectReference */
 /* Pending Game.RequestSave (1) / RequestAutoSave (2): returned once, 0 none. */
 int osk_quest_take_save_request(OskQuestSys *qs);
@@ -874,6 +877,9 @@ int osk_quest_can_fly_here(const OskQuestSys *qs, u32 world);
 void osk_quest_set_last_horse(OskQuestSys *qs, u32 horse);       /* the player mounted it: his own or nobody's (0: none) */
 u32 osk_quest_last_horse(const OskQuestSys *qs);
 /* Puts the reference down there, as MoveTo would. */
+void osk_quest_ref_hang(OskQuestSys *qs, u32 ref, u32 on);      /* it hangs on this one (MoveToNode) ... */
+u32 osk_quest_ref_hung(const OskQuestSys *qs, u32 ref);         /* ... 0 = on nothing */
+void osk_quest_ref_put(OskQuestSys *qs, u32 ref, const f32 pos[3], const f32 rot[3], u32 world, u32 cell); /* ... turned as `rot` says */
 void osk_quest_ref_place(OskQuestSys *qs, u32 ref, const f32 pos[3], f32 heading, u32 world, u32 cell);
 /* To the horse marker of that location (LCTN NAM0). 0: it has none. */
 int osk_quest_to_horse_marker(OskQuestSys *qs, u32 horse, u32 location);
@@ -1075,6 +1081,7 @@ typedef struct OskQuestAiDirective {
     f32 goal[3];
     u32 world, cell;              /* goal space (exterior world / interior cell) */
     f32 radius;
+    u32 may;                      /* what he may do about the place (OSK_QMAY_*; osk_quest_package_may) */
     u32 unarmed, drawn;           /* the package keeps his weapons off / in hand */
     u32 ignores;                  /* the package has him take no notice of fights */
     u32 fights;                   /* issue #18: a dragon in the air that leaves its flight to fight (dragon_behave) */
@@ -1233,6 +1240,9 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
 int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out); /* what it has him use his weapon on where he is (fires_*); 0 nothing */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
+/* What a package that has its people about a place lets them do there: OSK_QMAY_* (OSK_QMAY_ALL when it says nothing of it). */
+enum { OSK_QMAY_EAT = 1, OSK_QMAY_SLEEP = 2, OSK_QMAY_TALK = 4, OSK_QMAY_MARKERS = 8, OSK_QMAY_SIT = 16, OSK_QMAY_WANDER = 32, OSK_QMAY_SPECIAL = 64, OSK_QMAY_ALL = 127 };
+u32 osk_quest_package_may(void *qs, u32 pack_form);
 /* The round of a package that patrols: the marker after *node (0: where it begins, at the nearest if it says so), where it is and faces,
  * how long he stands there. 0: no patrol; 1: go on to it; 2: there is only this one, his post. After the last comes the first. */
 int osk_quest_package_round(void *qs, u32 pack, u32 actor, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
@@ -1404,7 +1414,7 @@ u32 osk_quest_ref_kind(const OskQuestSys *qs, u32 ref);     /* record type of it
 u32 osk_quest_dynamic_actors_near(const OskQuestSys *qs, const f32 pos[3], u32 world, u32 cell, f32 range, u32 *out, u32 cap);
 /* What else scripts and quests have put into the world: made there (PlaceAtMe, aliases that create their thing) or moved there
  * from a cell that is not loaded now. In this space, near, not disabled, deleted or in somebody's bag. */
-typedef struct OskQuestThing { u32 ref, base; f32 pos[3], rot[3], scale; } OskQuestThing;
+typedef struct OskQuestThing { u32 ref, base; f32 pos[3], rot[3], scale; u32 hung; } OskQuestThing; /* hung: what it hangs on (osk_quest_ref_hung), there it stays */
 u32 osk_quest_dynamic_things(const OskQuestSys *qs, const f32 pos[3], u32 world, u32 cell, f32 range, u32 *at, OskQuestThing *out, u32 cap); /* at: a sixteenth of the table a call, from there on (NULL: all of it) */
 int osk_quest_dynamic_thing(const OskQuestSys *qs, u32 ref, u32 world, u32 cell, OskQuestThing *out); /* one of them now, 0 = no longer */
 void osk_quest_spell_cast(OskQuestSys *qs, u32 caster, u32 spell);

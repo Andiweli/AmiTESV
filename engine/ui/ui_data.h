@@ -37,11 +37,12 @@ int ui_cond_player(const struct OskQuestSys *qs, const u32 c[8]); /* a menu's co
 /* One sentence per effect as the item cards show them (html). Returns the number shown. */
 void ui_desc_text(OskRecStr s, const UiEffect *e, char *out, u32 cap); /* a record's DESC with its numbers */
 void ui_desc_text_u(OskRecStr s, char *out, u32 cap); /* the same of ui_records.osk's */
-u32 ui_effects_text(const UiEffect *e, u32 n, char *out, u32 cap);
+u32 ui_effects_text(u32 item /* the spell, enchantment or potion they are of, for the player's perks; 0 = as given */, const UiEffect *e, u32 n, char *out, u32 cap);
 u32 ui_spell_effects(u32 spel, UiEffect *out, u32 cap);
 /* The enchantment on an item (ENCH, 0 = none) and what one does. */
 u32 ui_item_ench(u32 item);
 u32 ui_ench_effects(u32 ench, UiEffect *out, u32 cap);
+const char *ui_school_name(int av); /* "" = no school */
 void ui_spell_name(const OskUiSpell *s, char *out, u32 cap);
 void ui_mgef_name(u32 mgef, char *out, u32 cap);
 

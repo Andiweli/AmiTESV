@@ -71,6 +71,10 @@ typedef int (*OskActorPackCondFn)(void *user, u32 pack_form, u32 actor_ref);
 typedef int (*OskActorPackTargetFn)(void *user, u32 pack_form, u32 actor_ref, u32 *world, u32 *cell, f32 pos[3]);
 void osk_actors_set_cond_fn(OskActorPackCondFn fn, void *user);
 void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user);
+/* What a package lets its people do about the place it has them in, OSK_AMAY_* (as OSK_QMAY_* of engine/quest). */
+enum { OSK_AMAY_EAT = 1, OSK_AMAY_SLEEP = 2, OSK_AMAY_TALK = 4, OSK_AMAY_MARKERS = 8, OSK_AMAY_SIT = 16, OSK_AMAY_WANDER = 32, OSK_AMAY_SPECIAL = 64, OSK_AMAY_ALL = 127 };
+typedef u32 (*OskActorPackMayFn)(void *user, u32 pack_form);
+void osk_actors_set_pack_may_fn(OskActorPackMayFn fn, void *user);
 /* The next marker of a patrol (osk_quest_package_round). */
 typedef int (*OskActorRoundFn)(void *user, u32 pack_form, u32 actor_ref, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
 void osk_actors_set_round_fn(OskActorRoundFn fn, void *user);
@@ -841,6 +845,7 @@ typedef struct OskActorRefState {
     u8 moved;
     u8 place;   /* counts the script placements (MoveTo): another number = put it at pos now */
     u8 glides;  /* a script has it on its way through the air (TranslateTo): pos every frame, and no ground under it */
+    u8 held;    /* a script switched its AI off */
     f32 pos[3], heading;
     u32 world, cell;
 } OskActorRefState;
@@ -905,6 +910,7 @@ typedef struct OskActorState {
     u8 moving;
     u8 sneaking;             /* goes crouched (OskActorDirective.sneaks, or its schedule package's) */
     u8 swimming;
+    u8 kneels;               /* beaten to its knees (bleeding out), or getting up from there */
     u8 body_class;           /* OskBodyClass (game/collision.h) */
     /* the room its body takes, scaled (game/collision.h OskBody): half-width, half the length of its back along the
      * heading (0: people), height. cap_radius of a creature is the round average of these. Loaded actors only. */
@@ -1012,6 +1018,7 @@ typedef struct OskActorDirective {
     f32 heading;            /* kind 2; kind 1 with `faces`: which way he turns once there */
     u8 faces, exact;        /* exact: all the way to the goal, not somewhere round it */
     u32 seat;               /* kind 1: the chair or bed the package names; once there he uses that one (0: none of his own) */
+    u8 may;                 /* kind 1, about a place: OSK_AMAY_* (0: nothing said) */
     u8 rests;               /* kind 1, no `seat`: the package has him sleep, sit or eat (OSK_ACTOR_REST_*) in whatever bed or seat is free */
     /* T-INTROVIS, kind 2: an idle clip authored relative to the vehicle (cart idles: the root is the cart's origin, the
      * clip puts the body on its bench). While the clip is loaded the actor stands at `anchor` turned by `anchor_rot`

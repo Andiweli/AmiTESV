@@ -120,6 +120,7 @@ enum { OSK_QX_FLAGS = 0 /* OSK_QAS_* */, OSK_QX_SCALE, OSK_QX_LANDING, OSK_QX_EX
        OSK_QX_LEVEL_MOD /* PlaceActorAtMe's level modifier + 1 */,
        OSK_QX_MET /* the level it was met at | the hour << 8 (quest_level.c) */,
        OSK_QX_RIDDEN /* a horse the player rode away on: once another is the player's it goes home */,
+       OSK_QX_HUNG /* OskQuestThing.hung */,
        /* ref 0 */
        OSK_QX_LAST_HORSE = 64, OSK_QX_CHARGEN, OSK_QX_GAMEFLAGS /* OSK_QG_* */, OSK_QX_PERK_POINTS, OSK_QX_CAMERA_TARGET,
        OSK_QX_SEED /* this game's own: whom the levelled lists of people give in it (quest_level.c) */ };
@@ -551,7 +552,7 @@ struct OskQuestSys {
     struct { u32 ref; f32 t, pos[3], rot[3]; u8 at; } pose[4]; /* Helgen's block: who plays what there */
     u32 npose;
     u32 tied[16], ntied;   /* came off a prisoners' cart: their hands stay bound until the dragon */
-    u32 restrained[32], nrestrained; /* RS_RESTRAINED actors (SetRestrained / EnableAI(false)) */
+    u32 restrained[128], nrestrained; /* RS_RESTRAINED actors (SetRestrained / EnableAI(false)) */
     f32 player_vehicle_pos[3];
     u32 player_vehicle;
     u32 player_move_pending; /* updates left in which the game may still report the pre-MoveTo position */
@@ -639,6 +640,9 @@ struct OskQuestSys {
     u8 invfilt_flst_dirty, invfilt_flst_full;
     u8 sm_quest_start;      /* the story tree has an event node for quest starts ('QSTR') */
     f32 skipped_t; /* hours have just passed: who is on the way arrives (osk_quest_hour_passes) */
+    u32 put_i;     /* the references still to be looked through this hour (put_step) */
+    u32 put_hour;
+    u8 turns_due;  /* ... and who has no AI slot is asked where it is now (turns_step) */
     u32 ai_arrived[OSK_Q_AI_MAX]; /* who of them has */
     struct { u32 ref; f32 t; } beside[8]; /* came with the player and waits for a place beside him (osk_q_ai_player_left) */
     u8 let_go_due; /* a save was just loaded: people it has halfway go on with their day */
@@ -877,6 +881,7 @@ void osk_q_weather_note(OskQuestSys *qs, OskScriptCall *c, int mode); /* Weather
 int osk_quest_cond_eval_list(OskQuestSys *qs, const OskRecCond *c, u32 n, const OskCondCtx *ctx);
 void osk_q_ai_bind_natives(OskQuestSys *qs);
 /* An event to `ref`'s own scripts and to the alias scripts of every running quest holding it (quest_ai.c). */
+void osk_q_thing_taken(OskQuestSys *qs, u32 ref);
 void osk_q_ref_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue *args, u32 argc);
 OskScriptValue osk_q_fx_object(const OskQuestSys *qs, u32 slot);            /* the script object of the effect in fx_recent[slot] */
 void osk_q_effect_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue *args, u32 argc); /* the scripts of the effects on `ref` */
@@ -950,6 +955,7 @@ void osk_q_live_hit(OskQuestSys *qs, u32 victim, u32 aggressor, u32 source, u32 
 void osk_q_live_door(OskQuestSys *qs, u32 ref, int open);                /* it sets off now */
 void osk_q_live_combat_over(OskQuestSys *qs, u32 actor);
 void osk_q_live_arrest_over(OskQuestSys *qs, u32 who);
+u32 osk_q_magic_list(OskQuestSys *qs, u32 form, u32 e[4 * 16]); /* its effects as the record has them: MGEF, magnitude (f32), area, seconds */
 u32 osk_q_magic_effects(OskQuestSys *qs, u32 form, u32 *out, u32 cap); /* MGEF of a spell, enchantment, potion ... (quest_more.c) */
 u32 osk_q_magic_school(OskQuestSys *qs, u32 form);
 int osk_q_knock_state(OskQuestSys *qs, u32 actor);

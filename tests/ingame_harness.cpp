@@ -253,17 +253,17 @@ const OskAppFrame *ig_step(OskInput in) {
     const OskAppRaceMenu *rm = osk_app_race_menu();
     if (rm && rm->open) s_race_menus++, osk_app_race_menu_accept();
     OskAppLootRequest loot;
-    if (osk_app_take_loot_request(&loot) && !osk_ui_active() &&
+    if (!osk_ui_active() && osk_app_take_loot_request(&loot) &&
         osk_ui_open_container(loot.ref, loot.base, loot.kind, (int)loot.owned, loot.name, loot.auto_close_s))
         osk_app_pause(1);
     u32 a, b;
     char name[48];
     const int am = osk_ui_active() ? 0 : osk_app_take_actor_menu(&a, &b, name);
     if (am && actor_menu(am, a, b, name)) osk_app_pause(1);
-    if (osk_app_take_lock_request(&a, &b) && !osk_ui_active()) osk_ui_open_lock(a, b), osk_app_pause(1);
+    if (!osk_ui_active() && osk_app_take_lock_request(&a, &b)) osk_ui_open_lock(a, b), osk_app_pause(1);
     int take, steal;
-    if (osk_app_take_book_request(&a, &b, &take, &steal) && !osk_ui_active() && osk_ui_open_book(a, b, take, steal)) osk_app_pause(1);
-    if (osk_app_take_use_request(&a) && !osk_ui_active()) use_furniture(a);
+    if (!osk_ui_active() && osk_app_take_book_request(&a, &b, &take, &steal) && osk_ui_open_book(a, b, take, steal)) osk_app_pause(1);
+    if (!osk_ui_active() && osk_app_take_use_request(&a)) use_furniture(a);
     context();
     if (!osk_app_is_paused()) osk_ui_map_update(F->player_pos, F->location_form, (int)F->interior);
     else if (osk_ui_active()) osk_app_menu_tick(IG_DT);

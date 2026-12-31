@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
         else std::printf("%s %zu rows %zu bytes\n", esm::tag_str(t.type).c_str(), t.rows, t.bytes.size());
     }
     for (const std::string &b : ui.books) std::printf("book %s\n", b.c_str());
+    for (const std::string &b : ui.notes) std::printf("note %s\n", b.c_str());
     for (const std::string &m : ui.screens) std::printf("screen %s\n", m.c_str());  // posed art: osk-mesh --node-pose-list
     std::printf("%zu models (%u missing), %zu with the scabbard left out, %u loading screen cameras not read\n", ui.model_count,
                 (unsigned)ui.no_model, ui.scabbards, (unsigned)ui.bad_cameras);

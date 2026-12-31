@@ -319,8 +319,11 @@ void app_phys_scripted(const u32 *ref_forms, u32 n) {
 }
 
 /* The body of candidate `ci` (made, asleep or awake, from where it lies). */
+static int (*s_gone)(u32 ref);
+void app_phys_set_gone_fn(int (*fn)(u32 ref)) { s_gone = fn; }
 static u32 body_of(u32 ci, int wake) {
     Cand *k = &M.cand[ci];
+    if (s_gone && s_gone(k->ref_form)) return 0; /* taken, or disabled: what lies on the shelves of a house without shelves */
     if (nscripted && is_scripted(k->ref_form)) return 0;
     if (motion_ov_get(k->ref_form) == 0) return 0; /* Motion_Keyframed / Motion_Fixed override */
     if (k->moved < 0) {
@@ -542,7 +545,7 @@ void app_phys_frame(const OskCollisionWorld *col, f32 dt, const f32 player_pos[3
     u32 n = 0;
     for (u32 i = 0; i < M.nmv;) {
         Moved *m = &M.mv[i];
-        if (osk_witems_is_taken(m->ref_form)) {
+        if (osk_witems_is_taken(m->ref_form) || (s_gone && (M.frame + i) % 16u == 0 && s_gone(m->ref_form))) {
             moved_drop(i);
             continue;
         }

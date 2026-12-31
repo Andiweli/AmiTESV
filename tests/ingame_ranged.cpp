@@ -180,17 +180,20 @@ static void breath(IgV3 at, f32 hd) {
     const u32 d = osk_quest_spawn(ig_qs(), 0x000F811Eu, p, hd + 3.14159f, 0); // EncDragon05Frost
     IG_CHECK(ig_until(900, [&] { OskActorState s; return osk_actors_get_loaded(d, &s) && osk_combatant_get(d); }), "a dragon comes");
     f32 lost[2] = {0.f, 0.f}, secs = 0.f, was[2] = {0.f, 0.f};
+    std::vector<f32> quarter; // (the middle one of seven: another's blow in the same frame is no breath)
     f32 slow = 0.f;
     // (its breath is one of its ways: what the player loses together with stamina, and no bite's jump of 200 and more, nor a wolf's, nor its
     // storm of ice, which takes a little every frame)
-    for (int i = 0; i < 30 * 180 && secs < 1.f; i++) {
+    for (int i = 0; i < 30 * 180 && secs < 1.75f; i++) {
         for (int k = 0; k < 2; k++) was[k] = osk_app_combat_info()->av[k * 2];
         ig_step(OskInput{});
         const f32 dh = was[0] - osk_app_combat_info()->av[0], ds = was[1] - osk_app_combat_info()->av[2];
         slow = std::fmin(slow, app_magic_av_bonus(0, 30));
-        if (dh > 5.f && dh < 60.f && ds > 10.f) lost[0] += dh, lost[1] += ds, secs += 0.25f;
+        if (dh > 5.f && dh < 60.f && ds > 10.f) quarter.push_back(dh), lost[1] += ds, secs += 0.25f;
         if (i % 60 == 0) heal();
     }
+    std::sort(quarter.begin(), quarter.end());
+    lost[0] = quarter.empty() ? 0.f : quarter[quarter.size() / 2] * 4.f * secs;
     const f32 want = 100.f * (1.f - app_magic_player_resist()[OSK_MAGIC_RES_FROST] * 0.01f); // VoiceDragonFrost05
     IG_CHECK(secs >= 1.f && std::fabs(lost[0] / secs - want) < 0.1f * want, "its breath takes %.0f health a second (%.0f)", (double)(lost[0] / std::fmax(secs, 0.25f)), (double)want);
     IG_CHECK(lost[1] / std::fmax(secs, 0.25f) > 0.5f * want, "and %.0f stamina", (double)(lost[1] / std::fmax(secs, 0.25f)));

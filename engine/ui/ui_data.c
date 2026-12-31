@@ -4,12 +4,15 @@
 #include "core/letters.h"
 #include "game/skills.h"
 #include "inventory/inventory.h"
+#include "game/perk_engine.h"
 #include "quest/quest.h"
+#include "ui/ui_swf_int.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 static struct { char type[5]; u8 open; OskRecLookup t; } s_tab[96];
 static struct { u32 fcc; u8 idx; } s_tab_cache[64];
@@ -107,8 +110,10 @@ const char *ui_say(const char *en) {
     }
     return own_say(en);
 }
+static u32 s_list;
 void ui_data_reset(void) {
     s_own_lang = -1;
+    s_list = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_tab); i++) {
         if (s_tab[i].open) osk_rec_lookup_close(&s_tab[i].t);
     }
@@ -154,12 +159,21 @@ int ui_cond_player(const struct OskQuestSys *qs, const u32 c[8]) {
     return osk_quest_cond_ctda((struct OskQuestSys *)qs, c, name[0] ? name : NULL);
 }
 static u32 forms_in(const OskRecLookup *t, OskRecList l, u32 *out, u32 cap) { return t ? osk_rec_lookup_list(t, l, 1, out, cap) : 0; }
+/* The last list asked for: the gift menu asks one for everything the player carries, and what an adopted child likes is 615 long
+ * (64 were read once: of all daggers only the Daedric one was among them). */
+#define LIST_MAX 1024u
+static u32 s_list_of[LIST_MAX], s_list_n, s_list;
 int ui_item_in_list(u32 item, const char type[5], u32 flst) {
     OskRecItem it;
     OskRecList l;
-    u32 kw[16], of[64];
-    if (!ui_row("FLST", flst, &l, sizeof l)) return 0;
-    const u32 n = forms_in(ui_tab("FLST"), l, of, 64);
+    u32 kw[16];
+    if (!flst) return 0;
+    if (s_list != flst) {
+        if (!ui_row("FLST", flst, &l, sizeof l)) return 0;
+        s_list = flst;
+        s_list_n = forms_in(ui_tab("FLST"), l, s_list_of, LIST_MAX);
+    }
+    const u32 n = s_list_n, *of = s_list_of;
     u8 row[96];
     if (!ui_row(type, item, row, sizeof row)) return 0;
     memcpy(&it, row, sizeof it);
@@ -219,8 +233,11 @@ static void numberf(Out *o, f32 v) {
     number(o, b, (u32)snprintf(b, sizeof b, "%d", (int)(v + 0.5f)));
 }
 
-/* A description: <mag>, <dur> and <area> are the effect's (NULL: 0), any other number in <> is meant to stand out. */
+/* A description: <mag>, <dur> and <area> are the effect's (NULL: 0; nothing where it has none), <Global=Name> a global's value, any
+ * other word or number in <> is meant to stand out (TESV.exe 0x86db50). */
 static void sentence(Out *o, const char *t, const UiEffect *e) {
+    OskRecMgef m;
+    if (!e || !ui_row("MGEF", e->mgef, &m, sizeof m)) memset(&m, 0, sizeof m);
     for (const char *p = t; *p;) {
         const char *a = strchr(p, '<'), *b = a ? strchr(a, '>') : NULL;
         if (!b) {
@@ -228,10 +245,16 @@ static void sentence(Out *o, const char *t, const UiEffect *e) {
             break;
         }
         put(o, p, (u32)(a - p));
-        if (!strncmp(a, "<mag>", 5) || !strncmp(a, "<Mag>", 5)) numberf(o, e ? e->mag : 0.f);
-        else if (!strncmp(a, "<dur>", 5) || !strncmp(a, "<Dur>", 5)) numberf(o, e ? (f32)e->dur : 0.f);
-        else if (!strncmp(a, "<area>", 6)) numberf(o, e ? (f32)e->area : 0.f);
-        else number(o, a + 1, (u32)(b - a - 1));
+        if (!strncasecmp(a, "<mag>", 5)) {
+            if (!(m.flags & OSK_MGEF_F_NO_MAGNITUDE)) numberf(o, e ? e->mag : 0.f);
+        } else if (!strncasecmp(a, "<dur>", 5)) {
+            if (!(m.flags & OSK_MGEF_F_NO_DURATION)) numberf(o, e ? (f32)e->dur : 0.f);
+        } else if (!strncasecmp(a, "<area>", 6)) {
+            if (!(m.flags & OSK_MGEF_F_NO_AREA)) numberf(o, e ? (f32)e->area : 0.f);
+        } else if (!strncasecmp(a, "<global=", 8)) {
+            f32 v = 0.f;
+            if (ui_swf.ctx && ui_swf.ctx->quests && osk_quest_global_named(ui_swf.ctx->quests, a + 8, (u32)(b - a - 8), &v)) numberf(o, v);
+        } else number(o, a + 1, (u32)(b - a - 1));
         p = b + 1;
     }
 }
@@ -250,35 +273,49 @@ void ui_desc_text_u(OskRecStr s, char *out, u32 cap) {
     sentence(&o, t, NULL);
 }
 
-u32 ui_effects_text(const UiEffect *e, u32 n, char *out, u32 cap) {
+/* The effects' own sentences; only where none has one, all their names: "+3 Fire hazard 12 secs. ..." (TESV.exe 0x86c3d0, 0x86dfc0). */
+u32 ui_effects_text(u32 item, const UiEffect *raw, u32 n, char *out, u32 cap) {
     Out o = {out, 0, cap};
+    UiEffect e[8];
+    const struct OskPerkOwner *perks = ui_swf.ctx ? ui_swf.ctx->perks : NULL;
+    n = n < OSK_ARRAY_COUNT(e) ? n : OSK_ARRAY_COUNT(e);
+    for (u32 i = 0; i < n; i++) { /* as strong as he makes it */
+        e[i] = raw[i];
+        if (!perks || !item) continue;
+        e[i].mag = osk_perk_value3(perks, OSK_EP_MOD_SPELL_MAGNITUDE, item, 0, e[i].mag);
+        e[i].dur = (u32)(osk_perk_value3(perks, OSK_EP_MOD_SPELL_DURATION, item, 0, (f32)e[i].dur) + 0.5f);
+    }
     u32 shown = 0;
     out[0] = 0;
-    for (u32 i = 0; i < n; i++) {
-        OskRecMgef m;
-        OskRecMgtx x;
-        char t[512];
-        if (!ui_row("MGEF", e[i].mgef, &m, sizeof m) || (m.flags & OSK_MGEF_F_HIDE_IN_UI)) continue;
-        t[0] = 0;
-        if (ui_row("MGTX", e[i].mgef, &x, sizeof x)) ui_stru(x.desc, t, sizeof t);
-        if (shown++) put(&o, " ", 1);
-        if (!t[0]) { /* no sentence: "+3 Fire hazard 12 secs" */
-            if (!(m.flags & OSK_MGEF_F_NO_MAGNITUDE) && e[i].mag > 0) {
-                put(&o, m.flags & OSK_MGEF_F_DETRIMENTAL ? "-" : "+", 1);
-                numberf(&o, e[i].mag);
-                put(&o, " ", 1);
+    for (int names = 0; names < 2 && !shown; names++)
+        for (u32 i = 0; i < n; i++) {
+            OskRecMgef m;
+            OskRecMgtx x;
+            char t[512], b[24];
+            if (!ui_row("MGEF", e[i].mgef, &m, sizeof m) || (m.flags & OSK_MGEF_F_HIDE_IN_UI)) continue;
+            t[0] = 0;
+            if (!names) {
+                if (ui_row("MGTX", e[i].mgef, &x, sizeof x)) ui_stru(x.desc, t, sizeof t);
+                if (!t[0]) continue;
+                if (shown++) put(&o, " ", 1);
+                sentence(&o, t, &e[i]);
+                continue;
             }
+            if (shown++) put(&o, ". ", 2);
+            if (lrintf(e[i].mag)) number(&o, b, (u32)snprintf(b, sizeof b, "+%d", (int)lrintf(e[i].mag))), put(&o, " ", 1);
             ui_strp(m.name, t, sizeof t);
             put(&o, t, (u32)strlen(t));
-            if (!(m.flags & OSK_MGEF_F_NO_DURATION) && e[i].dur) {
+            if (e[i].dur) {
+                const f32 one = e[i].dur >= 3600 ? 3600.f : e[i].dur >= 60 ? 60.f : 1.f, v = (f32)e[i].dur / one;
+                const char *unit = one > 60.f  ? (v == 1.f ? ui_text("sEffectsListDisplayHour", "hour") : ui_text("sEffectsListDisplayHours", "hours"))
+                                   : one > 1.f ? (v == 1.f ? ui_text("sEffectsListDisplayMin", "min") : ui_text("sEffectsListDisplayMins", "mins"))
+                                               : (v == 1.f ? ui_text("sEffectsListDisplaySec", "sec") : ui_text("sEffectsListDisplaySecs", "secs"));
                 put(&o, " ", 1);
-                numberf(&o, (f32)e[i].dur);
-                put(&o, " secs", 5);
+                number(&o, b, (u32)snprintf(b, sizeof b, "%.0f", (double)v));
+                put(&o, " ", 1);
+                put(&o, unit, (u32)strlen(unit));
             }
-            continue;
         }
-        sentence(&o, t, &e[i]);
-    }
     return shown;
 }
 

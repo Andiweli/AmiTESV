@@ -893,6 +893,14 @@ bool convert_skinned_nif(const u8 *data, size_t size, const std::string &path, c
         err = "NIF block size mismatch: " + (nif.stats.size_mismatch_types.empty() ? std::string() : nif.stats.size_mismatch_types[0]);
         return false;
     }
+    for (NifGeom &g : nif.geoms) { // what comes in by itself once it is put on (AutoPlay: Dragon Aspect's armour) is there, and not as it starts: unseen
+        if (opt.matanim || g.mat.kind != NifMaterial::EFFECT || g.mat.effect_emissive[3] != 0.f) continue;
+        for (const NifShaderAnim &a : g.mat.anims) {
+            std::vector<OskMatAnimKey> k;
+            if (a.sequence == "AutoPlay" && matanim_target(a) == OSK_MATANIM_ALPHA && sample_shader_anim(a, false, 0.01f, 64, k) && !k.empty())
+                g.mat.effect_emissive[3] = k.back().value[0];
+        }
+    }
     if (opt.variant) apply_variant(nif, *opt.variant);
     return build_skinned_mesh(nif, path, opt, out, err);
 }

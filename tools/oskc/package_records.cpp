@@ -589,7 +589,20 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
                              achr, a.npc, npcs[a.npc].edid.c_str(), pf, p.edid.c_str(), proc_class(p.procs), p.hour, p.duration, p.dow,
                              p.loc_type, p.loc_form, e.cell, e.world, e.pos[0], e.pos[1], e.pos[2], e.radius, e.flags, p.conds.size(), p.quest);
         }
-        if (!any_loc || !moves) continue;  // actors whose packages all stay near the placement: wander covers them
+        // Who only stands at his spot (a posted guard, the mannequins of the player's homes) needs his package too: without one he strolls about.
+        bool stands = false;
+        for (u32 pf : plist) {
+            auto pit = packs.find(pf);
+            if (pit == packs.end()) continue;
+            const Pack &p = pit->second;
+            const bool always = p.conds.empty() && p.month < 0 && p.dow < 0 && !p.date && (p.hour < 0 || p.duration >= 1440);
+            if (!always) continue;
+            const int pc = proc_class(p.procs), lt = p.has_loc ? p.loc_type : -1;
+            stands = (pc == OSK_PROC_TRAVEL || pc == OSK_PROC_WAIT) && std::find(my_packs.begin(), my_packs.end(), pf) != my_packs.end() &&
+                     (lt == OSK_PLOC_NEAR_EDITOR || lt == OSK_PLOC_NEAR_LINKED_REF || lt == OSK_PLOC_NEAR_SELF || lt == OSK_PLOC_NEAR_CURRENT);
+            break;
+        }
+        if ((!any_loc || !moves) && !stands) continue;  // actors whose packages all stay near the placement: wander covers them
         used_packs.insert(my_packs.begin(), my_packs.end());
         used_cells.insert(my_cells.begin(), my_cells.end());
         S.sched_entries += (int)my_packs.size();

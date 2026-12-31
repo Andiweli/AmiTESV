@@ -453,7 +453,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         const int many = g->tries > 1; /* (somebody who moves: more than one try, each from near enough) */
         if (!SIDE.hit && (!foe || foe == g->ref || many) && (!many || d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 2200.f * 2200.f) && app_magic_equip_shout(g->item)) {
             SIDE.hit = 1, SIDE.wait_t = many ? 20.f : 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f;
-            if (!aims) MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = 0.f;
+            if (!aims) MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = -0.3f; /* (whom he calls comes where he looks: on the ground) */
             OSK_LOGI("side: shouts %08x at (%.0f %.0f %.0f) from (%.0f %.0f %.0f)", (unsigned)g->item, (double)at[0], (double)at[1], (double)at[2], (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2]);
         } else if (SIDE.hit && g->item == 0xC4DE2u && SIDE.wait_t < 3.f && g->ref && osk_quest_ref_is_actor(qs, g->ref)) { /* (charmed for half a minute: bitten at once) */
             SIDE.wait_t -= dt, s_pc.wanted = 1;

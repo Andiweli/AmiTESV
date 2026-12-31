@@ -274,6 +274,7 @@ u64 app_magic_effect_art(u32 mgef); /* what an effect shows where it strikes (hi
 u64 app_magic_enchant_art(u32 ench); /* the model an enchantment puts on its weapon, 0 = none */
 u32 app_magic_enchant_shader(u32 ench); /* the effect shader (EFSH) it lays over it, 0 = none */
 int app_magic_hand_spell(int hand); /* 1 = the player has a spell (no staff) in that hand (0 left, 1 right) */
+void app_magic_count_use(u32 spell); /* the player cast it: the statistics' favorite spell and school (TESV.exe 0x8a6070) */
 f32 app_magic_spell_damage(u32 spell); /* what it takes from a thing it strikes: its strongest effect that takes health */
 int app_magic_cast_sound(u32 spell); /* how loud the player casts it: 0 loud, 1 normal, 2 silent, 3 very loud, -1 unheard (Quiet Casting) */
 u32 app_magic_streams(void); /* the spell that streams from the player's hand (flames, sparks), 0 none */

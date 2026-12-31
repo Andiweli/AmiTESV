@@ -347,9 +347,15 @@ void convert_dialogue_tables(const esm::LoadOrder &lo, QuestSink &sink, const Di
         bool win = lo.winner(r.form_id) == &r && !r.deleted();
         if (r.type == T_INFO) {
             if (!cur_dial) continue;
-            const bool fresh = !info_topic.count(r.form_id);
-            if (fresh) info_topic[r.form_id] = cur_dial;
-            else if (info_topic[r.form_id] != cur_dial) continue;
+            // A later plugin may put a line under another topic: Hearthfire takes the town houses' "Bedroom furnishings" for
+            // the children's bedrooms, and a spouse's "let's live in Whiterun" for its own homes.
+            const auto [was, first] = info_topic.try_emplace(r.form_id, cur_dial);
+            const bool fresh = first || was->second != cur_dial;
+            if (!first && fresh) {
+                std::vector<u32> &old = topic_infos[was->second];
+                old.erase(std::remove(old.begin(), old.end(), r.form_id), old.end());
+                was->second = cur_dial;
+            }
             // Its place in the topic (TESV.exe 0x57cf90): without a PNAM at the end, after the line the PNAM names, or first when
             // that is 0 or no line of the topic. The DLCs put theirs between the base game's (the courier's letters before "That's all").
             std::vector<u32> &in = topic_infos[cur_dial];

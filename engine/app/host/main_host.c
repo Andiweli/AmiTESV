@@ -440,6 +440,7 @@ static int load_file(const char *path, int realtime) {
 
 /* I1: emulates the transfer screen headlessly (take everything); returns the stacks moved. */
 static u32 sim_loot(const OskAppLootRequest *r) {
+    if (osk_app_script_put(r->ref, r->base, r->kind)) return 0;
     u64 t0 = osk_time_us();
     OskInventory *c = osk_loot_open(r->ref, r->base, r->kind);
     u32 open_us = (u32)(osk_time_us() - t0), moved = 0, stacks = c ? c->n : 0;
