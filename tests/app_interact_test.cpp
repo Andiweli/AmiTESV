@@ -657,6 +657,7 @@ static void saves() {
     osk_av_init(&c->av, 180.f, 90.f, 70.f);
     c->av.cur[0] = 33.f, c->av.cur[1] = 44.f, c->av.cur[2] = 55.f;
     c->flags = OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT, c->def.armor_rating = 12.5f, c->attack.weapon_damage = 9.f, c->attack.crit_spell = 0x77u, c->bleed_t = 100.f;
+    c->last_hit_t = c->anger_t = 0.f; /* (struck just now: who was not for a minute lets it go, in one frame of 61) */
     CHECK(app_skills() != nullptr);
     app_skills()->dragon_souls = 3;
     /* the lift is under way when it is saved */
@@ -691,7 +692,7 @@ static void saves() {
         CHECK(c->av.cur[0] >= 33.f && c->av.cur[0] < 60.f && c->av.base[0] == 180.f && c->av.base[2] == 70.f);
         std::printf("fight: flags %x, bleeds on for %.1f of 100\n", (unsigned)c->flags, (double)c->bleed_t);
         CHECK(!(c->flags & OSK_CBT_F_DEAD));
-        if (c->bleed_t > 90.f) CHECK(c->flags & OSK_CBT_F_HOSTILE); /* (a machine that loads for longer: it has lost him by then) */
+        CHECK(c->flags & OSK_CBT_F_HOSTILE);
         CHECK(c->def.armor_rating == 12.5f);
         CHECK(c->attack.weapon_damage == 9.f);
         CHECK_EQ(c->attack.crit_spell, 0x77u);
