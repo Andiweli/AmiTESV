@@ -3439,6 +3439,7 @@ static int mount_is_stealing(u32 horse);
 /* app_beast.inc.h */
 static void beast_tick(f32 dt);
 static void vampire_tick(void); /* app_vampire.inc.h */
+static void abilities_tick(f32 dt);
 static void vampire_forget(int loaded);
 static int app_in_sun(void);
 static void beast_step(f32 dt);
@@ -14970,6 +14971,20 @@ static void use_frame(const OskFrameView *v) {
 #include "app/app_beast.inc.h"
 #include "app/app_beast_kill.inc.h"
 #include "app/app_vampire.inc.h"
+/* The effects of his abilities that ask for something (the water of Apocrypha, a place, the night): begun and ended here. */
+static void ability_told(u32 mgef, int on) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    if (qs) osk_quest_ability_effect(qs, mgef, on);
+}
+static void abilities_tick(f32 dt) {
+    static f32 t;
+    if ((t += dt) >= 1.f) {
+        t = 0.f;
+        if (app_magic_abilities_tick(ability_told) && CB.ok) cb_apply_skills();
+    }
+    const f32 *h = CB.ok ? app_magic_abilities_hurt() : NULL;
+    for (int k = 0; h && k < 3; k++) if (h[k] > 0.f) live_av_set(0x14u, OSK_AV_IDX_HEALTH + k, OSK_QAV_MOD, -h[k] * dt);
+}
 static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     if (!IT.ok) return in;
     u64 t0 = osk_time_us();
@@ -18962,6 +18977,7 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         osk_blessings_set_player(&s_bless, bsk ? bsk->level : 1u, CB.pc.in_combat, osk_quest_app_sys() != NULL); /* (the scripts end the werewolf's form) */
         beast_tick(dt);
         vampire_tick();
+        abilities_tick(dt);
         osk_blessings_update_real_time(&s_bless, dt);
         const f32 env_ts = A.env_ok && A.env.timescale > 0.f ? A.env.timescale : 20.f;
         osk_blessings_advance_game_hours(&s_bless, dt * env_ts / 3600.f);

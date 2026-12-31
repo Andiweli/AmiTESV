@@ -217,6 +217,9 @@ static struct {
     struct { u32 spell, mgef; f32 mag; } ab_fx[64];
     u32 ab_fx_n, ab_kw[64], ab_kw_n;
     int ab_gated;           /* an ability goes by what is worn or had (app_magic_abilities_refresh) */
+    struct { u32 spell, mgef; u8 effect, on; } ab_asked[24]; /* effects of abilities whose conditions the data has: asked every second (app_magic_abilities_tick) */
+    u32 ab_asked_n;
+    f32 ab_hurts[3];        /* health, magicka, stamina an ability eats a second (Apocrypha's water) */
     int (*cond_fn)(const OskRecCond *c, u32 n, u32 subject, u32 target);
     u32 affliction[5];       /* powers granted by the vampire stage: sight, servant, seduction, embrace, drain */
     u8 vampire;              /* undead for Necromage */
@@ -970,6 +973,22 @@ static int ability_holds(u32 spell, u32 effect) {
     }
     return known;
 }
+/* Abilities other code of ours has: the vampires in the sun (app_vampire), what goes by chance or by a blow, the beasts' own. */
+static const u32 kAbilityElsewhere[] = {
+    0x0C1E8Bu, 0x0ED09Au, 0x0ED09Bu, 0x0ED09Cu, 0x02012D15u, 0x06C0F4u, 0x108A3Fu, 0x108A40u, 0x108A42u, 0x10CAAFu, 0x02011BB0u, 0x02012CCCu, 0x0A1A3Eu, 0x020071E2u, 0x0201462Au,
+};
+/* What the data itself asks of an effect of an ability: 1 it holds, 0 it does not, -1 nothing is known of it. */
+static int ability_asks(u32 spell, u32 effect) {
+    OskRecCond c[48];
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(kAbilityCond); i++) if (kAbilityCond[i].spell == spell && kAbilityCond[i].effect == effect) return -1;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(kAbilityElsewhere); i++) if (kAbilityElsewhere[i] == spell) return -1;
+    const u32 n = M.cond_fn ? osk_magic_conditions(&M.data, spell, effect, c, OSK_ARRAY_COUNT(c)) : 0u;
+    return n ? M.cond_fn(c, n, 0x14u, 0x14u) != 0 : -1;
+}
+static int ability_effect_holds(u32 spell, u32 effect) {
+    const int asks = ability_asks(spell, effect);
+    return asks >= 0 ? asks : ability_holds(spell, effect);
+}
 static void recompute_player_abilities(void) {
     memset(M.player_res, 0, sizeof M.player_res);
     memset(M.ability_av, 0, sizeof M.ability_av);
@@ -977,6 +996,8 @@ static void recompute_player_abilities(void) {
     memset(M.shared_res, 0, sizeof M.shared_res);
     M.ab_fx_n = M.ab_kw_n = 0;
     M.ab_gated = 0;
+    M.ab_asked_n = 0;
+    memset(M.ab_hurts, 0, sizeof M.ab_hurts);
     if (M.data.ok && M.ability_n) {
         /* stones, shrines, the base diseases and the vampire / werewolf abilities act through OskBlessings too: their share
          * is kept apart (app_magic_av_bonus_own) */
@@ -1001,6 +1022,11 @@ static void recompute_player_abilities(void) {
                 }
                 if (M.ab_kw_n < OSK_ARRAY_COUNT(M.ab_kw))
                     M.ab_kw_n += osk_rec_lookup_list(&M.data.mgef, m.keywords, 1, M.ab_kw + M.ab_kw_n, OSK_ARRAY_COUNT(M.ab_kw) - M.ab_kw_n);
+                int asks = -1;
+                if (s.cond_mask >> j & 1u && (asks = ability_asks(M.abilities[i], j)) >= 0 && M.ab_asked_n < OSK_ARRAY_COUNT(M.ab_asked)) {
+                    M.ab_asked[M.ab_asked_n].spell = M.abilities[i], M.ab_asked[M.ab_asked_n].mgef = e[j * 4];
+                    M.ab_asked[M.ab_asked_n].effect = (u8)j, M.ab_asked[M.ab_asked_n++].on = (u8)asks;
+                }
                 if (m.conditions) continue;
                 if (m.archetype != OSK_MGEF_ARCH_VALUE_MOD && m.archetype != OSK_MGEF_ARCH_PEAK_VALUE_MOD) continue;
                 if (m.actor_value < 0 || m.actor_value >= ABILITY_AV_MAX) continue;
@@ -1009,9 +1035,13 @@ static void recompute_player_abilities(void) {
                 if (m.flags & OSK_MGEF_F_DETRIMENTAL) mag = -mag;
                 if (s.cond_mask >> j & 1u) {
                     M.ab_gated = 1;
-                    if (!ability_holds(M.abilities[i], j)) continue;
+                    if (asks >= 0 ? !asks : !ability_holds(M.abilities[i], j)) continue;
                     const int r = osk_magic_resist_index(m.actor_value);
                     if (r >= 0 && mag > 0.f) M.player_res[r] += mag;
+                }
+                if (asks > 0 && mag < 0.f && m.archetype == OSK_MGEF_ARCH_VALUE_MOD && !(m.flags & OSK_MGEF_F_RECOVER) && m.actor_value >= 24 && m.actor_value <= 26) {
+                    M.ab_hurts[m.actor_value - 24] -= mag; /* (it does not come back: so much a second) */
+                    continue;
                 }
                 M.ability_av[m.actor_value] += mag;
                 if (shared) M.shared_av[m.actor_value] += mag;
@@ -1562,6 +1592,23 @@ void app_magic_set_people(const struct OskPerkOwner *(*perks)(u32 ref), int (*co
     M.cond_fn = cond;
 }
 void app_magic_abilities_refresh(void) { if (M.ok && M.ab_gated) recompute_player_abilities(); }
+/* Now and then: whether what the effects of his abilities ask still holds. 1 = one began or ended; told: (MGEF, on) of each. */
+int app_magic_abilities_tick(void (*told)(u32 mgef, int on)) {
+    int changed = 0;
+    for (u32 i = 0; M.ok && i < M.ab_asked_n; i++) {
+        const int on = ability_asks(M.ab_asked[i].spell, M.ab_asked[i].effect) > 0;
+        changed |= on != M.ab_asked[i].on;
+        M.ab_asked[i].on = (u8)on;
+    }
+    for (u32 i = 0; M.ok && i < M.ab_asked_n; i++) { /* (two effects may be one kind) */
+        int any = 0, first = 1;
+        for (u32 k = 0; k < M.ab_asked_n; k++) if (M.ab_asked[k].mgef == M.ab_asked[i].mgef) any |= M.ab_asked[k].on, first &= k >= i;
+        if (first) told(M.ab_asked[i].mgef, any);
+    }
+    if (changed) recompute_player_abilities();
+    return changed;
+}
+const f32 *app_magic_abilities_hurt(void) { return M.ab_hurts[0] + M.ab_hurts[1] + M.ab_hurts[2] > 0.f ? M.ab_hurts : NULL; }
 static u32 effect_perk(u32 mgef) { /* MGEF DATA perk */
     static struct { u32 mgef, perk; } c[64];
     const u32 k = (mgef ^ mgef >> 7) & 63u;
@@ -1734,7 +1781,7 @@ static int effect_listed(u32 mgef) {
 static int ability_effect_on(u32 spell, const OskRecSpel *s, u32 effect, u32 mgef) {
     OskRecCond c[48];
     OskRecMgef m;
-    if (s->cond_mask >> effect & 1u && !ability_holds(spell, effect)) return 0;
+    if (s->cond_mask >> effect & 1u && !ability_effect_holds(spell, effect)) return 0;
     if (!osk_rec_lookup_row(&M.data.mgef, mgef, &m, sizeof m) || !m.conditions || !M.cond_fn) return 1;
     const u32 n = osk_magic_conditions(&M.data, mgef, 0u, c, OSK_ARRAY_COUNT(c));
     return !n || M.cond_fn(c, n, 0x14u, 0x14u);

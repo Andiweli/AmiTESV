@@ -174,8 +174,9 @@ if DLC:
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
     CUT["DLC2MHMisc"] = "the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already"
+    CUT["DLC2RR03Priest"] = "DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts"
     SAVE_AT["ravenrock"] = "DLC2RR03:30"  # (who leaves Bloodskal Barrow while its dragon priest lives is told to go back)
-    SAVE_AT["dragonborn"] = "DLC2MQ04:320"  # (Nchardak's workshop)
+    SAVE_AT["dragonborn"] = "DLC2MQ04:320,DLC2MQ04:440"  # (Nchardak's workshop)
     FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
