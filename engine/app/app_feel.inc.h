@@ -143,6 +143,7 @@ static int feel_start(const f32 goal[3]) {
     same = feel_dist(last_from, A.player.pos) < 400.f && feel_dist(last_goal, goal) < 600.f ? same + 1u : 0;
     memcpy(last_from, A.player.pos, 12), memcpy(last_goal, goal, 12);
     const int strict = same >= 2u || s_feel_all;
+    const f32 close = same % 4u == 3u ? 45.f : 125.f; /* (and all but there was not past what holds him: a root of Neloth's tower) */
     if (!A.col) return 0;
     FEEL.n = (FeelNode *)calloc(FEEL_NODES, sizeof *FEEL.n), FEEL.hash = (s32 *)calloc(FEEL_HASH, sizeof(s32)), FEEL.open = (s32 *)calloc(2u * FEEL_NODES, sizeof(s32));
     FEEL.nn = FEEL.nopen = FEEL.len = FEEL.at = 0;
@@ -175,7 +176,7 @@ static int feel_start(const f32 goal[3]) {
                     for (u32 b = FEEL.nrest; b-- > 0 && found < 0;)
                         if (hypotf(q[0] - FEEL.rest[b][0], q[1] - FEEL.rest[b][1]) < 25.f && fabsf(q[2] - FEEL.rest[b][2]) < 20.f) found = k, back_on = b + 1u;
                     if (found >= 0) break;
-                    if (hypotf(q[0] - goal[0], q[1] - goal[1]) < 125.f && fabsf(q[2] - goal[2]) < (goal[2] > q[2] ? 170.f : 110.f)) found = k;
+                    if (hypotf(q[0] - goal[0], q[1] - goal[1]) < close && fabsf(q[2] - goal[2]) < (goal[2] > q[2] ? 170.f : 110.f)) found = k;
                     else if (!strict && !(++asked & 7u)) { /* (where the map leads on from) */
                         const u32 np = osk_nav_find_path(q, goal, pts, OSK_NAV_MAX_PATH);
                         if (np && !osk_nav_gated() && feel_dist(pts[np - 1], goal) < 150.f && feel_walks(q, pts, np)) found = k;

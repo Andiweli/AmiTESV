@@ -7128,6 +7128,7 @@ static int cb_forgives(OskCombatant *c) {
 static void quest_on_combat(u32 actor, int state);
 static void cb_angers(OskCombatant *c) {
     c->mood &= (u8)~OSK_MOOD_CALM; /* struck: the spell is broken */
+    if (osk_quest_app_sys() && osk_quest_actor_bleeding(osk_quest_app_sys(), c->ref_id)) return; /* on its knees: no blow starts a fight anew */
     if (osk_quest_ignores_combat(osk_quest_app_sys(), c->ref_id)) return; /* held still by a script, or its package has better to do: no blow starts a fight */
     const int k = cb_cap(c->ref_id);
     if (k >= 0 && !(c->flags & OSK_CBT_F_IN_COMBAT) && osk_quest_app_sys() && osk_quest_confidence(osk_quest_app_sys(), c->ref_id, CB.caps[k].id) == 0 &&
@@ -8054,6 +8055,12 @@ static void bot_break(OskInput *in, f32 dt) {
     if (l < 1.f) { s_bot_break.t = 0.f; return; }
     for (int k = 0; k < 3; k++) d[k] /= l;
     if (!osk_collision_raycast(A.col, eye, d, l + 60.f, &h) || !bot_breakable(&h)) { s_bot_break.t = 0.f; return; }
+    for (u32 i = 0; i < CB.cap_n; i++) { /* (not with people beside it or behind: the Skaal who build at Miraak's pillar) */
+        const OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
+        const f32 x = CB.caps[i].feet[0] - eye[0], y = CB.caps[i].feet[1] - eye[1], on = x * d[0] + y * d[1];
+        if (!c || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
+        if (fabsf(x * d[1] - y * d[0]) < 90.f + 0.1f * on) { s_bot_break.t = 0.f; return; }
+    }
     A.camera.yaw = atan2f(d[0], d[1]), A.camera.pitch = asinf(d[2]);
     if (!CB.pc.weapon_drawn) {
         if (CB.pc.action == OSK_BODY_ACT_NONE) in->buttons = in->pressed = A.settings.btn_ready;
@@ -11537,6 +11544,11 @@ static int talk_fights(u32 ref, const OskActorState *as) {
     const OskCombatant *c = osk_combatant_get(ref);
     return as->combat || osk_actors_is_getting_up(ref) || (c && c->flags & OSK_CBT_F_IN_COMBAT);
 }
+/* Beaten to its knees: no fight for now, and the player's hand reaches it (Ildari's heart stone, DLC2TT2). */
+static int kneels(u32 ref) {
+    const OskCombatant *c = osk_combatant_get(ref);
+    return c && c->av.essential_down;
+}
 /* Whom the player could talk to: somebody near the middle of the view, not behind a wall or a shut door. */
 static u32 talk_pick(const f32 eye[3], const f32 fwd[3], OskActorPick *out) {
     OskActorPick pk;
@@ -11547,7 +11559,7 @@ static u32 talk_pick(const f32 eye[3], const f32 fwd[3], OskActorPick *out) {
     if (!ref || !osk_actors_get(ref, &as)) return ref;
     if (as.dragon && (as.dragon != 255 || as.combat || ref == 0x00032db7u)) return 0; /* a dragon in a fight, Alduin at Helgen */
     const OskCombatant *fc = as.dead ? NULL : osk_combatant_get(ref);
-    if (fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & OSK_CBT_F_HOSTILE) && (fc->flags & OSK_CBT_F_IN_COMBAT) && fc->target == 1) return 0; /* who is at him with a sword has no word for him */
+    if (fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & OSK_CBT_F_HOSTILE) && (fc->flags & OSK_CBT_F_IN_COMBAT) && fc->target == 1 && !kneels(ref)) return 0; /* who is at him with a sword has no word for him */
     if (!as.dead && !as.dragon && !may_talk(ref, as.npc_id) && !is_mountable_horse(ref, as.npc_id)) return 0;
     f32 d[3] = {as.pos[0] - eye[0], as.pos[1] - eye[1], as.pos[2] + (as.cap_height > 0.f ? 0.8f * as.cap_height : 100.f) - eye[2]};
     const f32 l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -13364,12 +13376,12 @@ static void quest_step(f32 dt, const OskInput *in) {
         /* A1: actor capsule ray from the player's eye, or within 25 degrees (horizontal), 200 units */
         u32 best = talk_pick(eye, fwd, NULL);
         OskActorState as;
-        if (best && osk_actors_get(best, &as) && !as.dead && !as.combat && !person_activate(best)) best = 0;
+        if (best && osk_actors_get(best, &as) && !as.dead && (!as.combat || kneels(best)) && !person_activate(best)) best = 0;
         if (best && osk_actors_get(best, &as) && !as.dead && is_mountable_horse(best, as.npc_id)) {
             mount_begin(best);
             best = 0;
         }
-        if (best && osk_actors_get(best, &as) && !as.dead && !as.combat && perk_choice_offer(best, 1 /* PC_PERSON */)) best = 0;
+        if (best && osk_actors_get(best, &as) && !as.dead && (!as.combat || kneels(best)) && perk_choice_offer(best, 1 /* PC_PERSON */)) best = 0;
         /* Sneaking + activating a living non-hostile NPC opens live Pickpocket container mode. */
         if (best && A.player.sneaking && osk_actors_get(best, &as) && !as.dead && !talk_fights(best, &as)) {
             pickpocket_begin(best);
@@ -13379,6 +13391,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         if (best && osk_quest_ai_directive(osk_quest_app_sys(), best, &qd) && qd.walking && osk_quest_actor_in_scene(osk_quest_app_sys(), best))
             best = 0; /* on its way somewhere in a scene: it does not stop for a chat */
         if (best && osk_actors_get(best, &as) && !as.dead && osk_actors_is_getting_up(best)) best = 0; /* on the ground */
+        if (best && osk_actors_get(best, &as) && as.combat && kneels(best) && !(osk_quest_actor_state(osk_quest_app_sys(), best) & OSK_QAS_BLEEDOUT_DIALOGUE)) best = 0;
         if (best && osk_dialogue_begin(best)) OSK_LOGI("app: talking to %08x", (unsigned)best);
         di.confirm = 0;
     }
@@ -13458,7 +13471,11 @@ static int talk_prompt(char *out, u32 cap) {
     OskActorPick pk;
     OskActorState as;
     const u32 ref = talk_pick(eye, fwd, &pk);
-    if (!ref || !osk_actors_get(ref, &as) || as.dead || (talk_fights(ref, &as) && !is_mountable_horse(ref, as.npc_id))) return 0;
+    if (!ref || !osk_actors_get(ref, &as) || as.dead) return 0;
+    char does[64] = ""; /* a perk's own word for it ("Rip Heart Out") */
+    const OskRecStr word = s_perk_engine_ready ? osk_pperk_activate_label(&s_player_perks, ref) : 0;
+    if (word) ui_stru(word, does, sizeof does);
+    if (talk_fights(ref, &as) && !(does[0] && kneels(ref)) && !is_mountable_horse(ref, as.npc_id)) return 0;
     OskQuestSys *qs = osk_quest_app_sys();
     const char *name = qs ? osk_quest_ref_name(qs, ref) : "";
     if (is_mountable_horse(ref, as.npc_id)) {
@@ -13468,7 +13485,7 @@ static int talk_prompt(char *out, u32 cap) {
     }
     if (!name[0]) return 0;
     if (A.player.sneaking) snprintf(out, cap, "~! %s\n%s", ui_say("Pickpocket"), name);
-    else snprintf(out, cap, "~ %s\n%s", ui_say("Talk"), name);
+    else snprintf(out, cap, "~ %s\n%s", does[0] ? does : ui_say("Talk"), name);
     return 1;
 }
 
