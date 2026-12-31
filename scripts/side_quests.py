@@ -180,7 +180,7 @@ if DLC:
     FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
-    SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3"  # (two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
+    SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3" + "".join(f";player.additem {f} 2" for f in ("3ad5b", "3ad64", "6b689", "3ad76", "3ad61", "3ad60"))  # (what Elynea's soup may want; two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "DLC2MH02", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
