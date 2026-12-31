@@ -176,6 +176,7 @@ if DLC:
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
     ENDS_AT.update(DLC1VampireTutorial=200)  # (it stops there; no stage says it is complete)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
+    ENDS_AT.update({_q: 200 for _q in "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack".split()})  # (no objectives: they come and are over)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"

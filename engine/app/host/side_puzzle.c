@@ -119,7 +119,7 @@ static const Step k_steps[] = {
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
-    {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
+    {"DLC1LD", 142, 142, OSK_SIDE_LEAVE, 0x00078304u, 0, 0}, {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
     {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x0201644Bu, FIREBOLT, 1300}, {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x020164ABu, FIREBOLT, 1300}, /* (the forge's hall: two of the same over its door) */
     {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015368u, 0, 0}, {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015369u, 0, 0}, /* (the steam) */
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),

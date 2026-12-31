@@ -330,8 +330,17 @@ static void side_arm(void) {
     done = 1;
     if (osk_inv_equip(0x139B7u, 1) == OSK_OK) quest_on_equip_item(0x139B7u), OSK_LOGI("side: takes the better sword");
 }
+/* Ill with what makes a vampire of him in three days: he drinks the cure, as people shut the door on who is not himself
+ * (Isran, for one). */
+static void side_cured(void) {
+    static u32 nth;
+    if (nth++ % 900u || (!app_magic_knows(0xB8780u) && !app_magic_knows(0x020037E9u))) return;
+    osk_inv_add(osk_inv_player(), 0xAE723u, 1, 0);
+    OSK_LOGI("side: is ill, drinks the cure: %d", osk_inv_use(0xAE723u) == OSK_OK);
+}
 static void side_act(OskQuestSys *qs, f32 dt) {
     OskSideGoal *g = &SIDE.g;
+    side_cured();
     OskQuestTarget t;
     SIDE.t += dt;
     static f32 used_t;
