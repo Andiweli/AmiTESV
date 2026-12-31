@@ -109,6 +109,7 @@ static u32 sp_job(OskQuestSys *qs, u32 not) {
     for (u32 i = 0; i < qs->nquest && i < sizeof g_sp_was; i++) {
         const u32 q = qs->qkeys[i];
         if (g_sp_was[i] != 5 || q == not || dep_skipped(q)) continue;
+        if (not >> 24 == 4u && q >> 24 != 4u) continue; /* (nothing on Solstheim waits for a job in Skyrim) */
         const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, qs->qrows[i].objectives, 8);
         for (u32 k = 0; o && k < qs->qrows[i].objectives.count; k++) {
             const int st = osk_quest_objective_state(qs, q, o[k].index);
@@ -154,10 +155,25 @@ static int sp_give_up(OskQuestSys *qs) {
 }
 static int sp_done(OskQuestSys *qs, u32 q) { return SP.nline && !SP.tq /* its last words are heard out */ && (sp_left(q) || (SP.nline == 1 ? sp_line_over(qs, q) : sp_over(qs, q))); }
 static struct { u32 job, n; int begun; } g_small; /* a small job on the way to a great one: Vex's and Delvin's, again and again */
+/* Two quests of one node of the story manager: they come by chance, and one keeps the others back (Neloth's errands) */
+static int sp_same_node(OskQuestSys *qs, u32 a, u32 b) {
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.smnd;
+    for (u32 i = 0; h && i < h->count; i++) {
+        const OskRecSmnd *r = (const OskRecSmnd *)((const u8 *)h + h->rows_offset) + i;
+        const u32 *ql = r->type == OSK_SM_QUEST ? osk_rec_list(h, r->quests, 1) : NULL;
+        int has = 0;
+        for (u32 k = 0; ql && k < r->quests.count; k++) has |= ql[k] == a ? 1 : ql[k] == b ? 2 : 0;
+        if (has == 3) return 1;
+    }
+    return 0;
+}
 static u32 sp_quest(OskQuestSys *qs, const u32 *line, u32 n) {
     sp_watch(qs);
     u32 tq = 0;
     for (u32 i = 0; i < n && !tq; i++) if (n == 1 ? !sp_line_over(qs, line[i]) : !sp_left(line[i]) && !sp_over(qs, line[i])) tq = line[i];
+    if (tq && n > 1 && !osk_quest_is_running(qs, tq))
+        for (u32 i = 0; i < n; i++)
+            if (line[i] != tq && osk_quest_is_running(qs, line[i]) && !sp_left(line[i]) && !sp_over(qs, line[i]) && sp_same_node(qs, tq, line[i])) { tq = line[i]; break; }
     if (tq == 0xD1444u && osk_quest_is_running(qs, 0x96E71u) && !sp_over(qs, 0x96E71u)) tq = 0x96E71u; /* (the siege's objectives are shown for the war's last battle, too: that is the one to fight) */
     memcpy(SP.line, line, (SP.nline = n < 32 ? n : 32) * 4);
     { /* its last words are heard out first (they give the reward and end it, CWMission03 51): no save is made in a talk either */
@@ -493,6 +509,11 @@ static int sp_unique(OskQuestSys *qs, u32 ref) { /* somebody by name (and not on
     return n && (n->acbs_flags & 0x20u);
 }
 /* The journal says whom to kill: that, and no talk first (DB06: he chatted with Gaius Maro for a minute, then went home). */
+/* On his knees for good, and his script waits for a hand instead of a blow (Ildari's heart stone, DLC2TT2). */
+static int sp_knees(OskQuestSys *qs, u32 ref) {
+    return qs && ref && osk_quest_actor_bleeding(qs, ref) && (osk_quest_actor_state(qs, ref) & OSK_QAS_NO_BLEEDOUT_RECOVERY) &&
+           osk_script_handles(qs->vm, osk_script_obj(ref, 0), osk_script_name(qs->vm, "onactivate"));
+}
 static u32 sp_kill(OskQuestSys *qs, u32 q) {
     static const char *const kill[] = {"Kill ", "Assassinate ", "Slay ", "Murder ", "Execute ", "Defeat ", "Eliminate ", "Destroy ", "Clear "};
     OskQuestTarget tg[8];
@@ -1083,7 +1104,7 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     const u32 foe = sp_kill(qs, q);
     if (foe) {
         u32 w = 0, c = 0;
-        g->how = OSK_SIDE_KILL, g->ref = foe;
+        g->how = sp_knees(qs, foe) ? OSK_SIDE_USE : OSK_SIDE_KILL, g->ref = foe;
         osk_quest_ref_position(qs, foe, g->pos, &w, &c), g->world = c ? 0 : w, g->cell = c;
         return;
     }
@@ -1456,6 +1477,7 @@ static u32 sp_progress(OskQuestSys *qs, u32 q) {
 }
 /* The Pale Lady is laid to rest with the sword back in its place, when the quest that comes of taking it again is wanted too */
 static int sp_spares(u32 ref) {
+    if (sp_knees(osk_quest_app_sys(), ref)) return 1;
     const OskQuestSys *qs = osk_quest_app_sys(); /* the Jarl has surrendered (CWAttackCity 35): one blow more and he fights on as one who was wronged */
     if (qs && osk_quest_is_running(qs, 0x4F8BFu) && osk_quest_get_stage(qs, 0x4F8BFu) >= 35 && osk_quest_get_stage(qs, 0x4F8BFu) < 200) return 1;
     for (u32 i = 0; ref == 0xD37D5u && i < SP.nline; i++) if (SP.line[i] == 0x2AA57u) return 1;

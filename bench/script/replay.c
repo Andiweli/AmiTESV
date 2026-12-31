@@ -303,7 +303,7 @@ static void replay_dialogue_targets_(OskQuestSys *qs, u32 q, s32 st, int have_se
         for (u32 j = 0; j < ns; j++) if (set[j]->form_kind == OSK_SCR_BK_INFO) lines[nl++] = set[j]->form;
         for (u32 j = 0; j < nl; j++) {
             const OskRecInfo *in = (const OskRecInfo *)osk_rec_find(qs->t.info, lines[j]);
-            if (!in || (again && (!(in->flags & OSK_INFO_F_SAY_ONCE) || osk_quest_info_said(qs, lines[j]))) || (g_app_does && !later && replay_asked_first(qs, in, lines, &nl, 96))) continue;
+            if (!in || (again && (in->flags & OSK_INFO_F_SAY_ONCE) && osk_quest_info_said(qs, lines[j])) || (g_app_does && !later && replay_asked_first(qs, in, lines, &nl, 96))) continue;
             int dup = 0;
             for (u32 t = 0; t < g_ntgt; t++) dup |= g_tgt[t] == in->topic;
             if (later) {

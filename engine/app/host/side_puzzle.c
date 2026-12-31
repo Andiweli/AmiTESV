@@ -74,6 +74,7 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 #define REFUGEE(id) (0xC0000000u | (id))       /* WEJS14's: the afflicted one on the road */
 #define KID(id) (0xD0000000u | (id))           /* WIChangeLocation08's: a child who wants to play */
 #define HUNTER(id) (0xB0000000u | (id))        /* whatever WE100's holds: the dead treasure hunter's encounter */
+#define ASHES(ref) (0xE0000000u | (ref))      /* what is left of that one: its pile of ash */
 #define SPARKS 0x2DD2Au
 #define LYDIA 0xA2C94u
 #define HIRE 0xB0EE6u      /* "Follow me. I need your help." */
@@ -98,9 +99,16 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define WAVE_LYING 0x0401AEAEu
 #define WAVE_UPRIGHT 0x04033A27u
 /* Neloth's errands: one of them begins, by chance, whenever he steps into a house of Tel Mithryn from elsewhere */
-#define TELVANNI(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177D4u, 300, 0}
+#define TELVANNI(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177D4u, 300, 0}
+/* The Skaal have wishes once the player has been with them and gone again (Miraak's hold on them broken) */
+#define SKAAL(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040248DAu, 300, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x04019AC9u, 1500, 0}
 static const Step k_steps[] = {
+    SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
     TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR4b"), TELVANNI("DLC2TTR7"),
+    /* (Neloth's extractor: an ash spawn's pile, by its perk; three of them walk about near Tel Mithryn) */
+    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403261Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, ASHES(0x0403261Fu), 0, 0},
+    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403261Eu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, ASHES(0x0403261Eu), 0, 0},
+    {"DLC2RRFavor05", 20, 29, OSK_SIDE_LOOT, 0x04033D16u, 0x04024FA4u, 0}, /* (one of thirty strongboxes, in Crescius' house) */
     {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
     WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), WAVE(0x04033CDDu, WAVE_UPRIGHT),
@@ -490,7 +498,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     const Step *s = k_steps;
     for (;; s++) if (step_for(qs, s, id, stage) && !k--) break;
     last = s;
-    const u32 of = s->ref & 0xF0000000u, ref = of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0) : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
+    const u32 of = s->ref & 0xF0000000u, ref = of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0) : of == 0xE0000000u ? osk_quest_ashes_of(qs, s->ref & 0x0FFFFFFFu) : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
     if (s->ref && !ref) return -1;
     if (quest == 0x25231u) { /* (only if he is in the mine) */
         f32 p[3];
