@@ -284,7 +284,7 @@ static int km_case(u32 i, KmCase *k) {
     const OskCombatant *c = osk_combatant_get(ref);
     OskActorHeard o;
     memset(k, 0, sizeof *k);
-    if (!qs || !c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_ESSENTIAL)) || cb_rides(ref) || osk_combat_brawl_with(&s_brawl, ref) || !osk_actors_heard(ref, &o)) return 0;
+    if (!qs || !c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_ESSENTIAL | OSK_CBT_F_HELD)) || cb_rides(ref) || osk_combat_brawl_with(&s_brawl, ref) || !osk_actors_heard(ref, &o)) return 0;
     const int can = osk_actors_can_pair(ref);
     const int right = CB.weapon_anim;
     if (!can || right < 0 || right > 6 || (!right && !CB.pc.fists)) return 0;

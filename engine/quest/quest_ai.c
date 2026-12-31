@@ -2787,9 +2787,14 @@ static void acting_list(OskQuestSys *qs) {
     }
 }
 
+#include "quest_fight.inc.h"
 static u32 pick(OskQuestSys *qs, AiActor *a, u32 *quest, u32 *scene, s16 *act, u8 *src) {
     qs->ai_st.evals++;
     *quest = 0; *scene = 0; *act = -1; *src = AI_SRC_NONE;
+    { /* 0. in a fight, what it is to do instead */
+        const u32 o = order_package(qs, a->ref, quest, src);
+        if (o) return o;
+    }
     /* 1. scene package actions running on this actor */
     if (qs->t.scap && qs->t.scen) {
         if (!s_acting.valid || s_acting.qs != qs || s_acting.scene_gen != qs->scene_gen || s_acting.alias_gen != qs->alias_gen)
@@ -3465,6 +3470,8 @@ static void scan_begin(OskQuestSys *qs) {
             !osk_quest_ref_disabled(qs, a->ref)) scan_want_add(a->ref);
     }
     if (qs->player_ai_driven) scan_want_add(OSK_PLAYER_REF);
+    for (u32 i = 0; s_orders_qs == qs && i < ORDERS_MAX; i++)
+        if (s_orders[i].ref && s_orders[i].o.kind == OSK_QFO_INSTEAD && !ref_dead(qs, s_orders[i].ref)) scan_want_add(s_orders[i].ref);
     if (qs->nqapk) {
         u32 order[512], rank[512], n = 0;
         for (u32 i = 0; i < qs->nqapk; ) {
@@ -6137,6 +6144,7 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     if (qs->nbreak_self) break_step(qs, dt);
     carriage_onload_step(qs);
     fights_apart(qs, dt);
+    orders_step(qs, dt);
     if (!qs->t.pkai && !qs->t.trig && !qs->t.actv && !qs->ai_st.anim_regs && !qs->nriders && !qs->ntethers) return;
     u64 t0 = osk_time_us();
     if (qs->nload_late) load_late_step(qs);
@@ -6400,7 +6408,7 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
     const OskRecPkai *pk = a->pkg ? (const OskRecPkai *)osk_rec_find(qs->t.pkai, a->pkg) : NULL;
     d->unarmed = pk && (pk->pkdt_flags & 0x200000u);
     d->drawn = (pk && (pk->pkdt_flags & 0x800000u)) || (osk_quest_actor_state(qs, a->ref) & OSK_QAS_ALERT); /* (0x6dc790: Actor.SetAlert has him keep it in hand like the package's flag) */
-    d->ignores = pk && (pk->pkdt_flags & 0x100000u);
+    d->ignores = pk && (pk->pkdt_flags & 0x100000u) && !order_runs(qs, a->ref, a->pkg);
     /* issue #18: Alduin over Helgen fights from the air and never lands or perches for it (his packages there have a
      * combat style of their own, csDragonCharGenNoLandNoPerch): he keeps to the flight his package gives him. */
     d->fights = !d->ignores && a->ref != 0x00032DB7u;
@@ -7970,7 +7978,7 @@ int osk_quest_ignores_combat(OskQuestSys *qs, u32 actor) {
     if (osk_quest_actor_restrained(qs, actor)) return 1;
     const AiActor *ai = qs ? ai_find(qs, actor) : NULL;
     const OskRecPkai *pk = ai && ai->pkg ? pkai_of(qs, ai->pkg) : NULL;
-    return pk && pk->pkdt_flags & 0x100000u;
+    return pk && pk->pkdt_flags & 0x100000u && !order_runs(qs, actor, ai->pkg); /* (what it does in a fight does not end it) */
 }
 int osk_quest_actor_hostile(OskQuestSys *qs, u32 actor) { return osk_quest_actor_hostile_as(qs, actor, 0); }
 /* T-CHARS4: `npc` = the NPC_ the actor actually is (a levelled creature's pick; 0 = not known). Who attacks the player:
@@ -8559,6 +8567,8 @@ void osk_q_ai_init(OskQuestSys *qs) {
     if (t->smhr && !tab_ok(t->smhr, OSK_FOURCC('S', 'M', 'H', 'R'), sizeof(f32))) t->smhr = NULL;
     if (t->rakw && !tab_ok(t->rakw, OSK_FOURCC('R', 'A', 'K', 'W'), sizeof(OskRecList))) t->rakw = NULL;
     if (t->qafi && !tab_ok(t->qafi, OSK_FOURCC('Q', 'A', 'F', 'I'), sizeof(OskRecList))) t->qafi = NULL;
+    if (t->npec && !tab_ok(t->npec, OSK_FOURCC('N', 'P', 'E', 'C'), sizeof(OskRecList))) t->npec = NULL;
+    if (t->qaec && !tab_ok(t->qaec, OSK_FOURCC('Q', 'A', 'E', 'C'), sizeof(OskRecList))) t->qaec = NULL;
     if (t->ncut && !tab_ok(t->ncut, OSK_FOURCC('N', 'C', 'U', 'T'), sizeof(OskRecTrig))) t->ncut = NULL;
     if (t->trkw && !tab_ok(t->trkw, OSK_FOURCC('T', 'R', 'K', 'W'), 4)) t->trkw = NULL;
     if (t->dest && !tab_ok(t->dest, OSK_FOURCC('D', 'E', 'S', 'T'), sizeof(OskRecDest))) t->dest = NULL;

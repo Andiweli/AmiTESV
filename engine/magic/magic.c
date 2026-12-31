@@ -754,7 +754,7 @@ static f32 hurt(OskMagicTargetInfo *ti, u32 id, u32 by, int avi, f32 amount, u8 
         if (s_dmg_delay_max > 0.f && d > s_dmg_delay_max) d = s_dmg_delay_max;
         if (ti->av->delay[avi] < d) ti->av->delay[avi] = d;
     }
-    if (avi == OSK_AV_HEALTH && before > 0.f && after <= 0.f && killed) *killed = 1;
+    if (avi == OSK_AV_HEALTH && before > 0.f && after <= 0.f && !(ti->av->essential & 4u) && killed) *killed = 1;
     return avi == OSK_AV_HEALTH ? before - after : 0.f;
 }
 static f32 heal(OskMagicTargetInfo *ti, int avi, f32 amount) {

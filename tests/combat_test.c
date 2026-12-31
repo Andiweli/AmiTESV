@@ -738,6 +738,32 @@ static void bench(void) {
 
 /* how many blows a friend takes for a slip, and that he forgets them (TG08B: Brynjolf, struck six times in ten minutes) */
 /* A ghost (Actor.SetGhost: Nazir and his attacker until the player is there, DB10) loses no health to anything, but magicka. */
+/* Actor.StartDeferredKill: down to nothing, and there he stays without dying of it, or mending */
+static void test_deferred_kill(void) {
+    OskCombatGmst g;
+    OskActorValues v;
+    osk_combat_gmst_defaults(&g);
+    osk_av_init(&v, 100.f, 100.f, 100.f);
+    v.rate[OSK_AV_HEALTH] = 10.f;
+    v.essential = 4;
+    CHECK(!osk_av_damage(&v, OSK_AV_HEALTH, 500.f, &g) && v.cur[OSK_AV_HEALTH] == 0.f);
+    CHECK(!osk_av_damage_script(&v, OSK_AV_HEALTH, 5.f, &g) && osk_av_regen_per_sec(&v, OSK_AV_HEALTH, 0, &g) == 0.f);
+    CHECK(osk_av_damage(&v, OSK_AV_STAMINA, 500.f, &g));
+    v.cur[OSK_AV_HEALTH] = 1.f;
+    CHECK(osk_av_regen_per_sec(&v, OSK_AV_HEALTH, 0, &g) > 0.f);
+}
+/* a Hold Position package while he fights: within its sphere he is free, never past its edge, and back in when he is out of it */
+static void test_hold(void) {
+    const f32 c[3] = {0.f, 0.f, 0.f}, in[3] = {100.f, 0.f, 0.f}, edge[3] = {240.f, 0.f, 0.f}, out[3] = {300.f, 0.f, 0.f}, far_[3] = {2000.f, 0.f, 0.f}, inner[3] = {180.f, 0.f, 0.f};
+    u8 back = 0;
+    CHECK(osk_combat_hold(c, 256.f, in, in, &back) == OSK_AREA_FREE);
+    CHECK(osk_combat_hold(c, 256.f, in, far_, &back) == OSK_AREA_FREE); /* to the edge */
+    CHECK(osk_combat_hold(c, 256.f, edge, far_, &back) == OSK_AREA_HOLDS);
+    CHECK(osk_combat_hold(c, 256.f, edge, in, &back) == OSK_AREA_FREE);
+    CHECK(osk_combat_hold(c, 256.f, out, in, &back) == OSK_AREA_BACK && back);
+    CHECK(osk_combat_hold(c, 256.f, edge, in, &back) == OSK_AREA_BACK); /* (not to and fro over the line) */
+    CHECK(osk_combat_hold(c, 256.f, inner, in, &back) == OSK_AREA_FREE && !back);
+}
 static void test_ghost_unhurt(void) {
     OskCombatGmst g;
     OskActorValues v;
@@ -885,6 +911,8 @@ int main(void) {
     test_threat();
     test_friend_slips();
     test_ghost_unhurt();
+    test_deferred_kill();
+    test_hold();
     test_gmst();
     test_formulas();
     test_skill_factors();

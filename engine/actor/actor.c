@@ -2614,8 +2614,8 @@ static int solid_here(f32 x, f32 y) {
     return s_solid_ready && !off && (G.loc.cell || (fabsf(x - s_solid_at[0]) < 3500.f && fabsf(y - s_solid_at[1]) < 3500.f));
 }
 static int ground_ray(const OskCollisionWorld *col, f32 x, f32 y, f32 top, f32 len, OskRayHit *out) {
-    f32 o[3] = {x, y, top}, d[3] = {0, 0, -1};
-    for (int k = 0; k < 3 && osk_collision_raycast(col, o, d, len, out); k++) { /* skip steep hits (rails, walls) */
+    f32 o[3] = {x, y, top};
+    for (int k = 0; k < 3 && osk_collision_floor(col, o, len, out); k++) { /* skip steep hits (rails, walls) */
         if (out->normal[2] >= ACTOR_WALK_COS) return 1;
         len -= o[2] - (out->point[2] - 1.f);
         o[2] = out->point[2] - 1.f;

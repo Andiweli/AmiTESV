@@ -178,7 +178,7 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   with the ring they come out of).
 #   records v29, v30 (what bars doors; what is not for the player by the record's own flag) and killmoves v7 (the moves of the 1.5 patch: shields, two
 #   blades, bare hands, from behind; those of Dawnguard's and Dragonborn's creatures).
-STAGE_FORMAT = {"env": 4, "records": 30, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 30, "scripts": 3, "doors": 14, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 22, "ui": 10, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
 

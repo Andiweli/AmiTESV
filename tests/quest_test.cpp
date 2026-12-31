@@ -4082,6 +4082,7 @@ static void test_issue18_dragon_flight() {
         Q_AIR = 0x0008A001u, KW_DRAGON = 0x00035D59u, SHOUT = 0x0008A002u, MARKER = 0x00000034u, WCELL_D = 0x0008A00Fu,
         NPC_O = 0x0008A010u, NPC_S, NPC_L, NPC_P, REF_O = 0x0008A020u, REF_S, REF_L, REF_P, M_O = 0x0008A030u, M_1, M_2, M_L, M_T, M_A, M_B, M_B2, M_C, M_W1, M_W2,
         PK_O = 0x0008A040u, PK_S, PK_L, PK_P, PK_R, PK_W, NPC_R = 0x0008A050u, NPC_W, REF_R, REF_W,
+        PK_H = 0x0008A060u, PK_F, FL_H, FL_F, NPC_H, REF_H, REF_F, M_H, M_F,
     };
     auto pkdt = [](u32 flags) { Bytes b = pod(flags); b.resize(12, 0); b[4] = 18; return b; };
     auto near = [](u32 form) { return cat({sub("ANAM", zs("Location")), sub("PLDT", cat({pod((s32)0), pod(form), pod((s32)50)}))}); };
@@ -4112,19 +4113,25 @@ static void test_issue18_dragon_flight() {
         /* TravelBackAndForthAndGuard (the road encounters): on foot, to and fro */
         pack(PK_W, "ToAndFroAndGuard", 0, 2, cat({near(M_W1), near(M_W2)}),
              cat({sub("ANAM", zs("Simultaneous")), sub("CITC", pod((u32)0)), sub("PRCB", cat({pod((u32)2), pod((u32)0)})), proc("Guard", {0}), seq(2),
-                  proc("Travel", {0}), proc("Travel", {1})}))}));
+                  proc("Travel", {0}), proc("Travel", {1})})),
+        /* what two do while they fight (ECOR): one stays about his place, the other runs to the lever */
+        pack(PK_H, "HoldTheTower", 0, 1, near(M_H), proc("HoldPosition", {0})), pack(PK_F, "RunToTheLever", 0, 1, near(M_F), proc("Travel", {0}))}));
+    Bytes lists = group(label_tag("FLST"), 0, cat({record("FLST", 0, FL_H, cat({sub("EDID", zs("HoldList")), sub("LNAM", pod((u32)PK_H))})),
+                                                    record("FLST", 0, FL_F, cat({sub("EDID", zs("RunList")), sub("LNAM", pod((u32)PK_F))}))}));
     auto npc = [](u32 id, const char *edid, u32 pk) {
         return record("NPC_", 0, id, cat({sub("EDID", zs(edid)), sub("FULL", zs(edid)), sub("KSIZ", pod((u32)1)), sub("KWDA", pod((u32)KW_DRAGON)), sub("PKID", pod(pk))}));
     };
     Bytes npcs = group(label_tag("NPC_"), 0, cat({npc(NPC_O, "DragonO", PK_O), npc(NPC_S, "DragonS", PK_S), npc(NPC_L, "DragonL", PK_L), npc(NPC_P, "DragonP", PK_P), npc(NPC_R, "DragonR", PK_R),
-        record("NPC_", 0, NPC_W, cat({sub("EDID", zs("Walker")), sub("FULL", zs("Walker")), sub("PKID", pod((u32)PK_W))}))}));
+        record("NPC_", 0, NPC_W, cat({sub("EDID", zs("Walker")), sub("FULL", zs("Walker")), sub("PKID", pod((u32)PK_W))})),
+        record("NPC_", 0, NPC_H, cat({sub("EDID", zs("Archer")), sub("FULL", zs("Archer")), sub("ECOR", pod((u32)FL_H))}))}));
     Bytes stat = group(label_tag("STAT"), 0, record("STAT", 0, MARKER, sub("EDID", zs("XMarkerHeading"))));
     auto alias = [](u32 id, const char *name, u32 ref, u32 pk) {
         return cat({sub("ALST", pod(id)), sub("ALID", zs(name)), sub("FNAM", pod((u32)0)), sub("ALFR", pod(ref)), sub("ALPC", pod(pk)), sub("ALED", {})});
     };
     Bytes qust = group(label_tag("QUST"), 0, record("QUST", 0, Q_AIR, cat({
         sub("EDID", zs("AirQuest")), sub("DNAM", cat({pod((u16)OSK_QUST_F_START_GAME_ENABLED), pod((u8)50), pod((u8)0), pod((u32)0), pod((u32)0)})),
-        sub("INDX", cat({pod((u16)0), pod((u8)0), pod((u8)0)})), sub("QSDT", pod((u8)0)), sub("ANAM", pod((u32)6)),
+        sub("INDX", cat({pod((u16)0), pod((u8)0), pod((u8)0)})), sub("QSDT", pod((u8)0)), sub("ANAM", pod((u32)7)),
+        cat({sub("ALST", pod((u32)6)), sub("ALID", zs("F")), sub("FNAM", pod((u32)0)), sub("ALFR", pod((u32)REF_F)), sub("ECOR", pod((u32)FL_F)), sub("ALED", {})}),
         alias(0, "O", REF_O, PK_O), alias(1, "S", REF_S, PK_S), alias(2, "L", REF_L, PK_L), alias(3, "P", REF_P, PK_P), alias(4, "R", REF_R, PK_R), alias(5, "W", REF_W, PK_W)})));
     auto at = [](const char *type, u32 id, u32 b, f32 x, f32 y, f32 z) {
         return record(type, esm::REC_PERSISTENT, id, cat({sub("NAME", pod(b)), sub("DATA", floats({x, y, z, 0, 0, 0}))}));
@@ -4136,13 +4143,14 @@ static void test_issue18_dragon_flight() {
                       record("REFR", esm::REC_PERSISTENT, M_B, cat({sub("NAME", pod((u32)MARKER)), sub("XLKR", cat({pod((u32)0), pod((u32)M_B2)})),
                                                                     sub("DATA", floats({4000.f, 8500.f, 1000.f, 0, 0, 0}))})),
                       at("REFR", M_B2, MARKER, 4000.f, 1500.f, 1000.f), at("REFR", M_C, MARKER, 4000.f, -4000.f, 1200.f), at("ACHR", REF_R, NPC_R, 6000.f, -4000.f, 2000.f),
-                      at("ACHR", REF_W, NPC_W, 300.f, 300.f, 0.f), at("REFR", M_W1, MARKER, 0.f, 0.f, 0.f), at("REFR", M_W2, MARKER, 800.f, 0.f, 0.f)});
+                      at("ACHR", REF_W, NPC_W, 300.f, 300.f, 0.f), at("REFR", M_W1, MARKER, 0.f, 0.f, 0.f), at("REFR", M_W2, MARKER, 800.f, 0.f, 0.f),
+                      at("ACHR", REF_H, NPC_H, -300.f, 900.f, 0.f), at("ACHR", REF_F, NPC_H, -600.f, 900.f, 0.f), at("REFR", M_H, MARKER, -300.f, 1000.f, 0.f), at("REFR", M_F, MARKER, -600.f, 2000.f, 0.f)});
     Bytes pcell = record("CELL", esm::REC_PERSISTENT, WCELL_D, sub("DATA", pod((u16)0)));
     Bytes wgroup = group(label_tag("WRLD"), 0, cat({record("WRLD", 0, 0x3C, sub("EDID", zs("Tamriel"))),
         group(0x3C, esm::GRP_WORLD_CHILDREN, cat({pcell, group(WCELL_D, esm::GRP_CELL_CHILDREN, group(WCELL_D, esm::GRP_CELL_PERSISTENT, refs))}))}));
     esm::LoadOrder lo;
     std::string err;
-    CHECK(lo.add_bytes("air.esm", cat({tes4(esm::REC_MASTER, {}), stat, npcs, qust, packs, wgroup}), &err) && lo.build(&err));
+    CHECK(lo.add_bytes("air.esm", cat({tes4(esm::REC_MASTER, {}), stat, npcs, lists, qust, packs, wgroup}), &err) && lo.build(&err));
     rec::Result rr;
     rec::Options ro;
     CHECK(rec::convert_records(lo, nullptr, ro, rr, &err));
@@ -4179,6 +4187,7 @@ static void test_issue18_dragon_flight() {
     qc.tables.fdir = tab(rr.payloads, "FDIR"), qc.tables.npc = tab(rr.payloads, "NPC_");
     qc.tables.pkai = tab(ar.payloads, "PKAI"), qc.tables.aicn = tab(ar.payloads, "AICN"), qc.tables.npkg = tab(ar.payloads, "NPKG");
     qc.tables.actv = tab(ar.payloads, "ACTV"), qc.tables.aist = tab(ar.payloads, "AIST"), qc.tables.qapk = tab(ar.payloads, "QAPK");
+    qc.tables.npec = tab(ar.payloads, "NPEC"), qc.tables.qaec = tab(ar.payloads, "QAEC");
     qc.max_refs = 64, qc.max_values = 256;
     qs_mem.resize(osk_quest_sys_mem_size(&qc));
     qc.mem = qs_mem.data(), qc.mem_size = qs_mem.size();
@@ -4260,6 +4269,21 @@ static void test_issue18_dragon_flight() {
     CHECK(std::fabs(round) > 6.28f * 4.f);
     CHECK(shouts[1] == 2 && longest < 5.f && done_at > 0 && slow_done > 500.f);
     CHECK(shouts[2] == 1 && on_ground > 60 && hung < 2.f && std::fabs(landed_z) < 1.f);
+    /* Combat Override Package Lists: his own record's, and the one of his quest's role, which comes first */
+    CHECK(osk_quest_fight_order(qs, REF_W, OSK_PLAYER_REF) == nullptr);
+    const OskQuestFightOrder *h = osk_quest_fight_order(qs, REF_H, OSK_PLAYER_REF);
+    CHECK(h && h->kind == OSK_QFO_HOLDS && h->package == PK_H && h->radius == 256.f && std::fabs(h->pos[0] + 300.f) < 1.f && std::fabs(h->pos[1] - 1000.f) < 1.f);
+    const OskQuestFightOrder *g = nullptr;
+    f32 at_lever = 1e9f;
+    for (int f = 0; f < 60 * 20; f++) {
+        g = osk_quest_fight_order(qs, REF_F, OSK_PLAYER_REF);
+        osk_quest_sys_update(qs, dt, 0);
+        f32 p[3], rot[3];
+        u32 w, c;
+        if (osk_quest_ref_moved(qs, REF_F, p, rot, &w, &c)) at_lever = std::hypot(p[0] + 600.f, p[1] - 2000.f);
+    }
+    std::printf("fight orders: at the lever within %.0f\n", at_lever);
+    CHECK(g && g->kind == OSK_QFO_INSTEAD && g->package == PK_F && at_lever < 120.f);
     osk_quest_sys_destroy(qs);
     osk_script_vm_destroy(vm);
 }

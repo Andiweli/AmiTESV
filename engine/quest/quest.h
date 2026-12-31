@@ -51,6 +51,7 @@ typedef struct OskQuestTables {
     const void *rakw; /* T-QUEST8: keywords of a race (OskRecList of keyword forms; optional) */
     const void *qafi; /* T-QUEST8: aliases whose fill goes into another alias too (OskRecList of id pairs; optional) */
     const void *aist; /* T-QUEST8: strings of the package conditions (optional) */
+    const void *npec, *qaec; /* what a person / an alias does while in a fight (OskRecList of packages / of alias, package; optional) */
     const void *idlc; /* T-INTROVIS: IDLE -> clip key (optional) */
     /* T-QUEST3: form lists (records.osk 'FLST', optional: without it list tests fail and lists filter nothing) */
     const void *flst;
@@ -1445,6 +1446,11 @@ u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3],
 u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile (its base is an ACTI), 0: none */
 const char *osk_quest_use_verb(const OskQuestSys *qs, u32 ref); /* an activator's own word for using it ("Search"), or "" */
 u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap); /* the dead that a spell of the player's has up again (OSK_QAS_RAISED) */
+/* What somebody who fights `target` is told to do meanwhile (combat override packages): NULL fight as ever. Asked every frame of the
+ * fight; it is looked at anew four times a second. */
+enum { OSK_QFO_NONE, OSK_QFO_HOLDS /* fights, but only within `radius` of `pos` */, OSK_QFO_INSTEAD /* does its package and does not fight */ };
+typedef struct OskQuestFightOrder { u8 kind, back /* the game's: on its way back there */, pad[2]; u32 package; f32 pos[3], radius; } OskQuestFightOrder;
+OskQuestFightOrder *osk_quest_fight_order(OskQuestSys *qs, u32 ref, u32 target);
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
 /* One of those who fight the player just now, 0 nobody: he is in combat as long as anybody is with him (every frame). */

@@ -5325,7 +5325,9 @@ static void cb_essential(OskCombatant *c) {
     c->flags = ess ? c->flags | OSK_CBT_F_ESSENTIAL : c->flags & ~(u32)OSK_CBT_F_ESSENTIAL;
     c->flags = (p & OSK_QACT_PROTECTED) ? c->flags | OSK_CBT_F_PROTECTED : c->flags & ~(u32)OSK_CBT_F_PROTECTED;
     c->flags = (p & (OSK_QACT_INVULNERABLE | OSK_QACT_GHOST)) ? c->flags | OSK_CBT_F_UNHURT : c->flags & ~(u32)OSK_CBT_F_UNHURT;
-    c->av.essential = (u8)((c->av.essential & 1u) | ((c->flags & OSK_CBT_F_UNHURT) ? 2u : 0u));
+    const u32 st = osk_quest_actor_state(qs, c->ref_id);
+    c->flags = (st & OSK_QAS_DEFERRED_KILL) ? c->flags | OSK_CBT_F_HELD : c->flags & ~(u32)OSK_CBT_F_HELD;
+    c->av.essential = (u8)((c->av.essential & 1u) | ((c->flags & OSK_CBT_F_UNHURT) ? 2u : 0u) | ((c->flags & OSK_CBT_F_HELD) ? 4u : 0u));
 }
 /* What its race's and its own abilities do to its regen (TESV.exe reads the AVs: HealRate.., CombatHealthRegenMult,
  * HealRateMult..): once, when its spell list is known (it may stream in a few frames after first sight). */
@@ -5616,6 +5618,7 @@ static void cb_out_of_health(OskCombatant *c) { /* not by a blow: a script, a tr
     if (c->av.cur[0] > 0.f || (c->flags & OSK_CBT_F_DEAD) || osk_actors_is_dead(c->ref_id)) return;
     OskQuestSys *qs = osk_quest_app_sys();
     cb_essential(c);
+    if (c->flags & OSK_CBT_F_HELD) return;
     if (qs && (c->flags & (OSK_CBT_F_ESSENTIAL | OSK_CBT_F_PROTECTED))) { /* (protected: not by the player's hand) */
         c->av.cur[0] = c->av.base[0] * 0.35f;
         app_bleedout(qs, c->ref_id);
@@ -6545,7 +6548,7 @@ static OskHit cb_npc_blow(const OskCombatant *c, f32 mass, int at_player) {
     return h;
 }
 static void cb_dies_of_reflection(OskCombatant *c, int players) { /* actor value ReflectDamage, Reflect Blows */
-    if (c->av.cur[0] > 0.f || c->flags & OSK_CBT_F_DEAD) return;
+    if (c->av.cur[0] > 0.f || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HELD)) return;
     if (c->flags & OSK_CBT_F_ESSENTIAL || (c->flags & OSK_CBT_F_PROTECTED && !players)) { c->av.cur[0] = 1.f; return; }
     c->flags |= OSK_CBT_F_DEAD;
     osk_actors_command(c->ref_id, OSK_ACTOR_CMD_DIE);
@@ -8586,6 +8589,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (alive && ((c->flags & OSK_CBT_F_IN_COMBAT) || c->av.cur[0] <= 1.f) && ((CB.frame + i) % 15u) == 0) { /* T-QUEST7: beaten: bleedout */
             OskQuestSys *qs = osk_quest_app_sys();
             cb_essential(c);
+            if (c->flags & OSK_CBT_F_HELD && !(c->av.cur[0] > 0.f) && !(osk_quest_actor_state(qs, c->ref_id) & OSK_QAS_DEFERRED_DEAD)) osk_quest_actor_killed(qs, c->ref_id, c->foe); /* (at EndDeferredKill) */
             if (qs && (c->flags & OSK_CBT_F_ESSENTIAL) && c->av.cur[0] <= 1.f && !osk_quest_actor_bleeding(qs, c->ref_id)) {
                 c->av.cur[0] = c->av.base[0] * 0.35f; /* up again with this, as when another actor beat it (cb_npc_strikes) */
                 app_bleedout(qs, c->ref_id);
@@ -8609,12 +8613,16 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         int engage = able && !fights && !s_undetected && d < eng && (sent || !(c->ring[0] | c->ring[1] | c->ring[2]) || threat == OSK_THREAT_ATTACKS) &&
                      (notices || threat == OSK_THREAT_ATTACKS || (c->aggro && sent));
         if (engage) c->lost_t = c->far_t = 0.f, memcpy(c->last_seen, A.player.pos, sizeof c->last_seen);
+        /* what its record or its quest has it do in a fight: keep to a place, or something else than fighting */
+        OskQuestFightOrder *fo = alive && !dragon && (fights || c->foe) && !(c->mood & OSK_MOOD_FRENZY)
+                                     ? osk_quest_fight_order(osk_quest_app_sys(), c->ref_id, c->foe ? c->foe : 0x14u) : NULL;
+        const int told = fo && fo->kind == OSK_QFO_INSTEAD;
         if (able && fights) { /* it fights on while it knows where the player is; then it searches, and at last lets it be */
             const int now = dragon ? (d < keep ? OSK_LOST_FIGHTS : OSK_LOST_SEARCHES) : osk_combat_lost(c, notices, d, A.player.pos, frozen ? 0.f : dt);
             engage = now == OSK_LOST_FIGHTS;
             if (now == OSK_LOST_SEARCHES) engaged_count++, engaged = c->ref_id;
-            if (!dragon && c->searches != (now == OSK_LOST_SEARCHES)) {
-                c->searches = now == OSK_LOST_SEARCHES;
+            if (!dragon && c->searches != (now == OSK_LOST_SEARCHES && !told)) {
+                c->searches = now == OSK_LOST_SEARCHES && !told;
                 osk_actors_set_search(c->ref_id, c->searches ? c->last_seen : NULL, c->searches ? OSK_LOST_SEARCH_S : 0.f);
                 if (now != OSK_LOST_GIVES_UP) quest_on_combat(c->ref_id, c->searches ? 2 : 1); /* OnCombatStateChanged: 2 searching */
             }
@@ -8668,8 +8676,9 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (!tg && c->shies_t > 0.f) to = A.player.pos, tg = 1;
         if (!tg && (threat == OSK_THREAT_WAITS || threat == OSK_THREAT_NOW)) to = A.player.pos, tg = 4;
         if (!tg && wk >= 0) to = CB.caps[wk].feet, tg = 3;
+        if (told && (tg == 1 || tg == 2)) tg = 0;
         f32 use_at[3], use_wide = 24.f;
-        if (!tg && alive && c->uses && !CB.cap_dragon[i] && !(c->mood & OSK_MOOD_CALM) && cb_uses_at(c, use_at, &use_wide)) to = use_at, tg = 5;
+        if (!tg && !told && alive && c->uses && !CB.cap_dragon[i] && !(c->mood & OSK_MOOD_CALM) && cb_uses_at(c, use_at, &use_wide)) to = use_at, tg = 5;
         if (c->uses_due > 0.f && !frozen && (c->uses_due -= dt) <= 0.f) cb_uses_due(c);
         if ((tg == 1 || tg == 2) && !dragon) cb_picks_arm(c, i, to, tg == 2 ? fminf(CB.caps[fk].radius, CB_DRAGON_WIDE) : 24.f, frozen ? 0.f : dt);
         /* a dragon in the air is out of a blade's reach, or a bow's: it waits for it to come back (Gormlaith ran down the mountain after
@@ -8691,7 +8700,11 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                 if (c->walled) reach = fminf(reach, 24.f);
             }
             int back = 0;
-            if (tg == 1 && engage && !dragon) {
+            if ((tg == 1 || tg == 2) && fo && !up) {
+                const int area = osk_combat_hold(fo->pos, fo->radius, CB.caps[i].feet, to, &fo->back);
+                if (area == OSK_AREA_BACK) to = fo->pos, reach = 64.f, back = 1;
+                else if (area == OSK_AREA_HOLDS && hypotf(to[0] - CB.caps[i].feet[0], to[1] - CB.caps[i].feet[1]) > reach) reach = 1e5f, tg = 3;
+            } else if (tg == 1 && engage && !dragon) {
                 const int area = osk_combat_area(c, CB.caps[i].feet, A.player.pos, A.player.heading, s_detect.gmst.view_cone);
                 if (area && d > reach) { /* no farther after him */
                     if (area == OSK_AREA_BACK) to = c->area, reach = 64.f, back = 1;
@@ -16832,6 +16845,7 @@ static void mq_frame(f32 dt) {
                 air = CB.cap_ref[i];
         }
         air_t = air ? air_t + dt : 0.f;
+        if (s_mq_line) bot_bow_harkon();
         if (s_mq_line && air_t > 5.f && !s_bot_bow.ref && !bot_bow_near() && bot_bow_start(air)) s_bot_bow.aside = 2; /* (its wings carry it round him: arrows) */
         if (air_t > (side_on() ? 900.f : s_mq_line ? 420.f : 180.f)) {
             MQ.assists++;
@@ -20506,6 +20520,7 @@ static int con_kill(void *u, u32 ref) { /* u: by the player's hand */
     OskCombatant *c = osk_combatant_get(ref);
     if (!c) return 0;
     if (summon_find(ref)) { summon_fade(summon_find(ref)); return 1; }
+    if (c->flags & OSK_CBT_F_HELD) { c->av.cur[0] = 0.f; return 1; } /* (its death waits for the script's word) */
     c->flags |= OSK_CBT_F_DEAD; /* (with the health it has left, as in the game: the scripts of atronachs go by it) */
     osk_actors_command(ref, OSK_ACTOR_CMD_DIE);
     quest_on_kill(ref, u ? 0x14u : 0u); /* (OnDeath, as in the game) */

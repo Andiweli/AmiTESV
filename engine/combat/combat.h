@@ -395,7 +395,8 @@ int osk_combat_facing(const f32 from[3], f32 heading, const f32 target[3], f32 h
 
 enum { OSK_CBT_F_HOSTILE = 1u << 0, OSK_CBT_F_DEAD = 1u << 1, OSK_CBT_F_IN_COMBAT = 1u << 2, OSK_CBT_F_ESSENTIAL = 1u << 3,
        OSK_CBT_F_PROTECTED = 1u << 4 /* protected (not essential): mends faster out of combat */,
-       OSK_CBT_F_UNHURT = 1u << 5 /* a ghost (Actor.SetGhost) or invulnerable: blows and spells take nothing */ };
+       OSK_CBT_F_UNHURT = 1u << 5 /* a ghost (Actor.SetGhost) or invulnerable: blows and spells take nothing */,
+       OSK_CBT_F_HELD = 1u << 6 /* Actor.StartDeferredKill: goes on at no health, and does not die before EndDeferredKill */ };
 
 enum { OSK_MOOD_FEAR = 1, OSK_MOOD_FRENZY = 2, OSK_MOOD_CALM = 4, OSK_MOOD_RALLY = 8 };
 
@@ -547,6 +548,8 @@ enum { OSK_AREA_FREE = 0, OSK_AREA_HOLDS, OSK_AREA_BACK };
 #define OSK_AREA_VIEW_FAR 4096.f        /* .._Max: straight ahead of it */
 /* heading: the target's, radians; view_cone: fDetectionViewCone, degrees. BACK: to c->area. Forget it (c->area_on = 0) when the fight ends. */
 int osk_combat_area(OskCombatant *c, const f32 self[3], const f32 target[3], f32 heading, f32 view_cone);
+/* The same for one that holds a place (CombatAreaHoldPosition): a sphere that does not move with the fight. back: kept by the caller. */
+int osk_combat_hold(const f32 center[3], f32 radius, const f32 self[3], const f32 target[3], u8 *back);
 
 void osk_combatants_reset(void);
 OskCombatant *osk_combatant_get(u32 ref_id);             /* NULL when not registered */

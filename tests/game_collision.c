@@ -155,8 +155,14 @@ static void test_shapes_and_instances(void) {
     f32 o[3] = { 600, 900, 500 }, down[3] = { 0, 0, -1 };
     OskRayHit hit;
     CHECK(osk_collision_raycast(w, o, down, 1000, &hit));
+    /* an invisible box: no ray meets it, but who stands above it stands on it */
+    osk_collision_set_unseen(w, id);
+    CHECK(!osk_collision_raycast(w, o, down, 1000, &hit));
+    CHECK(osk_collision_floor(w, o, 1000, &hit) && hit.owner == 42);
+    CHECK(!osk_collision_floor(w, o, 300, &hit));
     CHECK(osk_collision_remove_group(w, 5) == 1);
     CHECK(!osk_collision_raycast(w, o, down, 1000, &hit));
+    CHECK(!osk_collision_floor(w, o, 1000, &hit));
 
     /* broadphase links are all returned on removal */
     for (int round = 0; round < 50; round++) {
