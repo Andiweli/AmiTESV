@@ -99,6 +99,8 @@ static const Step k_steps[] = {
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
     {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
+    /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
+    {"DLC1VampireTutorial", 30, 40, OSK_SIDE_CAST, 0, 0x0200283Bu, 0}, {"DLC1VampireTutorial", 30, 40, OSK_SIDE_WAIT, 0, 0, -120}, {"DLC1VampireTutorial", 50, 50, OSK_SIDE_CAST, 0, 0x0200CD5Cu, 0},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
@@ -107,7 +109,7 @@ static const Step k_steps[] = {
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
     /* "Waking Dreams": each chapter's puzzle book opens the way to the next tome, the scryes unfold halls and gates; in the last one each book on its own pedestal (side_bot.inc.h answers their boxes) */
     APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
-    APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
+    APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
     APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */

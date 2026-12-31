@@ -1083,6 +1083,7 @@ static int fill_aliases(OskQuestSys *qs, QStartJob *j, u64 deadline) {
                     if (j->pass == 1 && a[i].create_obj) {
                         s16 at = (s16)(a[i].create_at & 0xFFFF);
                         u32 at_ref = at >= 0 ? osk_quest_alias_ref(qs, quest, (u32)at) : 0;
+                        if (!osk_q2_alias_fits(qs, qi, &a[i], at_ref ? at_ref : OSK_PLAYER_REF)) break; /* (one of Sorine's six schematics a time: DLC1RH05RunCount) */
                         f = osk_q_place(qs, a[i].create_obj, at_ref ? at_ref : OSK_PLAYER_REF);
                         /* T-QUEST4: ALCA flag 0x8000 "In": created in the alias's inventory (C00's gear, the bard
                          * instruments, Favor quest items), not next to it */

@@ -389,6 +389,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         osk_console_exec(cmd);
         return;
     }
+    if (g->how == OSK_SIDE_WAIT && SIDE.quest == 0x0201909Fu && osk_app_vampire_lord()) { /* ("Do so now and we will continue") */
+        static f32 aloft;
+        aloft = SIDE.t <= dt || osk_quest_global(qs, VLORD_LEVITATES) < 2.f ? 0.f : aloft + dt;
+        if (aloft > 40.f) aloft = 0.f, BF.toggles = 1;
+    }
     if (g->how == OSK_SIDE_WAIT) {
         if (bot_foe() && !g->more) { SIDE.wait_t = 1.f; if (SIDE.t > 120.f) side_done("a fight"); return; }
         if (g->secs > 0.f && g->ref && A.player.swimming) { /* (over the trap door that is to lift him: Folgunthur's shaft) */
@@ -427,6 +432,16 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         static f32 ghost_t;
         ghost_t = SIDE.t > dt && (osk_quest_actor_protection(qs, g->ref) & OSK_QACT_GHOST) ? ghost_t + dt : 0.f;
         if (ghost_t > 6.f && g->ref == 0x1E7D8u) { side_done("a ghost now"); return; }
+        if (ghost_t > 3.f && g->ref != 0x1E7D8u) { /* (he has withdrawn, Haknir behind his crew: those who fight on meanwhile) */
+            u32 near = 0;
+            f32 nd = 4000.f;
+            for (u32 i = 0; i < CB.cap_n; i++) {
+                const OskCombatant *c = CB.cap_ref[i] ? osk_combatant_get(CB.cap_ref[i]) : NULL;
+                const f32 cd = hypotf(CB.caps[i].feet[0] - A.player.pos[0], CB.caps[i].feet[1] - A.player.pos[1]);
+                if (c && c->flags & OSK_CBT_F_HOSTILE && !(c->flags & OSK_CBT_F_DEAD) && cd < nd && !(osk_quest_actor_protection(qs, c->ref_id) & OSK_QACT_GHOST)) nd = cd, near = c->ref_id;
+            }
+            if (near) OSK_LOGI("side: %08x is a ghost for now: %08x first", (unsigned)g->ref, (unsigned)near), g->ref = near, SIDE.kill = near, ghost_t = 0.f, SIDE.t = dt;
+        }
     }
     if (g->how == OSK_SIDE_TAKE && osk_quest_ref_container(qs, g->ref) == 0x14u) { side_done("has it"); return; }
     if (SIDE.talked) { side_done("talked"); return; }

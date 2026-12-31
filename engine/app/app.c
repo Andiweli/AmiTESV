@@ -11952,9 +11952,11 @@ static int prop_anim_play(u32 ref, f32 known, const char *s) {
     snprintf(p->anim, sizeof p->anim, "%.*s", (int)(an < sizeof p->anim ? an : sizeof p->anim - 1), s);
     OskRecDoorAnim da;
     f32 sec = 0.f;
-    if (cell && s_prop_fns.play && (s_prop_fns.play == app_prop_world_play || !(base && ui_row("DRAN", base, &da, sizeof da))))
+    const int door = base && ui_row("DRAN", base, &da, sizeof da); /* (doors and gates: app_doors plays theirs) */
+    if (cell && s_prop_fns.play && (s_prop_fns.play == app_prop_world_play || !door))
         sec = s_prop_fns.play(s_prop_fns.user, ref, base, cell, idx, p->anim), p->hooked = sec > 0.f;
-    if (cell && sec <= 0.f) OSK_LOGI("app: %08x (base %08x) knows no animation \"%s\"", (unsigned)ref, (unsigned)base, p->anim);
+    PropGraph pg; /* (it knows it, but not where it stands now: a shut gate told to shut) */
+    if (cell && sec <= 0.f && !door && !(prop_graph_src(base, &pg) && prop_graph_knows(&pg, p->anim))) OSK_LOGI("app: %08x (base %08x) knows no animation \"%s\"", (unsigned)ref, (unsigned)base, p->anim);
     p->seconds = sec > 0.f ? sec : known > 0.f ? known : PROP_ANIM_S;
     if (nl && nl[1]) prop_event(p, nl + 1, (u32)strlen(nl + 1));
     return (int)(p->seconds * 1000.f) + 1;
