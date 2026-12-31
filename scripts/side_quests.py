@@ -115,7 +115,10 @@ ROUNDS = {"CR13": 2}  # played more than once, and its last save kept for others
 
 def path_of(save):
     """a save of the main quest (scripts/mq_chapters.py), or of one of the lines here"""
-    return f"{os.path.dirname(START) if save.startswith('mq/') else SIDE + '/saves'}/{save}.sav"
+    d = os.path.dirname(START) if save.startswith("mq/") else SIDE + "/saves"
+    if DLC and not os.path.exists(f"{d}/{save}.sav") and os.path.exists(f"{BASE}/saves/{save}.sav"):
+        d = BASE + "/saves"  # (a line of the base game)
+    return f"{d}/{save}.sav"
 
 
 def start_of(q):
@@ -169,6 +172,8 @@ if DLC:
         for _q in _l.split():
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
+    ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
+    SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
         SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 200), ("300306c", 200), ("3003043", 200), ("300300f", 500), ("3003011", 50), ("3003012", 50), ("3003035", 100), ("300303f", 20)))
 

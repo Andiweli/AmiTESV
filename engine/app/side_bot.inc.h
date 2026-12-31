@@ -453,7 +453,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     }
     if (!side_targets(qs, &t, 1)) return;
     const f32 dx = t.pos[0] - A.player.pos[0], dy = t.pos[1] - A.player.pos[1], dz = t.pos[2] - A.player.pos[2], d = hypotf(dx, dy);
-    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? 700.f : 220.f);
+    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? fmaxf(700.f, g->from) : 220.f);
     static u32 felt; /* outside, close by, and yet the way leads back in by a door: first up there with his own feet (the brazier over the lighthouse's hatch) */
     if (SIDE.t <= dt) felt = 0;
     if (g->ref && g->how != OSK_SIDE_LEAVE && felt != g->ref && !g->cell && !DR.interior && g->world == DR.cur_world && t.door && t.door != g->ref && A.player.grounded &&

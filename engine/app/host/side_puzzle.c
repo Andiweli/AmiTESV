@@ -1,5 +1,6 @@
 /* The test player at puzzles (side_puzzle.h). What stands where is read from the puzzle's own scripts. */
 #include "app/host/side_puzzle.h"
+#include "app/host/side_craft.h"
 #include <math.h>
 
 #include <stdlib.h>
@@ -11,6 +12,7 @@
 
 #define FROSTBITE 0x2B96Bu
 #define FLAMES 0x12FCDu
+#define FIREBOLT 0x12FD0u
 
 static s32 var_of(OskQuestSys *qs, u32 ref, const char *name) {
     OskScriptValue v = {0};
@@ -89,8 +91,12 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
 #define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
     PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
+#define CHIME(ref, far) {"DLC1LD", 110, 119, OSK_SIDE_CAST, ref, FIREBOLT, far}
 static const Step k_steps[] = {
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
+    /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
+    {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
+    CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
@@ -501,14 +507,14 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
         osk_quest_add_spell(qs, OSK_PLAYER_REF, s->item, 1);
     }
     if (ref && !put(qs, g, s->how, ref, s->item)) return -1;
-    if (s->how == OSK_SIDE_CAST && ref && s->amount < 1000.f && osk_quest_door_open(qs, ref)) return -1;
+    if (s->how == OSK_SIDE_CAST && ref && s->amount < 300.f && osk_quest_door_open(qs, ref)) return -1;
     const int there = qs->player_cell == g->cell && (g->cell || qs->player_world == g->world);
     if (!there && ((s->how == OSK_SIDE_USE && ((int)s->amount & 2)) || (s->how == OSK_SIDE_CAST && s->amount < 0.f))) { s_far = s->how == OSK_SIDE_USE ? ref : 0; return 0; } /* (a lever of a puzzle he has left, or not come to) */
     s_far = 0;
     g->how = s->how, g->ref = ref, g->item = s->item;
     g->pass = s->how >= OSK_SIDE_USE && s->how <= OSK_SIDE_LOOT && s->amount == 8.f;
     g->more = s->how == OSK_SIDE_CAST || (s->how == OSK_SIDE_USE && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
-    if (s->how == OSK_SIDE_CAST && s->amount >= 1000.f) g->from = s->amount;
+    if (s->how == OSK_SIDE_CAST && s->amount >= 300.f) g->from = s->amount;
     else if (s->how == OSK_SIDE_CAST) g->secs = s->amount > 0.f ? s->amount : 0.f; /* (who may be a moment in coming) */
     if (s->how == OSK_SIDE_WAIT && s->item) {
         const double day = osk_quest_game_days(qs), h = (day - floor(day)) * 24.;
@@ -540,6 +546,26 @@ static int hunts(OskQuestSys *qs, u32 quest) { /* one of them, and not all are b
     for (u32 i = 0; i < 10; i++) one |= k_hunt[i] == quest, left |= !osk_quest_is_running(qs, k_hunt[i]) && !osk_q_quest_ran(qs, k_hunt[i]);
     return one && left;
 }
+/* Hearthfire, once the first small house stands: every part each of its workbenches offers, in and outside, to the last
+ * chair; what a new part makes possible is made the next time round. */
+static int house(OskQuestSys *qs, u32 quest, OskSideGoal *g) {
+    static const u32 k_bench[3][17] = {
+        {0x03003063, 0x03003066, 0x030030e0, 0x0300312a, 0x030030f3, 0x03005aa0, 0x03005aa1, 0x03003b02, 0x03003b04, 0x03003b06, 0x03003b08, 0x03003b0a, 0x03003b0c, 0x03003b0e, 0x03003b10, 0x03003b12, 0x03003b14},
+        {0x0300A535, 0x0300A534, 0x03012058, 0x03012057, 0x0301201a, 0x03011cca, 0x03011cc9, 0x03011fcf, 0x03012025, 0x03012024, 0x03012023, 0x03012022, 0x03012021, 0x03012020, 0x0301201f, 0x0301201e, 0x030151b2},
+        {0x0300C3B1, 0x0300C3B0, 0x03016e00, 0x03016dff, 0x03016dc1, 0x03016a65, 0x03016a64, 0x03016d76, 0x03016dcc, 0x03016dcb, 0x03016dca, 0x03016dc9, 0x03016dc8, 0x03016dc7, 0x03016dc6, 0x03016dc5, 0x030174b2}};
+    static u32 at, any, n, of;
+    const u32 h = quest == 0x0300305Eu ? 0 : quest == 0x0300BE09u ? 1 : 2;
+    if (of != quest) of = quest, at = any = n = 0;
+    else if (side_craft_last()) any = 1;
+    else at++;
+    for (; n < 600; at++) {
+        if (at >= 17) { if (!any) return 0; at = any = 0; }
+        if (osk_quest_ref_disabled(qs, k_bench[h][at]) || !put(qs, g, OSK_SIDE_CRAFT, k_bench[h][at], SIDE_CRAFT_NEXT)) continue;
+        n++;
+        return 1;
+    }
+    return 0;
+}
 static u32 s_round;
 void side_puzzle_anew(void) { s_round++; } /* (a job that comes again, from its start) */
 int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
@@ -547,6 +573,7 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     if (round != s_round) round = s_round, s_was = 0;
     if (s_was != quest * 1000u + (u32)stage) s_was = quest * 1000u + (u32)stage, tries = s_at = 0;
     const int hunt = hunts(qs, quest);
+    if (!strncmp(osk_quest_edid(qs, quest), "BYOHHouse", 9) && stage >= 1010 && house(qs, quest, g)) return 1;
     if (++tries > (hunt ? 400u : stage == 100 ? 200u : 60u)) return 0;
     const char *id = hunt ? "WE100" : osk_quest_edid(qs, quest);
     if (hunt) stage = 0;

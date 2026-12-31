@@ -40,6 +40,8 @@ static void ask(const char *what, int row) { /* what the movie sends */
 static void yes(void) {
     for (int i = 0; osk_ui_box_active() && i < 2000; i++) step(OSK_BTN_CROSS), usleep(500);
 }
+static u32 s_done[512], s_ndone; /* SIDE_CRAFT_NEXT: what has been made or tried */
+int side_craft_last(void) { return s_made != 0; }
 int side_craft(const char *root, u32 furniture, u32 form) {
     static int ready;
     static const OskUiSwfHost host = {image, image_free, poly, NULL, NULL};
@@ -59,7 +61,18 @@ int side_craft(const char *root, u32 furniture, u32 form) {
         if (osk_ui_screen() == OSK_UI_CRAFT && ui_swf.p) {
             ui_swf.ctx = &s_ctx;
             OSK_LOGI("side: at the %s: %u things", craft.name, (unsigned)craft.n);
-            if (form) {
+            if (form == SIDE_CRAFT_NEXT) {
+                for (u32 i = 0; i < craft.n && !s_made; i++) {
+                    const u32 f = osk_item_base(craft.row[i].form);
+                    u32 k = 0;
+                    while (k < s_ndone && s_done[k] != f) k++;
+                    if (k < s_ndone || s_ndone >= 512) continue;
+                    s_done[s_ndone++] = f;
+                    if (!craft.row[i].ok) { OSK_LOGW("side: NOT MADE: %08x %s: parts, skill or perk", (unsigned)f, craft.row[i].name); continue; }
+                    ask("ChooseItem", (int)i), yes();
+                    OSK_LOGI("side: %s: %08x %s", s_made ? "MADE" : "NOT MADE", (unsigned)f, craft.row[i].name);
+                }
+            } else if (form) {
                 int row = -1;
                 for (u32 i = 0; i < craft.n && row < 0; i++) if (osk_item_base(craft.row[i].form) == form) row = (int)i;
                 if (row >= 0) {

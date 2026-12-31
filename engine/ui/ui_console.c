@@ -349,6 +349,7 @@ static int c_item(const ConArgs *a) {
     s32 count = 1;
     if (!C.cb.add_item) return unavailable(a->cmd);
     if (!parse_form(a->tok[1], &form)) return 0;
+    if (!form) { osk_console_print("No form '%s'", a->tok[1]); return 0; } /* (0 is "everything" to add_item: removeallitems) */
     if (a->n >= 3 && !parse_int_s32(a->tok[2], &count)) { osk_console_print("Invalid count: %s", a->tok[2]); return 0; }
     if (count < 1) count = 1;
     const int ok = C.cb.add_item(C.cb.user, actor_of(a), form, remove ? -count : count);
