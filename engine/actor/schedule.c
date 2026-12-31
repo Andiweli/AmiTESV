@@ -56,13 +56,13 @@ static int s_hooks_on;
 void osk_sched_set_hooks(const OskSchedHooks *h) {
     if (h) s_hooks = *h;
     else memset(&s_hooks, 0, sizeof s_hooks);
-    s_hooks_on = s_hooks.cond || s_hooks.target;
+    s_hooks_on = s_hooks.cond || s_hooks.target || s_hooks.moved;
 }
 const OskSchedHooks *osk_sched_hooks(void) { return s_hooks_on ? &s_hooks : 0; }
 void osk_sched_set_cond_fn(int (*fn)(void *user, u32 pack_form, u32 actor_ref), void *user) {
     s_hooks.cond = fn;
     if (fn || !s_hooks.target) s_hooks.user = user;
-    s_hooks_on = s_hooks.cond || s_hooks.target;
+    s_hooks_on = s_hooks.cond || s_hooks.target || s_hooks.moved;
 }
 
 static int stay_proc(u8 pr) {
@@ -183,6 +183,18 @@ int osk_sched_entry_dest(const OskSchedTables *t, const OskRecActorSched *row, u
         hook_target(e->package, ref, loc, pos))
         return 1;
     if (e->flags & OSK_SCHED_F_STAY) return 0;
+    /* "Near Katria" is where she is, not where she was put down: the forge's spiders left the forge for the ruin's gate, where
+     * the files have her, and the fight waited for them for good. */
+    if (p && p->loc_type == OSK_PLOC_NEAR_REF && p->loc_form && s_hooks.moved) {
+        OskSchedLoc l = {0, 0};
+        f32 at[3];
+        if (s_hooks.moved(s_hooks.user, p->loc_form, &l, at) && (l.world || l.cell)) {
+            if (l.world) l.cell = 0;
+            *loc = l;
+            memcpy(pos, at, 12);
+            return 1;
+        }
+    }
     *loc = osk_sched_entry_loc(e);
     memcpy(pos, e->pos, 12);
     return 1;

@@ -74,7 +74,7 @@ If the session dies: each agent's worktree branch holds its commits (`git worktr
   OpenSK-Vita-data/captures/vita3k_riverwood_slice_window.png. Artefacts: effect/particle/cloud meshes drawn
   opaque black (B5 flags + E3 translucent pass), no sky dome yet. Vita3K BMP framebuffer dumps come back black
   even with surface sync; use `scripts/vita3k_run.sh --window-shot N` (macOS window capture) instead.
-- Vita app: `_newlib_heap_size_user` = 160 MiB (app init failed at the platform's 16 MiB default).
+- Vita app: `_newlib_heap_size_user` = 200 MiB (160 was full from the start with all three add-ons; the 25-place tour leaves 33 MB; app init failed at the platform's 16 MiB default).
 - Wave 3 agents (base bee2aaf): R1, B5, E3, F3, H2 (see TASK_GRAPH.md). Still running from wave 2: S (Papyrus),
   V (Vita3K hwsim, separate repo). 7 agents running.
 - S merged: scripts.osk (10,015 scripts, 0 failures; VMAD 16,148 forms) + engine/script VM (module `script`); contract

@@ -209,6 +209,10 @@ static const Step k_steps[] = {
     {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2329u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2327u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2325u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2317u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2304u, 0, 0}, /* (Raldbthar's bridge: he swims over without it, and is on the wrong side on the way back) */
     {"DLC1LD", 142, 142, OSK_SIDE_LEAVE, 0x00078304u, 0, 0}, {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
     {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x0201644Bu, FIREBOLT, 1300}, {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x020164ABu, FIREBOLT, 1300}, /* (the forge's hall: two of the same over its door) */
+    /* (the forge's guardians come in waves, out of the walls, to whoever stands in the middle; the chest up there is for afterwards) */
+#define GUARDS(q, a, b) {q, a, b, OSK_SIDE_VISIT, 0x02015C65u, 700, 0}, {q, a, b, OSK_SIDE_WAIT, 0, 0, -30}
+    GUARDS("DLC1LD_Bthalft", 50, 74), GUARDS("DLC1LD_Bthalft", 50, 74), GUARDS("DLC1LD_Bthalft", 50, 74), GUARDS("DLC1LD_Bthalft", 50, 74), GUARDS("DLC1LD_Bthalft", 50, 74), GUARDS("DLC1LD_Bthalft", 50, 74),
+    GUARDS("DLC1LD", 200, 209), GUARDS("DLC1LD", 200, 209), GUARDS("DLC1LD", 200, 209), GUARDS("DLC1LD", 200, 209),
     {"DLC1LD", 220, 221, OSK_SIDE_LOOT, 0x02014F11u, 0, 0}, {"DLC1LD", 221, 225, OSK_SIDE_CRAFT, 0x02014120u, 0x02005759u, 0}, /* (the shield, of what the chest holds) */
     {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C847u, 0, 0}, {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C855u, 0, 0}, {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C845u, 0, 0},
     {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C84Du, 0, 0}, {"DLC1VQFVBooks", 30, 30, OSK_SIDE_TALK, 0x0001C1B4u, 0, 0}, /* (picked up in the vale, then to Urag) */

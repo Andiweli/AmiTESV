@@ -48,6 +48,9 @@ typedef struct OskSchedHooks {
     /* Where a package goes that the tables cannot say (OSK_PACKF_ALIAS locations, Travel / Patrol / Carry destinations
      * inside the procedure tree): 1 and the location + position, 0 unknown (the package is skipped). */
     int (*target)(void *user, u32 pack_form, u32 actor_ref, OskSchedLoc *loc, f32 pos[3]);
+    /* Where a reference is by now, if that is not where the game's files have it (a person who went off, a marker a script
+     * moved): 1 and the location + position; 0 it is where it was put. */
+    int (*moved)(void *user, u32 ref, OskSchedLoc *loc, f32 pos[3]);
     void *user;
 } OskSchedHooks;
 void osk_sched_set_hooks(const OskSchedHooks *h);  /* NULL clears */

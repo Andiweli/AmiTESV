@@ -13625,6 +13625,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         app_law_bind(qs);       /* PlayerPayCrimeGold, SendPlayerToJail ..: the app's bounties and jail */
         osk_actors_set_cond_fn(osk_quest_package_conditions, qs);
         osk_actors_set_pack_target_fn(osk_quest_package_target, qs);
+        osk_actors_set_ref_moved_fn(osk_quest_ref_gone_to, qs);
         osk_actors_set_pack_may_fn(osk_quest_package_may, qs);
         osk_actors_set_round_fn(osk_quest_package_round, qs);
         osk_quest_set_near_actors_fn(qs, q3_near_actors, NULL);

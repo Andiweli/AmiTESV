@@ -95,7 +95,7 @@
 
 /* newlib heap for engine CPU-side allocations (pools, metadata, collision, audio, env). GPU memory is
  * separate (gfx pools). Extended memory mode (ATTRIBUTE2=12) leaves room; see HARDWARE_CONSTRAINTS.md. */
-int _newlib_heap_size_user = 160 * 1024 * 1024;
+int _newlib_heap_size_user = 200 * 1024 * 1024;
 
 #define SAVE_DIR "ux0:data/opensk/saves/"
 #define SAVE_DIR_TEST "ux0:data/opensk/saves_test/" /* unattended runs: their autosaves took the place of the player's */

@@ -341,6 +341,17 @@ static void side_cured(void) {
     osk_inv_add(osk_inv_player(), 0xAE723u, 1, 0);
     OSK_LOGI("side: is ill, drinks the cure: %d", osk_inv_use(0xAE723u) == OSK_OK);
 }
+static u32 side_archer(void) {
+    f32 best = 3000.f * 3000.f;
+    u32 who = 0;
+    for (u32 i = 0; i < CB.cap_n; i++) {
+        const OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
+        const f32 dx = CB.caps[i].feet[0] - A.player.pos[0], dy = CB.caps[i].feet[1] - A.player.pos[1], d2 = dx * dx + dy * dy;
+        if (!c || (c->flags & OSK_CBT_F_DEAD) || !(c->flags & OSK_CBT_F_IN_COMBAT) || !bot_enemy(c, CB.cap_ref[i]) || d2 > best || bot_spares(CB.cap_ref[i]) || auto_skipped(i)) continue;
+        best = d2, who = CB.cap_ref[i];
+    }
+    return who;
+}
 static void side_act(OskQuestSys *qs, f32 dt) {
     OskSideGoal *g = &SIDE.g;
     side_cured();
@@ -482,6 +493,12 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     }
     if (g->how == OSK_SIDE_WAIT) {
         if (bot_foe() && !g->more) { SIDE.wait_t = 1.f; if (SIDE.t > 120.f) side_done("a fight"); return; }
+        const u32 archer = g->secs > 0.f && !g->ref && SIDE.t > 6.f ? side_archer() : 0;
+        if (archer) { /* somebody shoots at him from farther off than he strikes: to him (the forge's spheres, for good) */
+            OSK_LOGI("side: %08x fights him from afar: to him", (unsigned)archer);
+            g->how = OSK_SIDE_KILL, g->ref = archer, g->item = 0, g->secs = 0.f, SIDE.t = dt;
+            return;
+        }
         if (g->secs > 0.f && g->ref && A.player.swimming) { /* (over the trap door that is to lift him: Folgunthur's shaft) */
             const f32 x = g->pos[0] - A.player.pos[0], y = g->pos[1] - A.player.pos[1];
             const f32 l = hypotf(x, y), up = g->pos[2] - 60.f - A.player.pos[2];
