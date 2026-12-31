@@ -188,7 +188,7 @@ bool convert_pack(const Options &o, const oska::BsaSet &bsa, const std::vector<s
     if (bank) pak.add(OSK_SOUND_BANK_KEY, OSK_ASSET_RECORDS, bank->data(), bank->size(), "sound-descriptor-bank");
     const unsigned jobs = o.jobs ? o.jobs : oska::default_threads();
     // groups of up to 64 lines of speech, two minutes at most (or one piece of music), in the order of the files
-    struct Group { size_t first, count; std::vector<Result> results; bool done = false; };
+    struct Group { size_t first, count; u64 weight = 0; std::vector<Result> results; bool done = false; };
     std::vector<Group> groups;
     {
         u64 weight = 0;
@@ -197,16 +197,19 @@ bool convert_pack(const Options &o, const oska::BsaSet &bsa, const std::vector<s
             // seconds of sound: xWMA has 4 to 6 KB a second, WAV 88 KB or more
             const u64 w = f ? (u64)f->size / (ends_with(paths[i], ".wav") ? 88 : 5) : 0;
             if (groups.empty() || groups.back().count >= 64 || weight + w > 100 * 1000) {
-                groups.push_back({i, 0, {}, false});
+                groups.push_back({i, 0, 0, {}, false});
                 weight = 0;
             }
             groups.back().count++;
             weight += w;
+            groups.back().weight = weight;
         }
     }
     std::mutex m;
     std::condition_variable moved;
     size_t next = 0, written = 0;
+    u64 held = 0;  // what is being converted, in thousandths of seconds of sound: a second of music takes half a megabyte
+    const u64 most = 1500 * 1000;
     std::vector<std::thread> pool;
     for (unsigned j = 0; j < std::min<size_t>(jobs, groups.size()); j++)
         pool.emplace_back([&] {
@@ -215,9 +218,10 @@ bool convert_pack(const Options &o, const oska::BsaSet &bsa, const std::vector<s
                 {
                     std::unique_lock<std::mutex> lock(m);
                     // not too far ahead of what is written, so that finished sounds do not pile up
-                    moved.wait(lock, [&] { return next >= groups.size() || next < written + jobs * 2; });
+                    moved.wait(lock, [&] { return next >= groups.size() || (next < written + jobs * 2 && (!held || held + groups[next].weight <= most)); });
                     if (next >= groups.size()) return;
                     g = next++;
+                    held += groups[g].weight;
                 }
                 Group &w = groups[g];
                 w.results.resize(w.count);
@@ -225,6 +229,7 @@ bool convert_pack(const Options &o, const oska::BsaSet &bsa, const std::vector<s
                 {
                     std::lock_guard<std::mutex> lock(m);
                     w.done = true;
+                    held -= w.weight;
                 }
                 moved.notify_all();
             }
