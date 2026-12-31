@@ -1497,6 +1497,7 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
       } }
     const int air = here && !a->live && ai_airborne(qs, a);
     if (here && !air && dist2d(cur.pos, a->goal) <= radius && same_floor(qs, &cur, a->goal)) { a->moving = 0; return 1; }
+    if (osk_quest_actor_bleeding(qs, a->ref)) { a->moving = a->walking = 0, a->stall_t = 0.f; return 0; } /* on its knees: it goes nowhere until it is up again (Ildari, beaten, slid off to where her orders send her) */
     /* a dragon goes through no door: Paarthurnax, about to greet the player, came after him into High Hrothgar and hung in its hall
      * (MQ301 10). He waits where he is until the player is back */
     if (!here && a->goal_cell && ai_flies(qs, a)) { a->moving = 0; return 0; }
@@ -5770,8 +5771,21 @@ static const char *const kLoadAhead[] = {
      * Towers' too; all that is placed out of doors with such a script (they were never told they had loaded, so nor that they
      * were gone) */
     "dunmossmotherquestmanager", "dunvaltheimsetstageonunload", "dunwhiteriverwatchsetstageonunload", "dunrobbersgorgereset",
-    "da06largashburhostileresetscript", "defaultdisableonresetiflocwascleared", "dunposthelgenfxdisablescript", "dunpoitundramarshdogscript"};
-#define CARRIAGE_ONLOAD_MAX 768u
+    "da06largashburhostileresetscript", "defaultdisableonresetiflocwascleared", "dunposthelgenfxdisablescript", "dunpoitundramarshdogscript",
+    /* the same of the three DLCs: all of theirs that is placed out of doors, no actor, and acts on such an event (Apocrypha's
+     * tentacles and Hermaeus Mora's faces, the hours of Solstheim's traders, what begins the Skaal's wishes once the player has left
+     * them; the Soul Cairn's lightning, waygates, poison blooms; the carriage, hatchery and gardens of the Hearthfire houses) */
+    "dlc2startsvquests", "dlc2trapapotentacle", "dlc2apofontactscript", "dlc2audiorepeateractivator01script",
+    "dlc2dunhaknirpoirieklingscript", "dlc2dunkarstaagthronescript", "dlc2dunnchardakdoorseal", "dlc2dunnchardakpedestalscript",
+    "dlc2dunstandingstonetreefx", "dlc2standingstonefx", "dlc2hermaeusmorafacefxscript", "dlc2mq05hermaeusmorafxscript",
+    "dlc2miraakaltarscript", "dlc2merchmerchantschedule", "dlc2wordwalltriggerbendwillscript", "audiorepeateractivator01script",
+    "dlc01soulcairntargetscript", "dlc01soulhorseencounter", "dlc1_2stateactivatorwithglobal", "dlc1_bf_fallingdebriscontrollerscript",
+    "dlc1arkngthamzrumbletrigscript", "dlc1aurielsbowactivatetrigscript", "dlc1dunwaygatedoorscript", "dlc1ld_aetheriumpedestalref",
+    "dlc1ld_towerrumbleshakemanager", "dlc1randomlightningstriketrigscript", "dlc1trappoisonbloom", "dlc1vcembertogglescript",
+    "dlc1vcmoondialscript", "dlc1vcmoondialtilescript", "dlc1vq03barrierpylonscript", "dlc1vyrthurrefbossfightfxscript",
+    "dlc1weatherchangetrigger", "dlc1wordwalltrigger02script", "dlcweatherswapzonescript", "byohhousecarriagescript",
+    "byohhousefishhatcheryscript", "byohhouseinteriorswaptrigger", "byohplantersoilscript", "dlchouseexteriorfinishroomscript"};
+#define CARRIAGE_ONLOAD_MAX 1536u
 #define CARRIAGE_ONLOAD_BUDGET 2u
 static struct {
     const OskQuestSys *qs;
@@ -5812,7 +5826,7 @@ static void carriage_onload_step(OskQuestSys *qs) {
         if (some) {
             const OskScrBindHeader *h = (const OskScrBindHeader *)qs->bind;
             const OskScrBindForm *f = (const OskScrBindForm *)((const u8 *)h + h->form_off);
-            u32 base[32], nbase = 0; /* things all of whose kind have it */
+            u32 base[96], nbase = 0; /* things all of whose kind have it */
             for (u32 i = 0; i < h->form_count; i++) {
                 if (!load_ahead(qs, &f[i], cls, OSK_ARRAY_COUNT(cls))) continue;
                 if (f[i].kind != OSK_SCR_BK_REFR) { if (nbase < OSK_ARRAY_COUNT(base)) base[nbase++] = f[i].form_id; continue; }
