@@ -55,6 +55,7 @@ static SpBook sp_book(OskQuestSys *qs, u32 q) {
 /* over: completed, or it ran and stopped (many have no stage that completes them) */
 static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written nowhere: 1 over, 0 not yet, -1 not one of them */
     if (side_house_built(q) >= 0) return osk_quest_get_stage(qs, q) >= 1010 && side_house_built(q); /* (Hearthfire: built on to the last chair) */
+    if (q == 0x0401CDE1u) return osk_quest_stage_done(qs, q, 200); /* (Neloth's experiment: failed when he is met on the way in, and offered again) */
     if (q == 0xD1444u) return osk_quest_get_stage(qs, q) >= 400; /* (the end of the war has no objectives of its own: the speech) */
     if (q == 0x46EF3u) return osk_quest_get_stage(qs, q) >= 100; /* (MQ306: the talk with the dragons) */
     if (q == 0xB882Du || q == 0xB882Fu || q == 0xB8831u) return osk_quest_get_stage(qs, q) >= 10 && !osk_quest_is_running(qs, q); /* (TG00ArrestMonitor, TG01/TG04 kill monitors: they tell Brynjolf and stop) */
@@ -645,6 +646,16 @@ static int sp_key_at(OskQuestSys *qs, OskSideGoal *g, u32 key, u32 from, const f
         memcpy(p, pos, 12), w = g_bot.world, c = g_bot.cell;
     }
     g->how = OSK_SIDE_LOOT, g->ref = from, g->item = key, g->world = c ? 0 : w, g->cell = c, memcpy(g->pos, p, 12);
+    return 1;
+}
+/* In a cell no door leads to, and he is not there: nobody but the makers gets in. */
+static int sp_store_room(OskQuestSys *qs, u32 ref) {
+    f32 p[3];
+    u32 w = 0, c = 0;
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.door;
+    if (!h || !osk_quest_ref_position(qs, ref, p, &w, &c) || !c || c == g_bot.cell) return 0;
+    const OskRecDoor *d = (const OskRecDoor *)((const u8 *)h + h->rows_offset);
+    for (u32 i = 0; i < h->count; i++) if (d[i].dest_cell == c) return 0;
     return 1;
 }
 /* A door no key opens, shut by a quest (Riften's gates, until the guard at the north one has had his say): that quest first */
@@ -1255,6 +1266,10 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     return;
 act: {
     if (g->how) return; /* (a thing to put on) */
+    if (g_bot.act_how == OSK_SIDE_TAKE && sp_store_room(qs, g_bot.act_ref)) {
+        g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (a quest keeps it there until its time: Served Cold's letter) */
+        return;
+    }
     if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref))) {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (that is not for him: something else next) */
         return;

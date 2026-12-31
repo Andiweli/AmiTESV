@@ -186,7 +186,7 @@ static const Step k_steps[] = {
     SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
     TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR7"),
     /* (who leaves the tower again before he has spoken with him is no test subject) */
-    {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_TALK, 0x040177DAu, 0, 0},
+    {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_TALK, 0x040177DAu, 0, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_TALK, 0x040177DAu, 0, 0}, /* (begun at the foot of the tower it fails as he goes in; the next step out of doors offers it again) */
     /* (Neloth's extractor: an ash spawn's pile, by its perk; one walks on the shore by Tel Mithryn, one in the ash land) */
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403C46Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x0403C46Fu, 1, 0},
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x04020ED7u, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x04020ED7u, 1, 0},
@@ -248,7 +248,7 @@ static const Step k_steps[] = {
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
-    {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x0403615Fu, 0, 18}, {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x0403615Eu, 0, 18}, /* (the citadel's gates have a chain on either side: from within) */
+    {"DLC2RR02", 40, 40, OSK_SIDE_VISIT, 0x04018287u, 110, 0}, /* (he must be within 200 of her to know her) */
     HEWS, HEWS, /* (Stalhrim closes the barrow's first hall: three pieces, two strokes each) */
     CULTISTS(0x0402A60Du), CULTISTS(0x0402A5F5u), CULTISTS(0x0402A5DDu), CULTISTS(0x0402A5D5u), CULTISTS(0x04027E94u),
     {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Epistolary Acumen", once he has it) */
