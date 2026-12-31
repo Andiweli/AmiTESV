@@ -70,9 +70,9 @@
 #define SHO_HOWL_SCENT 0x000CE218u
 static const u32 kShouts[] = {SHO_UNRELENTING_FORCE, SHO_WHIRLWIND_SPRINT, SHO_DRAGONREND, SHO_CLEAR_SKIES, SHO_FIRE_BREATH, SHO_CALL_DRAGON,
                               SHO_HOWL_FEAR, SHO_HOWL_WOLVES, SHO_HOWL_SCENT};
-#define MAX_SHOUTS 35
+#define MAX_SHOUTS 80 /* (the game alone has 35 with words and a name) */
 static const u32 kPlayerFallback[] = {SPL_FLAMES, SPL_HEALING};
-#define MAX_SPELLS 128
+#define MAX_SPELLS 192
 #define MAX_POWERS 16
 #define MAX_ABILITIES 32
 #define ABILITY_AV_MAX OSK_AV_NAMED_COUNT

@@ -51,7 +51,7 @@
 #include "world/world.h"
 
 #define MAX_ACTORS 64
-#define MAX_SETS 48           /* T-CHARS4: 45 skeleton sets in osk/anim_sets.h */
+#define MAX_SETS 64           /* T-CHARS4: 56 skeleton sets in osk/anim_sets.h */
 #define MAX_MESHES 10         /* skinned meshes per actor */
 #define WHOLE_WAIT 8.f        /* ... somebody new is not drawn before they are all there, this long (s) at most */
 #define MAX_LOOK 40           /* ... and what one could wear, before what covers what */
