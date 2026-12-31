@@ -2227,10 +2227,11 @@ u32 osk_quest_dynamic_actors_near(const OskQuestSys *qs, const f32 pos[3], u32 w
     for (u32 i = 0; i < qs->ref_cap && n < cap; i++) {
         const RefState *r = &qs->refs[i];
         if (!r->form || !(r->flags & RS_DYNAMIC) || (r->flags & (RS_DEAD | RS_DELETED)) || !r->base) continue;
-        if (osk_q_fdir(qs, r->base) != OSK_FOURCC('N', 'P', 'C', '_') || osk_quest_ref_disabled(qs, r->form)) continue;
+        /* (here first: a look into the game's tables costs 5 us on the Vita, and a built house has a thousand rows) */
         if (cell ? r->cell != cell : (r->cell || r->world != world)) continue;
         f32 dx = r->pos[0] - pos[0], dy = r->pos[1] - pos[1], dz = r->pos[2] - pos[2];
-        if (dx * dx + dy * dy + dz * dz <= range * range) out[n++] = r->form;
+        if (dx * dx + dy * dy + dz * dz > range * range) continue;
+        if (osk_q_fdir(qs, r->base) == OSK_FOURCC('N', 'P', 'C', '_') && !osk_quest_ref_disabled(qs, r->form)) out[n++] = r->form;
     }
     return n;
 }
@@ -2270,6 +2271,7 @@ u32 osk_quest_dynamic_things(const OskQuestSys *qs, const f32 pos[3], u32 world,
         if (!r->form || !(r->flags & (RS_DYNAMIC | RS_MOVED)) || (r->flags & RS_DELETED)) continue;
         const f32 d[3] = {r->pos[0] - pos[0], r->pos[1] - pos[1], r->pos[2] - pos[2]};
         if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > range * range) continue;
+        if (cell ? r->cell != cell : (r->cell || r->world != world)) continue;
         const u32 kind = r->base ? osk_q_fdir(qs, r->base) : 0;
         if (kind == OSK_FOURCC('N', 'P', 'C', '_') || kind == OSK_FOURCC('E', 'X', 'P', 'L') || kind == OSK_FOURCC('H', 'A', 'Z', 'D')) continue;
         n += (u32)osk_quest_dynamic_thing(qs, r->form, world, cell, &out[n]);
@@ -5959,6 +5961,8 @@ u32 osk_quest_moved_props(const OskQuestSys *qs, u32 *forms, u32 max) {
     for (u32 i = 0; i < qs->ref_cap && n < max; i++) {
         const RefState *r = &qs->refs[i];
         if (!r->form || !(r->flags & RS_MOVED) || (r->flags & (RS_DYNAMIC | RS_DELETED)) || r->form == OSK_PLAYER_REF) continue;
+        /* (what is home_loaded and not elsewhere is in the player's space; asked first, as this costs nothing) */
+        if (qs->player_cell ? r->cell != qs->player_cell : (r->cell || r->world != qs->player_world)) continue;
         const OskRecRefLoc *l = osk_q_refl(qs, r->form);
         if (!l || (l->flags & OSK_REFL_ACTOR) || osk_quest_ref_elsewhere(qs, r->form) || !home_loaded(qs, r->form)) continue;
         u32 k = 0;
@@ -5974,13 +5978,11 @@ u32 osk_quest_moved_actors_in(const OskQuestSys *qs, u32 world, u32 cell, const 
     for (u32 i = 0; qs && i < qs->ref_cap && n < max; i++) {
         const RefState *r = &qs->refs[i];
         if (!r->form || !(r->flags & RS_MOVED) || (r->flags & (RS_DYNAMIC | RS_DELETED)) || r->form == OSK_PLAYER_REF) continue;
+        const f32 dx = r->pos[0] - at[0], dy = r->pos[1] - at[1];
+        if (r->cell ? r->cell != cell : (cell || r->world != world)) continue;
+        if (!r->cell && dx * dx + dy * dy > range * range) continue; /* (outdoors: near) */
         const OskRecRefLoc *l = osk_q_refl(qs, r->form);
-        if (!l || !(l->flags & OSK_REFL_ACTOR)) continue;
-        f32 p[3];
-        u32 w = 0, c = 0;
-        if (!osk_quest_ref_moved(qs, r->form, p, NULL, &w, &c) || (c ? c != cell : (cell || w != world))) continue;
-        if (!c && (p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1]) > range * range) continue; /* (outdoors: near) */
-        forms[n++] = r->form;
+        if (l && l->flags & OSK_REFL_ACTOR) forms[n++] = r->form;
     }
     return n;
 }

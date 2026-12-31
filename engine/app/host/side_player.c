@@ -120,6 +120,7 @@ static u32 sp_job(OskQuestSys *qs, u32 not) {
         const u32 q = qs->qkeys[i];
         if (g_sp_was[i] != 5 || q == not || dep_skipped(q)) continue;
         if (not >> 24 == 4u && q >> 24 != 4u) continue; /* (nothing on Solstheim waits for a job in Skyrim) */
+        if (not >> 24 < 2u && q >> 24 >= 2u) continue; /* (nor anything of the base game for an add-on's) */
         const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, qs->qrows[i].objectives, 8);
         for (u32 k = 0; o && k < qs->qrows[i].objectives.count; k++) {
             const int st = osk_quest_objective_state(qs, q, o[k].index);

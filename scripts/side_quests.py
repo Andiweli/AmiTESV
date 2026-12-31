@@ -69,6 +69,8 @@ AFTER = [
     ("stormcloak/end", "Favor253 Favor254"),  # (Whiterun's Jarl offers it only when it is Vignar; Ulfric only to one who won holds for him)
     ("companions/C04", "CR10 CR11"),
     ("CR13/end", "CR05 CR08 CR14"),  # (both twins cured: until then they ask for nothing but that)
+    ("MS01/end", "MS02"),  # (it ends with his arrest)
+    ("imperial/CW01A", "DialogueSolitudeGuardIntro"),  # (the guard speaks of the Legion once he is sworn in)
     ("companions/C03", "CR02 CR04 CR06 CR08 CompanionsRadiantMiscObjective"),  # (no jobs while a quest of the story runs)
     ("companions/end", "CR CompanionsMisc"),
     ("college/MG03", "dunGauldursonQST"),  # (the third part of the amulet lies in Saarthal, shut until the College digs there)
@@ -113,7 +115,7 @@ SETUP.update({"WICastMagic02": ";player.setav Magicka 600", "WIChangeLocation03"
 
 FRAMES = {"TGBan": 24, "TGLarceny": 2, "DA04": 2, "DA15": 2, "MGRitual01": 2, "CR11": 2}  # a long way (the Guild's small jobs, over and over): that many times --frames
 REDRAW = {"silver"}  # (from its start each time: what comes last is drawn on the way)
-ROUNDS = {"CR13": 2}  # played more than once, and its last save kept for others
+ROUNDS = {"CR13": 2, "MS01": 1}  # played more than once, and its last save kept for others
 
 
 def path_of(save):
