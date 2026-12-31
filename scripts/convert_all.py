@@ -166,9 +166,10 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   with the ring they come out of).
 #   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
+#   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
 STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 15, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 9, "audio": 5, "voices": 4,
-                "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
+                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
 
 def merge_paks(out, paks):

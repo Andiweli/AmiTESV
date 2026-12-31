@@ -120,6 +120,7 @@ makes it alone: H.264 Baseline, at most 960x544). The game loads while it plays;
 |---|---|
 | Left / right stick | Move / look |
 | CROSS | Use, talk, open |
+| CROSS (held) | Pick up a loose thing, drag a body; CROSS again lets go |
 | SQUARE | Draw or put away weapons; hold to shout |
 | TRIANGLE | Jump |
 | CIRCLE (hold) | Sprint |

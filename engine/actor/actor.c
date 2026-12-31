@@ -6,6 +6,7 @@
 #include "actor/body_clips.h"
 #include "actor/schedule.h"
 #include "actor/nav.h"
+#include "game/pull.h"
 #include "game/ragdoll.h"
 #include "anim/anim_props.h"
 
@@ -8653,6 +8654,33 @@ static int limb_ends(const Actor *a, const AnimSet *S, const OskRagdollBody *b, 
 static f32 model_scale(const Actor *a) {
     return sqrtf(a->model_w[0] * a->model_w[0] + a->model_w[4] * a->model_w[4] + a->model_w[8] * a->model_w[8]);
 }
+u32 osk_actors_shoulders(u32 ref_id, f32 (*out)[4], u32 cap) {
+    static u32 up[5];
+    if (!up[0]) {
+        const char *const bones[5] = {"NPC Spine2 [Spn2]", "NPC Neck [Neck]", "NPC L UpperArm [LUar]", "NPC R UpperArm [RUar]", "NPC Head [Head]"};
+        for (int i = 0; i < 5; i++) up[i] = osk_anim_name_hash(bones[i]);
+    }
+    const Actor *a = find_actor(ref_id);
+    const AnimSet *S = a ? &G.sets[a->set] : NULL;
+    const OskRagdollDef *df = a && a->model_valid && S->head_bone >= 0 && G.rag_data ? rag_def_of(S) : NULL;
+    if (!df) return 0;
+    const OskRagdollBody *b = rag_bodies(df);
+    const f32 k = model_scale(a);
+    u32 n = 0;
+    for (int u = 4; u >= 0; u--) /* (the head first) */
+        for (u32 i = 0; i < df->body_count; i++) {
+            f32 e[2][3];
+            if (b[i].bone != up[u] || !limb_ends(a, S, &b[i], i, e)) continue;
+            const f32 d[3] = {e[1][0] - e[0][0], e[1][1] - e[0][1], e[1][2] - e[0][2]}, r = b[i].radius * k, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            const u32 m = r > 0.f ? l < r * 0.5f ? 0u : l < r * 2.f ? 1u : 2u : 0u;
+            for (u32 s = 0; s <= m && n < cap; s++, n++) {
+                const f32 t = m ? (f32)s / (f32)m : 0.5f;
+                for (int c = 0; c < 3; c++) out[n][c] = e[0][c] + d[c] * t;
+                out[n][3] = r;
+            }
+        }
+    return n;
+}
 /* How far along o + t*d (unit length) a body that lies there is met, `more` thicker than it is; < 0: not within range. Its
  * capsule stands upright on its feet wherever the fall left the rest: the air above the dead was theirs, their heads weren't. */
 static f32 lying_met(const Actor *a, const f32 o[3], const f32 d[3], f32 range, f32 more) {
@@ -10622,7 +10650,8 @@ f32 osk_actors_hold(u32 ref, const f32 at[3], const f32 to[3], f32 now[3]) {
     Actor *a = find_actor(ref);
     if (!a || !a->combat_dead) return 0.f;
     if (at && to && (a->rag == RAG_LIES || a->rag == RAG_LANDED)) {
-        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) return 0.f;
+        const OskRagdollDef *df = G.rag_data ? rag_def_of(&G.sets[a->set]) : NULL;
+        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON || !df || rag_bodies(df)[0].mass > OSK_PULL_MOST) return 0.f; /* (a mammoth stays where it fell) */
         const u8 placed = a->rag_placed, was = a->rag;
         if (a->rag_slot) rag_drop(a);
         a->rag_placed = 0;

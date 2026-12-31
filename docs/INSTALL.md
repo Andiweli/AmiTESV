@@ -142,6 +142,7 @@ Never attach converted game files (`.osk`, `.oswf`, `.oswz`, `intro.mp4`): they 
 |---|---|
 | Left / right stick | Move / look |
 | CROSS | Use, talk, open |
+| CROSS (held) | Pick up a loose thing, drag a body; CROSS again lets go |
 | SQUARE | Draw or put away weapons; hold to shout |
 | TRIANGLE | Jump |
 | CIRCLE (hold) | Sprint |

@@ -970,13 +970,15 @@ static void phys_frame(f32 dt) {
     const int paused = app_paused();
     if (!paused && A.camera.mode != OSK_CAMERA_FREE) {
         const OskGameSettings *gs = A.player.settings;
-        app_phys_char(A.player.pos, gs ? gs->radius : 22.f, gs ? gs->height : 128.f, A.player.vel);
+        app_phys_char(A.player.pos, gs ? gs->radius : 22.f, gs ? gs->height : 128.f, A.player.vel, OSK_PHYS_PLAYER);
     }
     if (!paused && dt > 0.f && app_phys_near()) { /* (nothing loose about: no need to list them) */
         OskActorState as[64];
         const u32 na = osk_actors_list(as, 64);
         u32 nl = 0;
         static struct { u32 ref; f32 pos[3]; } now[32];
+        static OskPhysBall ball[OSK_PHYS_BALLS]; /* heads and shoulders beside what moves */
+        u32 nb = 0;
         for (u32 i = 0; i < na && nl < 32; i++) {
             if (!as[i].loaded || as[i].dead || !(as[i].cap_radius > 0.f)) continue;
             const f32 dx = as[i].pos[0] - A.player.pos[0], dy = as[i].pos[1] - A.player.pos[1];
@@ -990,18 +992,23 @@ static void phys_frame(f32 dt) {
                     break;
                 }
             if (v[0] * v[0] + v[1] * v[1] > 2000.f * 2000.f) v[0] = v[1] = v[2] = 0.f; /* a teleport */
-            app_phys_char(as[i].pos, as[i].cap_radius, as[i].cap_height, v);
+            app_phys_char(as[i].pos, as[i].cap_radius, as[i].cap_height, v, as[i].ref_id);
+            const f32 mid[3] = {as[i].pos[0], as[i].pos[1], as[i].pos[2] + as[i].cap_height * 0.75f};
+            f32 up[8][4];
+            const u32 nu = nb + 8 <= OSK_PHYS_BALLS && osk_phys_near_people(mid, as[i].cap_height * 0.5f) ? osk_actors_shoulders(as[i].ref_id, up, 8) : 0u;
+            for (u32 k = 0; k < nu; k++, nb++) memcpy(ball[nb].c, up[k], 12), ball[nb].r = up[k][3], ball[nb].who = as[i].ref_id, ball[nb].part = k;
             nl++;
         }
         memcpy(last, now, sizeof(now[0]) * nl);
         nlast = nl;
+        osk_phys_people(ball, nb);
     }
     if (!paused && dt > 0.f && app_phys_near()) { /* the dead falling limp knock what lies about (as in Skyrim) */
         OskActorRagBall rb[24];
         const u32 n = osk_actors_ragdoll_balls(rb, 24);
         for (u32 i = 0; i < n; i++) {
             const f32 feet[3] = {rb[i].c[0], rb[i].c[1], rb[i].c[2] - rb[i].r};
-            app_phys_char(feet, rb[i].r * 0.6f, rb[i].r * 2.f, rb[i].v);
+            app_phys_char(feet, rb[i].r * 0.6f, rb[i].r * 2.f, rb[i].v, 0);
         }
     }
     { /* physblast.txt "PERIOD [RADIUS [FORCE]]" (captures, stress): every PERIOD s everything loose about the player is
@@ -8176,7 +8183,8 @@ static void place_found(const OskUiMarker *m) {
 /* test aid: osk_app_watch. from: 1 the player's eyes, 2 a free camera at off from the actor */
 static struct { u32 ref, frames, taken, from, fly, act_n; f32 every, t, off[3]; int due; } WATCH;
 static int watch_free(void);
-static int app_stealth_los(void *u, const f32 from[3], const f32 to[3]) {
+static int los_gone(u32 ref) { return osk_quest_app_sys() && osk_quest_ref_disabled(osk_quest_app_sys(), ref); }
+static int app_stealth_los(void *u, const f32 from[3], const f32 to[3]) { /* (a bucket over his head is in the way as a wall is: issue #189) */
     (void)u;
     if (!A.col) return 1;
     f32 d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
@@ -8184,7 +8192,7 @@ static int app_stealth_los(void *u, const f32 from[3], const f32 to[3]) {
     if (dist < 32.f) return 1;
     d[0] /= dist; d[1] /= dist; d[2] /= dist;
     OskRayHit hit;
-    return !osk_collision_raycast(A.col, from, d, dist - 20.f, &hit);
+    return !osk_collision_raycast(A.col, from, d, dist - 20.f, &hit) && !app_phys_between(from, d, dist - 20.f, los_gone);
 }
 
 static int cb_quiet(void);
@@ -14632,6 +14640,23 @@ static int items_emit(OskDrawList *out, OskGpuMesh g, const OskResSubmeshInfo *s
 
 #include "app/app_script_placed.inc.h"
 #include "app/app_perk_choice.inc.h"
+/* Where a thing leaves his hands: before him, above the counter or the rail he stands at, short of the wall. Put into a counter it stuck there. */
+static void drop_room(const OskPhysBody *def, f32 m[12]) {
+    const f32 r = def->radius < 4.f ? 4.f : def->radius > 20.f ? 20.f : def->radius;
+    const OskCapsule cap = {r, 2.f * r};
+    const f32 cx = m[0] * def->com[0] + m[1] * def->com[1], cy = m[4] * def->com[0] + m[5] * def->com[1], z = m[11] + def->com[2] - r;
+    const f32 way[3] = {m[3] + cx - A.player.pos[0], m[7] + cy - A.player.pos[1], 0.f};
+    f32 most = -1.f, up = 0.f;
+    if (!A.col) return;
+    for (int k = 0; k < 4 && most < 1.f; k++) {
+        const f32 from[3] = {A.player.pos[0], A.player.pos[1], z + 15.f * (f32)k};
+        OskSweepHit h;
+        const f32 t = osk_collision_sweep_capsule(A.col, &cap, from, way, 1.f, &h) ? h.t : 1.f;
+        if (t > most + 0.05f) most = t, up = 15.f * (f32)k;
+    }
+    if (most < 1.f) m[3] -= way[0] * (1.f - most), m[7] -= way[1] * (1.f - most);
+    m[11] += up;
+}
 /* Dropped piles: the item's world model at the pile position (meshes from the mounted paks, residency managed). */
 static void items_draws(OskAppFrame *F, u32 world, u32 cell) {
     for (u32 i = 0; i < OSK_WITEMS_DROPPED_MAX; i++) {
@@ -14668,10 +14693,11 @@ static void items_draws(OskAppFrame *F, u32 world, u32 cell) {
                 s_fall_new[i] = 0;
             } else if (def) {
                 const f32 h = A.player.heading, c = cosf(h), sn = sinf(h);
-                const f32 m0[12] = {c, sn, 0, d->pos[0], -sn, c, 0, d->pos[1], 0, 0, 1, d->pos[2] + 70.f};
+                f32 m0[12] = {c, sn, 0, d->pos[0], -sn, c, 0, d->pos[1], 0, 0, 1, d->pos[2] + 70.f};
+                drop_room(def, m0);
                 if (IT.drop_body[i]) osk_phys_remove(IT.drop_body[i]);
                 IT.drop_body[i] = osk_phys_add(def, m0, (1ull << 40) | i, 1);
-                const f32 v[3] = {sn * 70.f, c * 70.f, 30.f}, at[3] = {d->pos[0], d->pos[1], d->pos[2] + 75.f};
+                const f32 v[3] = {sn * 70.f, c * 70.f, 30.f}, at[3] = {m0[3], m0[7], m0[11] + 5.f};
                 if (IT.drop_body[i]) osk_phys_push(IT.drop_body[i], at, v);
             }
         }
@@ -14880,9 +14906,10 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     if (!orders) items_target(&F->view);
     u32 pick_us = (u32)(osk_time_us() - tp);
     const OskWorldItemTarget *t = &IT.target;
-    if (s_mount.active || (SU.state && (!sit_seat_kind(SU.kind) || SU.state != SU_LOOP))) memset(&IT.target, 0, sizeof IT.target), memset(&s_use, 0, sizeof s_use); /* both hands busy */
+    if (s_mount.active || grab_full() || (SU.state && (!sit_seat_kind(SU.kind) || SU.state != SU_LOOP))) memset(&IT.target, 0, sizeof IT.target), memset(&s_use, 0, sizeof s_use); /* both hands busy */
     else if (!orders) use_frame(&F->view);
     if (!orders) sit_aim(&F->view);
+    if (grab_full()) memset(&s_seat, 0, sizeof s_seat);
     s_use_ray.set = 0;
     osk_quest_aimed_at(osk_quest_app_sys(), DR.target ? DR.target->ref_form_id : s_use.ref ? s_use.ref : IT.target.ref ? IT.target.ref : s_seat.ref);
     if (!orders && !orders_press(&F->view, &IT.in, dt)) grab_frame(&F->view, &IT.in, dt);

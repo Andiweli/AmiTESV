@@ -100,13 +100,14 @@ void ig_bodies(const std::string &data) {
     const u32 guard = osk_quest_spawn(ig_qs(), GUARD, beside, 0.f, 0);
     f32 deep = 0.f, had = -1.f;
     int blows = 0, blade = 0;
-    for (int i = 0; i < 30 * 120 && blows < 3; i++) {
+    for (int i = 0; i < 30 * 300 && blows < 3; i++) {
         ig_step(OskInput{});
         OskActorState s, m;
         OskCombatant *w = osk_combatant_get(d), *c = osk_combatant_get(guard);
         if (!w || !c || !osk_actors_get_loaded(d, &s) || !osk_actors_get_loaded(guard, &m)) continue;
         c->av.cur[0] = c->av.base[0] = 5000.f;
-        if (c->foe && i % 60 == 0) osk_actors_dragon_rend(d, 10.f); // (it stays down)
+        // it comes down near him and stays down; far off he would keep to his bow for good
+        if (c->foe && i % 60 == 0 && std::hypot(m.pos[0] - s.pos[0], m.pos[1] - s.pos[1]) < 800.f) osk_actors_dragon_rend(d, 10.f);
         if (!s.flies) deep = std::fmax(deep, inside(s, m.pos));
         blade = c->foe && !c->ranged && !s.flies ? blade + 1 : 0;
         if (blade > 60 && w->av.cur[0] < had - 0.5f) { // (no arrow of his is under way any more)
