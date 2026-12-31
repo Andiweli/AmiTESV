@@ -654,6 +654,16 @@ static u32 sp_targets(OskQuestSys *qs, u32 q, OskQuestTarget *t, u32 cap);
 /* The Greybeards send him to a word in any of the old places, each with a story of its own that opens the way to it: that first */
 static int sp_tale(OskQuestSys *qs, u32 q, OskSideGoal *g) {
     const int hunt = g_bot.cell == 0xA9194u && !strncmp(osk_quest_edid(qs, q), "WE100Obj", 8); /* (the treasure of Rebel's Cairn lies in Red Eagle's tomb, which his sword opens) */
+    static const u32 scrolls[] = {0x0200284Fu, 0x02002850u, 0x2D512u}; /* DLC1VQElder: the scroll in the Soul Cairn (DLC1VQ04, 05), the one Septimus knows of (DA04) */
+    for (u32 i = 0; q == 0x02005DA9u && SP.wq == SP.tq && osk_quest_get_stage(qs, q) >= 10 && osk_quest_get_stage(qs, q) < 40 && i < OSK_ARRAY_COUNT(scrolls); i++) {
+        const u32 o = scrolls[i];
+        if (sp_over(qs, o) || (o == 0x2D512u && osk_inv_count(osk_inv_player(), 0x2D513u))) continue;
+        OSK_LOGI("side: a scroll is still wanted: %s first", osk_quest_edid(qs, o));
+        SP.wq = o, SP.wst = osk_quest_get_stage(qs, o), SP.want = 0;
+        sp_new_stage();
+        g->how = OSK_SIDE_DID;
+        return 1;
+    }
     if ((q != 0xE76DEu && !hunt) || !g_bot.cell || SP.wq != SP.tq) return 0;
     for (u32 i = 0; i < qs->nquest; i++) {
         const u32 o = qs->qkeys[i];
@@ -1253,7 +1263,9 @@ static u32 sp_twin(OskQuestSys *qs, u32 q) {
     const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, r->aliases, 16);
     for (u32 i = 0; a && i < r->aliases.count; i++) {
         const char *of = a[i].ext_quest && a[i].ext_quest != q ? osk_quest_edid(qs, a[i].ext_quest) : "";
-        if (of[0] && !strncmp(osk_quest_edid(qs, q), of, strlen(of))) return a[i].ext_quest;
+        size_t same = 0; /* ("DLC2dunKolbjornMiscQST" points to who tells of "DLC2dunKolbjornQST") */
+        for (const char *me = osk_quest_edid(qs, q); of[same] && of[same] == me[same];) same++;
+        if (of[0] && same * 4u >= strlen(of) * 3u) return a[i].ext_quest;
     }
     return 0;
 }

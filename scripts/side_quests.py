@@ -152,8 +152,8 @@ if DLC:
     BASE = SIDE
     SIDE = os.path.expanduser("~/.opensk/side-dlc")
     LINES = {
-        "dawnguard": ("Dawnguard", "DLC1VQ00 DLC1VQ01MiscObjective DLC1VQ01 DLC1VQ02 DLC1HunterBaseIntro DLC1VQ03Hunter DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQElder DLC1VQ06 DLC1VQ07 DLC1VQ08"),
-        "volkihar": ("Dawnguard, the vampires' side", "DLC1VQ02 DLC1VampireTutorial DLC1VampireBaseIntro DLC1VQ03Vampire DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQElder DLC1VQ06 DLC1VQ07 DLC1VQ08"),
+        "dawnguard": ("Dawnguard", "DLC1VQ00 DLC1VQ01MiscObjective DLC1VQ01 DLC1VQ02 DLC1HunterBaseIntro DLC1VQ03Hunter DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
+        "volkihar": ("Dawnguard, the vampires' side", "DLC1VQ02 DLC1VampireTutorial DLC1VampireBaseIntro DLC1VQ03Vampire DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
         "aetherium": ("", "DLC1LD_Misc DLC1LD"),
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
         "ravenrock": ("", "DLC2RR01 DLC2RR02 DLC2RR03Intro DLC2RR03"),
