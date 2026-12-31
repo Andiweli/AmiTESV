@@ -253,3 +253,14 @@ int osk_ui_open_craft(u32 furniture) {
     osk_ui_open(OSK_UI_CRAFT);
     return 1;
 }
+#ifndef __vita__
+void osk_ui_craft_print(void) {
+    printf("craft: \"%s\", %u rows\n", craft.name, (unsigned)craft.n);
+    for (u32 i = 0; i < craft.n; i++) {
+        const CraftRow *r = &craft.row[i];
+        char name[OSK_NAME_LEN];
+        name_of(r, name, sizeof name);
+        printf("craft: %08x x%u %s flags %08x \"%s\"\n", (unsigned)r->form, (unsigned)r->count, r->ok ? "yes" : "no", (unsigned)r->flag, name);
+    }
+}
+#endif
