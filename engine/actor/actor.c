@@ -2871,6 +2871,11 @@ static int bears(void *col, const f32 c[3]) {
  * roof or in a wall (Lami, in the air in her own hut; Dinya Balu over Riften's market): he goes to the nearest place of the
  * navmesh with a floor. */
 #define FALL_FAR 170.f /* (the ledge a walk goes down by itself) */
+typedef struct Storey { const OskCollisionWorld *col; f32 z; } Storey;
+static int on_storey(void *user, const f32 c[3]) {
+    const Storey *s = (const Storey *)user;
+    return fabsf(c[2] - s->z) < GROUND_STEP && bears((void *)(uintptr_t)s->col, c);
+}
 static void settle(Actor *a, const OskCollisionWorld *col) {
     if (a->fall_v > 0.f || a->hover > 0.f || a->swimming || a->km_on || a->kb_t > 0.f || !solid_here(a->pos[0], a->pos[1]) ||
         G.sets[a->set].set_flags & (OSK_ASET_FLOAT | OSK_ASET_SWIM | OSK_ASET_DRAGON)) return;
@@ -2879,9 +2884,12 @@ static void settle(Actor *a, const OskCollisionWorld *col) {
     const f32 gap = below ? a->pos[2] - hit.point[2] : 1e9f;
     if (gap <= GROUND_STEP || held(col, a->pos[0], a->pos[1], a->pos[2])) return;
     f32 at[3];
-    if (gap > FALL_FAR && !a->combat && (sim_of(a) || a->q_moved) &&
-        ((G.loc.cell && osk_nav_footing(a->home, 256.f, bears, (void *)(uintptr_t)col, at)) || /* (indoors he has arrived: not up in the loft) */
-         osk_nav_footing(a->pos, 512.f, bears, (void *)(uintptr_t)col, at) || osk_nav_footing(a->home, 1024.f, bears, (void *)(uintptr_t)col, at))) {
+    const int led = sim_of(a) || a->q_moved;
+    Storey here = {col, a->pos[2]};
+    if (gap > FALL_FAR && !a->combat &&
+        (led ? (G.loc.cell && osk_nav_footing(a->home, 256.f, bears, (void *)(uintptr_t)col, at)) || /* (indoors he has arrived: not up in the loft) */
+                   osk_nav_footing(a->pos, 512.f, bears, (void *)(uintptr_t)col, at) || osk_nav_footing(a->home, 1024.f, bears, (void *)(uintptr_t)col, at)
+             : G.loc.cell && osk_nav_footing(a->pos, 160.f, on_storey, &here, at))) { /* (who strolls stopped a foot over the edge: he keeps to his storey) */
         int ok = 0;
         at[2] = ground_z(col, at[0], at[1], at[2], &ok);
         OSK_LOGI("actor: %08x stood on nothing at %.0f %.0f %.0f, put down at %.0f %.0f %.0f", (unsigned)a->ref_id, (double)a->pos[0], (double)a->pos[1],
@@ -3566,6 +3574,10 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
                 memcpy(a->pos, r->pos, sizeof a->pos), a->heading = r->rot[2];
         }
     }
+    /* Who had fallen to the storey under his place (before he stood on the plates of a grate) never came up again: no way leads there. */
+    if (!sm && G.loc.cell && !a->q_moved && !ref_dead(ref_id) && a->home[2] - a->pos[2] > FALL_FAR &&
+        hypotf(a->pos[0] - a->home[0], a->pos[1] - a->home[1]) < a->home_radius + 64.f)
+        memcpy(a->pos, a->home, sizeof a->pos), a->heading = r->rot[2];
     a->scale = r->scale * (L->height > 0.f ? L->height : 1.f);
     look_tints(a, L);
     a->radius = 100.f * a->scale;
@@ -4693,9 +4705,13 @@ static int pick_wander(Actor *a, const OskCollisionWorld *col) {
     int ok = 0;
     if (G.nav_ok) { /* F5: any navmesh spot within the radius (the path goes around obstacles) */
         f32 p[3] = {tx, ty, a->home[2]}, nz;
-        if (len >= 32.f && osk_nav_locate(p, &nz) && fabsf(nz - a->home[2]) < 160.f) {
-            /* (beside a stair the navmesh reaches into the wall: Nirya stood in one in the Arcanaeum) */
-            if (col && solid_here(tx, ty) && (ground_z(col, tx, ty, nz, &ok), !ok)) return 0;
+        /* (on it, not beside it: the wall there is hollow. From in there the nearest navmesh was the next room's, and Dragonsreach's
+         * prisoner was out of his cell) */
+        if (len >= 32.f && osk_nav_over(p, &nz) && fabsf(nz - a->home[2]) < 160.f) {
+            /* (beside a stair the navmesh reaches into the wall: Nirya stood in one in the Arcanaeum; nor over a hole, whose floor is
+             * the room's below) */
+            p[2] = nz;
+            if (col && solid_here(tx, ty) && !bears((void *)(uintptr_t)col, p)) return 0;
             move_to_free(a, tx, ty, nz);
             return 1;
         }
