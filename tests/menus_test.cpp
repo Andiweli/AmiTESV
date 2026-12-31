@@ -1430,7 +1430,7 @@ static void controls_list() {
     if (!ui_swf.p) return;
     for (int i = 0; i < 90; i++) step();
     press(OSK_BTN_R, 40), press(OSK_BTN_R, 40);
-    for (int i = 0; i < 3; i++) press(OSK_BTN_DOWN);
+    for (int i = 0; i < 8 && shown(SYS ".CategoryList.selectedEntry.text") != "$CONTROLS"; i++) press(OSK_BTN_DOWN); // (the Special Edition has two rows more)
     press(OSK_BTN_CROSS, 40);
     for (int i = 0; i < 6; i++) press(OSK_BTN_DOWN); // past the two sticks: the character menu
     const std::string row = KEYS ".Entry6";
