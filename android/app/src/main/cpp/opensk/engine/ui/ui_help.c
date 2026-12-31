@@ -15,7 +15,7 @@ static const char *control_word(const char *t, u32 n, int menu) {
         {"Look", "the mouse"}, {"Move", "W, A, S and D"}, {"Favorites", "Q"}, {"Pause", "Esc"},
         {"Accept", "E"}, {"Cancel", "Esc"}, {"RotatePick", "A and D"}, {"RotateLock", "E"}, {"LeftEquip", "the right mouse button"},
         {"RightEquip", "the left mouse button"}, {"ChargeItem", "Tab"}, {"XButton", "R"}, {"YButton", "Space"},
-        {"NextPage", "the left mouse button"}, {"PrevPage", "the right mouse button"}, {"Left", "Cursor left"}, {"Right", "Cursor right"},
+        {"NextPage", "Cursor right"}, {"PrevPage", "Cursor left"}, {"Left", "Cursor left"}, {"Right", "Cursor right"},
     };
     if (menu && n == 8 && !strncmp(t, "Activate", 8)) return "E"; /* the menus' keys are never moved */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_fixed); i++)

@@ -126,6 +126,7 @@ struct OskRaceMenu {
     u32 key_r, key_c;
 #ifdef OSK_AMIGA
     int name_kept; /* nothing typed yet: the first letter takes the place of the name that stands there */
+    u32 drag;      /* the slider the mouse holds, + 1 */
 #endif
     /* RaceSexCamera orbit/zoom parity */
     OskRaceCamera cam;
@@ -493,6 +494,9 @@ static void icon_before(OskRaceMenu *m, OskHudList *o, const char *icon, const c
     osk_hud_view_sprite_at(&m->v, o, i, a->x - i->w - 2.f - i->x, a->y + (a->aux[1] - i->h) * 0.5f - i->y, 0xFFFFFFFFu);
 }
 
+static const char *category_label(u32 c) {
+    return osk_cg_label(c == OSK_RM_CAT_FACIAL_HAIR ? OSK_CG_LABEL_SLIDER + OSK_CG_S_FACIAL_HAIR : OSK_CG_LABEL_CAT + c);
+}
 static void layout_categories(OskRaceMenu *m, OskHudList *o) {
     spr(m, o, "rm_cat_bar", 1.f);
     for (int k = -7; k <= 7; k++) {
@@ -505,12 +509,13 @@ static void layout_categories(OskRaceMenu *m, OskHudList *o) {
         if (a <= 0.01f) continue;
         /* In Skyrim's racesex_menu.gfx, each CenteredList entry contains equip/arrow icons hidden by ActionScript
          * on category and race text lists (rm_cat_bar + L1/R1 hints frame the active category). */
-        const u32 id = c == (int)OSK_RM_CAT_FACIAL_HAIR ? OSK_CG_LABEL_SLIDER + OSK_CG_S_FACIAL_HAIR : OSK_CG_LABEL_CAT + (u32)c;
-        upper(label, sizeof label, osk_cg_label(id));
+        upper(label, sizeof label, category_label((u32)c));
         osk_hud_view_anchor(&m->v, o, tn, 0, 1.f, 0, label);
     }
+#ifndef OSK_AMIGA /* (the arrows at either end are for the mouse there) */
     icon_before(m, o, "btn_PS3_LB", "text_rm_hint_l");
     icon_before(m, o, "btn_PS3_RB", "text_rm_hint_r");
+#endif
 }
 
 static void layout_races(OskRaceMenu *m, OskHudList *o) {
@@ -671,3 +676,89 @@ void osk_racemenu_build(OskRaceMenu *m, OskHudList *o) {
     m->st.rects = o->rect_count;
     m->st.build_us = (u32)(osk_time_us() - t0);
 }
+
+#ifdef OSK_AMIGA
+/* Is that point on these words? The key before them belongs to them. */
+static int on_words(const OskRaceMenu *m, const char *anchor, const char *words, f32 key, const f32 at[2]) {
+    const OskHudSprite *a = osk_hud_view_sprite(&m->v, anchor);
+    if (!a || a->aux[3] < 0.f) return 0;
+    const f32 w = osk_hud_view_text_width(&m->v, a->aux[2], words);
+    const f32 x = (int)a->aux[3] == 1 ? a->x + a->aux[0] - w : (int)a->aux[3] == 2 ? a->x + (a->aux[0] - w) * 0.5f : a->x;
+    return at[0] >= x - key - 6.f && at[0] <= x + w + 6.f && at[1] >= a->y && at[1] <= a->y + a->aux[1];
+}
+/* The mouse at this point of the screen: a click chooses the category, race or slider there and moves the slider, as long as
+ * the button is held. Returns the buttons it stands for. */
+u32 osk_racemenu_mouse(OskRaceMenu *m, const f32 at[2], int moved, int click, int held, int back) {
+    if (m->state == OSK_RM_CLOSED || m->state == OSK_RM_DONE) return 0;
+    if (!held || m->state != OSK_RM_EDIT) m->drag = 0;
+    if (moved || click || back) m->cache_valid = 0;
+    if (m->state == OSK_RM_NAME) {
+        if (!back && !(click && at[1] > 216.f && at[1] < 248.f)) return 0;
+        osk_racemenu_name_result(m, back || at[0] > 490.f ? NULL : m->name);
+        am_typing(0);
+        return 0;
+    }
+    if (back) return OSK_RM_BTN_CIRCLE;
+    if (m->state == OSK_RM_CONFIRM) {
+        const int in = at[0] > 260.f && at[0] < 700.f && at[1] > 250.f && at[1] < 310.f;
+        if (in && (moved || click)) m->confirm_sel = at[0] > 480.f;
+        return in && click ? OSK_RM_BTN_CROSS : 0u;
+    }
+    const OskHudSprite *track = osk_hud_view_sprite(&m->v, "rm_wide_s");
+    if (click) {
+        char sn[32], tn[40], label[48];
+        if (on_words(m, "text_rm_btn_x", osk_cg_label(OSK_CG_LABEL_DONE), 26.f, at)) return OSK_RM_BTN_SQUARE;
+        for (int i = 0; i < 2; i++) {
+            const OskHudSprite *a = osk_hud_view_sprite(&m->v, i ? "text_rm_hint_r" : "text_rm_hint_l");
+            if (a && fabsf(at[0] - a->x + 14.f) < 32.f && fabsf(at[1] - a->y - a->aux[1] * 0.5f) < 16.f) return i ? OSK_RM_BTN_RT : OSK_RM_BTN_LT;
+        }
+        for (int k = -7; k <= 7; k++) {
+            const int c = (int)m->cat + k;
+            if (c < 0 || c >= (int)OSK_RM_CAT_COUNT) continue;
+            slot_name(sn, sizeof sn, "rm_cat", k);
+            snprintf(tn, sizeof tn, "text_%s", sn);
+            upper(label, sizeof label, category_label((u32)c));
+            if (slot_alpha(m, sn) <= 0.01f || !on_words(m, tn, label, 0.f, at)) continue;
+            m->cat = (u32)c;
+            m->cam_zoom_manual = 0;
+            return 0;
+        }
+        const int race = m->cat == OSK_CG_CAT_RACE;
+        const u32 n = rows_of(m, m->cat);
+        for (int k = race ? -7 : -6; k <= (race ? 7 : 6); k++) {
+            const int i = (int)m->row[m->cat] + k;
+            if (i < 0 || i >= (int)n) continue;
+            slot_name(sn, sizeof sn, race ? "rm_nar" : "rm_wide", k);
+            snprintf(tn, sizeof tn, "text_%s", sn);
+            const OskHudSprite *a = osk_hud_view_sprite(&m->v, tn), *slot = osk_hud_view_sprite(&m->v, sn);
+            if (!a || slot_alpha(m, sn) <= 0.01f) continue;
+            const f32 end = !race && slot && slot->aux[1] > a->x + a->aux[0] ? slot->aux[1] + 10.f : a->x + a->aux[0];
+            if (at[0] < a->x || at[0] > end || at[1] < a->y || at[1] > a->y + a->aux[1]) continue;
+            m->row[m->cat] = (u32)i;
+            if (race) {
+                osk_cg_look_default(&m->look, (u32)i, m->look.female);
+                m->dirty = 1;
+            } else if (slot && at[0] > slot->aux[0] - 10.f) {
+                u8 sl[32];
+                sliders(m, m->cat, sl);
+                m->drag = sl[i] + 1u;
+            }
+            break;
+        }
+    }
+    if (m->drag && track && (moved || click)) {
+        const u32 s = m->drag - 1u;
+        OskCgSlider si;
+        osk_cg_slider_info(&m->look, s, &si);
+        const f32 t = (at[0] - track->aux[0]) / (track->aux[1] - track->aux[0]);
+        const int step = si.step > 0 ? si.step : 1, n = (si.max - si.min) / step;
+        int v = si.min + step * (int)lrintf((t < 0.f ? 0.f : t > 1.f ? 1.f : t) * (f32)n);
+        if (v != m->look.v[s] && osk_cg_look_set(&m->look, s, v)) m->dirty = 1;
+        if (s == OSK_CG_S_SEX || s == OSK_CG_S_PRESETS) {
+            const int r = osk_cg_race_find(m->look.race);
+            if (r >= 0) m->row[OSK_CG_CAT_RACE] = (u32)r;
+        }
+    }
+    return 0;
+}
+#endif

@@ -578,6 +578,9 @@ static int rm_frame(const OskInput *in, f32 dt) {
         was = st;
     }
     ri.lx = in->lx;
+#ifdef OSK_AMIGA
+    ri.pressed |= osk_ui_race_mouse(s_rm);
+#endif
     RM.t += dt;
     if (RM.tour && RM.step < s_rm_tour_n && RM.t >= RM.next) {
         const RmStep *st = &s_rm_tour[RM.step++];
@@ -2598,6 +2601,9 @@ int osk_android_main(void) {
             osk_ui_draw_status(&ud);
         }
         if (s_backdrop != 1) osk_ui_swf_draw_box();
+#ifdef OSK_AMIGA
+        if (s_backdrop != 1) osk_ui_draw_pointer();
+#endif
         if (rt_frame) osk_gfx_rt_kick(&F->view, &F->draws);
         else osk_gfx_end_frame();
         OSK_ZONE_END();

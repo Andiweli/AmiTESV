@@ -143,10 +143,13 @@ enum { OSK_ACT_WAIT = OSK_ACT_COUNT, OSK_ACT_ROWS };
 enum { OSK_AM_MOUSE_LEFT = 0x80, OSK_AM_MOUSE_RIGHT, OSK_AM_MOUSE_MIDDLE, OSK_AM_KEYS };
 typedef struct OskAmPointer {
     f32 x, y;          /* the mouse's way since the last call: in screens, right and down; or (turns) in radians, right and up */
-    int click, wheel;  /* the left button went down; notches, up = more than 0 */
+    int click, back;   /* the left button went down; the right one */
+    int down;          /* the left one is held */
+    int wheel;         /* notches, up = more than 0 */
     int turns;
 } OskAmPointer;
 void osk_am_pointer(OskAmPointer *p); /* amiga/input_amiga.c */
+int osk_am_drags(void);               /* ui_mouse.c: the left button is held beside the lists: the mouse turns the item there */
 int osk_am_key(int action);
 int osk_am_key_plain(int key);              /* the action it is there for as long as nobody changes it, -1 = none */
 const char *osk_am_key_picture(int key);    /* its name in the journal's movie; NULL = it has none, so it cannot be chosen */

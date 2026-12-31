@@ -8,6 +8,7 @@
 #include "game/settings.h"
 #include "platform/input.h"
 #include "ui/ui.h"
+#include "ui/ui_swf.h"
 
 #include <dos/dos.h>
 #include <devices/inputevent.h>
@@ -25,7 +26,8 @@ static u32 s_hit;         /* buttons that went down since the last poll: a tap s
 static u32 s_prev;
 static int s_last = -1;   /* osk_am_key_hit */
 static int s_quit, s_dx, s_dy;
-static int s_click, s_wheel; /* osk_am_pointer */
+static int s_click, s_back, s_wheel; /* osk_am_pointer */
+static f32 s_way[2];                 /* the same as g_osk_mouse_look, also where that is nothing: a pointer has it */
 static f32 s_dead = 0.2f, s_speed;
 
 void osk_input_set_deadzone(f32 d) { s_dead = d < 0.f ? 0.f : d > 0.9f ? 0.9f : d; }
@@ -87,6 +89,13 @@ int osk_am_key_char(int k) {
 /* What one gets to from the character menu: the key that opened that one goes back, too. */
 static int below_tween(OskUiScreen s) { return s == OSK_UI_INVENTORY || s == OSK_UI_MAGIC || s == OSK_UI_SKILLS || s == OSK_UI_MAP; }
 
+/* A pointer has the mouse: in every menu and in what one asks, and where an answer is chosen. */
+static int pointer_at(void) {
+    const OskUiScreen s = osk_ui_screen();
+    if (s == OSK_UI_LOADING) return 0;
+    return g_osk_race_menu || osk_ui_active() || (osk_dialogue_active() && osk_ui_swf_has(OSK_UI_TALK));
+}
+
 /* In the game the keys are the player's own (keys_amiga.c). The rest is what they stand for in menus, and beside those. */
 static u32 buttons_of(int k) {
     static const u32 k_does[OSK_ACT_ROWS] = {
@@ -104,8 +113,8 @@ static u32 buttons_of(int k) {
         if (osk_am_key_plain(k) >= 0) return 0; /* the player gave its action another key */
     } else if (one == osk_am_key(OSK_ACT_JOURNAL) && screen == OSK_UI_PAUSE) return OSK_BTN_START; /* closes what it opened */
     else if (one == osk_am_key(OSK_ACT_TWEEN) && screen == OSK_UI_TWEEN) return OSK_BTN_CIRCLE;
-    if (screen == OSK_UI_MAP) { /* its mouse: osk_am_pointer */
-        if (k >= OSK_AM_MOUSE_LEFT || k == K_WHEEL_UP || k == K_WHEEL_DOWN) return 0;
+    if (k >= OSK_AM_MOUSE_LEFT && pointer_at()) return 0; /* osk_am_pointer */
+    if (screen == OSK_UI_MAP) {
         if (k == K_NUM_PLUS) return OSK_BTN_R; /* closer */
         if (k == K_NUM_MINUS) return OSK_BTN_L;
     }
@@ -123,8 +132,8 @@ static u32 buttons_of(int k) {
     case K_C: case K_CTRL: return OSK_BTN_EXT_L3;        /* sneak */
     case K_F: return OSK_BTN_EXT_R3;                     /* first / third person */
     case K_TAB: return screen == OSK_UI_PAUSE ? OSK_BTN_R : below_tween(screen) ? OSK_BTN_CIRCLE : OSK_BTN_SELECT; /* the next of the journal's three pages */
-    case K_Q: case K_UP: case K_WHEEL_UP: return OSK_BTN_UP; /* favourites */
-    case K_DOWN: case K_WHEEL_DOWN: return OSK_BTN_DOWN;
+    case K_Q: case K_UP: return OSK_BTN_UP; /* favourites */
+    case K_DOWN: return OSK_BTN_DOWN;
     case K_T: if (screen == OSK_UI_INVENTORY) return OSK_BTN_SELECT; /* charges a weapon (ui/ui_swf_menus.c), as in the original */
         return OSK_BTN_RIGHT;                            /* wait */
     case K_RIGHT: return OSK_BTN_RIGHT;
@@ -152,18 +161,24 @@ void osk_input_poll(OskInput *out) {
         ReplyMsg((struct Message *)m);
         if (c == IDCMP_RAWKEY) {
             const int k = code & 0x7F, up = code & IECODE_UP_PREFIX;
+            if (k == K_WHEEL_UP || k == K_WHEEL_DOWN) { /* zooms the map and is no key: in the game a finger that brushed it opened the favourites */
+                if (!up && osk_ui_screen() == OSK_UI_MAP) s_wheel += k == K_WHEEL_UP ? 1 : -1;
+                continue;
+            }
             if (!up && !s_key[k]) s_hit |= s_held[k] = buttons_of(k), s_last = k;
             if (!up && !s_key[k] && (k == K_ESC || k == K_BACK || k == K_TAB)) /* for the log of someone whose menus don't obey */
                 OSK_LOGI("key %02x: buttons %x, menu %d screen %d box %d talk %d face %d", k, (unsigned)s_held[k], osk_ui_active(),
                          (int)osk_ui_screen(), osk_ui_box_active(), osk_dialogue_active(), g_osk_race_menu);
-            s_key[k] = !up && k != K_WHEEL_UP && k != K_WHEEL_DOWN;
-            if (!up && (k == K_WHEEL_UP || k == K_WHEEL_DOWN) && osk_ui_screen() == OSK_UI_MAP) s_wheel += k == K_WHEEL_UP ? 1 : -1;
+            s_key[k] = !up;
             if (k == K_F10 && !up) s_quit = 1;
         } else if (c == IDCMP_MOUSEBUTTONS) {
             const int k = (code & 0x7F) == IECODE_LBUTTON ? OSK_AM_MOUSE_LEFT : (code & 0x7F) == IECODE_RBUTTON ? OSK_AM_MOUSE_RIGHT : OSK_AM_MOUSE_MIDDLE;
             s_key[k] = !(code & IECODE_UP_PREFIX);
             if (s_key[k]) s_hit |= s_held[k] = buttons_of(k), s_last = k;
-            if (s_key[k] && k == OSK_AM_MOUSE_LEFT && osk_ui_screen() == OSK_UI_MAP) s_click = 1;
+            if (s_key[k] && pointer_at()) {
+                if (k == OSK_AM_MOUSE_LEFT) s_click = 1;
+                if (k == OSK_AM_MOUSE_RIGHT) s_back = 1;
+            }
         } else if (c == IDCMP_MOUSEMOVE) s_dx += x, s_dy += y; /* IDCMP_DELTAMOVE: steps, not places */
         else if (c == IDCMP_INACTIVEWINDOW) memset(s_key, 0, sizeof s_key);
     }
@@ -180,30 +195,33 @@ void osk_input_poll(OskInput *out) {
     out->buttons = b;
     out->pressed = b & ~s_prev;
     s_prev = b;
-    g_osk_mouse_look[0] = (f32)s_dx * s_speed;
-    g_osk_mouse_look[1] = (f32)-s_dy * s_speed;
+    s_way[0] = (f32)s_dx * s_speed;
+    s_way[1] = (f32)-s_dy * s_speed;
     s_dx = s_dy = 0;
+    const int chooses = !osk_ui_active() && osk_dialogue_active() && !osk_dialogue_view()->speaking && osk_ui_swf_has(OSK_UI_TALK); /* an answer, not where to look */
+    for (int i = 0; i < 2; i++) g_osk_mouse_look[i] = chooses ? 0.f : s_way[i];
 }
 
-/* Where a menu shows a thing to look at, the mouse is the right stick: it turns the item (ui/ui_model.c), and the face that is
- * being made (ui/racemenu.c). The stick says how fast, the mouse how far. */
+/* Where a menu shows a thing to look at, the mouse is the right stick while its left button is held beside the lists: it turns
+ * the item (ui/ui_model.c). The stick says how fast, the mouse how far. */
 #define ITEM_TURN_SPEED 3.f /* ui_model.c TURN_SPEED */
 #define ITEM_TURN 3.f       /* as much more than the same way of the mouse turns the view */
 void osk_am_mouse_turns(OskInput *in, f32 dt) {
     const OskUiScreen s = osk_ui_screen();
-    if (!(dt > 0.f) || osk_ui_box_active()) return;
-    if (!g_osk_race_menu && s != OSK_UI_INVENTORY && s != OSK_UI_CONTAINER && s != OSK_UI_BARTER && s != OSK_UI_CRAFT && s != OSK_UI_MAGIC) return;
+    if (!(dt > 0.f) || osk_ui_box_active() || !osk_am_drags()) return;
+    if (s != OSK_UI_INVENTORY && s != OSK_UI_CONTAINER && s != OSK_UI_BARTER && s != OSK_UI_CRAFT && s != OSK_UI_MAGIC) return;
     in->rx += g_osk_mouse_look[0] * (ITEM_TURN / (ITEM_TURN_SPEED * dt));
     in->ry += g_osk_mouse_look[1] * (ITEM_TURN / (ITEM_TURN_SPEED * dt));
 }
 
-/* The map (ui/ui_swf_map.c) has a pointer. The right button held, the mouse turns the view instead. */
+/* The menus have a pointer (ui/ui_mouse.c), and the map one of its own (ui/ui_swf_map.c). There the right button held, the
+ * mouse turns the view instead. */
 #define POINTER_WAY 0.52f /* of the screen's width, for as far as turns the view one radian in the game: about a pixel a step */
 void osk_am_pointer(OskAmPointer *p) {
-    const int turns = s_key[OSK_AM_MOUSE_RIGHT];
-    const OskAmPointer now = {.click = s_click, .wheel = s_wheel, .turns = turns};
+    const int turns = s_key[OSK_AM_MOUSE_RIGHT] && osk_ui_screen() == OSK_UI_MAP;
+    const OskAmPointer now = {.click = s_click, .back = s_back, .down = s_key[OSK_AM_MOUSE_LEFT], .wheel = s_wheel, .turns = turns};
     *p = now;
-    s_click = s_wheel = 0;
-    if (turns) p->x = g_osk_mouse_look[0], p->y = g_osk_mouse_look[1];
-    else p->x = g_osk_mouse_look[0] * POINTER_WAY, p->y = -g_osk_mouse_look[1] * POINTER_WAY * 16.f / 9.f;
+    s_click = s_back = s_wheel = 0;
+    if (turns) p->x = s_way[0], p->y = s_way[1];
+    else p->x = s_way[0] * POINTER_WAY, p->y = -s_way[1] * POINTER_WAY * 16.f / 9.f;
 }

@@ -558,6 +558,36 @@ static void skills_draw(void) {
         for (u32 i = 0; i < q->nn; i++) draw_star(&q->n[i], place(s, &q->n[i], up_of(&q->n[i])), s * 20 + (int)i);
     }
 }
+#ifdef OSK_AMIGA
+/* The constellation there comes to the middle, the star there is chosen; what is there already, is meant. */
+int ui_skills_mouse(const f32 at[2]) {
+    int best = -1;
+    if (!V.perks) {
+        f32 least = 1e9f;
+        for (int i = 0; i < SKILLS; i++) {
+            f32 off = 20.f * (f32)i - V.yaw;
+            off -= 360.f * floorf(off / 360.f + 0.5f);
+            if (fabsf(off) > 52.f) continue;
+            const f32 d = fabsf(480.f + TREE_F * tanf(off * RAD) - at[0]);
+            if (d < least) least = d, best = i;
+        }
+        if (best == V.at) return 1;
+        if (best >= 0) V.at = best, card();
+        return 0;
+    }
+    f32 least = 40.f; /* pixels */
+    const Tree *q = &V.tree[V.at];
+    for (u32 i = 0; i < q->nn; i++) {
+        const P3 p = place(V.at, &q->n[i], up_of(&q->n[i]));
+        if (p.y < 1.f) continue;
+        const f32 d = hypotf(480.f + TREE_F * p.x / p.y - at[0], 272.f - TREE_F * p.z / p.y - at[1]);
+        if (d < least) least = d, best = (int)i;
+    }
+    if (best == V.sel) return 1;
+    if (best >= 0) V.sel = best, card();
+    return 0;
+}
+#endif
 static void names(void) {
     SwfVal a = swf_bool(V.perks && V.k > 0.5f);
     if (!a.b && !V.shown) return;
@@ -646,6 +676,17 @@ static void levelup_request(const char *n, SwfVal id, int argc, const SwfVal *ar
 static int levelup_buttons(u32 pressed) {
     static const char *const k[] = {"LevelUpMenu_mc.addMagicka", "LevelUpMenu_mc.addHealth", "LevelUpMenu_mc.addStamina"};
     const int at = s_attribute;
+#ifdef OSK_AMIGA /* the pointer chooses, too */
+    static const char *const name[] = {"LevelUpMenu_mc.MagickaButton", "LevelUpMenu_mc.HealthButton", "LevelUpMenu_mc.StaminaButton"};
+    f32 where[2];
+    int click = 0;
+    const int pointed = ui_pointed(where, &click);
+    for (int i = 0; i < 3 && pointed; i++) {
+        if (!swf_over(W.p, swf_path(W.p, name[i]), where[0], where[1])) continue;
+        if (pointed > 1 || click) s_attribute = i;
+        if (click) pressed |= OSK_BTN_CROSS;
+    }
+#endif
     if (pressed & OSK_BTN_LEFT && s_attribute > 0) s_attribute--;
     if (pressed & OSK_BTN_RIGHT && s_attribute < 2) s_attribute++;
     if (at != s_attribute) levelup_focus();

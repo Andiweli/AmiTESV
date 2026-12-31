@@ -215,6 +215,7 @@ static void move_pick(f32 by) {
     if ((moved != 0 && V.moved == 0) || (((moved > 0 && to < from) || (moved < 0 && to > from)) && rand() % 2 == 0)) ui_swf_sound("UILockpickingPickMovement");
     V.moved = moved;
 }
+#define PICK_BY_MOUSE 240.f /* degrees for the screen's width */
 static void lock_tick(f32 dt) {
     if (dt > 0.1f) dt = 0.1f;
     if (V.open > 0) {
@@ -236,6 +237,10 @@ static void lock_tick(f32 dt) {
     const int busy = V.lock_in < LOCK_INTRO || V.pick_in < PICK_INTRO; /* nothing listens while they come in */
     f32 push = sqrtf(in->rx * in->rx + in->ry * in->ry);
     push = in->buttons & (OSK_BTN_R | OSK_BTN_CROSS) ? 1 : push > 0.25f ? fminf(push, 1) : 0;
+#ifdef OSK_AMIGA
+    f32 way; /* the mouse is the pick, its left button turns the lock */
+    if (ui_mouse_held(&way)) push = 1;
+#endif
     if (push > 0 && !busy) {
         if (!V.turning) {
             V.max = limit();
@@ -252,6 +257,12 @@ static void lock_tick(f32 dt) {
     f32 x = fabsf(in->lx) > 0.12f ? in->lx : 0;
     if (in->buttons & OSK_BTN_LEFT) x = -0.5f;
     if (in->buttons & OSK_BTN_RIGHT) x = 0.5f;
+#ifdef OSK_AMIGA
+    if (way != 0.f) {
+        move_pick(way * PICK_BY_MOUSE);
+        return;
+    }
+#endif
     move_pick(PICK_SPEED * x * x * x * dt);
 }
 static void lock_close(void) { strain(0); }

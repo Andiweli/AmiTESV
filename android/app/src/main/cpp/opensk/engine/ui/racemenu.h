@@ -64,6 +64,10 @@ void osk_racemenu_open(OskRaceMenu *m, const OskCgLook *look, int new_game);
 void osk_racemenu_close(OskRaceMenu *m);
 void osk_racemenu_update(OskRaceMenu *m, const OskRaceMenuInput *in, f32 dt);
 void osk_racemenu_build(OskRaceMenu *m, OskHudList *out);
+#ifdef OSK_AMIGA
+/* The mouse at this point of the 960x544 screen; the OSK_RM_BTN_* it stands for. */
+u32 osk_racemenu_mouse(OskRaceMenu *m, const f32 at[2], int moved, int click, int held, int back);
+#endif
 
 u32 osk_racemenu_state(const OskRaceMenu *m);    /* OSK_RM_* */
 u32 osk_racemenu_category(const OskRaceMenu *m); /* OSK_CG_CAT_* */

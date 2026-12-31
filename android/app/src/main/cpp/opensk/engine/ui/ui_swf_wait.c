@@ -61,6 +61,18 @@ static void wait_request(const char *n, SwfVal id, int argc, const SwfVal *argv)
         if (W.out) W.out->ev.action = OSK_UI_ACT_WAIT_BEGIN, W.out->ev.slot = V.sleep;
     } else if (!strcmp(n, "Cancel")) swfm_go(OSK_UI_NONE);
 }
+#ifdef OSK_AMIGA
+int ui_wait_mouse(const f32 at[2]) {
+    if (V.left || V.fade_phase) return 0;
+    const SwfVal s = swf_path(W.p, "SleepWaitMenu_mc.HoursSlider");
+    f32 b[4];
+    if (!swf_box(W.p, s, b) || at[0] < b[0] - 12.f || at[0] > b[2] + 12.f || at[1] < b[1] - 8.f || at[1] > b[3] + 8.f) return 0;
+    const f32 lo = 1.f, hi = 24.f, k = (at[0] - b[0]) / (b[2] - b[0]);
+    const int n = (int)(lo + fmaxf(0.f, fminf(1.f, k)) * (hi - lo) + 0.5f);
+    if (n != (int)swfm_getn("SleepWaitMenu_mc.HoursSlider.value")) hours(n);
+    return 1;
+}
+#endif
 static int wait_buttons(u32 pressed) {
     int d = 0;
     if (V.left || V.fade_phase) {

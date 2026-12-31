@@ -268,6 +268,7 @@ void swfi_path(Clip *c, char *out, size_t n);
 void swfi_sort_kid(Clip *c);
 int swfi_bounds(P *p, Clip *c, const float *m, float b[4], int any);
 void swfi_world(Clip *c, float m[6]);
+Val swfi_topmost(P *p); /* what is drawn on top at the mouse */
 void swfi_mul(const float *a, const float *b, float *o);
 u32 swfi_export(P *p, const char *name);
 /* vector drawing & morph helpers */

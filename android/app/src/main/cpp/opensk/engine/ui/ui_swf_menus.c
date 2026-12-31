@@ -660,6 +660,10 @@ const SwfMenu swf_menu_inventory = {inv_open, inv_request, inv_buttons, inv_tick
 static void cont_open(void) {
     V.barter = 0;
     open_lists(ui_inv_container(NULL));
+#ifdef OSK_AMIGA
+    const SwfVal of = swf_path(W.p, "Menu_mc");
+    if (of.t == SWF_OBJ) swfm_setb(of, "bShowEquipButtonHelp", 0); /* a click takes, as on the desktop: no mouse button there that uses it */
+#endif
     if (V.pickpocket) {
         SwfVal m = swf_path(W.p, "Menu_mc");
         if (m.t == SWF_OBJ) swfm_setb(m, "isPickpocket", 1);

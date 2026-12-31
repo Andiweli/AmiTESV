@@ -87,9 +87,20 @@ void ui_swf_save_picture_away(void); /* the menu closes */
 /* ui_swf_map.c */
 const f32 *ui_map_quest_at(const OskQuestTarget *t, u32 *door); /* on the world map, NULL = it is not */
 void ui_map_look_at(const f32 pos[3]); /* where the map opens next time */
-/* Amiga: the map's pointer, also over a question on it. */
-void ui_map_pointer(void);                   /* once a frame, before anything else */
-int ui_map_pointed(f32 at[2], int *click);   /* where on the 960x544 screen; takes the click. 0 = no pointer, 2 = it has just moved */
+#ifdef OSK_AMIGA
+void ui_map_pointer(void);                   /* the map's own, once a frame before anything else */
+int ui_map_pointed(f32 at[2], int *click);   /* ui_pointed for the map */
+/* ui_mouse.c: the pointer of all other menus */
+void ui_mouse_poll(void);                    /* once a frame before anything else */
+u32 ui_mouse_menu(OskUiScreen s, f32 dt);    /* tells the movie that plays; the buttons that its clicks stand for */
+u32 ui_mouse_plain(void);                    /* the same for a screen without a movie, and for the box that asks for a number */
+int ui_mouse_held(f32 *way);                 /* the left button, and how far the mouse went to the right in screens */
+int ui_pointed(f32 at[2], int *click);       /* where on the 960x544 screen, on the map too; takes the click. 0 = no pointer, 2 = it has just moved */
+int ui_quantity_mouse(const f32 at[2], int held, int click, u32 *pressed); /* ui.c: 1 = that box is up */
+int ui_skills_mouse(const f32 at[2]);        /* ui_swf_skills.c: a click there; 1 = as if CROSS */
+int ui_wait_mouse(const f32 at[2]);          /* ui_swf_wait.c: the slider is there and goes there */
+int ui_journal_waits(void);                  /* ui_swf_journal.c: for the key that gets an action */
+#endif
 /* ui_inventory.c */
 void ui_inv_activate_stack(u32 idx);          /* equip / use / read */
 void ui_inv_activate_stack_hand(u32 idx, int hand); /* hand 0 right, 1 left */

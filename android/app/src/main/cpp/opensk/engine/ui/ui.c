@@ -13,6 +13,7 @@
 #include "quest/quest.h"
 #include "ui/ui_data.h"
 #include "ui/ui_internal.h"
+#include "ui/ui_swf.h"
 #include "ui/ui_swf_int.h"
 #include "ui/menu_art.h"
 
@@ -237,6 +238,19 @@ int ui_quantity_update(u32 pressed) {
     return 1;
 }
 
+#ifdef OSK_AMIGA
+#define QTY_X ((SCREEN_W - 42 * GW) / 2 + 24) /* as below */
+#define QTY_Y ((SCREEN_H - 8 * LH) / 2)
+int ui_quantity_mouse(const f32 at[2], int held, int click, u32 *pressed) {
+    if (!U.qty.active) return 0;
+    const f32 col = (at[0] - (f32)QTY_X) / (f32)GW, line = (at[1] - (f32)QTY_Y) / (f32)LH;
+    if (held && line > 2.5f && line < 4.5f && col > -1.f && col < 25.f) {
+        const f32 k = col < 0.f ? 0.f : col > 24.f ? 1.f : col / 24.f;
+        U.qty.val = U.qty.min_v + (s32)floorf(k * (f32)(U.qty.max_v - U.qty.min_v) + 0.5f);
+    } else if (click && line > 5.5f && line < 7.5f) *pressed |= col > 19.f && col < 25.f ? OSK_BTN_CROSS : col > 26.f && col < 36.f ? OSK_BTN_CIRCLE : 0u;
+    return 1;
+}
+#endif
 void ui_quantity_draw(const OskUiDraw *d) {
     if (!U.qty.active || !d || !d->text) return;
     const int cols = 42, rows = 8;
@@ -505,11 +519,13 @@ OskUiEvent osk_ui_update(const OskInput *in, const OskUiContext *c, f32 dt) {
         U.held = h;
         U.repeat_t = 0.35f;
     }
-    int ok = (pressed & OSK_BTN_CROSS) != 0, back = (pressed & OSK_BTN_CIRCLE) != 0;
-    int left = (pressed & OSK_BTN_LEFT) != 0, right = (pressed & OSK_BTN_RIGHT) != 0;
 #ifdef OSK_AMIGA
     if (U.screen == OSK_UI_MAP) ui_map_pointer();
+    else ui_mouse_poll();
+    if (!osk_ui_box_active() && (U.qty.active || (U.screen != OSK_UI_NONE && !osk_ui_swf_has(U.screen)))) pressed |= ui_mouse_plain();
 #endif
+    int ok = (pressed & OSK_BTN_CROSS) != 0, back = (pressed & OSK_BTN_CIRCLE) != 0;
+    int left = (pressed & OSK_BTN_LEFT) != 0, right = (pressed & OSK_BTN_RIGHT) != 0;
     if (ui_box_update(in, pressed, c, dt) || ui_quantity_update(pressed) || U.screen == OSK_UI_NONE) return ev;
     SwfResult sr;
     if (ui_swf_update(U.screen, in, pressed, c, dt, &sr)) { /* Skyrim's own menu */

@@ -443,6 +443,7 @@ NATIVE(n_clearinterval) {
     return V_undef();
 }
 
+NATIVE(m_topmost) { UNUSED; return swfi_topmost(p); }
 /* ---- listeners: Key, Mouse, Selection, Stage ---------------------------------------------------------------------- */
 static Obj **listeners_of(P *p, Val self) {
     Obj *o = self.t == SWF_OBJ ? self.o : NULL;
@@ -868,7 +869,7 @@ void swfi_lib(P *p) {
     for (size_t i = 0; i < sizeof kc / sizeof *kc; i++) swfi_put(p, lo[0], S(kc[i].n), V_num(kc[i].v), 0);
     def(p, lo[1], "show", n_nop);
     def(p, lo[1], "hide", n_nop);
-    def(p, lo[1], "getTopMostEntity", n_nop);
+    def(p, lo[1], "getTopMostEntity", m_topmost);
     def(p, lo[1], "getButtonsState", n_zero);
     def(p, lo[1], "setCursorType", n_nop);
     def(p, lo[2], "getFocus", sel_getfocus);

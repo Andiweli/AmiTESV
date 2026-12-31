@@ -671,30 +671,115 @@ static Clip *pick(P *p, Clip *c, const float *pm) {
     }
     return NULL;
 }
-void swf_mouse(P *p, float x, float y, int down) {
+static void to_stage(const P *p, float *x, float *y) { /* a point of the 960x544 screen, as swf_draw has the stage there */
+    *x /= p->scale;
+    *y = (*y - (544.f - wf(p->h[3].v) * p->scale) * 0.5f) / p->scale;
+}
+/* What listens, and every clip that has such a function, as the player does. */
+static void tell_mouse(P *p, Obj *listeners, Str *what) {
+    enum { MAX = 2048 };
+    Clip **all = malloc(MAX * sizeof *all);
+    u32 n = 0;
+    swfi_broadcast(p, listeners, what, 0, NULL);
+    if (!all) return;
+    collect(p->root, all, &n, MAX);
+    for (u32 i = 0; i < n; i++) {
+        const Prop *f = all[i]->gone ? NULL : swfi_find(&all[i]->o, what, NULL);
+        if (f && is_func(f->v)) swfi_callm(p, V_clip(all[i]), what, 0, NULL);
+    }
+    free(all);
+}
+Val swf_under(P *p, float x, float y) {
     static const float id[6] = {1, 0, 0, 1, 0, 0};
+    to_stage(p, &x, &y);
+    p->mx = x;
+    p->my = y;
+    return V_clip(pick(p, p->root, id));
+}
+int swf_mouse(P *p, float x, float y, int down) {
+    static const float id[6] = {1, 0, 0, 1, 0, 0};
+    const Val zero = V_num(0), arg[3] = {zero, zero, zero}; /* which mouse, not the keyboard, which button */
+    to_stage(p, &x, &y);
     p->ops = 0;
     p->mx = x;
     p->my = y;
-    swfi_broadcast(p, p->listeners_mouse, p->a.onMouseMove, 0, NULL);
+    tell_mouse(p, p->listeners_mouse, p->a.onMouseMove);
     Clip *c = pick(p, p->root, id);
     if (c != p->hover) {
         Clip *o = p->hover;
         p->hover = c;
-        if (o && !o->gone) swfi_callm(p, V_clip(o), p->a.onRollOut, 0, NULL);
-        if (c) swfi_callm(p, V_clip(c), p->a.onRollOver, 0, NULL);
-    }
+        if (o && !o->gone) swfi_callm(p, V_clip(o), p->a.onRollOut, 1, arg);
+        if (c) swfi_callm(p, V_clip(c), p->a.onRollOver, 1, arg);
+    } else if (c && down > 0) /* the keys may have gone elsewhere meanwhile, or a list on below it */
+        swfi_callm(p, V_clip(c), p->a.onRollOver, 1, arg);
     if (down > 0) {
-        swfi_broadcast(p, p->listeners_mouse, p->a.onMouseDown, 0, NULL);
+        tell_mouse(p, p->listeners_mouse, p->a.onMouseDown);
         p->press = p->hover;
-        if (p->press && !p->press->gone) swfi_callm(p, V_clip(p->press), p->a.onPress, 0, NULL);
+        if (p->press && !p->press->gone) swfi_callm(p, V_clip(p->press), p->a.onPress, 3, arg);
     } else if (down == 0) {
-        swfi_broadcast(p, p->listeners_mouse, p->a.onMouseUp, 0, NULL);
+        tell_mouse(p, p->listeners_mouse, p->a.onMouseUp);
         Clip *o = p->press;
         p->press = NULL;
-        if (o && !o->gone) swfi_callm(p, V_clip(o), o == p->hover ? p->a.onRelease : p->a.onReleaseOutside, 0, NULL);
+        if (o && !o->gone) swfi_callm(p, V_clip(o), o == p->hover ? p->a.onRelease : p->a.onReleaseOutside, 3, arg);
     }
     swfi_drain(p);
+    return p->hover != NULL;
+}
+Val swf_hover(P *p) { return p->hover && !p->hover->gone ? V_clip(p->hover) : V_undef(); }
+/* What is drawn on top at the mouse: the innermost clip that has it. */
+static Clip *topmost(P *p, Clip *c, const float *pm) {
+    float m[6], b[4];
+    if (!c->visible || c->clip_depth || c->gone) return NULL;
+    swfi_mul(pm, c->m, m);
+    if (c->kind != 2) return swfi_bounds(p, c, m, b, 0) && p->mx >= b[0] && p->mx <= b[2] && p->my >= b[1] && p->my <= b[3] ? c : NULL;
+    for (u32 i = c->nkid; i-- > 0;) {
+        Clip *r = topmost(p, c->kid[i], m);
+        if (r) return r->kind == 1 || r->kind == 4 ? c : r;
+    }
+    return NULL;
+}
+Val swfi_topmost(P *p) {
+    static const float id[6] = {1, 0, 0, 1, 0, 0};
+    Clip *c = topmost(p, p->root, id);
+    return c ? V_clip(c) : V_undef();
+}
+static int is_button(const P *p, const Clip *k) {
+    for (int n = 0; k->kind == 2 && k->ch && !k->own && n < OUYA_BTN_COUNT; n++)
+        if (k->ch == p->btn[n]) return n;
+    return -1;
+}
+static int buttons_in(const P *p, const Clip *c) {
+    int n = is_button(p, c) >= 0;
+    for (u32 i = 0; c->kind == 2 && i < c->nkid; i++) n += buttons_in(p, c->kid[i]);
+    return n;
+}
+/* The button whose picture, or the words beside it, are there: its place among the movies' own (ouya_buttons.h), -1 = none. */
+static int button_at(P *p, Clip *c, const float *pm, float x, float y) {
+    float m[6], one[6], b[4];
+    if (c->kind != 2 || !c->visible || c->gone || c->mul[3] + c->add[3] < 0.1f) return -1;
+    swfi_mul(pm, c->m, m);
+    for (u32 i = c->nkid; i-- > 0;) {
+        Clip *k = c->kid[i];
+        const int r = button_at(p, k, m, x, y);
+        if (r >= 0) return r;
+        const int n = k->visible ? is_button(p, k) : -1;
+        if (n < 0) continue;
+        const float *w = m;
+        Clip *of = c;
+        if (c->nkid < 2 && c->parent && c->parent != p->root) of = c->parent, w = pm; /* the picture has a clip of its own */
+        if (buttons_in(p, of) > 1) { /* several beside each other: no words belong to one of them */
+            swfi_mul(m, k->m, one);
+            of = k, w = one;
+        }
+        if (swfi_bounds(p, of, w, b, 0) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return n;
+    }
+    return -1;
+}
+const char *swf_button_at(P *p, float x, float y) {
+    static const float id[6] = {1, 0, 0, 1, 0, 0};
+    to_stage(p, &x, &y);
+    const int n = button_at(p, p->root, id, x, y);
+    return n >= 0 ? k_btn[n].name : NULL;
 }
 
 /* ---- drawing ------------------------------------------------------------------------------------------------------ */
@@ -978,13 +1063,28 @@ void swf_pointer(float x, float y, SwfEmit emit, void *user) {
     emit(user, &q);
 }
 #endif
-int swf_over(P *p, Val clip, float x, float y) {
+int swf_box(P *p, Val clip, float b[4]) {
     Clip *c = as_clip(clip);
-    float m[6], b[4] = {0, 0, 0, 0};
+    float m[6];
+    memset(b, 0, 4 * sizeof *b);
     if (!c || c->gone) return 0;
-    x /= p->scale, y = (y - (544.f - wf(p->h[3].v) * p->scale) * 0.5f) / p->scale;
     swfi_world(c, m);
-    return swfi_bounds(p, c, m, b, 0) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+    if (!swfi_bounds(p, c, m, b, 0)) return 0;
+    const float down = (544.f - wf(p->h[3].v) * p->scale) * 0.5f;
+    b[0] *= p->scale, b[2] *= p->scale, b[1] = b[1] * p->scale + down, b[3] = b[3] * p->scale + down;
+    return 1;
+}
+int swf_seen(Val clip) {
+    float a = 1;
+    for (Clip *c = as_clip(clip); c; c = c->parent) {
+        if (!c->visible) return 0;
+        a *= c->mul[3];
+    }
+    return a > 0.05f;
+}
+int swf_over(P *p, Val clip, float x, float y) {
+    float b[4];
+    return swf_box(p, clip, b) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 }
 
 /* ---- player ------------------------------------------------------------------------------------------------------- */

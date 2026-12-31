@@ -32,6 +32,11 @@ void osk_ui_swf_tick(void);
  * Returns 1 while the movie is up: the buttons it uses are taken out of `in`. */
 int osk_ui_swf_overlay(OskUiScreen s, int wanted, OskInput *in, const OskUiContext *ctx, f32 dt);
 void osk_ui_swf_draw_box(void);        /* the message box, over everything */
+#ifdef OSK_AMIGA
+void osk_ui_draw_pointer(void);        /* the mouse's, over that too */
+struct OskRaceMenu;
+u32 osk_ui_race_mouse(struct OskRaceMenu *m); /* the mouse in that menu (ui/racemenu.h): the OSK_RM_BTN_* it stands for */
+#endif
 int osk_ui_swf_draw(void);             /* 1 = the current screen is a movie (drawn, still loading, or starting next frame) */
 /* The opening's titles (ui_swf_titles.c): the movie up or away; a sequence by name; every frame, over the game. */
 void osk_ui_titles_prewarm(void);

@@ -336,6 +336,9 @@ int ui_swf_update(OskUiScreen s, const OskInput *in, u32 pressed, const OskUiCon
     W.out = out;
     for (u32 i = 0; i < M.nkey_up; i++) swf_key(W.p, M.key_up[i], 0);
     M.nkey_up = 0;
+#ifdef OSK_AMIGA
+    pressed |= ui_mouse_menu(s, dt);
+#endif
     if (!W.menu->buttons || !W.menu->buttons(pressed))
         for (u32 i = 0; i < OSK_ARRAY_COUNT(k_keys); i++)
             if (pressed & k_keys[i].button) {
@@ -379,6 +382,9 @@ int ui_swf_box(OskUiScreen wanted, const OskInput *in, u32 pressed, const OskUiC
 int osk_ui_swf_overlay(OskUiScreen s, int wanted, OskInput *in, const OskUiContext *ctx, f32 dt) {
     SwfResult r;
     if (osk_ui_screen() != OSK_UI_NONE || (!wanted && !L.overlay)) return 0;
+#ifdef OSK_AMIGA
+    if (s == OSK_UI_TALK && !osk_ui_active()) ui_mouse_poll();
+#endif
     L.overlay = wanted || (M.cur >= 0 && W.p) ? s : OSK_UI_NONE;
     if (!L.overlay) return 0;
     if (!ui_swf_update(s, in, in->pressed, ctx, dt, &r)) { /* no movie */
@@ -428,14 +434,14 @@ static void emit(void *user, const SwfQuad *q) {
     L.host.poly(ui_swf_quad_image(q, M.img, M.nimg), q);
 }
 #ifdef OSK_AMIGA
-static int draw_pointer(void) {
+extern int g_osk_race_menu; /* amiga/input_amiga.c */
+void osk_ui_draw_pointer(void) {
+    const OskUiScreen s = on_screen();
     f32 at[2];
-    if (osk_ui_screen() != OSK_UI_MAP || !ui_map_pointed(at, NULL)) return 0;
+    const int menu = s == OSK_UI_TALK ? W.ctx && W.ctx->talk && !W.ctx->talk->speaking : osk_ui_active() || g_osk_race_menu;
+    if (s == OSK_UI_LOADING || s == OSK_UI_LOCK || !menu || !ui_pointed(at, NULL)) return; /* (at a lock the mouse moves the pick) */
     swf_pointer(at[0] - 5.f, at[1] - 3.f, emit, NULL); /* (its tip is that far in) */
-    return 1;
 }
-#else
-static int draw_pointer(void) { return 0; }
 #endif
 int osk_ui_swf_draw(void) {
     const OskUiScreen s = on_screen();
@@ -443,8 +449,12 @@ int osk_ui_swf_draw(void) {
        frame of the built-in menu. */
     if (M.cur < 0 || s != k_menus[M.cur].screen) return menu_of(s) >= 0;
     if (W.p && W.menu->draw) W.menu->draw();
-    if (W.p) swf_draw(W.p, emit, NULL);
-    if (s_movie[1].cur < 0 && draw_pointer()) return 1; /* (the mouse's in place of the one in the middle) */
+    /* the map's places and the title's smoke go beyond the stage; other movies have things there which wait for their turn */
+    if (W.p) (s == OSK_UI_MAP || s == OSK_UI_TITLE ? swf_draw_wide : swf_draw)(W.p, emit, NULL);
+#ifdef OSK_AMIGA
+    f32 at[2];
+    if (s == OSK_UI_MAP && ui_pointed(at, NULL)) return 1; /* the mouse's in place of the one in the middle */
+#endif
     if (W.p && W.menu->over) W.menu->over();
     return 1;
 }
@@ -453,7 +463,6 @@ void osk_ui_swf_draw_box(void) {
     turn_to(1);
     if (W.p) swf_draw(W.p, emit, NULL);
     turn_to(0);
-    draw_pointer();
 }
 int osk_ui_swf_has(OskUiScreen s) { return menu_of(s) >= 0; }
 u32 osk_ui_swf_item(void) { return W.p ? W.item : 0; }

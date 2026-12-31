@@ -148,6 +148,7 @@ opensk/engine/ui/ui_loading.c
 opensk/engine/ui/ui_map.c
 opensk/engine/ui/ui_map_fog.c
 opensk/engine/ui/ui_model.c
+opensk/engine/ui/ui_mouse.c
 opensk/engine/ui/ui_records.c
 opensk/engine/ui/ui_swf.c
 opensk/engine/ui/ui_swf_book.c

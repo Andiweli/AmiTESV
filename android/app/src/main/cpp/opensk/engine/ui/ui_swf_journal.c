@@ -769,6 +769,9 @@ static void remap_key(void) {
     swf_delegate(W.p, "FinishRemapMode", 1, &a);
 }
 #endif
+#ifdef OSK_AMIGA
+int ui_journal_waits(void) { return J_.remapping; }
+#endif
 static int journal_buttons(u32 pressed) {
 #ifdef OSK_AMIGA
     if (J_.remapping) {
