@@ -16996,7 +16996,8 @@ static void mq_frame(f32 dt) {
     { /* the target is a foe in the fight (Odahviing over the Great Porch, MQ301 150): he comes to us; carried "to" him the
        * run was put down in Whiterun 4000 units below the porch, where the trap's triggers never saw him land */
         const OskCombatant *fc = go->alias_ref ? osk_combatant_get(go->alias_ref) : NULL;
-        MQ_HOLD(fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT)) && !DR.interior, "the target is a foe");
+        MQ_HOLD(fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT)) && !DR.interior && hypotf(go->pos[0] - A.player.pos[0], go->pos[1] - A.player.pos[1]) < 16000.f, "the target is a foe"); /* (across the island he does not come) */
+        MQ_HOLD(side_on() && bot_foe() && MQ.fight_t < 90.f, "a fight"); /* (the lurker that rises at a freed stone, DLC2MQ03B) */
         /* a foe on the wing not loaded yet (Odahviing as he is called, 1800 units over the porch, 12000 out): the same */
         const f32 fx = go->pos[0] - A.player.pos[0], fy = go->pos[1] - A.player.pos[1];
         OskQuestAiDirective fd;

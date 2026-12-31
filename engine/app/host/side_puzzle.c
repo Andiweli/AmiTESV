@@ -47,19 +47,21 @@ static int oculory(OskQuestSys *qs, OskSideGoal *g) {
  * light reaches the second, and so on round. */
 static int tomb(OskQuestSys *qs, OskSideGoal *g) {
     static const struct { u32 brazier, from; } k[5] = {{0x02003E88u, 0x02003E8Du}, {0x02003E8Fu, 0x02003E93u}, {0x02003E90u, 0x02003E95u}, {0x02003E91u, 0x02003E98u}, {0x02003E92u, 0x02003E9Au}};
-    static u32 at[5];
-    for (u32 i = 0; i < 5; i++) {
+    static u32 at[5], done; /* (when all five burn the ring sinks, and they are let go again) */
+    for (u32 i = 0; i < 5 && !done; i++) {
         if (var_of(qs, k[i].brazier, "::solved_var") > 0) continue;
-        const u32 step = at[i]++ & 1u; /* beside it first, then the push */
+        const u32 step = at[i]++ % 2u; /* beside it first, then the push, and until it has slid there */
         if (!step) { const int r = put(qs, g, OSK_SIDE_VISIT, k[i].from, 90); g->more = 1; return r; }
-        f32 m[3], o[3];
+        f32 b[3], p[3];
         u32 w, c;
-        const u32 other = k[i].from == 0x02003E8Du ? 0x02003E8Eu : k[i].from == 0x02003E93u ? 0x02003E94u : k[i].from == 0x02003E95u ? 0x02003E96u : k[i].from == 0x02003E98u ? 0x02003E97u : 0x02003E99u;
-        if (!put(qs, g, OSK_SIDE_USE, k[i].brazier, 0) || !osk_quest_ref_position(qs, k[i].from, m, &w, &c) || !osk_quest_ref_position(qs, other, o, &w, &c)) return 0;
-        for (u32 j = 0; j < 3; j++) g->pos[j] = (m[j] + o[j]) * 0.5f;
-        g->place = 1;
-        return 1;
+        /* (his hand only from there: the brazier hides half of its ring, and a step round it pushes it the other way) */
+        if (!osk_quest_ref_position(qs, k[i].from, b, &w, &c) || !osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
+        if (hypotf(b[0] - p[0], b[1] - p[1]) < 200.f) osk_quest_activate(qs, k[i].brazier, OSK_PLAYER_REF), OSK_LOGI("side: pushes brazier %08x from %08x, solved %d", (unsigned)k[i].brazier, (unsigned)k[i].from, (int)var_of(qs, k[i].brazier, "::solved_var"));
+        const int r = put(qs, g, OSK_SIDE_WAIT, k[i].from, 0);
+        g->secs = 5.f, g->ref = 0;
+        return r;
     }
+    done = 1;
     return 0;
 }
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
@@ -85,6 +87,10 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define BEND_WILL 0x040179D8u
 static const Step k_steps[] = {
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
+    {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
+    {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
+    {"DLC2MQ03B", 25, 25, OSK_SIDE_VISIT, 0x04033652u, 500, 0}, {"DLC2MQ03B", 25, 25, OSK_SIDE_SHOUT, 0x04033652u, BEND_WILL, 0}, /* (Beast) */
+    {"DLC2MQ03B", 35, 35, OSK_SIDE_VISIT, 0x04033655u, 500, 0}, {"DLC2MQ03B", 35, 35, OSK_SIDE_SHOUT, 0x04033655u, BEND_WILL, 0}, /* (Sun) */
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
     {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE3u, 0, 0}, {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE4u, 0, 0}, /* Soljund's Sinkhole: a lever on either wall for the one gate */

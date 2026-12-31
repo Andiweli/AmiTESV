@@ -70,7 +70,7 @@
 #define SHO_HOWL_SCENT 0x000CE218u
 static const u32 kShouts[] = {SHO_UNRELENTING_FORCE, SHO_WHIRLWIND_SPRINT, SHO_DRAGONREND, SHO_CLEAR_SKIES, SHO_FIRE_BREATH, SHO_CALL_DRAGON,
                               SHO_HOWL_FEAR, SHO_HOWL_WOLVES, SHO_HOWL_SCENT};
-#define MAX_SHOUTS 80 /* (the game alone has 35 with words and a name) */
+#define MAX_SHOUTS 64 /* (the game and its DLCs have 50 with words and a name that are not the dragons') */
 static const u32 kPlayerFallback[] = {SPL_FLAMES, SPL_HEALING};
 #define MAX_SPELLS 192
 #define MAX_POWERS 16
@@ -1496,7 +1496,9 @@ void app_magic_init(const AppMagicInit *in) {
         for (u32 j = 0; j < M.shout_n; j++) if (M.shouts[j].form_id == fid) { dup = 1; break; }
         if (dup) continue;
         OskRecShou sr;
-        if (osk_magic_load_shout(&M.data, fid, &M.shouts[M.shout_n]) && M.shouts[M.shout_n].word_count > 0 && M.shouts[M.shout_n].name[0]) {
+        if (osk_magic_load_shout(&M.data, fid, &M.shouts[M.shout_n]) && M.shouts[M.shout_n].word_count > 0 && M.shouts[M.shout_n].name[0] &&
+            strncmp(M.shouts[M.shout_n].words[0], "DragonFire", 10)) { /* (those are the dragons' own words, of no wall: with the DLCs over fifty shouts) */
+            if (M.shout_n + 1u == MAX_SHOUTS) OSK_LOGW("magic: %d shouts, the rest is left out", MAX_SHOUTS);
             M.shout_ok[M.shout_n] = 1;
             if (osk_rec_lookup_row(&M.data.shou, fid, &sr, sizeof sr))
                 memcpy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
