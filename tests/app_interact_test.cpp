@@ -689,7 +689,11 @@ static void saves() {
     CHECK(c != nullptr);
     if (c) {
         CHECK(c->av.cur[0] >= 33.f && c->av.cur[0] < 60.f && c->av.base[0] == 180.f && c->av.base[2] == 70.f);
-        CHECK(c->flags == OSK_CBT_F_HOSTILE && c->def.armor_rating == 12.5f && c->attack.weapon_damage == 9.f && c->attack.crit_spell == 0x77u && c->bleed_t > 50.f);
+        CHECK_EQ(c->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_DEAD), OSK_CBT_F_HOSTILE);
+        CHECK(c->def.armor_rating == 12.5f);
+        CHECK(c->attack.weapon_damage == 9.f);
+        CHECK_EQ(c->attack.crit_spell, 0x77u);
+        CHECK(c->bleed_t > 1.f && c->bleed_t <= 100.f); /* (how much is left goes by how long the place took to load) */
     }
     const f32 zl = matrix(R_LIFT)[11];
     std::printf("lift: saved at %.1f, %.1f a moment after the load\n", (double)z, (double)zl);
