@@ -2011,6 +2011,16 @@ static const char *ref_name(const OskQuestSys *qs, u32 ref, int base_only) {
     return n && *n ? n : NULL;
 }
 
+int osk_quest_global_named(const OskQuestSys *qs, const char *edid, u32 len, f32 *v) {
+    char e[96];
+    if (!qs || !qs->wf.edid_form || len + 1 > sizeof e) return 0;
+    memcpy(e, edid, len);
+    e[len] = 0;
+    const u32 g = qs->wf.edid_form(qs->wf.user, e);
+    if (g) *v = osk_quest_global(qs, g);
+    return g != 0;
+}
+
 /* <Global=Name>: the quest's instance copy (UpdateCurrentInstanceGlobal), else the global itself; <Global.WORD=...>: a number of
  * days since the game began as a date (TESV.exe 0x68d720) */
 static int global_text(const OskQuestSys *qs, u32 quest, const char *name, u32 len, const char *word, u32 wlen, char *buf, u32 cap) {
@@ -2018,7 +2028,7 @@ static int global_text(const OskQuestSys *qs, u32 quest, const char *name, u32 l
     if (!qs->wf.edid_form || len + 1 > sizeof e) return 0;
     memcpy(e, name, len);
     e[len] = 0;
-    u32 g = qs->wf.edid_form(qs->wf.user, e);
+    const u32 g = qs->wf.edid_form(qs->wf.user, e);
     if (!g) return 0;
     f32 v = osk_quest_global(qs, g);
     const u32 *k = quest ? osk_q_kv((OskQuestSys *)qs, KV_INSTGLOB, quest, g, 0) : NULL;

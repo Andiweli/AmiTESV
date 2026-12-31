@@ -12,6 +12,7 @@
 #include "game/stats.h"
 #include "inventory/inventory.h"
 #include "quest/quest.h"
+#include "ui/ui_data.h"
 #include "ui/ui_swf_int.h"
 
 #define W ui_swf
@@ -146,25 +147,69 @@ static void objectives(void) {
 /* ---- statistics ---- */
 extern s32 osk_q_bounty(OskQuestSys *qs, u32 faction, int violent); /* engine/quest/quest_more.c */
 
+/* The page as the original has it (TESV.exe 0x48aff0 fills the table, 0x8a6880 writes it out): in this order, and a line with
+ * a '-' only once there is something to count (the forms, the add-ons' quests, what a hold wants for him). */
+static const char *const k_page[][32] = {
+    {"Locations Discovered", "Dungeons Cleared", "Days Passed", "Hours Slept", "Hours Waiting", "Standing Stones Found", "Gold Found",
+     "Most Gold Carried", "Chests Looted", "Skill Increases", "Skill Books Read", "Food Eaten", "Training Sessions", "Books Read",
+     "Horses Owned", "Houses Owned", "Stores Invested In", "Barters", "Persuasions", "Bribes", "Intimidations", "Diseases Contracted",
+     "-Days as a Vampire", "-Days as a Werewolf", "-Necks Bitten", "-Vampirism Cures", "-Werewolf Transformations", "-Mauls"},
+    {"Quests Completed", "Misc Objectives Completed", "Main Quests Completed", "Side Quests Completed", "The Companions Quests Completed",
+     "College of Winterhold Quests Completed", "Thieves' Guild Quests Completed", "The Dark Brotherhood Quests Completed",
+     "Civil War Quests Completed", "Daedric Quests Completed", "-Dawnguard Quests Completed", "-Dragonborn Quests Completed",
+     "Questlines Completed"},
+    {"People Killed", "Animals Killed", "Creatures Killed", "Undead Killed", "Daedra Killed", "Automatons Killed", "Favorite Weapon",
+     "Critical Strikes", "Sneak Attacks", "Backstabs", "Weapons Disarmed", "Brawls Won", "Bunnies Slaughtered"},
+    {"Spells Learned", "Favorite Spell", "Favorite School", "Dragon Souls Collected", "Words Of Power Learned", "Words Of Power Unlocked",
+     "Shouts Learned", "Shouts Unlocked", "Shouts Mastered", "Times Shouted", "Favorite Shout"},
+    {"Soul Gems Used", "Souls Trapped", "Magic Items Made", "Weapons Improved", "Weapons Made", "Armor Improved", "Armor Made",
+     "Potions Mixed", "Potions Used", "Poisons Mixed", "Poisons Used", "Ingredients Harvested", "Ingredients Eaten", "Nirnroots Found",
+     "Wings Plucked"},
+    {"Total Lifetime Bounty", "Largest Bounty", "Locks Picked", "Pockets Picked", "Items Pickpocketed", "Times Jailed", "Days Jailed",
+     "Fines Paid", "Jail Escapes", "Items Stolen", "Assaults", "Murders", "Horses Stolen", "Trespasses", "-Eastmarch Bounty",
+     "-Falkreath Bounty", "-Haafingar Bounty", "-Hjaalmarch Bounty", "-The Pale Bounty", "-The Reach Bounty", "-The Rift Bounty",
+     "-Tribal Orcs Bounty", "-Whiterun Bounty", "-Winterhold Bounty"},
+};
+/* What he used most: a name instead of a number (0x8a66c0); nothing used yet: None (sNone). */
+static int stat_favorite(const char *line, char *out, u32 cap) {
+    static const char *const k[OSK_STAT_FAV_COUNT] = {"Favorite Weapon", "Favorite Spell", "Favorite School", "Favorite Shout"};
+    for (u32 i = 0; i < OSK_STAT_FAV_COUNT; i++) {
+        if (strcmp(line, k[i])) continue;
+        const u32 f = osk_stat_favorite((OskStatFav)i, NULL);
+        OskItemInfo it;
+        OskUiSpell s;
+        memset(&s, 0, sizeof s);
+        s.form = f, s.kind = i == OSK_STAT_FAV_SHOUT ? OSK_UI_SHOUT : OSK_UI_SPELL;
+        out[0] = 0;
+        if (f && i == OSK_STAT_FAV_SCHOOL) snprintf(out, cap, "%s", ui_school_name((int)f));
+        else if (f && i != OSK_STAT_FAV_WEAPON) ui_spell_name(&s, out, cap);
+        else if (f && osk_items_get(f, &it)) snprintf(out, cap, "%s", it.name);
+        if (!out[0]) snprintf(out, cap, "None");
+        return 1;
+    }
+    return 0;
+}
+
 static void stats(SwfVal id) {
     OskQuestSys *qs = W.ctx->quests;
     static const char *const by_type[] = {NULL, "Main Quests Completed", "College of Winterhold Quests Completed", "Thieves' Guild Quests Completed",
                                           "The Dark Brotherhood Quests Completed", "The Companions Quests Completed", "Misc Objectives Completed",
-                                          "Daedric Quests Completed", "Side Quests Completed", "Civil War Quests Completed"};
+                                          "Daedric Quests Completed", "Side Quests Completed", "Civil War Quests Completed",
+                                          "Dawnguard Quests Completed", "Dragonborn Quests Completed"};
     static const struct { const char *name; u32 faction; } k_holds[] = {
         {"Eastmarch Bounty", 0x000267E3u},   {"Falkreath Bounty", 0x00028170u},
         {"Haafingar Bounty", 0x00029DB0u},   {"Hjaalmarch Bounty", 0x0002816Du},
         {"The Pale Bounty", 0x0002816Eu},    {"The Reach Bounty", 0x0002816Cu},
         {"The Rift Bounty", 0x0002816Bu},    {"Whiterun Bounty", 0x000267EAu},
-        {"Winterhold Bounty", 0x0002816Fu},
+        {"Winterhold Bounty", 0x0002816Fu},  {"Tribal Orcs Bounty", 0x00028713u},
     };
-    int n_type[10] = {0}, quests = 0;
+    int n_type[OSK_ARRAY_COUNT(by_type)] = {0}, quests = 0;
     if (qs) {
         static u32 forms[2048];
         u32 nt = osk_quest_list_touched(qs, forms, OSK_ARRAY_COUNT(forms));
         for (u32 i = 0; i < nt; i++) {
             u32 t = osk_quest_type(qs, forms[i]);
-            if (!t || t > 9 || !osk_quest_is_completed(qs, forms[i])) continue;
+            if (!t || t >= OSK_ARRAY_COUNT(by_type) || !osk_quest_is_completed(qs, forms[i])) continue;
             n_type[t]++;
             quests += t != 6;
         }
@@ -188,28 +233,24 @@ static void stats(SwfVal id) {
     osk_stat_max("Days Passed", (s32)W.ctx->day);
     osk_stat_max("Most Gold Carried", osk_inv_count(osk_inv_player(), OSK_FORM_GOLD));
     SwfVal a[4 * 128];
-    int n = 0, cat, holds_emitted = 0;
-    const char *name;
-    s32 v;
-    for (u32 i = 0; n + 4 <= (int)OSK_ARRAY_COUNT(a) && (cat = osk_stat_at(i, &name, &v)) >= 0; i++) {
-        if (cat == 5 && !holds_emitted) {
-            holds_emitted = 1;
-            for (u32 h = 0; h < OSK_ARRAY_COUNT(k_holds) && n + 4 <= (int)OSK_ARRAY_COUNT(a); h++) {
-                a[n++] = swfm_str(k_holds[h].name);
-                a[n++] = swf_num(hold_bounty[h]);
-                a[n++] = swf_num(5);
-                a[n++] = swf_num(0);
-            }
-            if (n + 4 > (int)OSK_ARRAY_COUNT(a)) break;
+    int n = 0;
+    for (u32 cat = 0; cat < OSK_ARRAY_COUNT(k_page); cat++)
+        for (u32 i = 0; i < OSK_ARRAY_COUNT(k_page[0]) && k_page[cat][i] && n + 4 <= (int)OSK_ARRAY_COUNT(a); i++) {
+            const int hidden = k_page[cat][i][0] == '-';
+            const char *name = k_page[cat][i] + hidden;
+            char fav[OSK_NAME_LEN];
+            s32 v = osk_stat_get(name);
+            for (u32 t = 1; t < OSK_ARRAY_COUNT(by_type); t++)
+                if (!strcmp(name, by_type[t])) v = n_type[t];
+            for (u32 h = 0; h < OSK_ARRAY_COUNT(k_holds); h++)
+                if (!strcmp(name, k_holds[h].name)) v = hold_bounty[h];
+            if (!strcmp(name, "Quests Completed")) v = quests;
+            if (hidden && !v) continue;
+            a[n++] = swfm_str(name);
+            a[n++] = stat_favorite(name, fav, sizeof fav) ? swfm_str(fav) : swf_num(v);
+            a[n++] = swf_num(cat);
+            a[n++] = swf_num(0);
         }
-        for (int t = 1; t < 10; t++)
-            if (!strcmp(name, by_type[t])) v = n_type[t];
-        if (!strcmp(name, "Quests Completed")) v = quests;
-        a[n++] = swfm_str(name);
-        a[n++] = swf_num(v);
-        a[n++] = swf_num(cat);
-        a[n++] = swf_num(0);
-    }
     swf_respond(W.p, id, n, a);
 }
 
