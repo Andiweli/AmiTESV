@@ -103,7 +103,9 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define SKAAL(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040248DAu, 300, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x04019AC9u, 1500, 0}
 static const Step k_steps[] = {
     SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
-    TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR4b"), TELVANNI("DLC2TTR7"),
+    TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR7"),
+    /* (who leaves the tower again before he has spoken with him is no test subject) */
+    {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_TALK, 0x040177DAu, 0, 0},
     /* (Neloth's extractor: an ash spawn's pile, by its perk; one walks on the shore by Tel Mithryn, one in the ash land) */
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403C46Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x0403C46Fu, 1, 0},
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x04020ED7u, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x04020ED7u, 1, 0},

@@ -176,15 +176,16 @@ if DLC:
     CUT["DLC2MHMisc"] = "the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already"
     CUT["DLC2RR03Priest"] = "DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts"
     SAVE_AT["ravenrock"] = "DLC2RR03:30"  # (who leaves Bloodskal Barrow while its dragon priest lives is told to go back)
-    SAVE_AT["dragonborn"] = "DLC2MQ04:320,DLC2MQ04:440"  # (Nchardak's workshop)
+    SAVE_AT["dragonborn"] = "DLC2MQ04:320,DLC2MQ04:440,DLC2MQ06:200,DLC2MQ06:250,DLC2MQ06:400"  # (Nchardak's workshop; Apocrypha, the dragon, Miraak)
     FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
-    SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000"  # (two of his errands are for adepts; they come in the order of his story node)
+    SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3"  # (two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "DLC2MH02", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
-    SETUP["thirsk"] += ";player.additem 402b06b 10;player.additem 5ad9d 15;player.additem 401b935 10"  # (Stalhrim, ebony, the rieklings' spears: what the hall's people ask for)
+    SETUP["thirsk"] += ";player.additem 402b06b 10;player.additem 5ad9d 15;player.additem 4017720 50"  # (Stalhrim, ebony, the rieklings' spears: what the hall's people ask for)
+    SETUP["DLC2MH02"] += ";player.additem 4017e97 10"  # (the scathecraw the rieklings' chief wants)
     for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
         SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 200), ("300306c", 200), ("3003043", 200), ("300300f", 500), ("3003011", 50), ("3003012", 50), ("3003035", 100), ("300303f", 20)))
 

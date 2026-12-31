@@ -1290,6 +1290,7 @@ static int sp_lies_over_sea(OskQuestSys *qs, const OskQuestTarget *t) { /* the t
     const u32 at = t->container ? t->container : t->alias_ref;
     f32 p[3];
     u32 w = t->world, c = t->cell;
+    if (t->alias_ref == 0x04016FE6u) return sp_shore(qs->player_world, qs->player_cell) == 1; /* Solstheim's marker for "in Skyrim" */
     if (at && !osk_quest_ref_position(qs, at, p, &w, &c)) w = t->world, c = t->cell;
     return sp_shore(w, c) + sp_shore(qs->player_world, qs->player_cell) == 1;
 }
@@ -1428,7 +1429,7 @@ static u32 sp_targets(OskQuestSys *qs, u32 q, OskQuestTarget *t, u32 cap) {
     if (q == 0x6F211u && osk_quest_get_stage(qs, q) >= 100) return 0; /* (WIChangeLocation04: he stands before the student with his ward up, nothing more to talk about) */
     u32 n = bot_targets(qs, q, t, cap);
     /* One of several marks of an objective is a companion's, who shows as soon as he is some steps ahead (Illia while the
-     * hagraven with the key waits above): once he has been with them, the other one counts. */
+     * hagraven with the key waits above): once he has been with them, the other one counts, if there is a way to it. */
     static u32 with[8], nwith, of, st;
     f32 me[3];
     u32 mw, mc;
@@ -1440,7 +1441,7 @@ static u32 sp_targets(OskQuestSys *qs, u32 q, OskQuestTarget *t, u32 cap) {
         if (!r || !bot_is_actor(qs, r) || osk_quest_ref_dead(qs, r) || osk_quest_actor_hostile(qs, r)) continue;
         for (u32 k = 0; k < nwith; k++) met |= with[k] == r;
         if (!met && nwith < 8 && t[i].in_player_space && !t[i].door && osk_quest_ref_position(qs, OSK_PLAYER_REF, me, &mw, &mc) && bot_d2(t[i].pos, me) < 600.f) with[nwith++] = r, met = 1;
-        for (u32 k = 0; k < n && met; k++) if (t[k].objective == t[i].objective && t[k].alias_ref != r) { memmove(&t[i], &t[i + 1], (--n - i) * sizeof *t), i--; break; }
+        for (u32 k = 0; k < n && met; k++) if (t[k].objective == t[i].objective && t[k].alias_ref != r && t[k].in_player_space) { memmove(&t[i], &t[i + 1], (--n - i) * sizeof *t), i--; break; }
     }
     /* A marker that hangs somewhere he can only look at (the crystal of Mzulft's Oculory, MG06 50): forty seconds near it
      * without a step closer, and what is to be done there is found some other way. */
