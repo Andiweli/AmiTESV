@@ -183,8 +183,9 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
 #   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
+#   ui v12 (a map that is one sheet lies open as notes do: the one of the Skaal's smith showed its back).
 STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 11, "audio": 5, "voices": 4,
+                "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 12, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
 
 
@@ -1294,11 +1295,8 @@ class Converter:
                                                           "actors_npc.osk")),
                       "--missing", S + "/menu_missing.txt", stdout=f)
             c.publish("ui_records.osk")
-            books = [line[5:] if line.startswith("book ") else line
-                     for line in c.read_lines(S + "/uirec.txt") if line.split()[:1] == ["book"]]
-            c.write_lines(S + "/books_all.txt", books)
-            c.write_lines(S + "/notes.txt", [b for b in books if "/note" in b])
-            c.write_lines(S + "/books.txt", [b for b in books if "/note" not in b])
+            for what in ("book", "note"):
+                c.write_lines(S + "/" + what + "s.txt", [line[5:] for line in c.read_lines(S + "/uirec.txt") if line.startswith(what + " ")])
             # loading-screen models are posed through their nodes; their skinned parts keep a standing bind pose (issue 4)
             c.write_lines(S + "/screens.txt", [line[7:] for line in c.read_lines(S + "/uirec.txt")
                                                if line.startswith("screen ")])

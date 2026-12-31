@@ -311,10 +311,11 @@ void build(const esm::LoadOrder &lo, const esm::StringTables *st, oska::BsaSet &
                     const std::string path = esm::normalize_asset_path(m, "meshes/");
                     OskRecUbok x{};
                     x.model_key = osk_path_key(path.c_str());
-                    x.note = path.find("/note") != std::string::npos;
+                    /* a single sheet; the map of the Skaal's smith is one that is not among the books */
+                    x.note = path.find("/note") != std::string::npos || (path.find("/books/") == std::string::npos && path.find("elderscroll") == std::string::npos);
                     x.journal = path.find("/book01/") != std::string::npos;
                     ubok.add(r.form_id, x);
-                    books.insert(path);
+                    (x.note ? out.notes : books).insert(path);
                 }
         }
         if (t == tag("QUST") && lo.read(r, d)) {
