@@ -726,6 +726,10 @@ int swf_mouse(P *p, float x, float y, int down) {
     return p->hover != NULL;
 }
 Val swf_hover(P *p) { return p->hover && !p->hover->gone ? V_clip(p->hover) : V_undef(); }
+Val swf_focus(P *p) {
+    const Clip *c = as_clip(p->focus);
+    return c && !c->gone ? p->focus : V_undef();
+}
 /* What is drawn on top at the mouse: the innermost clip that has it. */
 static Clip *topmost(P *p, Clip *c, const float *pm) {
     float m[6], b[4];

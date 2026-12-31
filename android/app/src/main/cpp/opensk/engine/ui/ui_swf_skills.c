@@ -680,6 +680,7 @@ static int levelup_buttons(u32 pressed) {
     static const char *const name[] = {"LevelUpMenu_mc.MagickaButton", "LevelUpMenu_mc.HealthButton", "LevelUpMenu_mc.StaminaButton"};
     f32 where[2];
     int click = 0;
+    if (ui_mouse_wheeled()) pressed |= OSK_BTN_CROSS;
     const int pointed = ui_pointed(where, &click);
     for (int i = 0; i < 3 && pointed; i++) {
         if (!swf_over(W.p, swf_path(W.p, name[i]), where[0], where[1])) continue;

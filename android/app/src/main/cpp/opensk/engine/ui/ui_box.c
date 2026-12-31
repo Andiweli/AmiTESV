@@ -87,6 +87,7 @@ static int box_buttons(u32 pressed) {
 #ifdef OSK_AMIGA /* the pointer chooses, too */
     f32 where[2];
     int click = 0;
+    if (ui_mouse_wheeled()) pressed |= OSK_BTN_CROSS;
     const int pointed = ui_pointed(where, &click);
     for (int i = 0; i < n && pointed; i++) {
         char path[64];

@@ -161,8 +161,8 @@ void osk_input_poll(OskInput *out) {
         ReplyMsg((struct Message *)m);
         if (c == IDCMP_RAWKEY) {
             const int k = code & 0x7F, up = code & IECODE_UP_PREFIX;
-            if (k == K_WHEEL_UP || k == K_WHEEL_DOWN) { /* zooms the map and is no key: in the game a finger that brushed it opened the favourites */
-                if (!up && osk_ui_screen() == OSK_UI_MAP) s_wheel += k == K_WHEEL_UP ? 1 : -1;
+            if (k == K_WHEEL_UP || k == K_WHEEL_DOWN) { /* the menus' (osk_am_pointer) and no key: in the game a finger that brushed it opened the favourites */
+                if (!up && pointer_at()) s_wheel += k == K_WHEEL_UP ? 1 : -1;
                 continue;
             }
             if (!up && !s_key[k]) s_hit |= s_held[k] = buttons_of(k), s_last = k;

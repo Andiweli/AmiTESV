@@ -62,6 +62,7 @@ void swf_key(SwfPlayer *p, int code, int down);       /* ActionScript key codes 
 /* The mouse at this point of the 960x544 screen; down 1 press, 0 release, -1 move. 1 = it is over something that listens to it. */
 int swf_mouse(SwfPlayer *p, float x, float y, int down);
 SwfVal swf_hover(SwfPlayer *p);                       /* that clip */
+SwfVal swf_focus(SwfPlayer *p);                       /* what the keys are for */
 SwfVal swf_under(SwfPlayer *p, float x, float y);     /* what it would be there */
 const char *swf_button_at(SwfPlayer *p, float x, float y); /* a button's picture and the words beside it, there on the screen: "PS3_A", NULL = none */
 int swf_box(SwfPlayer *p, SwfVal clip, float b[4]); /* where it is on that screen: x0 y0 x1 y1; 0 = it is not */

@@ -96,6 +96,7 @@ u32 ui_mouse_menu(OskUiScreen s, f32 dt);    /* tells the movie that plays; the 
 u32 ui_mouse_plain(void);                    /* the same for a screen without a movie, and for the box that asks for a number */
 int ui_mouse_held(f32 *way);                 /* the left button, and how far the mouse went to the right in screens */
 int ui_pointed(f32 at[2], int *click);       /* where on the 960x544 screen, on the map too; takes the click. 0 = no pointer, 2 = it has just moved */
+int ui_mouse_wheeled(void);                  /* a click for what the wheel has chosen, wherever the pointer is; takes it */
 int ui_quantity_mouse(const f32 at[2], int held, int click, u32 *pressed); /* ui.c: 1 = that box is up */
 int ui_skills_mouse(const f32 at[2]);        /* ui_swf_skills.c: a click there; 1 = as if CROSS */
 int ui_wait_mouse(const f32 at[2]);          /* ui_swf_wait.c: the slider is there and goes there */
