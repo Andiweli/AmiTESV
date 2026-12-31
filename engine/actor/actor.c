@@ -239,7 +239,8 @@ static const struct { u32 base; u8 use; } kFurnBase[] = {
 };
 /* Marked high up like a seat, or named like a workbench, and neither: pull chains, webs, the altar of Molag Bal, Boethiah's
  * pillar, Dragonsreach's trap, a bare shelf, the Underforge's fountain, the headsman's block. Nobody idles there by himself. */
-static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu};
+static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu,
+                                    0x04039CB9u, 0x0403A641u}; /* (and what floats in the shaft of Tel Mithryn) */
 static int furn_not_idle(u32 base) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kFurnNotIdle); i++)
         if (kFurnNotIdle[i] == base) return 1;
@@ -10779,8 +10780,7 @@ f32 osk_actors_hold(u32 ref, const f32 at[3], const f32 to[3], f32 now[3]) {
     if (!a || !a->combat_dead) return 0.f;
     if (at && to && (a->rag == RAG_LIES || a->rag == RAG_LANDED)) {
         const OskRagdollDef *df = G.rag_data ? rag_def_of(&G.sets[a->set]) : NULL;
-        if (!df || rag_bodies(df)[0].mass > OSK_PULL_MOST) return 0.f; /* (a mammoth stays where it fell) */
-        if (!rag_again(a)) return 0.f;
+        if (!df || rag_bodies(df)[0].mass > OSK_PULL_MOST || !rag_again(a)) return 0.f; /* (a mammoth stays where it fell) */
     }
     if (a->rag != RAG_FALLS || !a->rag_slot) return 0.f;
     OskRagdoll *r = &G.rags[a->rag_slot - 1];

@@ -160,7 +160,7 @@ if DLC:
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
         "ravenrock": ("", "DLC2RR01 DLC2RR03Intro DLC2RR03 DLC2RR02"),
         "florentius": ("", "DLC1HunterBaseStage2"),
-        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
+        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2BlackBook07Quest DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01 DLC2ThirskFFElmusBack DLC2ThirskFFHalbarn DLC2ThirskFFHilund"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01 DLC2SkaalVillageFreeform1 DLC2SkaalVillageFreeform2 DLC2WB01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"), "ancarion": ("", "DLC2SV02 DLC2SV02AncarionMerchant"), "glover": ("", "TG02B DLC2TGQuest"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "raids": ("", "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
@@ -169,23 +169,13 @@ if DLC:
               "homestead": "hold_falkreath/end", "raids": "homestead/BYOHHouseFalkreath", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("florentius/end", "DLC1RH06 DLC1RH08"), ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
-             ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQ05Soul"), ("dawnguard/DLC1VQ06", "DLC1VQDragon"), ("dawnguard/DLC1VQ08", "DLC1VQFV"),
+             ("dawnguard/DLC1VQ06", "DLC1VQDragon"), ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQ05Soul"), ("dawnguard/DLC1VQ08", "DLC1VQFV"),
              ("ravenrock/end", "DLC2RRFavor01"), ("ravenrock/end", "DLC2BlackBook04"), ("kolbjorn/end", "DLC2BlackBook06"), ("ravenrock/DLC2RR03_30", "DLC2RR03Priest"), ("dragonborn/DLC2MQ04", "DLC2RRFavor06"), ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}
     for _n, (_, _l) in LINES.items():
         for _q in _l.split():
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
-    ENDS_AT.update(DLC1VampireTutorial=200)  # (it stops there; no stage says it is complete)
-    ENDS_AT.update({_q: 200 for _q in "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack".split()})  # (no objectives: they come and are over)
-    for _q in "06 08".split():  # (the fort as well: Florentius, whom that line brings in, has these two, and has to be there as they start)
-        SETUP["DLC1RH" + _q] = f";coc 2001dba|400:startquest DLC1RH{_q}"
-    for _q in "03 04 05 07 08".split():  # (the court gives the one or the other, as it is drawn)
-        SETUP["DLC1RV" + _q] = f";startquest DLC1RV{_q}"
-    SETUP["DLC1RV06"] = ";a2c94.addfac c6472 1;startquest DLC1RV06"  # (it is about the player's spouse: Lydia)
-    SETUP["DLC1RV09"] = ";player.addperk 2016908;startquest DLC1RV09"  # (who can call a gargoyle)
-    CUT["DLC1Radiant"] = "hands out the errands (DLC1RH, DLC1RV) and never ends"
-    SETUP["DLC1RV10"] = ";set DLC1HarkonDead to 1;startquest DLC1RV10"
     CUT["DLC2MHMisc"] = "the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already"
     CUT["DLC2RR03Priest"] = "DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts"
     SAVE_AT["ravenrock"] = "DLC2RR03:30"  # (who leaves Bloodskal Barrow while its dragon priest lives is told to go back)
@@ -195,20 +185,30 @@ if DLC:
     SETUP["ancarion"] = ";player.advskill Speechcraft 500000"
     SETUP["DLC2EbonyWarriorQuest"] = ";player.setlevel 80;player.setav attackdamagemult 12;player.modav health 600"  # (he comes to nobody below 80)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
-    ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3" + "".join(f";player.additem {f} 2" for f in ("3ad5b", "3ad64", "6b689", "3ad76", "3ad61", "3ad60"))  # (what Elynea's soup may want; two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
     SETUP["DLC2KagrumezQST"] = ";player.additem 402145a 2"  # (those that lie at the ends of Nchardak and Fahlbtharz)
     SETUP["DLC2dunFrostmoonQSTMisc"] = ";player.addspell 92c48"  # (Beast Form: the hunters at the crag talk to their own kind and turn on anybody else)
+    ENDS_AT.update(DLC1VampireTutorial=200)  # (it stops there; no stage says it is complete)
+    ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
+    ENDS_AT.update({_q: 200 for _q in "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack".split()})  # (no objectives: they come and are over)
+    for _q in "06 08".split():  # (the fort as well: Florentius, whom that line brings in, has these two, and has to be there as they start)
+        SETUP["DLC1RH" + _q] = f";coc 2001dba|400:startquest DLC1RH{_q}"
+    for _q in "03 04 05 07 08".split():  # (the court gives the one or the other, as it is drawn)
+        SETUP["DLC1RV" + _q] = f";startquest DLC1RV{_q}"
+    SETUP["DLC1RV06"] = ";a2c94.addfac c6472 1;startquest DLC1RV06"  # (it is about the player's spouse: Lydia)
+    SETUP["DLC1RV09"] = ";player.addperk 2016908;startquest DLC1RV09"  # (who can call a gargoyle)
+    CUT["DLC1Radiant"] = "hands out the errands (DLC1RH, DLC1RV) and never ends"
+    SETUP["DLC1RV10"] = ";set DLC1HarkonDead to 1;startquest DLC1RV10"
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "DLC2MH02", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
+    SETUP["deathbrand"] += ";player.additem 40206f2 1"  # (the old Nordic pickaxe, the only kind that Stalhrim gives way to)
+    SETUP["thirsk"] += ";player.additem 402b06b 10;player.additem 5ad9d 15;player.additem 4017720 50"  # (Stalhrim, ebony, the rieklings' spears: what the hall's people ask for)
+    SETUP["DLC2MH02"] += ";player.additem 4017e97 10"  # (the scathecraw the rieklings' chief wants)
     for _n in ("homestead", "heljarchen", "windstad"):  # what a whole house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw, ingots, leather
         SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 900), ("300306c", 900), ("3003043", 900), ("300300f", 4000), ("3003011", 300), ("3003012", 300), ("3003035", 400), ("300303f", 150),
                             ("5ace4", 600), ("5ad93", 100), ("5ada0", 100), ("5ada1", 20), ("3003034", 100), ("33760", 100)))
     FRAMES.update(BYOHHouseFalkreath=12, BYOHHousePale=12, BYOHHouseHjaalmarch=12)
-    SETUP["deathbrand"] += ";player.additem 40206f2 1"  # (the old Nordic pickaxe, the only kind that Stalhrim gives way to)
-    SETUP["thirsk"] += ";player.additem 402b06b 10;player.additem 5ad9d 15;player.additem 4017720 50"  # (Stalhrim, ebony, the rieklings' spears: what the hall's people ask for)
-    SETUP["DLC2MH02"] += ";player.additem 4017e97 10"  # (the scathecraw the rieklings' chief wants)
 
 NO_END = set()  # quests that no stage completes: they just stop
 

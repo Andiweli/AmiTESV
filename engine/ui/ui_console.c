@@ -1,4 +1,5 @@
 /* Interactive Skyrim LE Developer Console implementation (see ui_console.h). */
+#include "core/log.h"
 #include "ui/ui_console.h"
 
 #include <ctype.h>
@@ -195,6 +196,9 @@ void osk_console_print(const char *fmt, ...) {
     snprintf(C.log[C.log_head], OSK_CONSOLE_LINE_LEN, "%s", buf);
     C.log_head = (C.log_head + 1u) % OSK_CONSOLE_LOG_LINES;
     if (C.log_count < OSK_CONSOLE_LOG_LINES) C.log_count++;
+#ifndef __vita__
+    OSK_LOGI("console: %s", buf); /* (what a test script asked for) */
+#endif
 }
 
 u32 osk_console_log_count(void) { return C.log_count; }

@@ -398,6 +398,7 @@ int osk_quest_scene_start(OskQuestSys *qs, u32 scene);       /* waits for actors
 int osk_quest_scene_force_start(OskQuestSys *qs, u32 scene); /* ends the scenes its actors are in */
 void osk_quest_scene_stop(OskQuestSys *qs, u32 scene);
 int osk_quest_scene_playing(const OskQuestSys *qs, u32 scene);
+u32 osk_quest_scene_of(const OskQuestSys *qs, u32 quest); /* a scene of this quest that plays now, 0 = none */
 /* "Interruptible" scenes (FNAM 0x10) pause (1) / go on (0); they also pause by themselves while the player talks to one
  * of their actors. Returns 0 for scenes that are not playing or not interruptible. */
 int osk_quest_scene_pause(OskQuestSys *qs, u32 scene, int paused);
@@ -610,12 +611,12 @@ typedef struct OskQuestWorldFns {
     int (*let_go)(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell);
     /* The text or the name of this thing (a base form) has names of a quest in it (<Alias=...>). Optional. */
     int (*names_aliases)(void *user, u32 base);
-    /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
-     * nowhere near it, -1 = the game does not know that place. Optional. */
-    int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
     /* Under pos: dry level ground, `room` units each way. 1: there, and pos[2] is on it. Optional (a dragon with a rider finds no
      * place to land but its marker). */
     int (*land_room)(void *user, f32 pos[3], f32 room, u32 world, u32 cell);
+    /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
+     * nowhere near it, -1 = the game does not know that place. Optional. */
+    int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 

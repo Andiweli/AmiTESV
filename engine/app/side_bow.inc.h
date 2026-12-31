@@ -39,6 +39,11 @@ static int bot_bow_start_with(u32 ref, u32 with) {
     return 1;
 }
 static int bot_bow_start(u32 ref) { return bot_bow_start_with(ref, 0); }
+static int bot_bow_thing(u32 ref, const f32 mark[3]) {
+    if (!bot_bow_start(ref)) return 0;
+    s_bot_bow.thing = 1, memcpy(s_bot_bow.mark, mark, 12), s_bot_bow.mark[2] -= 116.f; /* (it aims at a head over a parapet) */
+    return 1;
+}
 /* Harkon behind the shield of his shrine: Auriel's Bow breaks it, as Serana tells him (else he waits for the last of the helpers) */
 static void bot_bow_harkon(void) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -46,11 +51,6 @@ static void bot_bow_harkon(void) {
     if (!qs || (s_bot_bow.ref == 0x0200F6A0u) == (osk_inv_count(osk_inv_player(), 0x02000800u) > 0 && bot_bow_mark(0x0200F6A0u, &as))) return;
     if (s_bot_bow.ref == 0x0200F6A0u) bot_bow_stop();
     else if (bot_bow_start_with(0x0200F6A0u, 0x02000800u)) s_bot_bow.aside = 3;
-}
-static int bot_bow_thing(u32 ref, const f32 mark[3]) {
-    if (!bot_bow_start(ref)) return 0;
-    s_bot_bow.thing = 1, memcpy(s_bot_bow.mark, mark, 12), s_bot_bow.mark[2] -= 116.f; /* (it aims at a head over a parapet) */
-    return 1;
 }
 static u32 s_bow_even; /* near him, and no blow reaches: arrows for this one all the same (behind a ladder, BQ01) */
 static int bot_bow_near(void) { /* (one who stands before him is for the sword) */

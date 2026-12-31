@@ -6,7 +6,7 @@
 
 enum { SU_NONE = 0, SU_TO, SU_ENTER, SU_LOOP, SU_EXIT };
 enum { SK_FRONT = 0, SK_LEFT, SK_RIGHT, SK_TABLE, SK_STOOL, SK_JARL, SK_CART, SK_FORGE, SK_ANVIL, SK_BENCH, SK_WHEEL, SK_TAN, SK_ALCHEMY, SK_ENCHANT, SK_COOK,
-       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_COUNT };
+       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_FLOAT_UP, SK_FLOAT_DOWN, SK_COUNT };
 #define SU_LOOPS 3
 /* "?" stands for the sex's folder. No enter clip: he is at it at once; no loop: it is over with the first one (a lever). */
 static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam; } kSit[SK_COUNT] = {
@@ -33,6 +33,8 @@ static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam;
     [SK_LEVER] = {"mt_leverfloorpull", {NULL}, NULL, 0},
     [SK_FOUNTAIN] = {"idledrinkfromfountain", {NULL}, NULL, 0}, /* WerewolfCeremony */
     [SK_MILL] = {NULL, {"craftingmillpush"}, NULL, 1},
+    [SK_FLOAT_UP] = {"dlc02/idletelvannitower_floatup", {NULL}, NULL, 0}, /* the shaft of Tel Mithryn */
+    [SK_FLOAT_DOWN] = {"dlc02/idletelvannitower_floatdown", {NULL}, NULL, 0},
 };
 /* Furniture whose keyword picks another graph state than its kind does (isJarlChair, isPickaxe*, ActivatorLever, isGrainMill). The
  * levers and chains with "FurntiureNoPlayerAnim" are not here: he works them without a move of his own, as in the original. */
@@ -41,6 +43,7 @@ static const struct { u32 base; u8 kind; } kSitBase[] = {
     {0x00107351u, SK_JARL}, {0x000B244Bu, SK_JARL}, {0x000985C2u, SK_JARL}, {0x00103445u, SK_CART}, {0x0005E511u, SK_JARL}, {0x000613A6u, SK_ORE_FLOOR},
     {0x000613A7u, SK_ORE_TABLE}, {0x000E2BC7u, SK_ORE_WALL}, {0x00074A4Eu, SK_LEVER}, {0x00073128u, SK_LEVER}, {0x0009C6DFu, SK_MILL},
     {0x0403A491u, SK_ORE_FLOOR}, {0x0403A492u, SK_ORE_TABLE}, {0x0403C71Au, SK_ORE_TABLE}, {0x0403A493u, SK_ORE_WALL}, /* Dragonborn's Stalhrim */
+    {0x04039CB9u, SK_FLOAT_UP}, {0x0403A641u, SK_FLOAT_DOWN},
     {0x00102010u, SK_FOUNTAIN}, {0x0001A2ADu, SK_ANVIL}, /* the converter takes both for a forge, by their names */
 };
 static const f32 kSeatUp = 34.f; /* a seat's marker lies this high above the floor he stands on (engine/actor SEAT_UP) */
@@ -74,7 +77,8 @@ static int sit_clip(const char *name) {
 }
 static int sit_busy(void) { return SU.state != 0; }
 static int sit_seat_kind(int k) { return k <= SK_CART; }
-static int sit_once(int k) { return k == SK_LEVER || k == SK_FOUNTAIN; } /* one move, and it is over */
+static int sit_carries(int k) { return k == SK_FLOAT_UP || k == SK_FLOAT_DOWN; } /* the clip takes him up or down to its marker */
+static int sit_once(int k) { return k == SK_LEVER || k == SK_FOUNTAIN || sit_carries(k); } /* one move, and it is over */
 static void sit_body(OskBodyFrame *bf) { /* what the body plays this frame */
     bf->clip = SU.state >= SU_ENTER ? SU.clip : 0;
     bf->clip_t = SU.t, bf->clip_w = SU.w;
@@ -136,6 +140,11 @@ static const OskNavFurn *sit_furn(u32 ref, OskNavFurnView *v) {
     const u32 n = osk_nav_furniture(A.player.pos, 700.f, 0, fv, 64);
     for (u32 i = 0; i < n; i++)
         if (fv[i].furn->ref == ref) { *v = fv[i]; return fv[i].furn; }
+    f32 at[3]; /* (what takes him up a tower stands at its top) */
+    if (!osk_quest_app_sys() || !osk_quest_ref_position(osk_quest_app_sys(), ref, at, NULL, NULL)) return NULL;
+    const u32 far_ = osk_nav_furniture(at, 200.f, 0, fv, 64);
+    for (u32 i = 0; i < far_; i++)
+        if (fv[i].furn->ref == ref && sit_carries(sit_kind_of_base(fv[i].furn->base))) { *v = fv[i]; return fv[i].furn; }
     return NULL;
 }
 /* A seat, not the place for an idle of its own at the floor (SoldierWallIdle ...); those have nothing to look at either. */
@@ -166,14 +175,15 @@ static void sit_places(const OskNavFurn *f, const OskNavMarker *mk, int kind, f3
     const int c = sit_clip(kSit[kind].enter);
     memcpy(from, seat, 12);
     *from_h = *seat_h;
-    if (!c || sit_once(kind)) return;
+    if (!c || (sit_once(kind) && !sit_carries(kind))) return;
     f32 d[3], yaw, at[3], h;
     osk_body_clip_root(c, 1e9f, d, &yaw);
     *from_h = *seat_h + yaw;
     const f32 zero[3] = {0.f, 0.f, 0.f};
     sit_at(c, 1e9f, zero, *from_h, at, &h);
     from[0] = seat[0] - at[0], from[1] = seat[1] - at[1];
-    from[2] = sit_floor(from, 60.f, seat[2]);
+    if (sit_carries(kind)) from[2] = seat[2] - at[2];
+    from[2] = sit_floor(from, 60.f, sit_carries(kind) ? from[2] : seat[2]);
 }
 
 /* He is told why he cannot. What has asked to hear of his work there (a chopping block, an ore vein) hears that it is over, or
@@ -190,7 +200,8 @@ static void sit_refused(const char *why) {
 static int sit_use(u32 ref, u32 base) {
     OskNavFurnView v;
     if (SU.state) return 1;
-    const OskNavFurn *f = ref && !s_mount.active && !QG.riding && !s_bot ? sit_furn(ref, &v) : NULL;
+    const OskNavFurn *f = ref && !s_mount.active && !QG.riding ? sit_furn(ref, &v) : NULL;
+    if (f && s_bot && !sit_carries(sit_kind_of_base(f->base))) f = NULL; /* (the test player only goes where something takes him) */
     if (!f || !f->marker_count || (base && f->base != base)) return 0;
     f32 best = 1e30f;
     int taken = 0;
@@ -391,9 +402,13 @@ static int sit_frame(const OskInput *in, f32 dt) {
         SU.w = fminf(1.f, SU.w + 5.f * dt);
         osk_body_clip_events(SU.clip, t0, fminf(SU.t, len), sit_event, NULL);
         sit_at(SU.clip, SU.t < len ? SU.t : 1e9f, SU.from, SU.from_h, p, &h);
-        p[2] = SU.from[2] + (SU.seat[2] - SU.from[2]) * fminf(1.f, SU.t / len);
+        if (sit_carries(SU.kind)) { /* as the clip goes up or down, and at its end on the floor there */
+            f32 all[3], ah;
+            sit_at(SU.clip, 1e9f, SU.from, SU.from_h, all, &ah);
+            p[2] += (SU.seat[2] - all[2]) * fminf(1.f, SU.t / len);
+        } else p[2] = SU.from[2] + (SU.seat[2] - SU.from[2]) * fminf(1.f, SU.t / len);
         if (sit_once(SU.kind)) { /* the pull is all there is */
-            memcpy(p, SU.seat, 12), h = SU.seat_h;
+            if (!sit_carries(SU.kind) || SU.t >= len) memcpy(p, SU.seat, 12), h = SU.seat_h;
             if (SU.t > len - 0.25f) SU.w = fmaxf(0.f, (len - SU.t) * 4.f);
             if (SU.t >= len) { sit_place(p, h); sit_done(); return 1; }
         } else if (SU.t >= len) {

@@ -89,7 +89,7 @@ void fight() {
         if (i % 10 == 0) hush(20, 6);
         ig_step(OskInput{});
         if (OskCombatant *c = osk_combatant_get(d)) c->av.cur[0] = c->av.base[0];
-        if (i % 600 == 300) osk_actors_dragon_rend(d, 12.f); // (down near him now and then: its burst is not heard from far off)
+        if (i % 900 == 300) osk_actors_dragon_rend(d, 20.f); // (down near him now and then: its burst is not heard from far off)
         const std::vector<u64> now = begun();
         roars += one_of(now, roar) != 0, bursts += one_of(now, burst) != 0, streams += one_of(now, stream) != 0;
     }

@@ -32,6 +32,13 @@ static SceneRun *run_of(const OskQuestSys *qs, u32 scene) {
 }
 
 int osk_quest_scene_playing(const OskQuestSys *qs, u32 scene) { return scene && run_of(qs, scene) != NULL; }
+u32 osk_quest_scene_of(const OskQuestSys *qs, u32 quest) {
+    for (u32 i = 0; i < OSK_Q_MAX_SCENES; i++) {
+        const OskRecScen *s = qs->scenes[i].scene && !SCENE_WAITS(&qs->scenes[i]) ? scen(qs, qs->scenes[i].scene) : NULL;
+        if (s && s->quest == quest) return qs->scenes[i].scene;
+    }
+    return 0;
+}
 
 int osk_quest_scene_action_done(const OskQuestSys *qs, u32 scene, u32 action_index) {
     const OskRecScen *s = scen(qs, scene);
@@ -574,6 +581,10 @@ static int cond_on_player(OskQuestSys *qs, u32 quest, const OskRecCond *c) {
     const int of_him = c->run_on == OSK_COND_RUN_REFERENCE && c->reference == OSK_PLAYER_REF;
     switch (c->func) {
     case OSK_CF_GET_STAGE: case OSK_CF_GET_STAGE_DONE: case OSK_CF_GET_VM_QUEST_VARIABLE: return osk_quest_is_running(qs, c->param1);
+    case OSK_CF_GET_VM_SCRIPT_VARIABLE: { /* a thing he works (the seal of Nchardak's workshop, Karthspire's pillars); the gates of Helgen's keep others open */
+        const u32 ref = c->flags & OSK_COND_F_USE_ALIASES ? osk_quest_alias_ref(qs, quest, c->param1) : c->param1;
+        return ref && quest != 0x0003372Bu && osk_quest_ref_disabled(qs, ref) <= 0;
+    }
     case OSK_CF_GET_CURRENT_TIME: return 1;
     case OSK_CF_GET_DEAD: { /* a fight goes on until it is won (Jyrik under Saarthal: Tolfdir went to the Eye after 20 s of it); not one he only
                              * looks on at (MQ206: the heroes' finishing move on the dragon may fail) */

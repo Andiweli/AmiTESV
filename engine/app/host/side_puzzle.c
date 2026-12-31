@@ -67,37 +67,6 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
     done = 1;
     return 0;
 }
-/* The wayshrines of the Forgotten Vale (DLC1VQ07, the ewer): each rises out of the ground for its prelate, and its basin sets
- * a stage of its own. Not into one that is done: the portals in them carry off who walks in. */
-static int vale(OskQuestSys *qs, OskSideGoal *g) {
-    static const struct { u32 prelate, basin; s32 done; } k[4] = {{0x0200A8AFu, 0x02015FBDu, 82}, {0x0200A8B8u, 0x02015FBEu, 87}, {0x0200A8BBu, 0x02015FBFu, 92}, {0x0200A8BFu, 0x02015FC0u, 97}};
-    static u32 at[4];
-    for (u32 round = 1; round <= 3u; round++) { /* the nearest first: from one to the next it is a long way */
-        f32 best = 1e12f, b[3], p[3];
-        u32 w, c, n = 4;
-        if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
-        for (u32 i = 0; i < 4; i++) {
-            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * round || !osk_quest_ref_position(qs, k[i].prelate, b, &w, &c)) continue;
-            const f32 d = hypotf(b[0] - p[0], b[1] - p[1]);
-            if (d < best) best = d, n = i;
-        }
-        if (n < 4) return at[n]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[n].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[n].prelate, 0);
-    }
-    return 0;
-}
-static u32 citizen(OskQuestSys *qs) {
-    OskActorState as[64];
-    const u32 n = osk_actors_list(as, 64);
-    f32 p[3], best = 5000.f;
-    u32 w, c, who = 0;
-    if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
-    for (u32 i = 0; i < n; i++) {
-        const f32 d = hypotf(as[i].pos[0] - p[0], as[i].pos[1] - p[1]);
-        if (as[i].dead || d >= best || osk_quest_actor_protection(qs, as[i].ref_id) || osk_q_cond_value(qs, 560, as[i].ref_id, 0x13794u, 0) == 0.f) continue; /* ActorTypeNPC */
-        best = d, who = as[i].ref_id;
-    }
-    return who;
-}
 /* Vahlok's tomb: a handle lights a path of slabs over a pit, one after another, and each goes out again soon after. */
 static const struct { u32 handle, slab, behind; u16 from, done; } k_light[4] = {{0x0401ADD0u, 0x0401ADD1u, 0x0401ADD2u, 402, 335},
     {0x04024BE3u, 0x04024BE4u, 0x04026608u, 600, 610}, {0x04024BF0u, 0x04024BEEu, 0x04026607u, 610, 620}, {0x04024BF6u, 0x04024BF4u, 0x04026604u, 620, 630}};
@@ -137,6 +106,37 @@ u32 side_puzzle_slab(OskQuestSys *qs, u32 ref) { /* (its linked reference withou
     const u32 *e = l && l->linked.count ? osk_q_list(qs->t.refl, l->linked, 2) : NULL;
     for (u32 i = 0; e && i < l->linked.count; i++) if (!e[2 * i]) return e[2 * i + 1];
     return 0;
+}
+/* The wayshrines of the Forgotten Vale (DLC1VQ07, the ewer): each rises out of the ground for its prelate, and its basin sets
+ * a stage of its own. Not into one that is done: the portals in them carry off who walks in. */
+static int vale(OskQuestSys *qs, OskSideGoal *g) {
+    static const struct { u32 prelate, basin; s32 done; } k[4] = {{0x0200A8AFu, 0x02015FBDu, 82}, {0x0200A8B8u, 0x02015FBEu, 87}, {0x0200A8BBu, 0x02015FBFu, 92}, {0x0200A8BFu, 0x02015FC0u, 97}};
+    static u32 at[4];
+    for (u32 round = 1; round <= 3u; round++) { /* the nearest first: from one to the next it is a long way */
+        f32 best = 1e12f, b[3], p[3];
+        u32 w, c, n = 4;
+        if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
+        for (u32 i = 0; i < 4; i++) {
+            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * round || !osk_quest_ref_position(qs, k[i].prelate, b, &w, &c)) continue;
+            const f32 d = hypotf(b[0] - p[0], b[1] - p[1]);
+            if (d < best) best = d, n = i;
+        }
+        if (n < 4) return at[n]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[n].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[n].prelate, 0);
+    }
+    return 0;
+}
+static u32 citizen(OskQuestSys *qs) {
+    OskActorState as[64];
+    const u32 n = osk_actors_list(as, 64);
+    f32 p[3], best = 5000.f;
+    u32 w, c, who = 0;
+    if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
+    for (u32 i = 0; i < n; i++) {
+        const f32 d = hypotf(as[i].pos[0] - p[0], as[i].pos[1] - p[1]);
+        if (as[i].dead || d >= best || osk_quest_actor_protection(qs, as[i].ref_id) || osk_q_cond_value(qs, 560, as[i].ref_id, 0x13794u, 0) == 0.f) continue; /* ActorTypeNPC */
+        best = d, who = as[i].ref_id;
+    }
+    return who;
 }
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
@@ -178,7 +178,9 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define TORKILD(trig) {"DLC2WB01", 10, 10, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_WAIT, 0, 0, -5}, {"DLC2WB01", 10, 10, OSK_SIDE_TALK, AL(3), 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_KILL, AL(3), 0, 0}
 #define HEWS {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_USE, 0x040377EBu, 0, 0}, {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_WAIT, 0, 0, -4}
 #define CULTISTS(trig) {"DLC2WE09", 0, 0, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_WAIT, 0, 0, -10}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(17), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(25), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(30), 0, 0}
-#define READS(q, book) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -12}
+#define READS(q, book, base) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WEAR, 0, base, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -60} /* (he takes it, and reads it from his bag) */
+/* An eye of Apocrypha opens the gate to the next one */
+#define SCRYE(q, ref) {q, 10, 19, OSK_SIDE_USE, ref, 0, 16}
 #define GEM(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_USE, ref, 0, 0}
 #define GEM_WAIT(s) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_WAIT, 0, 0, -(s)}
 #define GEM_FOE(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_KILL, ref, 0, 0}
@@ -186,7 +188,7 @@ static const Step k_steps[] = {
     SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
     TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR7"),
     /* (who leaves the tower again before he has spoken with him is no test subject) */
-    {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_TALK, 0x040177DAu, 0, 0},
+    {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 0, 0, OSK_SIDE_TALK, 0x040177DAu, 0, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {"DLC2TTR4b", 300, 300, OSK_SIDE_TALK, 0x040177DAu, 0, 0}, /* (begun at the foot of the tower it fails as he goes in; the next step out of doors offers it again) */
     /* (Neloth's extractor: an ash spawn's pile, by its perk; one walks on the shore by Tel Mithryn, one in the ash land) */
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403C46Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x0403C46Fu, 1, 0},
     {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x04020ED7u, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x04020ED7u, 1, 0},
@@ -194,7 +196,8 @@ static const Step k_steps[] = {
     {"DLC2RRFavor05", 20, 29, OSK_SIDE_LOOT, 0x04033D16u, 0x04024FA4u, 0}, /* (one of thirty strongboxes, in Crescius' house) */
     {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
-    WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), WAVE(0x04033CDDu, WAVE_UPRIGHT),
+    WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), {"DLC2RR03", 30, 49, OSK_SIDE_VISIT, 0x04037513u, 200, 1}, /* (a few steps back: from right below it he shoots past) */
+    WAVE(0x04033CDDu, WAVE_UPRIGHT),
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
@@ -227,8 +230,12 @@ static const Step k_steps[] = {
     {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
     {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x74429u, 1, 0}, {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x2C9A0u, 1, 0}, /* (a Briarheart warrior in the Reach, once he is dead: "Examine") */
     /* (Nchardak's workshop: a cube lets the water down, the one switch puts out the bridge, the other the stairs) */
+    {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
+    /* (the aqueduct: the first and the third switch put out all three bridges, a cube beyond them lets the water down, another opens the door below) */
+    {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401D486u, 0, 16}, {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401D485u, 0, 16},
+    {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
@@ -244,13 +251,17 @@ static const Step k_steps[] = {
     GEM_FOE(0x04027524u), GEM_FOE(0x0402751Fu), GEM_WAIT(12),
     /* (the Black Books where they lie: read there) */
     {"DLC2TGQuest", 0, 5, OSK_SIDE_TALK, 0x0401828Fu, 0, 0}, /* (Glover Mallory, the guild's man in Raven Rock) */
-    READS("DLC2BlackBook03Quest", 0x04016FE9u), READS("DLC2BlackBook04Quest", 0x0401EE1Au), 
-    {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
-    READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
+    SCRYE("DLC2BlackBook03Quest", 0x0403CF40u), SCRYE("DLC2BlackBook03Quest", 0x0403CF41u), SCRYE("DLC2BlackBook03Quest", 0x0403CF42u), SCRYE("DLC2BlackBook03Quest", 0x0403CF43u),
+    SCRYE("DLC2BlackBook03Quest", 0x04037256u), SCRYE("DLC2BlackBook03Quest", 0x04034B00u),
+    SCRYE("DLC2BlackBook04Quest", 0x04038974u), SCRYE("DLC2BlackBook04Quest", 0x040389B2u), SCRYE("DLC2BlackBook04Quest", 0x040389BDu), SCRYE("DLC2BlackBook04Quest", 0x040376BCu), SCRYE("DLC2BlackBook04Quest", 0x040389C5u),
+    READS("DLC2BlackBook03Quest", 0x04016FE9u, 0x04016E2Du), READS("DLC2BlackBook04Quest", 0x0401EE1Au, 0x0401E99Cu), 
+    {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu, 0x0401E99Du), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
+    READS("DLC2BlackBook06Quest", 0x04017FF1u, 0x0401E99Eu), READS("DLC2BlackBook07Quest", 0x0401EE1Eu, 0x0401E99Fu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
-    {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x040345C8u, 0, 18}, {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x04034635u, 0, 18}, /* (the citadel's two gates have a chain on either side) */
+    {"DLC2RR02", 40, 40, OSK_SIDE_VISIT, 0x04018287u, 110, 0}, /* (he must be within 200 of her to know her) */
     HEWS, HEWS, /* (Stalhrim closes the barrow's first hall: three pieces, two strokes each) */
     CULTISTS(0x0402A60Du), CULTISTS(0x0402A5F5u), CULTISTS(0x0402A5DDu), CULTISTS(0x0402A5D5u), CULTISTS(0x04027E94u),
+    {"DLC2MQ02", 40, 40, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ02", 40, 40, OSK_SIDE_WAIT, 0, 0, -15}, /* (he reads "Waking Dreams", which Miraak's temple keeps) */
     {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Epistolary Acumen", once he has it) */
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
     {"DLC2MQ06", 100, 100, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ06", 100, 100, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Waking Dreams") */
@@ -684,7 +695,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     s_far = 0;
     g->how = s->how, g->ref = ref, g->item = s->item;
     g->pass = s->how >= OSK_SIDE_USE && s->how <= OSK_SIDE_LOOT && s->amount == 8.f;
-    g->more = s->how == OSK_SIDE_CAST || (s->how == OSK_SIDE_USE && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
+    g->more = s->how == OSK_SIDE_CAST || ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_VISIT) && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
     if (s->how == OSK_SIDE_SHOUT) g->tries = (u8)s->amount;
     if (s->how == OSK_SIDE_CAST && s->amount >= 300.f) g->from = s->amount;
     else if (s->how == OSK_SIDE_CAST) g->secs = s->amount > 0.f ? s->amount : 0.f; /* (who may be a moment in coming) */
@@ -765,8 +776,8 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     if (hunt) stage = 0;
     if (!strcmp(id, "mg06") && stage == 50) return oculory(qs, g);
     if (!strcmp(id, "DLC1VQ01") && stage == 19) return tomb(qs, g);
-    if (!strcmp(id, "DLC1VQ07") && stage >= 70 && stage < 100) return vale(qs, g);
     if (!strcmp(id, "DLC2SV01") && vahlok(qs, g)) return 1;
+    if (!strcmp(id, "DLC1VQ07") && stage >= 70 && stage < 100) return vale(qs, g);
     if (!strcmp(id, "DA15") && stage == 100) return pelagius(qs, g);
     for (u32 i = 0; i < 40; i++) {
         const int r = steps(qs, quest, id, stage, s_at, g);

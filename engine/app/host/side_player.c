@@ -55,6 +55,7 @@ static SpBook sp_book(OskQuestSys *qs, u32 q) {
 /* over: completed, or it ran and stopped (many have no stage that completes them) */
 static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written nowhere: 1 over, 0 not yet, -1 not one of them */
     if (side_house_built(q) >= 0) return osk_quest_get_stage(qs, q) >= 1010 && side_house_built(q); /* (Hearthfire: built on to the last chair) */
+    if (q == 0x0401CDE1u) return osk_quest_stage_done(qs, q, 200); /* (Neloth's experiment: failed when he is met on the way in, and offered again) */
     if (q == 0xD1444u) return osk_quest_get_stage(qs, q) >= 400; /* (the end of the war has no objectives of its own: the speech) */
     if (q == 0x46EF3u) return osk_quest_get_stage(qs, q) >= 100; /* (MQ306: the talk with the dragons) */
     if (q == 0xB882Du || q == 0xB882Fu || q == 0xB8831u) return osk_quest_get_stage(qs, q) >= 10 && !osk_quest_is_running(qs, q); /* (TG00ArrestMonitor, TG01/TG04 kill monitors: they tell Brynjolf and stop) */
@@ -645,6 +646,16 @@ static int sp_key_at(OskQuestSys *qs, OskSideGoal *g, u32 key, u32 from, const f
         memcpy(p, pos, 12), w = g_bot.world, c = g_bot.cell;
     }
     g->how = OSK_SIDE_LOOT, g->ref = from, g->item = key, g->world = c ? 0 : w, g->cell = c, memcpy(g->pos, p, 12);
+    return 1;
+}
+/* In a cell no door leads to, and he is not there: nobody but the makers gets in. */
+static int sp_store_room(OskQuestSys *qs, u32 ref) {
+    f32 p[3];
+    u32 w = 0, c = 0;
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.door;
+    if (!h || !osk_quest_ref_position(qs, ref, p, &w, &c) || !c || c == g_bot.cell) return 0;
+    const OskRecDoor *d = (const OskRecDoor *)((const u8 *)h + h->rows_offset);
+    for (u32 i = 0; i < h->count; i++) if (d[i].dest_cell == c) return 0;
     return 1;
 }
 /* A door no key opens, shut by a quest (Riften's gates, until the guard at the north one has had his say): that quest first */
@@ -1255,6 +1266,10 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     return;
 act: {
     if (g->how) return; /* (a thing to put on) */
+    if (g_bot.act_how == OSK_SIDE_TAKE && sp_store_room(qs, g_bot.act_ref)) {
+        g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (a quest keeps it there until its time: Served Cold's letter) */
+        return;
+    }
     if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref))) {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (that is not for him: something else next) */
         return;
@@ -1321,7 +1336,34 @@ static int sp_overseas(OskQuestSys *qs, u32 q) { /* all its markers are on the o
     for (u32 i = 0; i < n; i++) over += (u32)sp_lies_over_sea(qs, &t[i]);
     return n && over == n;
 }
-static int sp_at_once(OskQuestSys *qs, u32 q) { return side_puzzle_at_once(qs, q) || sp_overseas(qs, q); }
+/* Neloth's tower is two floors 2000 units apart: up and down goes who uses what floats in the shaft between them. */
+static int sp_floats(OskQuestSys *qs, u32 q, const f32 pos[3], OskSideGoal *g) {
+    const u32 tower = 0x04017787u;
+    const int in = qs->player_cell == tower;
+    f32 p[3];
+    u32 w = 0, c = 0;
+    if (g->how && g->ref) memcpy(p, g->pos, 12), w = g->world, c = g->cell;
+    else {
+        OskQuestTarget t[8];
+        if (g->how || osk_q_index(qs, q) < 0 || !bot_targets(qs, q, t, 8)) return 0;
+        const u32 at = t[0].container ? t[0].container : t[0].alias_ref;
+        if (!at || !osk_quest_ref_position(qs, at, p, &w, &c)) return 0;
+    }
+    const int up = in && pos[2] > -1000.f, to = c == tower && p[2] > -1000.f; /* (its only door is below) */
+    const u32 ref = up ? 0x0403BD7Eu : 0x0403BD7Du;
+    if (up == to || !osk_quest_ref_position(qs, ref, p, NULL, NULL)) return 0;
+    memset(g, 0, sizeof *g);
+    g->how = OSK_SIDE_USE, g->ref = ref, g->cell = tower;
+    memcpy(g->pos, p, 12);
+    OSK_LOGI("side: %s the shaft of Tel Mithryn", up ? "down" : "up");
+    return 1;
+}
+static int sp_other_floor(OskQuestSys *qs, u32 q) { /* what its marker is on */
+    OskSideGoal g = {0};
+    f32 p[3];
+    return osk_quest_ref_position(qs, 0x14u, p, NULL, NULL) && sp_floats(qs, q, p, &g);
+}
+static int sp_at_once(OskQuestSys *qs, u32 q) { return side_puzzle_at_once(qs, q) || sp_overseas(qs, q) || sp_other_floor(qs, q); }
 static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
     if (sp_overseas(qs, q)) {
         OskQuestTarget t[8];
@@ -1330,12 +1372,15 @@ static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell,
         g_sp_goal = g;
         if (sp_sail(qs, sp_shore(qs->player_world, qs->player_cell) ? 0x3Cu : SOLSTHEIM, 0, g)) return;
     }
+    memset(g, 0, sizeof *g);
+    if (sp_floats(qs, q, pos, g)) { g_sp_goal = g; return; }
     sp_next(qs, q, pos, world, cell, g);
     if (g->how && g->how != OSK_SIDE_WAIT && g->how != OSK_SIDE_DID && g->ref) {
         const OskSideGoal was = *g;
         if (sp_sail(qs, g->world, g->cell, g)) { g->hours = g->secs = g->from = 0.f, g->pass = 0, g->more = 0; return; }
         *g = was;
     }
+    (void)sp_floats(qs, q, pos, g);
 }
 static int sp_sailor(const OskDialogueView *v) { /* his fare first, then whatever brings the talk to it */
     static const u32 kWord[] = {0x04018FD3u, 0x0402ADC9u, 0x04039DC0u, 0x04018FD4u, 0x0403A135u, 0x04039DC2u, 0x04039DC5u, 0x04039DC3u, 0x04039DC4u, 0x04039DC6u, 0x0402ADCCu, 0x0402ADCDu};
@@ -1389,10 +1434,10 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x47AC5u) return (int)i; /* the beaten brawler's: what the fight was for, not the threat again */
     for (u32 i = 0; i < v->nchoices; i++) /* Lord Harkon's gift: taken by who goes on with the vampires (DLC1VQ03Vampire), else refused */
         if ((v->choice_topic[i] == 0x02003B9Bu && sp_in_line(0x02004C3Du)) || (v->choice_topic[i] == 0x02003B9Au && !sp_in_line(0x02004C3Du))) return (int)i;
-    for (u32 i = 0; i < v->nchoices; i++) /* into the Soul Cairn with a part of his soul in a gem: Isran shuts the door on a vampire (DLC1VQ08) */
-        if (v->choice_topic[i] == 0x0200E870u || v->choice_topic[i] == 0x0200E86Au) return (int)i;
     if (sp_in_line(0x04027E15u)) /* Ancarion's offers: he is to be a customer, so nobody sends him off (DLC2SV02AncarionMerchant) */
         for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x0402455Au || v->choice_topic[i] == 0x04024559u || v->choice_topic[i] == 0x04024558u) return (int)i;
+    for (u32 i = 0; i < v->nchoices; i++) /* into the Soul Cairn with a part of his soul in a gem: Isran shuts the door on a vampire (DLC1VQ08) */
+        if (v->choice_topic[i] == 0x0200E870u || v->choice_topic[i] == 0x0200E86Au) return (int)i;
     int c = replay_choice(qs, q, v);
     const OskRecInfo *line = c < 0 && v->info ? (const OskRecInfo *)osk_rec_find(qs->t.info, v->info) : NULL;
     const u32 *links = line && line->choices.count ? (const u32 *)osk_rec_list(qs->t.info, line->choices, 1) : NULL;

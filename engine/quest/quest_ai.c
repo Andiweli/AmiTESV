@@ -6002,7 +6002,10 @@ static const char *const kLoadAhead[] = {
     "dlc2rieklingbarrelambushscript", "dlc2startsvquests",
     "dlc1dunwaygatedoorscript", "dlc01soulcairntargetscript", "dlc1_2stateactivatorwithglobal", "dlc1vcembertogglescript",
     "dlc2standingstonefx", "dlc2dunstandingstonetreefx", "dlc2apofontactscript",
-     "dlc2trapapotentacle", "dlc2audiorepeateractivator01script", "dlc2merchmerchantschedule", "dlc2wordwalltriggerbendwillscript", "audiorepeateractivator01script", "dlc1trappoisonbloom", "dlc1vyrthurrefbossfightfxscript", "dlc1weatherchangetrigger", "dlc1wordwalltrigger02script", "dlcweatherswapzonescript"};
+    /* Apocrypha's tentacles, the hours of Solstheim's traders, what is only heard */
+    "dlc2trapapotentacle", "dlc2audiorepeateractivator01script", "dlc2merchmerchantschedule",
+    "dlc2wordwalltriggerbendwillscript", "audiorepeateractivator01script", "dlc1trappoisonbloom",
+    "dlc1vyrthurrefbossfightfxscript", "dlc1weatherchangetrigger", "dlc1wordwalltrigger02script", "dlcweatherswapzonescript"};
 #define CARRIAGE_ONLOAD_MAX 1536u
 #define CARRIAGE_ONLOAD_BUDGET 2u
 static struct {

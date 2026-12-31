@@ -7972,7 +7972,8 @@ static u32 s_auto_far;
 static int bot_brink(f32 yaw);
 static int auto_skipped(u32 i) {
     const f32 dx = CB.caps[i].feet[0] - A.player.pos[0], dy = CB.caps[i].feet[1] - A.player.pos[1];
-    const int here = dx * dx + dy * dy < 200.f * 200.f && fabsf(CB.caps[i].feet[2] - A.player.pos[2]) < 100.f;
+    int here = dx * dx + dy * dy < 200.f * 200.f && fabsf(CB.caps[i].feet[2] - A.player.pos[2]) < 100.f;
+    if (here && s_auto_far) here = !cb_walled(A.player.pos, 128.f, CB.caps[i].feet, CB.caps[i].height); /* (behind bars: not yet) */
     int skip = 0;
     for (u32 k = 0; k < 8; k++) {
         if (CB.auto_skip[k] != CB.cap_ref[i]) continue;
@@ -11835,6 +11836,8 @@ static int q3_has_los(void *user, u32 from_ref, u32 to_ref) {
     const u32 cur_w = DR.interior ? 0 : DR.cur_world, cur_c = DR.interior ? DR.interior_cell : 0;
     f32 eye[3], fwd[3], tp[3];
     u32 tw = 0, tc = 0;
+    f32 up[3] = {0.f, 0.f, 0.f}; /* the other places on it he may see */
+    u32 rays = 1;
     if (from_ref == 0x14u) {
         memcpy(eye, A.camera.pos, sizeof eye);
         const f32 cp = cosf(A.camera.pitch);
@@ -11860,7 +11863,9 @@ static int q3_has_los(void *user, u32 from_ref, u32 to_ref) {
         if (osk_actors_get_loaded(to_ref, &ta)) {
             tp[0] = ta.pos[0];
             tp[1] = ta.pos[1];
-            tp[2] = ta.pos[2] + (ta.cap_height > 0.f ? 0.7f * ta.cap_height : 84.f);
+            const f32 h = ta.cap_height > 0.f ? ta.cap_height : 120.f;
+            tp[2] = ta.pos[2] + 0.7f * h;
+            if (from_ref == 0x14u) tp[2] = ta.pos[2] + 0.75f * h, up[1] = -0.25f * h, up[2] = -0.5f * h, rays = 3; /* (the player: three quarters up, half and a quarter, one is enough, TESV.exe 0x7371a0) */
             tw = cur_w;
             tc = cur_c;
         } else if (osk_quest_ref_position(qs, to_ref, tp, &tw, &tc)) {
@@ -11868,18 +11873,21 @@ static int q3_has_los(void *user, u32 from_ref, u32 to_ref) {
         } else return 0;
     }
     if (tw != cur_w || tc != cur_c) return 0;
-    f32 d[3] = {tp[0] - eye[0], tp[1] - eye[1], tp[2] - eye[2]};
-    const f32 dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    if (dist > 4096.f) return 0;
-    if (dist < 48.f) return 1;
-    d[0] /= dist; d[1] /= dist; d[2] /= dist;
-    if (d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2] < 0.15f) return 0; /* outside ~81 deg FOV half-cone */
-    OskRayHit hit;
-    if (!osk_collision_raycast(A.col, eye, d, dist - 28.f, &hit)) return 1;
-    /* what the ray meets is the thing itself: seen (Jurgen Windcaller's tomb, 100 units thick: its own side hid it, so
-     * MQ105 never heard OnGainLOS and "Retrieve the Horn" had no way on) */
-    const OskWorldCell *c = hit.owner != OSK_COL_OWNER_NONE ? osk_world_cell(hit.owner >> 16) : NULL;
-    return c && (hit.owner & 0xFFFFu) < c->ref_count && c->refs[hit.owner & 0xFFFFu].form_id == to_ref;
+    for (u32 k = 0; k < rays; k++) {
+        f32 d[3] = {tp[0] - eye[0], tp[1] - eye[1], tp[2] + up[k] - eye[2]};
+        const f32 dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (dist > 4096.f) return 0;
+        if (dist < 48.f) return 1;
+        d[0] /= dist; d[1] /= dist; d[2] /= dist;
+        if (d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2] < 0.15f) continue; /* outside ~81 deg FOV half-cone */
+        OskRayHit hit;
+        if (!osk_collision_raycast(A.col, eye, d, dist - 28.f, &hit)) return 1;
+        /* what the ray meets is the thing itself: seen (Jurgen Windcaller's tomb, 100 units thick: its own side hid it, so
+         * MQ105 never heard OnGainLOS and "Retrieve the Horn" had no way on) */
+        const OskWorldCell *c = hit.owner != OSK_COL_OWNER_NONE ? osk_world_cell(hit.owner >> 16) : NULL;
+        if (c && (hit.owner & 0xFFFFu) < c->ref_count && c->refs[hit.owner & 0xFFFFu].form_id == to_ref) return 1;
+    }
+    return 0;
 }
 /* Issue #10: nearby loaded actors for non-alias ForceGreet enrollment (Whiterun gate guard & ~70 others). */
 static u32 q3_near_actors(void *user, OskQuestNearActor *out, u32 cap) {
@@ -13529,8 +13537,8 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.form_name = q3_form_name;
         wf.edid_form = q3_edid_form;
         wf.names_aliases = q3_names_aliases;
-        wf.under = q3_under;
         wf.land_room = q3_land_room;
+        wf.under = q3_under;
         osk_ui_set_book_text(book_names);
         osk_items_set_name_fn(item_names);
         vendors_read();
@@ -17545,6 +17553,8 @@ static void mq_frame(f32 dt) {
          * Thalmor dossier in Elenwen's solar: the run stood in the embassy courtyard for nine stages) */
         MQ_HOLD(!side_on() && go->alias_ref && !past && osk_quest_ref_is_actor(qs, go->alias_ref) && osk_quest_ref_disabled(qs, go->alias_ref) > 0, "the target is disabled");
     }
+    /* (Neloth walks to Nchardak and opens its doors, one after the other) */
+    MQ_HOLD(side_on() && go->door && s_door_barred.ref == go->door && s_door_barred.n > 5u && MQ.since < 900.f && osk_quest_scene_of(qs, go->quest), "a scene of the quest opens the door");
     f32 p[3];
     u32 w = 0, c = 0;
     /* on the way (a door in this space): to that; no way at all: to the target itself */
@@ -17829,6 +17839,9 @@ static int bot_keyed(u32 ref) { /* no lockpick opens it, and he has no key */
     OskRecLock l;
     return ref_lock(ref) > 100u && !(lock_row(ref, &l) && l.key && osk_inv_count(osk_inv_player(), l.key) > 0);
 }
+static int bot_pole(u32 base) { /* PortGatePole01..06, Slow, Dwemer */
+    return (base >= 0x1841Eu && base <= 0x18425u) || base == 0x587CAu || base == 0x587CEu || base == 0x587D0u || base == 0x587D2u || base == 0x587D4u || base == 0x587D7u;
+}
 static void bot_gates(void) {
     static OskNavGate g[64];
     static u32 gate_ref[64], n, cell_was;
@@ -17838,7 +17851,7 @@ static void bot_gates(void) {
     const u32 nc = side_on() ? osk_world_ready_cells(cells, 64) : 0;
     for (u32 c = 0; c < nc; c++) for (u32 i = 0; i < cells[c]->ref_count && n < 64u; i++) {
         const OskCellRef *r = &cells[c]->refs[i];
-        const int pole = osk_quest_ref_base(osk_quest_app_sys(), r->form_id) == 0x18425u; /* (a row of dwarven poles: each bars a step of the way) */
+        const int pole = bot_pole(osk_quest_ref_base(osk_quest_app_sys(), r->form_id)) && fabsf(r->rot[0]) < 0.5f; /* (a row of poles: each bars a step of the way; not the bars that lie) */
         const int door = (r->flags & OSK_REFF_DOOR) && bot_keyed(r->form_id); /* (Mercer's yard: two gates nobody has a key for, one with a lock) */
         if ((!(r->flags & OSK_REFF_ACTIVATOR) && !door) || (r->sphere[3] < 90.f && !pole && !door) || hypotf(r->pos[0] - A.player.pos[0], r->pos[1] - A.player.pos[1]) > 3000.f) continue;
         for (u32 k = 0; k < n; k++) if (gate_ref[k] == r->form_id) { gate_ref[k] = gate_ref[--n], g[k] = g[n]; break; }
@@ -17848,7 +17861,7 @@ static void bot_gates(void) {
             if (osk_quest_door_open(osk_quest_app_sys(), r->form_id)) continue; /* (it is down) */
             for (u32 k = 0; k < cells[c]->ref_count; k++) {
                 const f32 x = cells[c]->refs[k].pos[0] - r->pos[0], y = cells[c]->refs[k].pos[1] - r->pos[1], q = x * x + y * y;
-                if (k != i && q < best && q > 100.f && osk_quest_ref_base(osk_quest_app_sys(), cells[c]->refs[k].form_id) == 0x18425u) best = q, d[0] = x * 0.6f, d[1] = y * 0.6f;
+                if (k != i && q < best && q > 100.f && bot_pole(osk_quest_ref_base(osk_quest_app_sys(), cells[c]->refs[k].form_id))) best = q, d[0] = x * 0.6f, d[1] = y * 0.6f;
             }
             if (d[0] != 0.f || d[1] != 0.f) gate_ref[n] = r->form_id, g[n++] = (OskNavGate){{r->pos[0] - d[0], r->pos[1] - d[1]}, {r->pos[0] + d[0], r->pos[1] + d[1]}, r->pos[2] + 100.f};
             continue;
