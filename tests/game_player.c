@@ -353,6 +353,26 @@ static void test_terrain_walk_and_water(void) {
     CHECK(q.swimming);
     CHECK_NEAR(q.pos[2], -s.swim_depth, 1);
 
+    /* a rim under the water he would step over on foot stops no swimmer; one too high for that does */
+    for (int high = 0; high < 2; high++) {
+        OskCollisionWorld *rim = test_world();
+        const f32 top = -s.swim_depth + (high ? 60.f : 27.f);
+        const f32 r0[3] = {0, 1200, -1000}, r1[3] = {3000, 1200, -1000}, r2[3] = {3000, 1200, top}, r3[3] = {0, 1200, top},
+                  r4[3] = {3000, 3000, top}, r5[3] = {0, 3000, top};
+        osk_collision_add_terrain_heights(rim, 0, 0, bed, NULL);
+        osk_collision_set_water(rim, 0, 0, 0);
+        test_quad(rim, r0, r1, r2, r3, 1);
+        test_quad(rim, r3, r2, r4, r5, 1);
+        OskPlayer sw;
+        const f32 in_pool[3] = {1000, 1000, -s.swim_depth};
+        osk_player_init(&sw, &s, in_pool, 0);
+        test_run(&sw, NULL, 60, 1.0f / 60, rim);
+        CHECK(sw.swimming);
+        const OskInput on = test_forward(1);
+        test_run(&sw, &on, 120, 1.0f / 60, rim);
+        CHECK(high ? sw.pos[1] < 1200.f && sw.swimming : sw.pos[1] > 1300.f && !sw.swimming && sw.grounded);
+    }
+
     /* a placed water is no deeper than the first solid thing under it: dry below a ledge, but not for who swims there */
     OskCollisionWorld *pool = test_world();
     osk_collision_add_terrain_heights(pool, 0, 0, bed, NULL);

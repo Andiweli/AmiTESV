@@ -730,7 +730,17 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
         f32 move[3] = { p->vel[0] * dt, p->vel[1] * dt, dz };
         if (p->blocker_count) blockers_clip(p, &cap, move);
         p->vel[2] = dt > 0.f ? dz / dt : 0.f;
+        const f32 level[3] = { move[0], move[1], 0.f }, want2 = move[0] * move[0] + move[1] * move[1];
+        f32 start[3], slid[3];
+        gm_copy(start, p->pos);
         osk_collision_move_slide(w, &cap, p->pos, move, s->skin, walk_cos, 0, NULL);
+        gm_copy(slid, p->pos);
+        /* what he steps over on foot he gets over in the water too: a pool's stairs and rims start below his feet */
+        if (want2 > 0.f && dz >= 0.f && horizontal_dist2(slid, start) < want2 * 0.999f &&
+            (step_up(p, w, &cap, start, slid, level, walk_cos, s->step_height, 0) || large_step_up(p, w, &cap, start, slid, level, walk_cos))) {
+            p->grounded = 0; /* how deep it is there tells the next frame whether he stands */
+            if (p->pos[2] <= start[2]) gm_copy(p->pos, slid);
+        }
         p->fall_peak_z = p->pos[2];
         p->air_steps = 0;
     } else {
