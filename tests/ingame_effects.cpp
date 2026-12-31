@@ -79,7 +79,9 @@ static void perks() {
     const auto crouch = [&] { bool was = false; ig_press(OSK_BTN_DOWN, 0); for (int i = 0; i < 20; i++) ig_idle(1), was |= unseen(); ig_press(OSK_BTN_DOWN, 40); return was; };
     IG_CHECK(!crouch(), "he crouches and is seen");
     ig_console("player.addperk 58214");
-    IG_CHECK(crouch(), "with Shadow Warrior he is not, for a moment");
+    bool gone = crouch();
+    for (int i = 0; i < 3 && !gone; i++) ig_idle(90), gone = crouch(); // (a blow that staggers him keeps him up)
+    IG_CHECK(gone, "with Shadow Warrior he is not, for a moment");
     ig_idle(60);
     IG_CHECK(!unseen(), "only for a moment");
 

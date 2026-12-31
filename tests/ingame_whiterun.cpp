@@ -2,6 +2,8 @@
 // (MQ103, MQ104), a word of power and a dragon soul, wards, armour spells, conjurations, and a save that brings it all back.
 #include "ingame_harness.h"
 
+#include <algorithm>
+
 static const u32 TOWN = 0x1A26F;
 struct Shop { const char *name; u32 cell, outside, inside; IgV3 in_front, entry; f32 in_heading; };
 static const Shop SHOPS[] = {
@@ -364,7 +366,31 @@ static void magic() {
 }
 
 // ---------------------------------------------------------------- everything into a save and back
+static bool detected(u32 by) { // GetDetected(player), as the game's conditions ask it
+    OskRecCond c{};
+    c.op = OSK_COND_EQ, c.func = OSK_CF_GET_DETECTED, c.param1 = IG_PLAYER, c.value.f = 1.f, c.param3 = -1;
+    OskCondCtx x{};
+    x.subject = by;
+    return osk_quest_cond_eval_list(ig_qs(), &c, 1, &x) != 0;
+}
 static void round_trip() {
+    { // before somebody's eyes: the theft below is only a crime where it is seen
+        std::vector<OskActorState> near;
+        for (const OskActorState &a : ig_actors())
+            if ((a.ref_id >> 24) == 0 && !a.dead && !a.rests) near.push_back(a);
+        const IgV3 me = ig_player();
+        std::sort(near.begin(), near.end(), [&](const OskActorState &a, const OskActorState &b) {
+            return ig_dist(me, {a.pos[0], a.pos[1], a.pos[2]}) < ig_dist(me, {b.pos[0], b.pos[1], b.pos[2]});
+        });
+        bool seen = false;
+        for (std::size_t i = 0; i < near.size() && i < 6 && !seen; i++) {
+            OskActorState s = near[i];
+            osk_actors_get_loaded(s.ref_id, &s);
+            ig_stand({s.pos[0] + 120.f * std::sin(s.heading), s.pos[1] + 120.f * std::cos(s.heading), s.pos[2] + 10.f}, s.heading + 3.14159265f);
+            seen = ig_until(120, [&] { return detected(s.ref_id); });
+            ig_note("%08x sees the player: %s", (unsigned)s.ref_id, seen ? "yes" : "no");
+        }
+    }
     const IgV3 at = ig_player();
     const u32 place = ig_frame()->location_form;
     struct S { s32 gold, q104, q103; u32 items, fus, ro; f32 hour, days, smith, oak; int oaks, souls; u32 bounty; std::string obj; };

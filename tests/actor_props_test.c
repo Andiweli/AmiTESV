@@ -315,6 +315,36 @@ static void separates(void) {
 
 /* Where somebody was last seen counts in that room or world only (Faralda went to bed, and stood at her place on the bridge, by
  * its numbers, in the middle of the hall's rock); and a save keeps which it was. */
+/* About a place: what he has just done has the least weight, all begin alike, and the same turn gives the same lot. */
+static void draws_lots(void) {
+    static Actor a;
+    memset(&a, 0, sizeof a);
+    a.ref_id = 0x1A69Au;
+    CHECK(sb_weight(&a, SB_MARKER) == 128u && sb_weight(&a, SB_WANDER) == 128u);
+    sandbox_did(&a, SB_MARKER, 0x5BDB0u);
+    CHECK(sb_weight(&a, SB_MARKER) == 1u && sb_weight(&a, SB_SEAT) == 129u && a.sb_last == 0x5BDB0u);
+    for (int k = 0; k < 300; k++) sandbox_did(&a, SB_SEAT, 1u);
+    CHECK(sb_weight(&a, SB_MARKER) == 255u && sb_weight(&a, SB_WORK) == 255u && sb_weight(&a, SB_SEAT) == 1u);
+    CHECK(sb_lot(&a, 7u, 0u, 128.f) == sb_lot(&a, 7u, 0u, 128.f));
+    /* ten markers and a stroll of the same weight: a stroll about one time in eleven */
+    u32 strolls = 0;
+    for (u32 t = 0; t < 4096u; t++) {
+        a.sb_turn = (u8)t, a.ref_id = 0x1A000u + t / 256u;
+        f32 best = sb_lot(&a, 0u, 0u, 128.f);
+        int stroll = 1;
+        for (u32 m = 1; m <= 10u; m++) {
+            const f32 lot = sb_lot(&a, 0x1000u + m, 0u, 128.f);
+            if (lot < best) best = lot, stroll = 0;
+        }
+        strolls += (u32)stroll;
+    }
+    CHECK(strolls > 4096u / 11u - 80u && strolls < 4096u / 11u + 80u);
+    /* children play in the dirt, and do not drink */
+    a.race = 0x2C65Cu;
+    CHECK(use_for_him(&a, FU_DIRT) && !use_for_him(&a, FU_DRINK));
+    a.race = 0x13746u;
+    CHECK(!use_for_him(&a, FU_DIRT) && use_for_him(&a, FU_DRINK));
+}
 static void remembers_the_room(void) {
     static u8 blob[64 << 10];
     const f32 out[3] = {110000.f, 90000.f, -9000.f}, bed[3] = {300.f, -200.f, 64.f};
@@ -409,6 +439,7 @@ int main(void) {
     tied();
     separates();
     remembers_the_room();
+    draws_lots();
     remembers();
     table();
     shown();

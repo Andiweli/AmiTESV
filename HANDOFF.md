@@ -2242,6 +2242,13 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **Heap on the Vita: 200 MB** (was 160, full from the start with all add-ons; quest data alone is 39 MB). 25 add-on places in a row leave 33 MB.
 
 ### People, quests and doors (found by replaying quests, 2027-01-01)
+- **People use the idle markers** (IDLM, 7,400 placed: hoeing, sweeping, warming hands, browsing, praying, feeding chickens ...).
+  Before, only animals did; a person sent to one stood there. The converter puts them with the furniture (`OSK_FURN_MARKER`,
+  navmesh 4), the choice between them, seats, workplaces and a stroll is the original's (docs/actors/README.md, "Idle markers").
+  Not done: arms crossed and cleaning a sword (idles laid over a pose), giants, skeevers and ash hoppers at theirs (no clips
+  converted). In-game scenario 54.
+- Load doors (#274): once the player is on his way through one, its script's Activate for him sends no further OnActivate and makes
+  no second trip (`osk_q_door_way`; the lifts of Blackreach). In-game scenario 53 rides all three both ways.
 - **Who guides somebody waits on the way.** The quest side decided it (`esc_waits`), but `d->exact` of a marker goal still sent the
   loaded person on to the marker, and once it looked again the player was so far behind that it ran. `OSK_AIPROC_ESCORT` with
   `esc_waits` is no longer `exact`; points of an earlier logical walk no longer count as "the player is ahead".

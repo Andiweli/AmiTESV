@@ -107,8 +107,9 @@ u32 osk_nav_cut_count(void);
  * to walk to one after another, the last of them `to` when all fit. 0 = none known. */
 u32 osk_nav_route(const f32 from[3], const f32 to[3], f32 pts[][3], u32 max);
 
-/* Furniture of the resident cells within radius of p (kind_mask: bit per OSK_FURN_*; 0 = all). Returns count. */
+/* Furniture of the resident cells within radius of p (kind_mask: bit per OSK_FURN_*; 0 = all but idle markers). Returns count. */
 u32 osk_nav_furniture(const f32 p[3], f32 radius, u32 kind_mask, OskNavFurnView *out, u32 max);
+const OskNavFurn *osk_nav_furniture_ref(u32 ref); /* the one placed as `ref`, in a cell that is here; NULL: none */
 /* Live enable state of a furniture REFR for osk_nav_furniture: 1 disabled, 0 enabled, -1 unknown (the converter's
  * OSK_FURNF_DISABLED flag then decides). E.g. osk_world_ref_form_state. NULL (default) = flag only. */
 typedef int (*OskNavRefStateFn)(void *user, u32 ref_form_id);

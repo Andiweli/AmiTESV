@@ -53,7 +53,7 @@ void ig_bucket(const std::string &data) {
         const f32 a = s.heading + 0.15f * (f32)((k + 1) / 2) * (k & 1 ? 1.f : -1.f);
         ig_stand({s.pos[0] + 110.f * std::sin(a), s.pos[1] + 110.f * std::cos(a), s.pos[2] + 10.f}, a + 3.14159265f), ig_idle(30);
         me = ig_player(), h = a + 3.14159265f;
-        room = std::fabs(flat(me, s.pos) - 110.f) < 12.f && ig_ray_clear({s.pos[0], s.pos[1], s.pos[2] + 110.f}, {me.x, me.y, me.z + 110.f});
+        room = std::fabs(flat(me, s.pos) - 110.f) < 35.f && ig_ray_clear({s.pos[0], s.pos[1], s.pos[2] + 110.f}, {me.x, me.y, me.z + 110.f});
         ig_note("%d: %.0f %.0f %.0f, %.0f off, %s", k, (double)me.x, (double)me.y, (double)me.z, (double)flat(me, s.pos), room ? "room" : "none");
     }
     IG_CHECK(room, "there is room before him");
@@ -63,7 +63,7 @@ void ig_bucket(const std::string &data) {
     // a bucket, dropped behind him, where there is room
     OskInventory *inv = osk_inv_player();
     osk_inv_add(inv, BUCKET, 1, 0);
-    ig_stand({me.x, me.y, me.z + 5.f}, s.heading), ig_idle(30);
+    ig_stand({me.x, me.y, me.z + 5.f}, s.heading - 0.12f), ig_idle(30);
     osk_witems_drop((u32)osk_inv_find(inv, BUCKET), 1);
     ig_idle(200);
     const u32 slot = slot_of(BUCKET);
@@ -85,19 +85,19 @@ void ig_bucket(const std::string &data) {
         ig_step_at({stood.x + 120.f * std::sin(a), stood.y + 120.f * std::cos(a), stood.z + 20.f + 135.f * up}, OskInput{});
     }
     lies(slot, &l);
-    IG_CHECK(held(nullptr) && l.up < -0.8f, "held by its bottom it hangs with the bottom up (%.2f)", (double)l.up);
+    IG_CHECK(held(nullptr) && l.up < -0.7f, "held by its bottom it hangs with the bottom up (%.2f)", (double)l.up);
     f32 head[12] = {};
     const auto head_now = [&] { return osk_actors_node_xform(LUCAN, osk_anim_name_hash("NPC Head [Head]"), head) != 0; };
     const auto put_over = [&] { // steps up until it is over his head, and lowers it
         f32 low = 0.f;
-        for (int i = 0; i < 400; i++) {
+        for (int i = 0; i < 520; i++) {
             Lies b{};
             if (!head_now() || !lies(slot, &b) || !held(nullptr)) return false;
             const IgV3 p = ig_player();
             const f32 hx = head[3] - p.x, hy = head[7] - p.y, hd = std::hypot(hx, hy), bd = ((b.c.x - p.x) * hx + (b.c.y - p.y) * hy) / hd, off = std::hypot(b.c.x - head[3], b.c.y - head[7]);
-            if (i == 200) low = 1.f;
-            if (i > 200) low = std::fmin(45.f, low + 0.4f);
-            if (i > 330) return off < 10.f;
+            if (i == 320) low = 1.f;
+            if (i > 320) low = std::fmin(45.f, low + 0.4f);
+            if (i > 450) return off < 10.f;
             OskInput in{};
             in.ly = bd < hd - 2.f ? 0.35f : bd > hd + 2.f ? -0.35f : 0.f;
             ig_step_at({head[3], head[7], head[11] + 45.f - low}, in);

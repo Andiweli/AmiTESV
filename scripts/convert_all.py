@@ -189,7 +189,8 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   one of Hearthfire's homes).
 #   records v33 (what hangs on a machine that moves: the bridges of Fahlbtharz, the covers on Apocrypha's summit).
 #   ui v12 (a map that is one sheet lies open as notes do: the one of the Skaal's smith showed its back).
-#   collision v6, navmesh v4 (nothing new: what 1.2 to 1.4 changed in them without a new number, so whoever updated kept the older
+#   navmesh v4 (the idle markers, where people sweep, warm their hands and look about, are with the furniture).
+#   collision v6, navmesh v4 (else nothing new: what 1.2 to 1.4 changed in them without a new number, so whoever updated kept the older
 #   files: the Oculory's domes, traps that hit, anvils beside a forge).
 STAGE_FORMAT = {"env": 4, "records": 35, "scripts": 3, "doors": 16, "questai": 16, "actors": 14, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 15, "collision": 6, "effects": 23, "ui": 12, "audio": 5, "voices": 4,

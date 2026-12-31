@@ -1437,7 +1437,7 @@ u32 osk_nav_furniture(const f32 p[3], f32 radius, u32 kind_mask, OskNavFurnView 
             /* the live state (Enable()/Disable() by a script, enable parents) wins over the converter's flag */
             const int st = s_ref_state_fn && f->ref ? s_ref_state_fn(s_ref_state_user, f->ref) : -1;
             if (st == 1 || (st != 0 && (f->flags & OSK_FURNF_DISABLED))) continue;
-            if (kind_mask && !(kind_mask & (1u << f->kind))) continue;
+            if (!((kind_mask ? kind_mask : ~(1u << OSK_FURN_MARKER)) & (1u << f->kind))) continue;
             f32 dx = f->pos[0] - p[0], dy = f->pos[1] - p[1], dz = f->pos[2] - p[2];
             if (dx * dx + dy * dy > r2 || fabsf(dz) > 384.f) continue;
             out[n].furn = f;
@@ -1447,6 +1447,13 @@ u32 osk_nav_furniture(const f32 p[3], f32 radius, u32 kind_mask, OskNavFurnView 
         }
     }
     return n;
+}
+
+const OskNavFurn *osk_nav_furniture_ref(u32 ref) {
+    for (u32 si = 0; N.ok && ref && si < N.cfg.max_cells; si++)
+        for (u32 i = 0; N.slots[si].state == SLOT_READY && i < N.slots[si].h->furn_count; i++)
+            if (N.slots[si].furn[i].ref == ref) return &N.slots[si].furn[i];
+    return NULL;
 }
 
 const OskNavStats *osk_nav_stats(void) { return &N.stats; }

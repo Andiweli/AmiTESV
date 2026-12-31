@@ -879,6 +879,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                 else if (!as[i].dead && c && c->flags & OSK_CBT_F_HOSTILE) osk_actors_command(as[i].ref_id, OSK_ACTOR_CMD_DIE);
             }
         } else if (!strcmp(cmd, "props")) { /* who holds AnimObjects or uses furniture */
+            printf("script: furniture clips: %u uses, %u KB\n", osk_actors_stats()->furn_clip_sets, osk_actors_stats()->furn_clip_bytes >> 10);
             for (u32 k = 0; k < 256; k++) {
                 OskActorInfo ai;
                 if (osk_actors_debug_info(k, &ai) && (ai.props || ai.furn_state))
