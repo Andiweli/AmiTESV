@@ -333,10 +333,10 @@ static void stables() {
         stand_beside(0x0009848Cu, true);
         const IgV3 me = ig_player();
         int looks = 0;
-        for (int i = 0; i < 12 && looks < 3; i++) { // (Ysolda looks on, from where the view is clear)
+        for (int i = 0; i < 12 && looks < 3; i++) { // (Arivanya of the stables looks on, from where the view is clear: who is of another hold tells that one)
             const f32 h = (f32)i * 0.5236f, by[3] = {me.x + std::sin(h) * 260.f, me.y + std::cos(h) * 260.f, me.z + 10.f};
             if (!ig_ray_clear({by[0], by[1], by[2] + 100.f}, {me.x, me.y, me.z + 90.f})) continue;
-            const u32 man = osk_quest_spawn(ig_qs(), 0x00013BABu, by, h + (f32)M_PI, 0);
+            const u32 man = osk_quest_spawn(ig_qs(), 0x00014127u, by, h + (f32)M_PI, 0);
             looks += ig_until(600, [&] { OskActorState m; return state(man, &m) && osk_combatant_get(man); });
         }
         ig_idle(10);

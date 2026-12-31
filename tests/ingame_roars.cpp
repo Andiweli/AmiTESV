@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include <unistd.h>
 
 namespace {
 constexpr u32 FIRE = 0x1CA03, FROST = 0xF80FA;
@@ -58,7 +59,10 @@ void voices() {
         if (!ig_until(600, [&] { return osk_actors_get_loaded(r, &s) != 0; })) { IG_CHECK(false, "%s is there", w.name); continue; }
         const std::vector<u64> brief[2] = {lines(cc("VPSS"), r), lines(cc("VPES"), r)}, whole[2] = {lines(cc("VPSL"), r), lines(cc("VPEL"), r)};
         for (u32 shout : kShouts) {
-            ig_idle(30 * 7), begun();
+            ig_idle(30 * 7);
+            OskAudioStats st; // (played faster than time goes, what was said before is still sounding)
+            for (int i = 0; i < 160 && (osk_audio_get_stats(&st), st.active_voices > 12 || st.active_streams > 2); i++) usleep(50000);
+            begun();
             osk_dialogue_shout_begin(r, shout);
             const std::vector<u64> first = begun();
             ig_idle(30 * 2); // the rest comes by itself
