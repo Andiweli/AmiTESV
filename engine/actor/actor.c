@@ -3370,7 +3370,7 @@ static void body_state(Actor *a) {
     if (!b.pieces && !b.covered && !b.events && !a->body_first) return;
     u32 had = 0;
     for (u32 i = 0; i < b.pieces && i < OSK_ACTOR_PIECES; i++) {
-        u32 m = 0;
+        u32 m = b.female == a->female ? 0 : own; /* (its own are a man's: the player as a vampire lord may be a woman) */
         while (m < a->mesh_count && a->mesh_arma[m] != b.piece[i][3]) m++;
         if (m == a->mesh_count) {
             const u64 key = (u64)b.piece[i][0] | (u64)b.piece[i][1] << 32;

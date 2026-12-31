@@ -1067,6 +1067,7 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
         out.wardrobe.assign(wardrobe.begin(), wardrobe.end());
         // what scripts put on creatures: the mist of a dragon priest, the smoke of an ice wraith, a burnt-out flame atronach
         size_t put_on = 0;
+        std::set<u32> forms;
         for (const Record &r : lo.records()) {
             if (!concerns[(size_t)(&r - all.data())] || !lo.read(r, d)) continue;
             for (const auto &x : d.subs())
@@ -1076,11 +1077,23 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
                     if (it == db.armo.end() || osk_look_is_shield(it->second.biped)) continue;
                     for (u32 ad : it->second.addons) {
                         const auto am = db.arma.find(ad);
+                        if (am != db.arma.end() && !am->second.model[1].empty()) forms.insert(am->second.race);
                         for (int sex = 0; am != db.arma.end() && sex < 2; sex++) {
                             const std::string m = db.arma_model(am->second, sex, 100.f);
                             if (!m.empty() && db.has(m) && !wardrobe.count(m) && meshes_needed.insert(m).second) appendf(rep, "put on by a script (%08X): %s\n", r.form_id, m.c_str()), put_on++;
                         }
                     }
+                }
+        }
+        // what they put on the player in another race's form (a vampire lord's armour): that race's body too, a woman's as well as a man's
+        for (u32 race : forms) {
+            const auto rc = db.race.find(race);
+            const auto skin = rc == db.race.end() || rc->second.flags & 1 ? db.armo.end() : db.armo.find(rc->second.skin);
+            if (skin == db.armo.end()) continue;
+            for (u32 ad : db.addons_for(skin->first, race))
+                for (int sex = 0; sex < 2; sex++) {
+                    const std::string m = db.arma_model(db.arma.at(ad), sex, 100.f);
+                    if (!m.empty() && db.has(m) && meshes_needed.insert(m).second) appendf(rep, "the body under it (%08X): %s\n", race, m.c_str()), put_on++;
                 }
         }
         appendf(rep, "models only scripts put on somebody: %zu\n", put_on);

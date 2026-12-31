@@ -9111,10 +9111,13 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         u32 owes = 0; /* the holds he owes, a bit each */
         for (u32 h = 0; h < OSK_HOLD_COUNT; h++) owes |= (u32)(s_crime.holds[h].bounty > 0) << h;
         if (owes && CB.was_drawn && !CB.pc.weapon_drawn) { /* to the guards who fight him, whoever's they are (on a border, not the place's) */
-            const u32 fight = app_guards_fighting() & owes, here = 1u << app_current_hold();
-            OskHold hold = fight & here || !fight ? app_current_hold() : OSK_HOLD_COUNT;
+            u32 far[32], fight = app_guards_fighting(); /* (and who is after him without a body just now) */
+            const u32 nfar = osk_quest_combat_provoked(osk_quest_app_sys(), far, OSK_ARRAY_COUNT(far)), here = 1u << app_current_hold();
+            for (u32 i = 0; i < nfar; i++) if (osk_quest_is_guard(osk_quest_app_sys(), far[i]) && app_guard_hold(far[i]) < OSK_HOLD_COUNT) fight |= 1u << app_guard_hold(far[i]);
+            fight &= owes; /* none: nobody to give up to, and the one time he may do it stays his (0x73ba00: only if somebody let go of him) */
+            OskHold hold = fight & here ? app_current_hold() : OSK_HOLD_COUNT;
             for (u32 h = 0; h < OSK_HOLD_COUNT && hold == OSK_HOLD_COUNT; h++) if (fight >> h & 1u) hold = (OskHold)h;
-            if (osk_crime_yield(&s_crime, hold)) {
+            if (hold < OSK_HOLD_COUNT && osk_crime_yield(&s_crime, hold)) {
                 app_crime_calm_guards();
                 app_crime_show_arrest(hold, 0);
             }
@@ -14892,8 +14895,14 @@ static void loot_extra(u32 ref, OskInventory *inv, u32 *seed) {
     const OskRecLookup *t = ui_tab("UALI");
     if (!qs || !ref || ref == 0x14u) return;
     OskRecAliasItem a;
+    static struct { const void *entry, *qs; u32 n, slot[1024]; } al; /* where each row's alias has its fill: looked for once, not at each person */
+    if (t && t->ok && (al.entry != t->entry || al.qs != qs)) {
+        for (al.n = 0; al.n < t->hdr.count && al.n < OSK_ARRAY_COUNT(al.slot); al.n++)
+            al.slot[al.n] = osk_rec_lookup_row_at(t, al.n, &a, sizeof a) ? osk_quest_alias_slot(qs, a.quest, a.alias) : 0;
+        al.entry = t->entry, al.qs = qs;
+    }
     for (u32 i = 0; t && t->ok && i < t->hdr.count; i++)
-        if (osk_rec_lookup_row_at(t, i, &a, sizeof a) && osk_quest_alias_ref(qs, a.quest, a.alias) == ref)
+        if ((i >= al.n || osk_quest_alias_slot_ref(qs, al.slot[i]) == ref) && osk_rec_lookup_row_at(t, i, &a, sizeof a) && osk_quest_alias_ref(qs, a.quest, a.alias) == ref)
             items_unlist(a.item, (s32)a.count, seed, inv, 0);
     u32 item[32];
     s32 count[32];

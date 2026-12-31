@@ -253,7 +253,7 @@ static void regen_from_spells(const u32 *forms, u32 k, f32 out[APP_MAGIC_REGEN_A
             for (int a = 0; a < APP_MAGIC_REGEN_AVS; a++)
                 if (m.actor_value == kRegenAv[a]) {
                     f32 mag = 0.f;
-                    memcpy(&mag, &e[j * 4 + 1], 4);
+                    memcpy(&mag, &e[j * 4 + 1], 4), mag = osk_mgef_worth(m.flags, m.archetype, mag);
                     out[a] += (m.flags & OSK_MGEF_F_DETRIMENTAL) ? -mag : mag;
                 }
         }
@@ -1031,7 +1031,7 @@ static void recompute_player_abilities(void) {
                 if (m.archetype != OSK_MGEF_ARCH_VALUE_MOD && m.archetype != OSK_MGEF_ARCH_PEAK_VALUE_MOD) continue;
                 if (m.actor_value < 0 || m.actor_value >= ABILITY_AV_MAX) continue;
                 f32 mag = 0.f;
-                memcpy(&mag, &e[j * 4 + 1], 4);
+                memcpy(&mag, &e[j * 4 + 1], 4), mag = osk_mgef_worth(m.flags, m.archetype, mag);
                 if (m.flags & OSK_MGEF_F_DETRIMENTAL) mag = -mag;
                 if (s.cond_mask >> j & 1u) {
                     M.ab_gated = 1;
@@ -1970,7 +1970,7 @@ static void item_spell(OskMagicSpell *s, u32 item, const u32 *e, u32 n, u32 cond
         if (!osk_rec_lookup_row(&M.data.mgef, e[i * 4], &m, sizeof m)) continue;
         fx->mgef = e[i * 4], fx->flags = m.flags, fx->area = e[i * 4 + 2], fx->duration = (f32)e[i * 4 + 3];
         memcpy(&fx->magnitude, &e[i * 4 + 1], 4);
-        fx->archetype = osk_magic_archetype(fx->mgef, m.archetype), fx->cast_type = m.cast_type, fx->delivery = m.delivery, fx->from_record = 1;
+        fx->archetype = osk_magic_archetype(fx->mgef, m.archetype), fx->magnitude = osk_mgef_worth(m.flags, fx->archetype, fx->magnitude), fx->cast_type = m.cast_type, fx->delivery = m.delivery, fx->from_record = 1;
         fx->av = (s16)m.actor_value, fx->second_av = (s16)m.second_av, fx->resist_av = (s16)m.resist_av, fx->skill = -1;
         fx->second_av_weight = m.second_av_weight, fx->taper_weight = m.taper_weight, fx->taper_curve = fmaxf(0.f, m.taper_curve), fx->taper_duration = m.taper_duration;
         fx->assoc = m.assoc_item, fx->hit_shader = m.hit_shader, fx->base_cost = m.base_cost;

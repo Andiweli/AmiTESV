@@ -805,7 +805,7 @@ static int inv_filter_remove(OskScriptCall *c, void *u) {
 static int inv_filter_clear(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 obj = self_form(c), al = c->self.aux, mark = osk_q_invfilt_key(al, 0);
-    for (u32 i = 0; obj && i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_INVFILT); obj && i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_INVFILT)) {
         u32 f = 0;
         if (qs->kv[i].kind && osk_q_kv_slot_ab(&qs->kv[i], KV_INVFILT, obj, &f) && (f == mark || qs->kv[i].val == al + 1u)) qs->kv[i].val = 0;
     }
@@ -908,7 +908,7 @@ static int r_remove_all_items(OskScriptCall *c, void *u) {
         else osk_q_item_add(qs, self, items[i], -counts[i]);
     }
     /* object references inside (quest items only with abRemoveQuestItems) */
-    for (u32 i = 0; i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_INCONT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_INCONT)) {
         u32 r;
         if (!qs->kv[i].kind || qs->kv[i].val != self || !osk_q_kv_slot_a0(&qs->kv[i], KV_INCONT, &r)) continue;
         if (!ab(c, 2, 0) && osk_q_ref_is_quest_item(qs, r)) continue;
@@ -1149,7 +1149,7 @@ u32 osk_quest_actor_perks(OskQuestSys *qs, u32 actor, u32 *out, u32 cap) {
         const u32 *v = osk_q_kv(qs, KV_PERK, actor, p[2 * i], 0);
         if (!v || *v) out[n++] = p[2 * i];
     }
-    for (u32 i = 0; i < qs->kv_cap && n < cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_PERK); i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_PERK)) {
         if (qs->kv[i].kind != KV_PERK || qs->kv[i].a != actor || !qs->kv[i].val) continue;
         u32 j = 0;
         while (j < n && out[j] != qs->kv[i].b) j++;
@@ -1270,7 +1270,7 @@ static int ab_race(OskScriptCall *c, void *u) {
     /* Actor.SetRace changes the race of the actor's own base (there is one of him only): Farkas turned back into a man after the
      * ambush only when the script found the werewolf's race on it */
     if (n && n->acbs_flags & 0x20u) /* unique */
-        for (u32 i = 0; i < qs->kv_cap; i++)
+        for (u32 i = osk_q_kv_next(qs, 0, KV_RACE); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_RACE))
             if (qs->kv[i].kind == KV_RACE && qs->kv[i].val && qs->kv[i].a != OSK_PLAYER_REF && osk_q_ref_base(qs, qs->kv[i].a) == sf) return ret_o(c, qs->kv[i].val);
     return ret_o(c, n ? n->race : 0);
 }
@@ -2043,21 +2043,36 @@ static int a_flying_state(OskScriptCall *c, void *u) { /* the quest AI's flight 
     return ret_i(c, fly);
 }
 /* An interior cell: placed references name it (exterior placements keep cell 0), or the player is in it. */
-int osk_q_cell_is_interior(const OskQuestSys *qs, u32 cell) {
-    static struct { u32 cell; u8 in; } memo[8];
-    static u32 memo_next;
-    if (!cell) return 0;
-    if (cell == qs->player_cell) return 1;
-    for (u32 i = 0; i < 8; i++) if (memo[i].cell == cell) return memo[i].in;
-    int in = 0;
-    if (qs->t.refl) {
-        const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.refl;
-        const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);
-        for (u32 i = 0; i < h->count && !in; i++) in = rows[i].cell == cell;
+static struct { u32 n, cell[4096]; } s_inside; /* the cells placed references name, by hash (osk_q_cells_inside) */
+static struct { u32 cell; u8 in; } s_inside_memo[64];
+static u32 *inside_at(u32 cell) {
+    u32 i = (cell * 2654435761u) >> 20;
+    while (s_inside.cell[i] && s_inside.cell[i] != cell) i = (i + 1u) & 4095u;
+    return &s_inside.cell[i];
+}
+void osk_q_cells_inside(const OskQuestSys *qs) { /* once at the start: a look through 200,000 references for each question took 10 ms */
+    memset(&s_inside, 0, sizeof s_inside);
+    memset(s_inside_memo, 0, sizeof s_inside_memo);
+    if (!qs->t.refl) return;
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.refl;
+    const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);
+    for (u32 i = 0, last = 0; i < h->count; i++) {
+        if (rows[i].cell == last || !rows[i].cell) continue;
+        last = rows[i].cell;
+        u32 *at = inside_at(last);
+        if (*at) continue;
+        if (s_inside.n >= 3500u) { OSK_LOGW("quest: more than %u interior cells", (unsigned)s_inside.n); return; }
+        *at = last, s_inside.n++;
     }
+}
+int osk_q_cell_is_interior(const OskQuestSys *qs, u32 cell) {
+    if (!cell) return 0;
+    if (cell == qs->player_cell || *inside_at(cell)) return 1;
+    const u32 m = (cell * 2654435761u) >> 26;
+    if (s_inside_memo[m].cell == cell) return s_inside_memo[m].in;
+    int in = 0; /* (nothing placed in it that scripts know: somebody may have been put there) */
     for (u32 i = 0; i < qs->ref_cap && !in; i++) in = qs->refs[i].form && qs->refs[i].cell == cell;
-    memo[memo_next].cell = cell, memo[memo_next].in = (u8)in;
-    memo_next = (memo_next + 1) & 7u;
+    s_inside_memo[m].cell = cell, s_inside_memo[m].in = (u8)in;
     return in;
 }
 static int c_is_interior(OskScriptCall *c, void *u) { return ret_b(c, osk_q_cell_is_interior(QS(u), self_form(c))); }

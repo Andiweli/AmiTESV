@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**88 of 109 are played to the end**, 19 more with a hand, 2 are not; 4 are cut.
+**89 of 109 are played to the end**, 18 more with a hand, 2 are not; 4 are cut.
 
 ## Dawnguard: 12 of 14
 
@@ -127,23 +127,23 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2RRFavor07 | yes | 200 |  |
 | DLC2TGQuest | yes | 200 |  |
 
-## Tel Mithryn: 12 of 14
+## Tel Mithryn: 13 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC2TT1 | yes | 500 |  |
 | DLC2TT1b | yes | 300 |  |
 | DLC2TT2 | yes | 600 |  |
-| DLC2TTF1 | yes | 310 |  |
+| DLC2TTF1 | yes | 320 |  |
 | DLC2TTF2 | yes | 500 |  |
 | DLC2TTR1 | yes | 300 |  |
 | DLC2TTR2 | yes | 300 |  |
 | DLC2TTR3a | yes | 300 | set on along his way 1 time |
-| DLC2TTR3b | helped | 300 | set down behind the door 915 units on: no way there on foot |
+| DLC2TTR3b | yes | 300 |  |
 | DLC2TTR4a | yes | 300 |  |
-| DLC2TTR4b | yes | 200 |  |
+| DLC2TTR4b | yes | 300 |  |
 | DLC2TTR5 | yes | 300 |  |
-| DLC2TTR7 | helped | 300 | set down behind the door 5918 units on: no way there on foot |
+| DLC2TTR7 | helped | 300 | set down behind the door 2289 units on: no way there on foot |
 | DLC2TTR8 | yes | 100 |  |
 
 ## Thirsk and the Skaal: 13 of 13

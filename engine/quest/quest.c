@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 #include <osk/records_subrec.h>
 #include <osk/actors.h>
 
@@ -108,7 +111,7 @@ size_t osk_quest_sys_mem_size(const OskQuestConfig *cfg) {
     s += align16((size_t)lists_entries(cfg->tables.qust, 16) * 4);
     s += align16((size_t)ng * 4);
     s += align16((size_t)pow2_at_least(cfg->max_refs, 4096) * sizeof(RefState));
-    s += align16((size_t)pow2_at_least(cfg->max_values, 8192) * sizeof(KvSlot));
+    s += align16((size_t)pow2_at_least(cfg->max_values, 8192) * (sizeof(KvSlot) + 1u));
     s += align16((size_t)lcrt_pairs(cfg->tables.lctn, cfg->tables.xlrt) * 8);
     s += align16((size_t)refl_actor_count(cfg->tables.refl) * 4);
     s += align16((size_t)refl_script_obj_count(cfg->tables.refl, cfg->bindings) * sizeof(QScriptObjEntry));
@@ -209,6 +212,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     p += osk_q_story_index_size(&qs->t);
     qs->kv_cap = pow2_at_least(cfg->max_values, 8192);
     qs->kv = (KvSlot *)p;
+    qs->kv_kind = (u8 *)(qs->kv + qs->kv_cap);
     if (qs->t.glob) {
         const OskRecGlob *g = (const OskRecGlob *)((const u8 *)qs->t.glob + hdr(qs->t.glob)->rows_offset);
         for (u32 i = 0; i < ng; i++) qs->glob_val[i] = g[i].value;
@@ -236,6 +240,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     osk_script_set_object_resolver(qs->vm, vm_object_for_class, qs);
     osk_script_set_update_relay(qs->vm, update_to_aliases, qs);
     osk_mem_track(OSK_MEM_SCRIPT, 0); /* the block is tracked by its owner */
+    osk_q_cells_inside(qs);
     osk_q_bind_natives(qs);
     osk_q2_lcrt_build(qs);
     osk_q_ai_init(qs); /* T-QUEST: AI tables + package / trigger / animation-event natives */
@@ -248,7 +253,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
 void osk_quest_sys_destroy(OskQuestSys *qs) { /* the state is the caller's; only tables that outgrew it are ours */
     if (!qs) return;
     if (qs->refs_own) { free(qs->refs); qs->refs = NULL, qs->ref_cap = 0, qs->refs_own = 0; }
-    if (qs->kv_own) { free(qs->kv); qs->kv = NULL, qs->kv_cap = 0, qs->kv_own = 0; }
+    if (qs->kv_own) { free(qs->kv); qs->kv = NULL, qs->kv_kind = NULL, qs->kv_cap = 0, qs->kv_own = 0; }
 }
 void osk_quest_sys_set_hooks(OskQuestSys *qs, const OskQuestHooks *hooks) { qs->cfg.hooks = *hooks; }
 void osk_quest_sys_get_hooks(const OskQuestSys *qs, OskQuestHooks *out) { *out = qs->cfg.hooks; }
@@ -414,14 +419,16 @@ static void kv_remove_at(OskQuestSys *qs, u32 i) {
     u32 m = qs->kv_cap - 1;
     if (qs->kv[i].kind == KV_LEGACY && qs->kv_legacy) qs->kv_legacy--;
     memset(&qs->kv[i], 0, sizeof qs->kv[i]);
+    qs->kv_kind[i] = 0;
     qs->kv_used--;
     for (u32 j = (i + 1) & m; qs->kv[j].kind; j = (j + 1) & m) {
         u32 h = kv_slot_hash(&qs->kv[j]) & m;
         /* the slot at j may move to the hole at i when its home h is not cyclically within (i, j] */
         int stay = i <= j ? (i < h && h <= j) : (i < h || h <= j);
         if (stay) continue;
-        qs->kv[i] = qs->kv[j];
+        qs->kv[i] = qs->kv[j], qs->kv_kind[i] = qs->kv_kind[j];
         memset(&qs->kv[j], 0, sizeof qs->kv[j]);
+        qs->kv_kind[j] = 0;
         i = j;
     }
 }
@@ -430,7 +437,7 @@ static KvSlot *kv_insert_raw(OskQuestSys *qs, const KvSlot *src) {
     u32 m = qs->kv_cap - 1;
     for (u32 j = kv_slot_hash(src) & m, n = 0; n < qs->kv_cap; j = (j + 1) & m, n++)
         if (!qs->kv[j].kind) {
-            qs->kv[j] = *src;
+            qs->kv[j] = *src, qs->kv_kind[j] = osk_q_kv_tag(src->kind);
             qs->kv_used++;
             if (src->kind == KV_LEGACY) qs->kv_legacy++;
             return &qs->kv[j];
@@ -438,12 +445,32 @@ static KvSlot *kv_insert_raw(OskQuestSys *qs, const KvSlot *src) {
     return NULL;
 }
 
+/* The next slot from `i` on that may hold `kind` (or an old save's), kv_cap = none: what one person holds, wears or knows is looked for
+ * through the whole table, 16 bytes a slot (0.4 ms of the Vita's, and several a person); this passes 64 slots at a time. */
+u32 osk_q_kv_next(const OskQuestSys *qs, u32 i, u32 kind) {
+    if (!qs) return 0;
+    const u8 *k = qs->kv_kind, tag = osk_q_kv_tag(kind), old = qs->kv_legacy ? 255u : tag;
+    const u32 cap = qs->kv_cap;
+    for (; i < cap && i & 63u; i++) if (k[i] == tag || k[i] == old) return i;
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    const uint8x16_t t = vdupq_n_u8(tag), o = vdupq_n_u8(old);
+#define SAME(at) vorrq_u8(vceqq_u8(vld1q_u8(k + i + (at)), t), vceqq_u8(vld1q_u8(k + i + (at)), o))
+    for (; i < cap; i += 64u) { /* (cap is a power of two from 8192 on) */
+        const uint8x16_t any = vorrq_u8(vorrq_u8(SAME(0), SAME(16)), vorrq_u8(SAME(32), SAME(48)));
+        if (vget_lane_u64(vreinterpret_u64_u8(vorr_u8(vget_low_u8(any), vget_high_u8(any))), 0)) break;
+    }
+#undef SAME
+#endif
+    for (; i < cap; i++) if (k[i] == tag || k[i] == old) return i;
+    return cap;
+}
+
 static void kv_make_room(OskQuestSys *qs, u32 used) {
     const u32 cap = table_size_for(qs->kv_cap, used), was = qs->kv_cap, legacy = qs->kv_legacy;
     if (cap == was) return;
-    KvSlot *t = (KvSlot *)calloc(cap, sizeof *t), *old = qs->kv;
+    KvSlot *t = (KvSlot *)calloc(cap, sizeof *t + 1u), *old = qs->kv;
     if (!t) return;
-    qs->kv = t;
+    qs->kv = t, qs->kv_kind = (u8 *)(t + cap);
     qs->kv_cap = cap;
     qs->kv_used = 0;
     for (u32 i = 0; i < was; i++) if (old[i].kind) kv_insert_raw(qs, &old[i]);
@@ -487,7 +514,7 @@ u32 *osk_q_kv(OskQuestSys *qs, u32 kind, u32 a, u32 b, int create) {
             memset(&ns, 0, sizeof ns);
             ns.kind = (u16)kind, ns.a = a, ns.b = b, ns.val = old;
             KvSlot *d = had ? kv_insert_raw(qs, &ns) : s; /* the removal may have moved the chain */
-            if (!had) { *s = ns; qs->kv_used++; }
+            if (!had) { *s = ns, qs->kv_kind[s - qs->kv] = osk_q_kv_tag(kind); qs->kv_used++; }
             return d ? &d->val : NULL;
         }
     }
@@ -970,6 +997,11 @@ int osk_q_alias_filled_index(const OskQuestSys *qs, u32 quest, u32 alias_id, u32
     return 0;
 }
 
+u32 osk_quest_alias_slot(const OskQuestSys *qs, u32 quest, u32 alias_id) {
+    u32 k;
+    return osk_q_alias_filled_index(qs, quest, alias_id, &k) ? k + 1u : 0;
+}
+u32 osk_quest_alias_slot_ref(const OskQuestSys *qs, u32 slot) { return slot ? qs->alias_fill[slot - 1u] : 0; }
 u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id) {
     u32 k;
     return osk_q_alias_filled_index(qs, quest, alias_id, &k) ? qs->alias_fill[k] : 0;
@@ -1361,7 +1393,7 @@ static int job_fill(OskQuestSys *qs, QStartJob *j, u64 deadline) {
 static void start_waiters_check(OskQuestSys *qs) {
     for (u32 w = 0; w < qs->nstart_waiters;) {
         int pending = 0;
-        for (u32 k = 0; k < qs->nstart_jobs && !pending; k++) pending = (s32)(qs->start_jobs[k].seq - qs->start_waiters[w].seq) <= 0;
+        for (u32 k = 0; k < qs->nstart_jobs && !pending; k++) pending = qs->start_jobs[k].seq == qs->start_waiters[w].seq;
         if (pending) { w++; continue; }
         u32 stack = qs->start_waiters[w].stack;
         int ok = qs->start_waiters[w].ok;
@@ -1387,7 +1419,7 @@ static void job_done(OskQuestSys *qs, u32 k, int finish) {
     for (u32 w = 0; w < qs->nstart_waiters; w++) {
         if (qs->start_waiters[w].quest) {
             if (qs->start_waiters[w].quest == qs->qkeys[j.qi]) qs->start_waiters[w].ok = (u8)ok;
-        } else if (ok && (s32)(j.seq - qs->start_waiters[w].seq) <= 0) {
+        } else if (ok && j.seq == qs->start_waiters[w].seq) {
             qs->start_waiters[w].ok = 1;
         }
     }
@@ -1397,7 +1429,7 @@ static void job_done(OskQuestSys *qs, u32 k, int finish) {
         osk_q_story_resume(qs, &j.walk, qs->qkeys[j.qi], ok);
         qs->walk_seq = seq;
         for (u32 w = 0; w < qs->nstart_waiters && j.walk.started > was; w++)
-            if (!qs->start_waiters[w].quest && (s32)(j.seq - qs->start_waiters[w].seq) <= 0) qs->start_waiters[w].ok = 1;
+            if (!qs->start_waiters[w].quest && j.seq == qs->start_waiters[w].seq) qs->start_waiters[w].ok = 1;
     }
     start_waiters_check(qs);
 }
@@ -1511,13 +1543,27 @@ int osk_q_start_script(OskQuestSys *qs, u32 quest, u32 stack) {
     return start_wait_add(qs, stack, jseq, quest, 0) ? -1 : !s->start_aborted;
 }
 
+/* The start that comes next: one a script stands and waits for, else the oldest. On the Vita what the story manager looks for
+ * (a companion's errand: every person of the game asked) took a minute of small shares, and all that time a script's own
+ * Start() was in the queue behind it: the player cast "Vampire Lord" and nothing happened. */
+static u32 job_next(const OskQuestSys *qs, int *waited) {
+    for (u32 k = 0; k < qs->nstart_jobs; k++)
+        for (u32 w = 0; w < qs->nstart_waiters; w++)
+            if (qs->start_jobs[k].seq == qs->start_waiters[w].seq) return *waited = 1, k;
+    return *waited = 0, 0;
+}
+#define START_WAITED_US 1000 /* a frame's share for those, at least */
 void osk_q_start_jobs_run(OskQuestSys *qs) {
+    int waited = 0;
     if (qs->start_busy || !qs->nstart_jobs || qs->start_left_us <= 0) return;
     qs->start_busy = 1;
-    u64 t0 = osk_time_us(), deadline = t0 + (u64)qs->start_left_us;
+    const s32 share = qs->start_left_us;
+    u64 t0 = osk_time_us(), deadline;
     while (qs->nstart_jobs) {
-        if (!job_fill(qs, &qs->start_jobs[0], deadline)) break;
-        job_done(qs, 0, 1); /* OnInit / startup stage may queue more starts (busy: they wait for the loop) */
+        const u32 k = job_next(qs, &waited);
+        deadline = t0 + (u64)(waited && share < START_WAITED_US ? START_WAITED_US : share);
+        if (!job_fill(qs, &qs->start_jobs[k], deadline)) break;
+        job_done(qs, k, 1); /* OnInit / startup stage may queue more starts (busy: they wait for the loop) */
         if (osk_time_us() >= deadline) break;
     }
     u32 us = (u32)(osk_time_us() - t0);
@@ -1540,13 +1586,13 @@ void osk_q_start_complete_all(OskQuestSys *qs) {
     while (qs->nstart_jobs) osk_q_start_complete(qs, qs->start_jobs[0].qi);
 }
 
-int osk_q_start_wait_ex(OskQuestSys *qs, u32 stack, int initial_ok) {
+int osk_q_start_wait_ex(OskQuestSys *qs, u32 stack, int initial_ok) { /* for the start its event has just put in the queue, if any */
+    u32 k = 0;
+    while (k < qs->nstart_jobs && qs->start_jobs[k].seq != qs->start_seq) k++;
+    if (k == qs->nstart_jobs) return 0;
     return start_wait_add(qs, stack, qs->start_seq, 0, initial_ok);
 }
 
-int osk_q_start_wait(OskQuestSys *qs, u32 stack) {
-    return start_wait_add(qs, stack, qs->start_seq, 0, 1);
-}
 
 void osk_quest_sys_set_start_slice(OskQuestSys *qs, u32 us) {
     qs->cfg.start_slice_us = us;
@@ -2801,7 +2847,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     qs->alias_gen++;
     qs->run_gen++;
     memset(qs->refs, 0, (size_t)qs->ref_cap * sizeof(RefState));
-    memset(qs->kv, 0, (size_t)qs->kv_cap * sizeof(KvSlot));
+    memset(qs->kv, 0, (size_t)qs->kv_cap * (sizeof(KvSlot) + 1u));
     qs->invfilt_flst_dirty = 1;
     osk_q_perks_changed();
     qs->ref_used = qs->ref_kept = qs->kv_used = qs->kv_legacy = 0;

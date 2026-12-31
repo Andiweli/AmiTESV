@@ -55,7 +55,7 @@ static u32 dropped_ref(OskQuestSys *qs, u32 base) { /* the reference the player 
 
 /* a reference of `base` that `container` holds (a quest item); 0 = none */
 u32 osk_q_carried_ref(const OskQuestSys *qs, u32 container, u32 base) {
-    for (u32 i = 0; i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_INCONT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_INCONT)) {
         u32 a;
         if (!qs->kv[i].kind || qs->kv[i].val != container || !osk_q_kv_slot_a0(&qs->kv[i], KV_INCONT, &a)) continue;
         if (osk_q_ref_base(qs, a) == base) return a;
@@ -174,7 +174,7 @@ void osk_q_item_add(OskQuestSys *qs, u32 container, u32 item, s32 count) {
 int osk_quest_ref_dead(const OskQuestSys *qs, u32 actor) { return qs && osk_q_ref_dead((OskQuestSys *)qs, actor); }
 u32 osk_quest_held_items(const OskQuestSys *qs, u32 ref, u32 *items, s32 *counts, u32 cap) {
     u32 n = 0;
-    for (u32 i = 0; ref && i < qs->kv_cap && n < cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_ITEM); ref && i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_ITEM)) {
         u32 b;
         if (!qs->kv[i].kind || !qs->kv[i].val || !osk_q_kv_slot_ab(&qs->kv[i], KV_ITEM, ref, &b) || !b) continue;
         items[n] = b, counts[n++] = (s32)qs->kv[i].val;
@@ -206,7 +206,7 @@ static void inv_filter_rebuild_flst(OskQuestSys *qs) {
     qs->invfilt_flst_full = 0;
     qs->invfilt_flst_dirty = 0;
     if (!qs->t.flst) return;
-    for (u32 i = 0; i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_INVFILT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_INVFILT)) {
         if (qs->kv[i].kind != KV_INVFILT || !qs->kv[i].val) continue;
         const u32 al = qs->kv[i].val - 1u;
         const u32 f = qs->kv[i].b ^ (al * 0x9E3779B1u);

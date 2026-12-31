@@ -2744,3 +2744,23 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   shapes within their limits.
 - **In-game tests and road encounters**: tests that ride or save on a road clear away travellers (`nobody_else`) and wait until nobody
   speaks to the player; a thief's holdup failed them one time in ten.
+- **Effects without a magnitude** (MGEF flag 0x400) count as 1 on an actor value, though their items and spells say 0 (measured in the original:
+  "Vampire Claws" makes WaterWalking 1, a potion adds 1 to WaterBreathing, Dragonhide 1 to DamageResist): `osk_mgef_worth`, used wherever
+  effects are read. Without it nobody walked on water: Ahzidal's Boots, the potion, the vampire lord.
+- **The player as a vampire lord**: on foot onto the water he rises and does not come down over it (IDLE `VampireLordFloatOverTheWater`); he
+  wears what the script puts on him (`osk_app_beast_worn`: 02011a84, after Kindred Judgment 02011a85), and a woman has a woman's body.
+  The converter adds the body of a race that scripts dress the player for, in both sexes (records 36, actors 15). `ingame_addons.cpp`, part `lord`.
+- **Hangs of the quest update**: `put_step` (people taken on in their day, once an hour) asked `own_day` again for each of some 5,000 alias
+  packages: up to 15 ms on the Mac in one update. Once now, and at most 250 us an update. Updates over 8 ms are always in the log.
+- **No card reads in play for names and people's lists**: `osk_rec_lookup_*` takes what is outside its resident range (STRP, the lists of NPC_)
+  from the copy the quest system keeps anyway (`osk_rec_lookup_set_kept`). `GetItemCount` on one person was a dozen reads, 20 ms on the Vita.
+- **The value store (`qs->kv`) is looked through with `osk_q_kv_next(qs, i, KIND)`**, 64 slots at a time over a byte of kind each (`kv_kind`);
+  never a plain loop over `kv_cap`. `Cell.IsInterior` asks a set made at the start (`osk_q_cells_inside`), not 200,000 references (10 ms).
+  `OSK_VM_SLOW=200` logs the native functions that take longer than so many us.
+- **Order of quest starts**: with a slice, starts wait in a queue. One a script stands and waits for (`Quest.Start()`, `SendStoryEventAndWait`)
+  goes first and gets 1 ms a frame (`job_next`); on the Vita "Vampire Lord" waited more than 30 s behind the story manager's searches.
+- **An alias "from the story event"** takes what the event names, or stays empty (TESV.exe 0x570df0); it never searches the world. Hired
+  thugs came after a theft that nobody owned.
+- **Giving up** (weapon put away) counts only if a guard of a hold he owes fights him or is after him; only then does the ten-minute
+  `fCombatYieldRetryTime` run (TESV.exe 0x73ba00). Before, putting the sword away anywhere with a bounty used it up. #278: while a guard
+  talks about the bounty nobody strikes; `ingame_fines.cpp`, part `band`.

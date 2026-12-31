@@ -3778,7 +3778,8 @@ static int own_day(OskQuestSys *qs, u32 ref) { /* no quest has a package for him
 static void let_go(OskQuestSys *qs, RefState *r, int by_day) {
     if (!r || r->form == OSK_PLAYER_REF || !(r->flags & RS_MOVED) || (r->flags & (RS_DYNAMIC | RS_DELETED)) || !qs->wf.let_go || is_rider(qs, r->form) || ref_dead(qs, r->form)) return;
     for (u32 i = 0; i < qs->ntethers; i++) if (qs->tethers[i].horse == r->form) return; /* (its cart leads it) */
-    for (u32 i = 0; i < qs->nqapk && !(by_day && own_day(qs, r->form)); i++) /* (out of a slot, but with something to do yet: Erandur on his way out of the inn) */
+    const int own = by_day && own_day(qs, r->form);
+    for (u32 i = 0; i < qs->nqapk && !own; i++) /* (out of a slot, but with something to do yet: Erandur on his way out of the inn) */
         if (qs->alias_fill[qs->qapk[i].slot] == r->form && (qs->qstate[qs->qapk[i].qi].flags & QS_RUNNING)) return;
     if (qs->wf.let_go(qs->wf.user, r->form, r->pos, r->world, r->cell)) r->flags &= ~(u32)RS_MOVED;
 }
@@ -3920,7 +3921,9 @@ static void turns_step(OskQuestSys *qs, f32 dt) {
  * who was left behind there, or on his way home, goes on when an hour has passed: the bride stood on the road from the temple, or in
  * it, until the player came back. Nobody who has something to do in a running quest, or is held there. */
 static void put_step(OskQuestSys *qs) {
+    const u64 t0 = osk_time_us();
     for (u32 n = 0; qs->put_i && n < 256u; n++) {
+        if (!qs->repeatable && n && osk_time_us() - t0 > 250u) return; /* (the rest with the next updates) */
         if (--qs->put_i >= qs->ref_cap) continue;
         RefState *r = &qs->refs[qs->put_i];
         const u32 f = r->form;
@@ -4881,7 +4884,7 @@ static struct { const OskQuestSys *qs; u32 gen, alias_gen, n; struct { u32 ref, 
 static u32 given_factions(const OskQuestSys *qs) {
     if (s_given.qs != qs || s_given.gen != qs->fact_gen || s_given.alias_gen != qs->alias_gen) { /* (a load bumps the latter) */
         s_given.qs = qs, s_given.gen = qs->fact_gen, s_given.alias_gen = qs->alias_gen, s_given.n = 0;
-        for (u32 i = 0; i < qs->kv_cap; i++) {
+        for (u32 i = osk_q_kv_next(qs, 0, KV_FACTION); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_FACTION)) {
             if (qs->kv[i].kind != KV_FACTION) continue;
             if (s_given.n == GIVEN_MAX) { OSK_LOGW("quest AI: more than %u memberships given by scripts", (u32)GIVEN_MAX); break; }
             s_given.e[s_given.n].ref = qs->kv[i].a, s_given.e[s_given.n++].faction = qs->kv[i].b;
@@ -7598,7 +7601,7 @@ int osk_quest_actor_bleeding(const OskQuestSys *qs, u32 actor) {
 }
 u32 osk_quest_bleeding_list(const OskQuestSys *qs, u32 *out, u32 cap) {
     u32 n = 0;
-    for (u32 i = 0; qs && i < qs->kv_cap && n < cap; i++)
+    for (u32 i = osk_q_kv_next(qs, 0, KV_BLEED); qs && i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_BLEED))
         if (qs->kv[i].kind == KV_BLEED && osk_quest_actor_bleeding(qs, qs->kv[i].a) && !osk_q_ref_dead(qs, qs->kv[i].a)) out[n++] = qs->kv[i].a;
     return n;
 }
@@ -7633,7 +7636,7 @@ int osk_quest_has_magic_effect(const OskQuestSys *qs, u32 target, u32 mgef, u32 
 static u32 ability_list(OskQuestSys *qs) {
     if (qs->abil_known) return qs->nabil;
     qs->abil_known = 1, qs->nabil = 0;
-    for (u32 i = 0; i < qs->kv_cap && qs->nabil < OSK_Q_ABILITIES; i++)
+    for (u32 i = osk_q_kv_next(qs, 0, KV_ABILITY); i < qs->kv_cap && qs->nabil < OSK_Q_ABILITIES; i = osk_q_kv_next(qs, i + 1, KV_ABILITY))
         if (qs->kv[i].kind == KV_ABILITY) qs->abil[qs->nabil].mgef = qs->kv[i].a, qs->abil[qs->nabil].n = (u16)qs->kv[i].b, qs->abil[qs->nabil++].actor = qs->kv[i].val;
     return qs->nabil;
 }
@@ -7767,7 +7770,7 @@ u32 osk_quest_looks_changed(OskQuestSys *qs) {
 }
 u32 osk_quest_added_spells(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap) {
     u32 n = 0, sp = 0;
-    for (u32 i = 0; qs && ref && i < qs->kv_cap && n < cap; i++)
+    for (u32 i = osk_q_kv_next(qs, 0, KV_SPELL); qs && ref && i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_SPELL))
         if (qs->kv[i].kind && qs->kv[i].val && osk_q_kv_slot_ab(&qs->kv[i], KV_SPELL, ref, &sp)) out[n++] = sp;
     return n;
 }
@@ -7888,7 +7891,7 @@ void osk_quest_tracked_stat(OskQuestSys *qs, const char *stat, s32 value) {
     const u32 name = osk_script_name(qs->vm, "ontrackedstatsevent");
     if (name == OSK_SCR_NONE) return;
     OskScriptValue a[2] = {osk_script_string(qs->vm, stat), osk_script_int(value)};
-    for (u32 i = 0; i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_GLOBAL_EXTRA); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_GLOBAL_EXTRA)) {
         if (qs->kv[i].kind != KV_GLOBAL_EXTRA || qs->kv[i].b != OSK_Q_TRACKED_KEY || !qs->kv[i].val) continue;
         osk_script_send_event(qs->vm, osk_script_obj(qs->kv[i].a, (u16)(qs->kv[i].val - 1u)), name, a, 2);
     }
@@ -7963,7 +7966,7 @@ void osk_q_combat_over(OskQuestSys *qs, u32 actor) {
      * kept MQ305's last scene waiting for its fight to end). */
     for (int guard = 0; guard < 64; guard++) {
         u32 who = 0;
-        for (u32 i = 0; i < qs->kv_cap && !who; i++)
+        for (u32 i = osk_q_kv_next(qs, 0, KV_COMBAT); i < qs->kv_cap && !who; i = osk_q_kv_next(qs, i + 1, KV_COMBAT))
             if (qs->kv[i].kind == KV_COMBAT && !qs->kv[i].b && qs->kv[i].val == actor && qs->kv[i].a != actor) who = qs->kv[i].a;
         if (!who) return;
         osk_quest_actor_combat_state(qs, who, 0, 0);
@@ -8506,16 +8509,16 @@ u32 osk_quest_commander(const OskQuestSys *qs, u32 actor) {
 }
 u32 osk_quest_release_commanded(OskQuestSys *qs, u32 commander) {
     u32 n = 0;
-    for (u32 i = 0; qs && i < qs->kv_cap;) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_COMMANDER); qs && i < qs->kv_cap;) {
         const KvSlot *s = &qs->kv[i];
-        if (s->kind != KV_COMMANDER || s->val != commander || osk_quest_actor_state(qs, s->a) & OSK_QAS_RAISED) { i++; continue; }
+        if (s->kind != KV_COMMANDER || s->val != commander || osk_quest_actor_state(qs, s->a) & OSK_QAS_RAISED) { i = osk_q_kv_next(qs, i + 1, KV_COMMANDER); continue; }
         osk_q_kv_remove(qs, KV_COMMANDER, s->a, 0); /* another slot may move in here: looked at again */
         n++;
     }
     return n;
 }
 static u32 ashes_of(const OskQuestSys *qs, u32 actor) {
-    for (u32 i = 0; i < qs->kv_cap; i++) if (qs->kv[i].kind == KV_ASHES && qs->kv[i].val == actor) return qs->kv[i].a;
+    for (u32 i = osk_q_kv_next(qs, 0, KV_ASHES); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_ASHES)) if (qs->kv[i].kind == KV_ASHES && qs->kv[i].val == actor) return qs->kv[i].a;
     return 0;
 }
 u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3], f32 heading) {
@@ -8540,7 +8543,7 @@ void osk_q_ashes_gone(OskQuestSys *qs, u32 actor) {
 }
 u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap) {
     u32 n = 0;
-    for (u32 i = 0; i < qs->kv_cap && n < cap; i++)
+    for (u32 i = osk_q_kv_next(qs, 0, KV_COMMANDER); i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_COMMANDER))
         if (qs->kv[i].kind == KV_COMMANDER && qs->kv[i].val == OSK_PLAYER_REF && osk_quest_actor_state(qs, qs->kv[i].a) & OSK_QAS_RAISED) ref[n++] = qs->kv[i].a;
     return n;
 }
@@ -8707,7 +8710,7 @@ int osk_quest_combat_sent(OskQuestSys *qs, u32 actor) {
 }
 u32 osk_quest_combat_provoked(OskQuestSys *qs, u32 *out, u32 cap) {
     u32 n = 0;
-    for (u32 i = 0; qs && i < qs->kv_cap && n < cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_COMBAT); qs && i < qs->kv_cap && n < cap; i = osk_q_kv_next(qs, i + 1, KV_COMBAT)) {
         const KvSlot *k = &qs->kv[i];
         if (k->kind == KV_COMBAT && !k->b && k->val == OSK_PLAYER_REF && !osk_quest_combat_sent(qs, k->a) && !osk_quest_brawls(qs, k->a) &&
             !osk_quest_actor_hostile_by_nature(qs, k->a, 0)) out[n++] = k->a;
@@ -9321,7 +9324,7 @@ static void fights_heal(OskQuestSys *qs) {
         OSK_LOGI("quest: crime faction %08x: the player %s", (unsigned)f[i], enemy && outlaw ? "is its enemy for now" : "is no enemy of it any more");
     }
     u32 sent[128], n = 0;
-    for (u32 i = 0; i < qs->kv_cap; i++) {
+    for (u32 i = osk_q_kv_next(qs, 0, KV_COMBAT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_COMBAT)) {
         KvSlot *k = &qs->kv[i];
         if (k->kind != KV_COMBAT || k->b || k->val != OSK_PLAYER_REF) continue;
         const int lawful = osk_quest_is_guard(qs, k->a) || (osk_q_crime_faction(qs, k->a) && !ref_in_running_alias(qs, k->a));
@@ -9358,12 +9361,12 @@ void osk_q_ai_after_load(OskQuestSys *qs) {
     /* Up to 1.1 whoever was hostile and near counted as fighting the player before having a body, and a save kept that: they
      * came for him from rooms away. They are to notice him themselves; whom only a script made his enemy stays that. */
     if (qs->game_fights && !qs->fights_real)
-        for (u32 i = 0; i < qs->kv_cap; i++) {
+        for (u32 i = osk_q_kv_next(qs, 0, KV_COMBAT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_COMBAT)) {
             KvSlot *k = &qs->kv[i];
             if (k->kind == KV_COMBAT && !k->b && k->val == OSK_PLAYER_REF && osk_quest_actor_hostile_by_nature(qs, k->a, 0)) k->val = 0;
         }
     if (qs->fights_real < 2) fights_heal(qs);
-    for (u32 i = 0; i < qs->kv_cap; i++) { /* and nobody fights the dead (saves from before 1.1.2) */
+    for (u32 i = osk_q_kv_next(qs, 0, KV_COMBAT); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_COMBAT)) { /* and nobody fights the dead (saves from before 1.1.2) */
         KvSlot *k = &qs->kv[i];
         if (k->kind == KV_COMBAT && !k->b && k->val && k->val != OSK_PLAYER_REF && osk_q_ref_dead(qs, k->val)) k->val = 0;
     }

@@ -808,7 +808,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_PLAYER_TEAMMATE_COUNT: {
         u32 n = 0, a;
-        for (u32 i = 0; i < qs->kv_cap; i++) n += qs->kv[i].kind && osk_q_kv_slot_a0(&qs->kv[i], KV_TEAMMATE, &a) && qs->kv[i].val;
+        for (u32 i = osk_q_kv_next(qs, 0, KV_TEAMMATE); i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_TEAMMATE)) n += qs->kv[i].kind && osk_q_kv_slot_a0(&qs->kv[i], KV_TEAMMATE, &a) && qs->kv[i].val;
         RET(n);
     }
     case CF_GET_ACTOR_CRIME_PLAYER_ENEMY: {
@@ -818,7 +818,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     case CF_IS_PLAYER_GRABBED_REF: { const u32 o = RP(p1); RET(o && ask_form(qs, OSK_QASK_GRABBED_REF, 0, 0) == o); }
     case CF_GET_KEYWORD_ITEM_COUNT: {
         s32 n = 0;
-        for (u32 i = 0; subj && i < qs->kv_cap; i++) {
+        for (u32 i = osk_q_kv_next(qs, 0, KV_ITEM); subj && i < qs->kv_cap; i = osk_q_kv_next(qs, i + 1, KV_ITEM)) {
             u32 item = 0;
             if (qs->kv[i].kind && osk_q_kv_slot_ab(&qs->kv[i], KV_ITEM, subj, &item) && (s32)qs->kv[i].val > 0 && osk_q_item_has_keyword(qs, item, p1) > 0)
                 n += (s32)qs->kv[i].val;
@@ -1062,7 +1062,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case OSK_CF_GET_DISEASE: {
         u32 sp = 0, n = 0;
-        for (u32 i = 0; subj && i < qs->kv_cap && !n; i++) {
+        for (u32 i = osk_q_kv_next(qs, 0, KV_SPELL); subj && i < qs->kv_cap && !n; i = osk_q_kv_next(qs, i + 1, KV_SPELL)) {
             const OskQuestSpellRow *r = qs->kv[i].kind && qs->kv[i].val && osk_q_kv_slot_ab(&qs->kv[i], KV_SPELL, subj, &sp) ? spell_info(qs, sp) : NULL;
             n = r && r->type == OSK_SPEL_DISEASE;
         }
@@ -1850,13 +1850,12 @@ int osk_q2_fill_alias_step(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, Q
         for (u32 i = 0; i < qc->aliases.count; i++) if (ac[i].alias_id == a->id && ac[i].kind == a->kind) { mine = &ac[i]; break; }
         if (!mine) return 1;
         sc->mine = mine;
-        /* fill from the story event that started the quest */
+        /* from the story event that started the quest: what the event names or nobody (TESV.exe 0x570df0, 0x574020, case 3). It was
+         * looked for in the whole game when the event named nobody: a thing taken that is no person's sent the hired thugs of anyone */
         if (mine->event_data && qs->cur_event) {
-            u32 f = event_member(qs->cur_event, mine->event_data & 0xFFFF);
-            if (f) {
-                if (osk_q2_alias_free(qs, a, f, 0) && osk_q2_alias_fits(qs, qi, a, f)) qs->q2.alias_event_filled++, *out = f;
-                return 1;
-            }
+            const u32 f = event_member(qs->cur_event, mine->event_data & 0xFFFF);
+            if (f && osk_q2_alias_free(qs, a, f, 0) && osk_q2_alias_fits(qs, qi, a, f)) qs->q2.alias_event_filled++, *out = f;
+            return 1;
         }
         if (!mine->cond.count) return 1;
         if (mine->cond.first + mine->cond.count <= qs->ncond) { /* an AND-level condition that ignores the subject and

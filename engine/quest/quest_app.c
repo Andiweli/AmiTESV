@@ -57,6 +57,10 @@ static struct { const OskPakEntry *e; void *p; } g_keep[MAX_HELD];
 static u32 g_nkeep;
 static void *g_magic[3]; /* build_magic_index */
 
+static const u8 *kept_entry(const void *entry) { /* (the items' names, what people carry: rec_lookup.c) */
+    for (u32 i = 0; i < g_nkeep; i++) if (g_keep[i].e == entry) return (const u8 *)g_keep[i].p;
+    return NULL;
+}
 /* `is_table`: a record table; NULL (as if the pak did not have it) when the file is damaged. Looked at once, when it is read. */
 static void *read_kept(OskPak *pak, u64 key, u32 *size, int is_table) {
     const OskPakEntry *e = pak ? osk_pak_find(pak, key) : NULL;
@@ -77,6 +81,7 @@ static void *read_kept(OskPak *pak, u64 key, u32 *size, int is_table) {
         G.held_bytes += e->size;
     }
     if (size) *size = e->size;
+    osk_rec_lookup_set_kept(kept_entry);
     if (g_nkeep < MAX_HELD) {
         g_keep[g_nkeep].e = e;
         g_keep[g_nkeep++].p = p;
@@ -808,7 +813,7 @@ void osk_quest_update(f32 dt, const f32 player_pos[3], u32 budget_us) {
     G.updates++;
     G.over1ms += G.last_us > 1000;
     G.over2ms += G.last_us > 2000;
-    if (G.last_us > 1000 && G.over1ms <= 32) { /* T-QSPIKE: which part (first 32 only) */
+    if (G.last_us > 1000 && (G.over1ms <= 32 || G.last_us > 8000)) { /* T-QSPIKE: which part (the first 32, and the long ones) */
         u32 p[4];
         osk_quest_update_parts(G.qs, p);
         OSK_LOGI("quest: update %u us (scenes %u, starts %u, AI %u, scripts %u)", G.last_us, p[0], p[1], p[2], p[3]);

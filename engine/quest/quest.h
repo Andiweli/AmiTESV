@@ -246,6 +246,9 @@ u32 osk_quest_held_items(const OskQuestSys *qs, u32 ref, u32 *items, s32 *counts
 int osk_quest_container_takes(const OskQuestSys *qs, u32 container, u32 base); /* the player's quest item belongs in there */
 int osk_quest_is_quest_item(const OskQuestSys *qs, u32 ref); /* a running quest's "Quest Object" alias holds it */
 u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id);        /* filled form, 0 = empty */
+/* The same in two steps, for a list of aliases looked through again and again: its place (0 = no such alias), and what is there. */
+u32 osk_quest_alias_slot(const OskQuestSys *qs, u32 quest, u32 alias_id);
+u32 osk_quest_alias_slot_ref(const OskQuestSys *qs, u32 slot);
 void osk_quest_alias_force(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form);
 f32 osk_quest_global(const OskQuestSys *qs, u32 glob);
 int osk_quest_global_named(const OskQuestSys *qs, const char *edid, u32 len, f32 *v); /* by its editor id, 0 = no such */

@@ -3675,6 +3675,23 @@ static void test_ghidra_audit_quest_fixes() {
         CHECK(!osk_quest_is_running(qs, Q_FAIL));
     }
 
+    // Item 2a: a start a script waits for goes before the ones the story manager queued earlier, however small a frame's share
+    {
+        const u32 slice = qs->cfg.start_slice_us;
+        osk_quest_sys_set_start_slice(qs, 1);
+        for (u32 q : {Q_EXT, Q_ALFI, Q_NEAR}) CHECK(osk_q_start_deferred(qs, q, nullptr) == 2);
+        OskScriptValue qarg = osk_script_obj(Q_FAIL, 0);
+        osk_script_call(vm, hi, osk_script_name(vm, "StartFailQuest"), &qarg, 1);
+        osk_script_run(vm, 0.f, 0, 0);
+        CHECK(qs->nstart_jobs == 4 && qs->nstart_waiters == 1);
+        osk_quest_sys_update(qs, 0.05f, 0);
+        CHECK(qs->nstart_waiters == 0 && get_i(hi, "start_res") == 0);
+        for (int i = 0; i < 200 && qs->nstart_jobs; i++) osk_quest_sys_update(qs, 0.05f, 0);
+        CHECK(!qs->nstart_jobs && osk_quest_is_running(qs, Q_EXT) && osk_quest_is_running(qs, Q_ALFI));
+        for (u32 q : {Q_EXT, Q_ALFI, Q_NEAR}) osk_quest_stop(qs, q);
+        osk_quest_sys_set_start_slice(qs, slice);
+    }
+
     // Item 2b: an alias "in loaded area" takes nobody from another town, and the one who is near
     {
         f32 far_off[3] = {80000.f, 0.f, 0.f};

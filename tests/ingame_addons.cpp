@@ -155,6 +155,30 @@ void wedged() {
     IG_CHECK(turns >= 4 && ig_dist(ig_player(), hole) < 1000.f && ig_dist(ig_player(), hole) >= 200.f, "pushing and leaping he comes out of it, on the path beside it (%d turns, %.0f away)", turns,
              (double)ig_dist(ig_player(), hole));
 }
+// The player as a vampire lord: what its ability is worth (Waterwalking says 0 and counts 1), the lake under it, and what the script puts on.
+void lord() {
+    const auto swims = [] { f32 depth = 0.f; return osk_app_test_swim(&depth) & 1u; };
+    const auto worn = [](int *female) {
+        u32 on[8], n = 0;
+        for (u32 gen = 1; gen < 16 && !n; gen++) n = osk_app_beast_worn(0xFF810000u | gen, on, 8, female);
+        for (u32 i = 0; i < n; i++) if (on[i] == 0x02011A84u || on[i] == 0x02011A85u) return on[i];
+        return 0u;
+    };
+    const auto rises = [] { return osk_quest_global(osk_quest_app_sys(), 0x02015FC8u); }; // DLC1VampireLevitateStateGlobal
+    ig_console("player.setrace NordRace"), ig_idle(10), ig_console("player.sexchange");
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {-13900.f, -57500.f, 700.f}, 0.35f), "over Lake Ilinalta");
+    IG_CHECK(ig_until(300, [&] { return swims() != 0u; }) >= 0, "a woman swims there");
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {17400.f, -17845.f, -4450.f}, 1.57f), "by Whiterun's farms"), ig_idle(60);
+    osk_app_test_cast(IG_PLAYER, 0x0200283Bu);
+    IG_CHECK(ig_until(1200, [] { return osk_app_vampire_lord() != 0; }) >= 0, "she is a vampire lord"), ig_idle(300);
+    int female = 0;
+    IG_CHECK(rises() < 1.5f, "on her feet (%.0f)", (double)rises());
+    const u32 armour = worn(&female);
+    IG_CHECK(armour == 0x02011A84u && female, "in the lord's plain armour (%08x), cut for a woman (%d)", (unsigned)armour, female);
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, {-13900.f, -57500.f, 700.f}, 0.35f), "over the lake again"), ig_idle(240);
+    IG_CHECK(!swims() && ig_player().z > 590.f, "the water carries her, at %.0f", (double)ig_player().z);
+    IG_CHECK(rises() > 1.5f, "and she has risen over it (%.0f)", (double)rises());
+}
 std::string line_of(int category, const char *name) {
     for (int i = 0; i < 40; i++) {
         const std::string e = "QuestJournalFader.Menu_mc.StatsFader.Page_mc.CategoryList.entryList." + std::to_string(category) + ".stats." + std::to_string(i);
@@ -205,5 +229,6 @@ void ig_addons(const std::string &data) {
     if (wanted("statistics")) statistics();
     if (wanted("spiders")) spiders();
     if (wanted("wedged")) wedged();
+    if (wanted("lord")) lord();
     ig_shutdown();
 }

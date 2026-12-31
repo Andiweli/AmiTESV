@@ -303,7 +303,7 @@ typedef struct QStartUndo {
 } QStartUndo;
 typedef struct QStartJob {
     s32 qi;
-    u32 seq;            /* order of creation (SendStoryEventAndWait waits for every job up to its event's last) */
+    u32 seq;            /* order of creation (SendStoryEventAndWait and Quest.Start wait for the job with their number) */
     u32 gen;            /* fill cache generation of this start */
     OskStoryEvent ev;   /* event that started the quest (fill-from-event aliases, event conditions) */
     u8 has_ev, pass;
@@ -342,6 +342,8 @@ static inline int osk_q_kv_slot_ab(const KvSlot *s, u32 kind, u32 a, u32 *b) {
     *b = (u32)rest;
     return 1;
 }
+/* A slot's byte in kv_kind. Kinds beyond a byte share one with others: osk_q_kv_next stops at some slots too many, never too few. */
+static inline u8 osk_q_kv_tag(u32 kind) { return (u8)(kind < 254u ? kind : kind == KV_LEGACY ? 255u : 254u); }
 /* 1 = slot s holds (kind, *a, 0) */
 static inline int osk_q_kv_slot_a0(const KvSlot *s, u32 kind, u32 *a) {
     if (s->kind == kind && !s->b) { *a = s->a; return 1; }
@@ -390,6 +392,7 @@ struct OskQuestSys {
     u8 ref_full_told;
     u8 refs_own, kv_own; /* the table outgrew the state block and is on the heap (refs_make_room, kv_make_room) */
     KvSlot *kv;
+    u8 *kv_kind;            /* [kv_cap] each slot's kind once more (osk_q_kv_tag), in the same block behind kv: osk_q_kv_next */
     u32 kv_cap, kv_used;
     u32 kv_legacy;          /* KV_LEGACY slots still in the table (version 1 save) */
     u32 next_dyn;
@@ -407,7 +410,7 @@ struct OskQuestSys {
     struct { u32 gen, key, n, full; u32 cand[32]; } fill_cache[4];
     u32 fill_cache_next;
     /* T-QSPIKE: time-sliced quest starts (quest.c) */
-    QStartJob start_jobs[OSK_Q_START_JOBS]; /* FIFO */
+    QStartJob start_jobs[OSK_Q_START_JOBS]; /* the oldest first, but for those a script waits for (job_next) */
     u32 nstart_jobs, start_seq;
     u32 walk_seq;           /* a resumed story event starts quests: their jobs count as its first one's (waiters) */
     int repeatable;         /* osk_quest_sys_set_repeatable */
@@ -840,6 +843,8 @@ int osk_q_reserved(const OskQuestSys *qs, u32 form);
 int osk_q2_alias_free(OskQuestSys *qs, const OskRecQuestAlias *a, u32 form, int state);
 int osk_q2_alias_fits(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, u32 form);
 /* T-QSPIKE quest start jobs (quest.c) */
+void osk_q_cells_inside(const OskQuestSys *qs);
+u32 osk_q_kv_next(const OskQuestSys *qs, u32 i, u32 kind);
 int osk_q_start_deferred(OskQuestSys *qs, u32 quest, const OskStoryEvent *ev); /* 0 no, 1 runs, 2 its aliases are still being filled */
 void osk_q_start_walk(OskQuestSys *qs, u32 quest, SmWalk *w); /* the walk goes on (osk_q_story_resume) when that start is decided */
 void osk_q_story_resume(OskQuestSys *qs, SmWalk *w, u32 quest, int started);
@@ -852,8 +857,7 @@ int osk_q_quest_ran(const OskQuestSys *qs, u32 quest); /* T-QUEST3: started at l
 void osk_q_start_jobs_run(OskQuestSys *qs);            /* runs queued starts until start_left_us is used up */
 void osk_q_start_complete(OskQuestSys *qs, int qi);    /* finishes a STARTING quest now (scripts touched it) */
 void osk_q_start_complete_all(OskQuestSys *qs);
-int osk_q_start_wait(OskQuestSys *qs, u32 stack);      /* SendStoryEventAndWait: 1 = registered (latent) */
-int osk_q_start_wait_ex(OskQuestSys *qs, u32 stack, int initial_ok);
+int osk_q_start_wait_ex(OskQuestSys *qs, u32 stack, int initial_ok); /* SendStoryEventAndWait: 1 = registered (latent) */
 int osk_q_start_script(OskQuestSys *qs, u32 quest, u32 stack); /* Quest.Start(): 0/1 done, -1 latent */
 /* Opening hours of a door from outside into a place with an owner and a lock: 1 locked now, 0 open, -1 = no such door */
 int osk_q_door_hours(OskQuestSys *qs, u32 ref);

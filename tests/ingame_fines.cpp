@@ -25,8 +25,7 @@ u32 owes(const Hold &h) { return ig_crime().holds[h.hold].bounty; }
 bool stopped() { return osk_dialogue_active() || osk_ui_box_active(); }
 
 // Somebody of the hold's guard comes up; the talk is there.
-bool arrested(const Hold &h, u32 gold) {
-    char t[80];
+void owe(const Hold &h, u32 gold) {
     const u32 fact = osk_crime_hold_faction(h.hold);
     void *user = nullptr;
     const OskScriptNativeFn set = osk_script_native_fn(osk_quest_app_vm(), "Faction", "SetCrimeGold", &user);
@@ -36,6 +35,10 @@ bool arrested(const Hold &h, u32 gold) {
     if (set) set(&c, user);
     ig_idle(10);
     if (owes(h) != gold) ig_note("%s: owes %u", h.name, (unsigned)owes(h));
+}
+bool arrested(const Hold &h, u32 gold) {
+    char t[80];
+    owe(h, gold);
     std::snprintf(t, sizeof t, "player.placeatme %08x 1", (unsigned)h.guard), ig_console(t);
     ig_until(200, [] { return stopped(); });
     for (int k = 0; k < 12 && !stopped(); k++) {
@@ -122,13 +125,59 @@ void hold(const Hold &h) {
     IG_CHECK(owes(h) == 0, "%s: served", h.name);
     on_the_ground(h, "the time served");
 }
+// #278: several guards fight him; he puts the sword away, one of them speaks, and nobody strikes him while he answers.
+int fighting() {
+    int n = 0;
+    for (u32 i = 0; i < OSK_COMBATANTS_MAX; i++) {
+        const OskCombatant *c = osk_combatant_at(i);
+        n += c && !(c->flags & OSK_CBT_F_DEAD) && (c->flags & OSK_CBT_F_IN_COMBAT) && osk_quest_combat_target(ig_qs(), c->ref_id) == 0x14u;
+    }
+    return n;
+}
+void band() {
+    const Hold &h = HOLDS[0];
+    start(h, false);
+    ig_arm(IG_SWORD);
+    // The sword put away with nobody after him is no giving up: it would not work again for ten minutes.
+    owe(h, 500);
+    if (!osk_app_combat_info()->weapon_drawn) ig_press(OSK_BTN_SQUARE, 90);
+    ig_press(OSK_BTN_SQUARE, 90);
+    IG_CHECK(!osk_app_combat_info()->weapon_drawn && !stopped(), "Whiterun: the sword put away with nobody about");
+    ig_console("player.setav health 5000");
+    IG_CHECK(arrested(h, 500) && ig_talk_pick("rather die"), "Whiterun: arrest is resisted");
+    ig_menus_close();
+    for (u32 g : {0x1000ECu, 0x1000EEu, 0x1000ECu, 0x1000EEu}) {
+        char t[80];
+        std::snprintf(t, sizeof t, "player.placeatme %08x 1", (unsigned)g), ig_console(t);
+    }
+    if (!osk_app_combat_info()->weapon_drawn) ig_press(OSK_BTN_SQUARE, 60);
+    ig_until(1200, [] { return fighting() >= 4; });
+    ig_idle(240);
+    const int n = fighting();
+    IG_CHECK(n >= 3, "%d guards fight him", n);
+    for (int i = 0; i < 6 && !stopped(); i++) if (osk_app_combat_info()->weapon_drawn && !osk_app_combat_info()->action) ig_press(OSK_BTN_SQUARE, 45); else ig_idle(20); // (not in the middle of a stagger)
+    IG_CHECK(ig_until(300, stopped), "the sword put away: one of them speaks (%d still fight)", fighting());
+    ig_idle(30); // (a blow already on its way)
+    const u32 before = osk_app_combat_info()->hits_taken;
+    int most = 0;
+    for (int i = 0; i < 1500 && stopped(); i++) {
+        ig_idle(1);
+        most = std::max(most, fighting());
+    }
+    const int blows = (int)(osk_app_combat_info()->hits_taken - before);
+    IG_CHECK(stopped() && !most && !blows, "25 s of thinking about it: %d blows, %d in the fight at most, %s", blows, most, stopped() ? "still asked" : "the talk is over");
+    IG_CHECK(ig_talk_pick("pay off my bounty") && ig_until(900, [&] { return owes(h) == 0; }), "and the fine is paid");
+    ig_idle(300), ig_menus_close();
+}
 }
 
 void ig_fines(const std::string &data) {
     if (!ig_boot(data, IG_TAMRIEL, {19700.f, -44700.f, 0.f}, 0.f, 13.f)) { IG_CHECK(false, "the game starts"); return; }
     ig_until(900, ig_arrived), ig_idle(30), ig_hurry(true);
-    ig_console("tgm"), ig_console("player.additem f 5000");
+    ig_console("player.additem f 5000");
     const char *only = std::getenv("IG_ONLY");
+    if (!only || std::strstr("band", only)) band();
+    ig_console("tgm");
     OskItemInfo addon;
     for (const Hold &h : HOLDS) if (h.hold != OSK_HOLD_RAVEN_ROCK || osk_items_get(0x040206E7, &addon)) if (!only || std::strstr(h.name, only)) hold(h);
     ig_shutdown();

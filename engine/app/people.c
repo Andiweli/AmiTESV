@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "actor/actor.h"
+#include "app/app.h"
 #include "core/log.h"
 #include "game/rec_lookup.h"
 #include "inventory/inventory.h"
@@ -221,9 +222,16 @@ static void body_fn(void *user, u32 ref, u32 race, OskActorBody *out) {
     if (!out) { osk_quest_body_whole(qs, ref); return; }
     u32 item[8], name[OSK_ACTOR_EVENTS];
     f32 ago[OSK_ACTOR_EVENTS];
-    const u32 n = osk_quest_script_worn(qs, ref, item, 8);
-    for (u32 i = 0; i < n; i++)
-        out->pieces += osk_items_worn_by(item[i], race, out->female != 0, out->piece + out->pieces, OSK_ACTOR_PIECES - out->pieces, &out->covered);
+    int female = 0;
+    u32 n = osk_app_beast_worn(ref, item, 8, &female);
+    const int form = n != 0;
+    if (form) out->female = (u32)female;
+    else n = osk_quest_script_worn(qs, ref, item, 8);
+    for (u32 i = 0; i < n; i++) {
+        const u32 was = out->covered, k = osk_items_worn_by(item[i], race, out->female != 0, out->piece + out->pieces, OSK_ACTOR_PIECES - out->pieces, &out->covered);
+        if (!k && form) out->covered = was; /* (a man's clothes are not on the beast) */
+        out->pieces += k;
+    }
     out->events = osk_quest_body_events(qs, ref, name, ago, OSK_ACTOR_EVENTS);
     for (u32 i = 0; i < out->events; i++) out->event[i].name = name[i], out->event[i].age = ago[i];
 }

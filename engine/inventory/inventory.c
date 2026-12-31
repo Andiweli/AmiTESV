@@ -863,6 +863,7 @@ static void accumulate_effect_bonus(OskInvEnchBonuses *b, u32 mgef, f32 mag, int
         if (b->muffle > 1.f) b->muffle = 1.f;
         return;
     }
+    mag = osk_mgef_worth(gm.flags, gm.archetype, mag);
     const f32 s = det ? -mag : mag;
     add_av_bonus(b, gm.actor_value, s);
     if (gm.archetype == OSK_MGEF_ARCH_DUAL_VALUE_MOD && gm.second_av >= 0) add_av_bonus(b, gm.second_av, s * gm.second_av_weight);

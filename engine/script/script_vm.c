@@ -1523,7 +1523,17 @@ static int call_native(OskScriptVM *vm, Stack *st, u32 sid, Frame *fr, u32 id, O
     n->calls++;
     vm->st.native_calls++;
     int r;
-    if (n->fn) r = n->fn(&c, n->user);
+    static int slow = -1; /* OSK_VM_SLOW=200: natives that take longer than so many us */
+    if (slow < 0) slow = getenv("OSK_VM_SLOW") ? atoi(getenv("OSK_VM_SLOW")) : 0;
+    if (n->fn) {
+        const u64 t0 = slow ? osk_time_us() : 0;
+        r = n->fn(&c, n->user);
+        const u32 took = slow ? (u32)(osk_time_us() - t0) : 0u;
+        if (took > (u32)slow) {
+            char t[96];
+            OSK_LOGI("VM slow: %s %u us on %08x", osk_script_native_label(vm, id, t, sizeof t), took, (unsigned)c.self.v.u);
+        }
+    }
     else {
         vm->st.unbound_native_calls++;
         {

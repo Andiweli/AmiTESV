@@ -10,6 +10,7 @@ static void bk_drop(void);
 #define BEAST_REF_BASE 0xFF810000u
 #define BEAST_RACE 0x000CDD84u     /* WerewolfBeastRace */
 #define VLORD_RACE 0x0200283Au     /* DLC1VampireBeastRace */
+#define VLORD_SKIN 0x020023F5u     /* DLC1SkinNakedVampireLord */
 #define VLORD_IDLE_CHANGE 0x0200C61Du /* IdleVampireLordTransformation */
 #define VLORD_IDLE_BATS 0x0200BB8Bu   /* BatSprintStart */
 #define VLORD_LEVITATES 0x02015FC8u   /* GLOB DLC1VampireLevitateStateGlobal: 1 on the ground, 2 above it, 3 as bats */
@@ -33,6 +34,7 @@ static struct {
     u8 wish, hit, howls, feeds, heard, stood;
     f32 wish_t, pos[3], heading, was;
     u32 hurt;              /* CB.pc.hits_taken */
+    u32 dressed;           /* osk_inv_equip_revision() then */
     f32 hurt_t;
     OskBeast b;
     OskVlord v;
@@ -107,6 +109,19 @@ int osk_app_beast_form(void) { return osk_quest_app_sys() && osk_quest_beast_for
 /* The menus in the form: its own perks in place of the skills, and for a vampire lord the powers in place of the favorites:
  * those of DLC1VampireSpellsPowers he has (FavoritesMenu, FUN_0085c980). */
 #define VLORD_POWERS 0x02019AD9u
+/* The script puts armour on the player as a vampire lord: the plain one, after Kindred Judgment the royal one. (Whoever stands there
+ * for him comes in the royal one, as a man.) */
+u32 osk_app_beast_worn(u32 ref, u32 *armo, u32 cap, int *female) {
+    u32 n = 0;
+    if (!ref || ref != BF.ref) return 0;
+    const OskCgLook *lk = osk_app_player_look();
+    const OskInventory *inv = osk_inv_player();
+    *female = lk && lk->female;
+    if (*female && BF.kind == OSK_BEAST_VLORD && cap) armo[n++] = VLORD_SKIN;
+    for (u32 i = 0; i < inv->n && n < cap; i++)
+        if (inv->s[i].flags & OSK_INVF_EQUIPPED && inv->s[i].kind == OSK_ITEM_ARMOR) armo[n++] = inv->s[i].form;
+    return n;
+}
 int osk_app_vampire_lord(void) { return BF.on && BF.kind == OSK_BEAST_VLORD; }
 static u32 form_powers(u32 *out, u32 cap) {
     const OskQuestSys *qs = osk_quest_app_sys();
@@ -230,6 +245,7 @@ static void beast_tick(f32 dt) {
     if (is && !BF.on) beast_enter();
     else if (!is && BF.on) beast_leave();
     BF.found = 0;
+    if (BF.ref && BF.dressed != osk_inv_equip_revision()) BF.dressed = osk_inv_equip_revision(), osk_actors_body_changed(BF.ref);
     if (changes || BF.on) {
         if (!BF.on && !BF.ref) { /* it begins: read what it takes meanwhile */
             mount_off_now();
@@ -364,6 +380,10 @@ static void beast_step(f32 dt) {
                        : hand[h].state == OSK_BODY_MAG_CASTING ? (on ? OSK_VLORD_H_STREAM : OSK_VLORD_H_LOOSE)
                        : hand[h].state == OSK_BODY_MAG_RELEASE && !on ? OSK_VLORD_H_LOOSE : OSK_VLORD_H_NONE;
         }
+        /* on foot onto the water: it rises, and over it does not come down (IDLE VampireLordFloatOverTheWater) */
+        f32 top;
+        if (A.player.water_walk && A.col && osk_collision_water_height(A.col, A.player.pos, &top) && A.player.pos[2] > top - 48.f && A.player.pos[2] < top + 4.f)
+            vi.toggle = (u8)(!BF.v.air && osk_vlord_free(&BF.v));
         BF.toggles = BF.bats = 0;
         osk_vlord_step(&BF.v, &vi, dt, beast_event, NULL);
     } else osk_beast_step(&BF.b, &in, dt, beast_event, NULL);

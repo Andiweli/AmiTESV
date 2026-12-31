@@ -569,6 +569,7 @@ static f32 load_effects(OskMagicData *d, OskRecLookup *tbl, const LoadHead *h, O
         if (!osk_rec_lookup_row(&d->mgef, fx->mgef, &m, sizeof m)) { fx->skipped = 1; continue; }
         fx->flags = m.flags;
         fx->archetype = osk_magic_archetype(fx->mgef, m.archetype);
+        fx->magnitude = osk_mgef_worth(m.flags, fx->archetype, fx->magnitude);
         fx->from_record = 1;
         fx->hit_shader = m.hit_shader;
         fx->enchant_shader = m.enchant_shader;
@@ -696,7 +697,7 @@ u32 osk_magic_resist_from_spells(OskMagicData *d, const u32 *spells, u32 n, f32 
             if (r < 0 || (m.flags & OSK_MGEF_F_DETRIMENTAL)) continue;
             f32 mag;
             memcpy(&mag, &e[j * 4 + 1], 4);
-            resist[r] += mag;
+            resist[r] += osk_mgef_worth(m.flags, m.archetype, mag);
             used++;
         }
     }

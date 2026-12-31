@@ -271,6 +271,7 @@ int osk_app_player_dead(void);
 int osk_app_beast_form(void);     /* 1 = the player is a werewolf, or on the way there or back */
 struct OskUiContext;
 void osk_app_form_menus(struct OskUiContext *c); /* what the menus show the werewolf and the vampire lord */
+u32 osk_app_beast_worn(u32 ref, u32 *armo, u32 cap, int *female); /* what the player in the form has on (ref: who stands in his place) */
 int osk_app_vampire_lord(void);    /* 1 = the player is one now */
 void osk_app_beast_refuses(void); /* the sound of a menu that stays shut in the form */
 const char *osk_app_place(void); /* the name of the location the player is in, "" none */
