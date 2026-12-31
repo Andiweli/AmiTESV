@@ -116,6 +116,7 @@ static void plant_stands(u32 ref) {
     W.stands[p] = 1;
     W.revision++; /* the world may have hidden it already */
 }
+void osk_witems_stands(u32 ref) { plant_stands(ref); }
 static void index_stands(u32 ref) { /* 0 = every plant of the index */
     for (u32 i = 0; i < W.nidx; i++)
         if (W.idx[i].type == OSK_WTARGET_USE && W.idx[i].kind == OSK_WUSE_PLANT && (!ref || W.idx[i].ref == ref)) plant_stands(W.idx[i].ref);

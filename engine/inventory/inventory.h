@@ -684,6 +684,7 @@ void osk_witems_set_box_fn(int (*fn)(u32 cell_id, u32 ref_index, u32 ref, f32 mn
 int osk_witems_is_taken(u32 ref);
 /* Taken and no longer in the world. A picked OSK_WUSE_PLANT is taken but stands (known once its cell is indexed). */
 int osk_witems_is_gone(u32 ref);
+void osk_witems_stands(u32 ref); /* this one, taken or not, is such a plant though no cell holds it (a script put it there) */
 /* Nearest pickable along the ray within reach that is not behind an occluder: `occluder` = distance of the first
  * static-collision hit along the ray (pass a large value when unknown); hits within max(1.5 r, 40) units before the
  * target's centre do not occlude (its own collision, the cart / basket / shelf it lies in). Items, containers and
