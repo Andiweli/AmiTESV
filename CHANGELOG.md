@@ -12,13 +12,16 @@ Coming from 1.4.0a or 1.4.0, replace the program only.
 
 - All menus work with the mouse: title menu, character menu, inventory, magic, favourites, skills, map, chests, merchants, crafting, training, waiting, books, locks, conversations, the game menu with all its settings, level up and the making of your character. The left button chooses, the right button goes back or puts a weapon or spell into the left hand
 - Clicking a key shown on the screen does what the key does. Lists move on when the pointer rests on the first or last line you see
-- The wheel zooms the map and does nothing anywhere else. A worn wheel could press keys during the game before
+- The wheel moves the choice up and down in every menu, in lists of saved games and in the answers of a conversation. A click then takes what the wheel has chosen, wherever the pointer is. It turns the pages of books, sets how many you buy or sell and how long you wait, and zooms the map
+- During the game itself the wheel does nothing. It could press keys there before
 
 ### Quests and people
 
 - High Hrothgar: Master Einarth no longer stands in the wall
 - When the Greybeards teach you a word, it glows on the floor and streams into you, and it fades afterwards
 - The opponents the Greybeards call for your training vanish again
+- Sounds that belong to one moment are heard once: the word fading on the floor, the statues rising in Ustengrav and about 50 others came again every few seconds
+- An officer stands in a camp of the war only while the camp is there. The Legate south of Ustengrav walked about alone: as in the original, that camp comes only once the Stormcloaks hold Hjaalmarch
 - Delphine wears what she should: no bow on her back in the inn, and her travelling clothes once she has changed. The same goes for others who change their clothes in a quest
 
 ### World

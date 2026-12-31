@@ -15,14 +15,20 @@ New in 1.4.0b
     sit in the middle. The old picture: bars = 1 in Settings.txt.
   - All menus work with the mouse, the title menu and the skills
     included. See "The mouse in menus" below.
-  - The wheel zooms the map and does nothing anywhere else. A worn wheel
-    could press keys during the game before.
+  - The wheel moves the choice up and down in every menu and in the
+    answers of a conversation, and it zooms the map. During the game
+    itself it does nothing. It could press keys there before.
   - The map shows an arrow at its edge when the place of your quest or
     your own marker is outside the part you see.
   - High Hrothgar: Master Einarth no longer stands in the wall. When
     the Greybeards teach you a word, it glows on the floor and streams
     into you, and it fades afterwards. The opponents they call for your
     training vanish again.
+  - Sounds that belong to one moment are heard once, for example when
+    the word fades. They came again every few seconds.
+  - An officer stands in a camp of the war only while the camp is there.
+    The Legate south of Ustengrav walked about alone: as in the
+    original, that camp comes only once the Stormcloaks hold Hjaalmarch.
   - You hear your character's pain when a fall hurts.
   - Burnt ground under a dragon's fire has no bright square around it.
   - Caves and halls: rooms behind some archways appeared only once you
@@ -340,6 +346,7 @@ Keys
   Mouse          in menus: see "The mouse in menus" below
                  on the map: pointer; left button travel or set the
                  marker, right button held turns the view
+  Wheel          in menus and conversations: up and down
   Wheel, + and - on the numeric keypad: zoom the map
   Esc            game menu, back, end a conversation
                  pages of the game menu (quests, stats, system): Tab or X
@@ -363,6 +370,10 @@ The mouse in menus
                  right hand.
   Right button   goes back. On a weapon or spell in the inventory, in
                  magic and in the favourites: into the left hand.
+  Wheel          moves the choice up and down. A left click then takes
+                 what the wheel has chosen, until you move the pointer
+                 elsewhere. It turns the pages of books and sets how
+                 many you buy or sell and how long you wait.
   Lists          move on when the pointer rests on the first or last
                  line you see.
   Items          hold the left button beside the lists and move the

@@ -177,8 +177,10 @@ The middle mouse button changes between first and third person, too. In the inve
 
 All menus work with the mouse as well. The left button chooses, uses and takes, also the keys shown at the bottom of the screen;
 a weapon or spell goes into the right hand. The right button goes back, or puts a weapon or spell into the left hand. Lists move
-on when the pointer rests on the first or last line you see. To turn an item, hold the left button beside the lists. In a book, a
-click on the right or left half turns the page. At a lock the mouse moves the pick and the left button turns the lock.
+on when the pointer rests on the first or last line you see. The wheel moves the choice up and down in menus and conversations,
+and a left click then takes it. During the game itself the wheel does nothing. To turn an item, hold the left button beside the
+lists. In a book, a click on the right or left half turns the page. At a lock the mouse moves the pick and the left button turns
+the lock.
 
 You can change the keys in the game under **System > Controls**: choose a line with E and press the new key. If another line had
 that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside
