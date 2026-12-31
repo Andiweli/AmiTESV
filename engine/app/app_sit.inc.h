@@ -6,7 +6,7 @@
 
 enum { SU_NONE = 0, SU_TO, SU_ENTER, SU_LOOP, SU_EXIT };
 enum { SK_FRONT = 0, SK_LEFT, SK_RIGHT, SK_TABLE, SK_STOOL, SK_JARL, SK_CART, SK_FORGE, SK_ANVIL, SK_BENCH, SK_WHEEL, SK_TAN, SK_ALCHEMY, SK_ENCHANT, SK_COOK,
-       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_COUNT };
+       SK_SMELT, SK_CHOP, SK_ORE_WALL, SK_ORE_TABLE, SK_ORE_FLOOR, SK_LEVER, SK_FOUNTAIN, SK_MILL, SK_OVEN, SK_COUNT };
 #define SU_LOOPS 3
 /* "?" stands for the sex's folder. No enter clip: he is at it at once; no loop: it is over with the first one (a lever). */
 static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam; } kSit[SK_COUNT] = {
@@ -33,6 +33,7 @@ static const struct SitKind { const char *enter, *loop[SU_LOOPS], *exit; u8 cam;
     [SK_LEVER] = {"mt_leverfloorpull", {NULL}, NULL, 0},
     [SK_FOUNTAIN] = {"idledrinkfromfountain", {NULL}, NULL, 0}, /* WerewolfCeremony */
     [SK_MILL] = {NULL, {"craftingmillpush"}, NULL, 1},
+    [SK_OVEN] = {"byoh/aoovenenter", {"byoh/aoovenidle", "byoh/aoovenidlerest"}, "byoh/aoovenexit", 1}, /* Hearthfire (isCraftingOven) */
 };
 /* Furniture whose keyword picks another graph state than its kind does (isJarlChair, isPickaxe*, ActivatorLever, isGrainMill). The
  * levers and chains with "FurntiureNoPlayerAnim" are not here: he works them without a move of his own, as in the original. */
@@ -41,6 +42,7 @@ static const struct { u32 base; u8 kind; } kSitBase[] = {
     {0x00107351u, SK_JARL}, {0x000B244Bu, SK_JARL}, {0x000985C2u, SK_JARL}, {0x00103445u, SK_CART}, {0x0005E511u, SK_JARL}, {0x000613A6u, SK_ORE_FLOOR},
     {0x000613A7u, SK_ORE_TABLE}, {0x000E2BC7u, SK_ORE_WALL}, {0x00074A4Eu, SK_LEVER}, {0x00073128u, SK_LEVER}, {0x0009C6DFu, SK_MILL},
     {0x00102010u, SK_FOUNTAIN}, {0x0001A2ADu, SK_ANVIL}, /* the converter takes both for a forge, by their names */
+    {0x0300283Fu, SK_OVEN}, {0x0403A491u, SK_ORE_FLOOR}, {0x0403A492u, SK_ORE_TABLE}, {0x0403A493u, SK_ORE_WALL}, /* (stalhrim: DLC2IsPickaxe*) */
 };
 static const f32 kSeatUp = 34.f; /* a seat's marker lies this high above the floor he stands on (engine/actor SEAT_UP) */
 
