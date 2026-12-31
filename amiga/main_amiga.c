@@ -12,7 +12,7 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.4.0b (31.12.2026)";
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.4.0c (31.12.2026)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
@@ -49,7 +49,7 @@ static int data_there(void) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("AmiTESV 1.4.0b, %s\n", __DATE__);
+    am_say("AmiTESV 1.4.0c, %s\n", __DATE__);
     am_say("Free memory: %lu MB, largest block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stack: %lu KB, sound: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("sound", 1) ? "on" : "off");
     osk_am_fps = am_tooltype("FPS");

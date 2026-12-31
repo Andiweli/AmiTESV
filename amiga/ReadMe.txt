@@ -1,4 +1,4 @@
-AmiTESV 1.4.0b for AmigaOS 3.x
+AmiTESV 1.4.0c for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,21 @@ This is the real game. What is in it depends on the folder "Data":
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.4.0c
+  - Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and
+    AmiTESV.info (the new icon).
+  - You can talk to people through the bars of a locked cell: point at
+    them, and the crosshair offers to talk instead of the lock. Point
+    beside them for the lock. The Alik'r prisoner in the dungeon of
+    Dragonsreach could not be asked before.
+  - The Alik'r prisoner stays in his cell. He fell through the grate in
+    its floor, or walked out through the wall, and then stood in the
+    passages below. In saved games where he has fallen already, he is
+    back in his cell after loading.
+  - The same goes for others who stroll about indoors: they no longer
+    walk into walls, fall between the bars of a grate or drop from an
+    edge to the storey below.
 
 New in 1.4.0b
   - Coming from 1.4.0a or 1.4.0, replace the program only.
