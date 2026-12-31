@@ -31,6 +31,7 @@ static const struct {
     {"Hjaalmarch", OSK_CRIME_FACTION_HJAALMARCH, 0x000138CEu, {  32.f,  -64.f, 0.f}, 0x0006E8BDu, 0x00000000u, 0x000370BCu, 0x000370BDu, 1, 0},
     {"The Pale",   OSK_CRIME_FACTION_PALE,       0x00013A73u, {  96.f,  -96.f, 0.f}, 0x0006E8BEu, 0x00000000u, 0x000370BEu, 0x000370BFu, 1, 0},
     {"Winterhold", OSK_CRIME_FACTION_WINTERHOLD, 0x0001521Au, {   0.f, -200.f, 0.f}, 0x0006E8BFu, 0x0006E8C0u, 0x000370C0u, 0x000370C1u, 3, 1},
+    {"Raven Rock", OSK_CRIME_FACTION_RAVEN_ROCK, 0x04019AD8u, {   0.f,    0.f, 0.f}, 0x0402C0A3u, 0x00000000u, 0x0403CF1Bu, 0x04019AFFu, 1, 0}, /* (all but the lock is its faction's) */
 };
 
 static const struct { const char *name; u32 at; f32 def; } kPick[] = {
@@ -576,14 +577,29 @@ void osk_crime_save_fill(const OskCrimeSys *c, OskCrimeSave *out) {
     }
 }
 
+static void save_from_v2(const void *chunk, u32 size, OskCrimeSave *v) {
+    OskCrimeSaveV2 o;
+    memset(&o, 0, sizeof o), memset(v, 0, sizeof *v);
+    memcpy(&o, chunk, size);
+    v->version = o.version;
+    memcpy(v->holds, o.holds, sizeof o.holds);
+    memcpy(v->incidents, o.incidents, sizeof o.incidents);
+    v->times_jailed = o.times_jailed, v->days_jailed = o.days_jailed, v->fines_paid = o.fines_paid, v->largest_bounty = o.largest_bounty;
+    v->jail_phase = o.jail_phase, v->jail_hold = o.jail_hold, v->tg_member = o.tg_member, v->tg_guildmaster = o.tg_guildmaster;
+    v->tg_influence_mask = o.tg_influence_mask, v->jail_escapes = o.jail_escapes;
+    memcpy(v->evidence_count, o.evidence_count, sizeof o.evidence_count);
+    memcpy(v->belongings_count, o.belongings_count, sizeof o.belongings_count);
+    memcpy(v->evidence_chest, o.evidence_chest, sizeof o.evidence_chest);
+    memcpy(v->belongings_chest, o.belongings_chest, sizeof o.belongings_chest);
+}
 int osk_crime_save_apply(OskCrimeSys *c, const void *chunk, u32 size) {
     if (!c || !chunk || size < OSK_CRIME_SAVE_V1) return 0;
     OskCrimeSave v;
     u32 ver;
     memcpy(&ver, chunk, sizeof ver);
-    if (ver < 1u || (ver >= 2u && size < sizeof v)) return 0; /* v2 says it has the jail and the chests */
-    memset(&v, 0, sizeof v);
-    memcpy(&v, chunk, ver >= 2u ? sizeof v : OSK_CRIME_SAVE_V1);
+    if (ver < 1u || (ver == 2u && size < sizeof(OskCrimeSaveV2)) || (ver >= 3u && size < sizeof v)) return 0; /* v2 says it has the jail and the chests */
+    if (ver >= 3u) memcpy(&v, chunk, sizeof v);
+    else save_from_v2(chunk, ver == 2u ? (u32)sizeof(OskCrimeSaveV2) : OSK_CRIME_SAVE_V1, &v);
     if (v.jail_phase > OSK_JAIL_SERVED || v.jail_hold >= OSK_HOLD_COUNT) return 0;
 
     for (u32 i = 0; i < OSK_HOLD_COUNT; i++) {

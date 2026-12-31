@@ -26,7 +26,8 @@ typedef enum OskHold {
     OSK_HOLD_HJAALMARCH = 6,
     OSK_HOLD_PALE = 7,
     OSK_HOLD_WINTERHOLD = 8,
-    OSK_HOLD_COUNT = 9
+    OSK_HOLD_RAVEN_ROCK = 9, /* Dragonborn's: Solstheim's one town with guards and a jail */
+    OSK_HOLD_COUNT = 10
 } OskHold;
 
 #define OSK_CRIME_FACTION_WHITERUN   0x000267EAu
@@ -38,6 +39,7 @@ typedef enum OskHold {
 #define OSK_CRIME_FACTION_HJAALMARCH 0x0002816Du
 #define OSK_CRIME_FACTION_PALE       0x0002816Eu
 #define OSK_CRIME_FACTION_WINTERHOLD 0x0002816Fu
+#define OSK_CRIME_FACTION_RAVEN_ROCK 0x04018279u /* DLC2CrimeRavenRockFaction */
 
 /* ---- Pickpocket Perk FormIDs (Skyrim.esm) ---- */
 #define OSK_PERK_LIGHT_FINGERS_1 0x000BE124u
@@ -363,7 +365,8 @@ f32 osk_crime_pickpocket_chance_ex(const OskPickpocketParams *p, const OskCrimeG
 
 /* ---- OSKV Save Chunk 'CRIM' ---- */
 #define OSK_SAVE_CHUNK_CRIME OSK_FOURCC('C', 'R', 'I', 'M')
-#define OSK_CRIME_SAVE_VERSION 2u
+#define OSK_CRIME_SAVE_VERSION 3u /* v3: ten holds; up to v2 there were nine (OskCrimeSaveV2) */
+#define OSK_CRIME_HOLDS_V2 9u
 
 typedef struct OskCrimeSave {
     u32 version;
@@ -381,7 +384,24 @@ typedef struct OskCrimeSave {
     OskConfiscatedItem evidence_chest[OSK_HOLD_COUNT][OSK_CRIME_CHEST_CAP];
     OskConfiscatedItem belongings_chest[OSK_HOLD_COUNT][OSK_CRIME_CHEST_CAP];
 } OskCrimeSave;
-#define OSK_CRIME_SAVE_V1 ((u32)offsetof(OskCrimeSave, jail_phase))
+/* As v1 and v2 had it. */
+typedef struct OskCrimeSaveV2 {
+    u32 version;
+    OskHoldCrime holds[OSK_CRIME_HOLDS_V2];
+    OskCrimeIncident incidents[OSK_CRIME_MAX_INCIDENTS];
+    u32 times_jailed;
+    u32 days_jailed;
+    u32 fines_paid;
+    u32 largest_bounty;
+    /* v2 (a v1 chunk ends above) */
+    u8 jail_phase, jail_hold, tg_member, tg_guildmaster;
+    u32 tg_influence_mask;
+    u32 jail_escapes;
+    u32 evidence_count[OSK_CRIME_HOLDS_V2], belongings_count[OSK_CRIME_HOLDS_V2];
+    OskConfiscatedItem evidence_chest[OSK_CRIME_HOLDS_V2][OSK_CRIME_CHEST_CAP];
+    OskConfiscatedItem belongings_chest[OSK_CRIME_HOLDS_V2][OSK_CRIME_CHEST_CAP];
+} OskCrimeSaveV2;
+#define OSK_CRIME_SAVE_V1 ((u32)offsetof(OskCrimeSaveV2, jail_phase))
 
 void osk_crime_save_fill(const OskCrimeSys *c, OskCrimeSave *out);
 int osk_crime_save_apply(OskCrimeSys *c, const void *chunk, u32 size);

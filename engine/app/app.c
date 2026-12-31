@@ -4583,7 +4583,8 @@ static u32 app_prng_next(void) {
 static OskHold app_current_hold(void) {
     static const struct { u32 loc; u8 hold; } k[] = {
         {0x16772u, OSK_HOLD_WHITERUN}, {0x1676Fu, OSK_HOLD_FALKREATH}, {0x16770u, OSK_HOLD_HAAFINGAR}, {0x1676Au, OSK_HOLD_EASTMARCH},
-        {0x1676Cu, OSK_HOLD_RIFT}, {0x16769u, OSK_HOLD_REACH}, {0x1676Eu, OSK_HOLD_HJAALMARCH}, {0x1676Du, OSK_HOLD_PALE}, {0x1676Bu, OSK_HOLD_WINTERHOLD}};
+        {0x1676Cu, OSK_HOLD_RIFT}, {0x16769u, OSK_HOLD_REACH}, {0x1676Eu, OSK_HOLD_HJAALMARCH}, {0x1676Du, OSK_HOLD_PALE}, {0x1676Bu, OSK_HOLD_WINTERHOLD},
+        {0x04016E2Au, OSK_HOLD_RAVEN_ROCK}}; /* (Solstheim) */
     static OskHold last = OSK_HOLD_WHITERUN;
     OskQuestSys *qs = osk_quest_app_sys();
     const u32 loc = qs ? osk_quest_player_location(qs) : 0u;
@@ -4975,7 +4976,7 @@ static int app_is_guard(u32 ref, u32 npc_id, OskHold hold) {
     const u32 cf = hold < OSK_HOLD_COUNT ? app_actor_crime_faction(ref) : 0u;
     return !cf || cf == osk_crime_hold_faction(hold);
 }
-/* The hold whose law a guard keeps; OSK_HOLD_COUNT: another's (Raven Rock's). One who names none keeps that of the place. */
+/* The hold whose law a guard keeps; OSK_HOLD_COUNT: another's. One who names none keeps that of the place. */
 static OskHold app_guard_hold(u32 ref) {
     const u32 cf = app_actor_crime_faction(ref);
     const int h = cf ? osk_crime_hold_from_faction(cf) : (int)app_current_hold();

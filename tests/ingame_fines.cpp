@@ -19,6 +19,7 @@ constexpr Hold HOLDS[] = {
     {OSK_HOLD_PALE, 0x874FD, IG_TAMRIEL, {31944, 105827, -13909}, {26000, 98000, -13000}, 0xEB440, {33024, 102838, -13136}, "the Pale"},
     {OSK_HOLD_WINTERHOLD, 0x24B63, IG_TAMRIEL, {110079, 100343, -9032}, {127491, 76279, -8008}, 0x961FF, {109243, 101453, -8950}, "Winterhold"},
     {OSK_HOLD_REACH, 0xFDA39, 0x16D71, {-179095, 4564, -2178}, {-148273, 15188, -5955}, 0x16203, {-174520, 1557, -3612}, "the Reach"}, // (last: out of Cidhna Mine leads a quest only)
+    {OSK_HOLD_RAVEN_ROCK, 0x4033D09, 0x4000800, {29971, 36656, 440}, {32118, 32549, 515}, 0x4019AD8, {32453, 32756, 504}, "Raven Rock"}, // (Dragonborn)
 };
 u32 owes(const Hold &h) { return ig_crime().holds[h.hold].bounty; }
 bool stopped() { return osk_dialogue_active() || osk_ui_box_active(); }
@@ -74,7 +75,7 @@ void on_the_ground(const Hold &h, const char *when) {
 }
 void start(const Hold &h, bool town) {
     ig_menus_close();
-    IG_CHECK(ig_travel(town ? h.world : IG_TAMRIEL, 0, town ? h.town : h.land, 0.f), "%s, %s", h.name, town ? "in town" : "out in the country");
+    IG_CHECK(ig_travel(town || h.hold == OSK_HOLD_RAVEN_ROCK ? h.world : IG_TAMRIEL, 0, town ? h.town : h.land, 0.f), "%s, %s", h.name, town ? "in town" : "out in the country");
     ig_idle(60);
 }
 void hold(const Hold &h) {
@@ -128,6 +129,7 @@ void ig_fines(const std::string &data) {
     ig_until(900, ig_arrived), ig_idle(30), ig_hurry(true);
     ig_console("tgm"), ig_console("player.additem f 5000");
     const char *only = std::getenv("IG_ONLY");
-    for (const Hold &h : HOLDS) if (!only || std::strstr(h.name, only)) hold(h);
+    OskItemInfo addon;
+    for (const Hold &h : HOLDS) if (h.hold != OSK_HOLD_RAVEN_ROCK || osk_items_get(0x040206E7, &addon)) if (!only || std::strstr(h.name, only)) hold(h);
     ig_shutdown();
 }
