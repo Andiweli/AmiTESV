@@ -133,7 +133,11 @@ output folder, need no administrator rights and don't use the network.
 The installer finds the Special Edition by itself. When both editions are installed it takes the 2011 one; Skyrim Data folder
 (menu 2) changes that. On the Vita it is the same game either way:
 
-- You get the 2011 game's look. The Special Edition's new light, its god rays and its sharper pictures are not used.
+- You get the 2011 game's look: its weather, light and picture sizes, and about as much grass. The Special Edition's god rays
+  and its sharper pictures are not used.
+- A few plants, rocks and everyday things keep the shapes Bethesda gave them in the Special Edition.
+- The menus are the Special Edition's own. They name the buttons as a PlayStation 4 does (OPTIONS is START), and the system
+  menu has two more rows: Quicksave, and Installed Content, which stays grey.
 - Dawnguard, Hearthfire and Dragonborn are always part of it (`--dlc none` leaves them out).
 - The Creation Club's additions are left out, also those of the Anniversary Edition. Mods are not supported.
 - It has the texts of nine languages but only the voices of the one Steam installed. The installer asks which texts you want.
