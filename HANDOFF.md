@@ -2253,6 +2253,19 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **Patrols remember their marker** (`round_id`, `round_at`, saved in KV_XSTATE): with more people than the quest AI's 96 slots a
   caravan began again at the nearest marker each time and went back and forth for good.
 - To watch one person: `OSK_AI_TRACE=REF`, and `OSK_WALK_TRACE=1 OSK_TRACE_REF=REF` (speed, gait, goal).
+- **A package ends only by a procedure marked for it** (`ends_itself` in quest_ai.c; FNAM 1 "success completes package", TESV.exe 005deaf0,
+  006f4a70): without the mark its end is never told to scripts, whatever it has done. Selveni sat down in her web and was told free.
+- **Where somebody was last seen counts in that room or world only** (`remembered_here` in actor.c; `ACTR_LEFT` in the save's rows, older
+  saves go by the distance). Faralda went home and stood in the rock of the hall by her outdoor coordinates.
+- **A killing of a scene that cannot start yet** (the dragon is still in the air after a load) is tried again for 15 s, then the victim dies
+  as it is (`ps_try`, `PS_LATER` in app_pair.inc.h): the Elder Scroll's vision stood still for five minutes. Not saved.
+- **What a quest put on somebody** lies in the bag once, also when they fight with it (`loot_fn` in people.c).
+- **Enemies come through doors** after the player (#263), guards let go (#262, `lets it go` in the log, scenario 52), Raven Rock's guards arrest
+  and have a jail of their own (crime chunk v3).
+- `OSK_NAV_TRACE` tells why a way was not found; the search has a time limit per frame, and what is not done goes on in the next.
+- `scripts/side_quests.py --all` ends all 360 side quests of the base game (13 with a hand), `--dlc --all` all of the add-ons but the four its table
+  tells of. A quest that wants another first stands in AFTER or STARTS there, what the player must be able to do in SETUP.
+- Before a push run the sources through gcc (`gcc-16 -w -fsyntax-only` with the flags of build/host/compile_commands.json): the Linux build is stricter.
 
 ### What hides what (2027-01-01)
 - Activators, containers and what a quest switches count as occluders while the cell draws them at rest; a model too big for a simple
