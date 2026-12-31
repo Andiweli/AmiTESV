@@ -105,6 +105,7 @@ typedef struct CellSlot {
     u32 pvs_gen, pvs_bit;  /* T-PVS: first bit of this cell's refs, valid while pvs_gen == PV.gen (bit NONE = no data) */
     u8 has_emit;           /* some unbatched ref is in the external-emittance table (world_emit.c) */
     u16 nstand, *stand;    /* stand-ins whose sphere is a guess (stand_ins) */
+    u16 ntwin, *twin;      /* meshes whose plants look otherwise once they are picked (twins); their slots follow the table's: ref_mesh, mesh_res */
     u16 turn[4];           /* its refs with a part that turns by itself (idle_motion.h): that part's shadow moves */
     u8 nturn;
     u8 halo_done;          /* 1 = preload_halo found all large meshes & batches GPU-resident; re-verified periodically */
@@ -642,6 +643,57 @@ static void stand_in_bounds(u32 idx) {
     }
 }
 
+/* Plants look otherwise once they are picked (osk/mesh.h OSK_PICKED_KEY). A mesh of the cell's that has such a look gets a
+ * slot behind the table's, and the entries of picked plants name that one; it is read when the first one is picked. */
+enum { TWINS_MAX = 64 };
+static struct { OskWorldPickedFn picked; OskWorldPickedGenFn gen; void *user; u32 last, waits; } s_pick;
+void osk_world_set_picked_fns(OskWorldPickedFn picked, OskWorldPickedGenFn gen, void *user) {
+    s_pick.picked = picked, s_pick.gen = gen, s_pick.user = user, s_pick.last = 0, s_pick.waits = 1;
+}
+static u32 twins_find(const OskCellHeader *h, const OskCellRef *refs, const u64 *keys, u16 *out) {
+    u32 n = 0;
+    if (!s_pick.picked || h->mesh_count > W.cfg.max_refs_per_cell || h->mesh_count + TWINS_MAX >= 0xFFFFu) return 0;
+    memset(W.scratch, 0, h->mesh_count * sizeof *W.scratch);
+    for (u32 i = 0; i < h->ref_count && n < TWINS_MAX; i++) {
+        const u32 m = refs[i].mesh_index;
+        OskPak *pak;
+        if (!(refs[i].flags & OSK_REFF_FLORA) || m >= h->mesh_count || W.scratch[m]) continue;
+        W.scratch[m] = 1;
+        if (keys[m] && osk_assets_find(keys[m] ^ OSK_PICKED_KEY, &pak)) out[n++] = (u16)m;
+    }
+    return n;
+}
+static u32 twin_slot(const CellSlot *s, const OskCellRef *r) { /* what the plant is drawn with now */
+    if (!(r->flags & OSK_REFF_FLORA)) return r->mesh_index;
+    for (u32 j = 0; j < s->ntwin; j++)
+        if (s->twin[j] == r->mesh_index) return s_pick.picked && s_pick.picked(s_pick.user, r->form_id) ? s->mesh_count - s->ntwin + j : r->mesh_index;
+    return r->mesh_index;
+}
+static u64 slot_key(const CellSlot *s, u32 m) {
+    const u64 *keys = (const u64 *)(s->payload + ((const OskCellHeader *)s->payload)->mesh_offset);
+    const u32 own = s->mesh_count - s->ntwin;
+    return m < own ? keys[m] : m < s->mesh_count ? keys[s->twin[m - own]] ^ OSK_PICKED_KEY : 0;
+}
+/* Something was picked, or has grown again: a plant changes once its other look is there. */
+static void twins_update(void) {
+    if (!s_pick.gen) return;
+    const u32 g = s_pick.gen(s_pick.user);
+    if (g == s_pick.last && !s_pick.waits) return;
+    s_pick.last = g, s_pick.waits = 0;
+    for (u32 c = 0; c < W.max_cells; c++) {
+        CellSlot *s = &W.cells[c];
+        if (!s->used || s->cstate != C_READY || !s->ntwin) continue;
+        for (u32 k = 0; k < s->nunb; k++) {
+            const u32 m = twin_slot(s, &s->refs[s->ref_src[k]]);
+            if (m == s->ref_mesh[k]) continue;
+            if (!s->mesh_res[m]) s->mesh_res[m] = osk_res_mesh_acquire(slot_key(s, m), 1.0f);
+            osk_res_touch(s->mesh_res[m], 1.0f);
+            if (osk_res_mesh_gpu(s->mesh_res[m])) s->ref_mesh[k] = (u16)m;
+            else if (osk_res_state(s->mesh_res[m]) != OSK_RES_FAILED) s_pick.waits = 1;
+        }
+    }
+}
+
 static int idle_motion_on(void);
 static int parse_cell(u32 idx) {
     CellSlot *s = &W.cells[idx];
@@ -658,6 +710,8 @@ static int parse_cell(u32 idx) {
     h = (const OskCellHeader *)s->payload, size = s->payload_size;
     const OskCellRef *refs = (const OskCellRef *)(s->payload + h->ref_offset);
     const u64 *mesh_keys = (const u64 *)(s->payload + h->mesh_offset);
+    u16 twin[TWINS_MAX];
+    const u32 ntwin = twins_find(h, refs, mesh_keys, twin), nmesh = h->mesh_count + ntwin;
     /* O1 static batches (osk/world.h v1.4): validated table, else the cell is drawn ref by ref */
     const OskCellBatchTable *bt = NULL;
     u32 nbatch = 0;
@@ -715,12 +769,13 @@ static int parse_cell(u32 idx) {
     u32 nunb = nren - nbat;
     u32 n4a = OSK_ALIGN_UP(nunb, 4u);
     u32 n4 = n4a + OSK_ALIGN_UP(nbat, 4u);
-    size_t bytes = (size_t)n4 * 4 * sizeof(f32) + (size_t)n4 * 3 * sizeof(u16) + 16 + h->mesh_count * sizeof(OskResMesh) +
-                   4 * h->mesh_count * sizeof(u32) + (size_t)nbatch * (2 * sizeof(OskResMesh) + 1) + 16 +
+    size_t bytes = (size_t)n4 * 4 * sizeof(f32) + (size_t)n4 * 3 * sizeof(u16) + 16 + nmesh * sizeof(OskResMesh) +
+                   4 * nmesh * sizeof(u32) + (size_t)nbatch * (2 * sizeof(OskResMesh) + 1) + 16 +
                    (size_t)h->ref_count * sizeof(u32) + 4 + (size_t)n4 * sizeof(u32);
     /* T-NEON2 occ_neon: the mesh -> occluder map covers both exteriors and interiors (runtime mesh_occ fills gaps). */
     int want_occ = (W.mode == MODE_EXTERIOR || W.mode == MODE_INTERIOR) && WO.nm_mesh_count;
-    if (want_occ) bytes += (size_t)h->mesh_count * sizeof(u16) + 4;
+    if (want_occ) bytes += (size_t)nmesh * sizeof(u16) + 4;
+    bytes += (size_t)ntwin * sizeof(u16) + 2;
     const u32 nhid = (W.mode == MODE_EXTERIOR || W.mode == MODE_INTERIOR) && OA.buf ? n4 : 0u; /* T-CORE3 */
     bytes += (size_t)nhid * sizeof(u32);
     if (want_look) bytes += (size_t)n4 * sizeof(u32) + 4;
@@ -739,11 +794,11 @@ static int parse_cell(u32 idx) {
     s->ref_src = s->ref_mesh + n4;
     s->ref_batch = s->ref_src + n4;
     s->mesh_res = (OskResMesh *)OSK_ALIGN_UP((uintptr_t)(s->ref_batch + n4), (uintptr_t)8);
-    s->mesh_ready_frame = (u32 *)(s->mesh_res + h->mesh_count);
-    s->mesh_wait_frame = s->mesh_ready_frame + h->mesh_count;
-    s->mesh_wait_last = s->mesh_wait_frame + h->mesh_count;
-    s->mesh_max_r = (f32 *)(void *)(s->mesh_wait_last + h->mesh_count);
-    s->batch_res = (OskResMesh *)(s->mesh_max_r + h->mesh_count);
+    s->mesh_ready_frame = (u32 *)(s->mesh_res + nmesh);
+    s->mesh_wait_frame = s->mesh_ready_frame + nmesh;
+    s->mesh_wait_last = s->mesh_wait_frame + nmesh;
+    s->mesh_max_r = (f32 *)(void *)(s->mesh_wait_last + nmesh);
+    s->batch_res = (OskResMesh *)(s->mesh_max_r + nmesh);
     s->batch_lod_res = s->batch_res + nbatch;
     s->batch_fallback = (u8 *)(s->batch_lod_res + nbatch);
     s->ref_stamp = (u32 *)OSK_ALIGN_UP((uintptr_t)(s->batch_fallback + nbatch), (uintptr_t)4);
@@ -755,18 +810,20 @@ static int parse_cell(u32 idx) {
     s->occ_hid = nhid ? s->range_in + n4 : NULL;
     if (nhid) memset(s->occ_hid, 0, (size_t)nhid * sizeof(u32));
     s->mesh_occ = want_occ ? (u16 *)(s->range_in + n4 + nhid) : NULL;
-    s->ref_look = want_look ? (u32 *)OSK_ALIGN_UP((uintptr_t)((u16 *)(s->range_in + n4 + nhid) + (want_occ ? h->mesh_count : 0u)), (uintptr_t)4) : NULL;
+    s->ref_look = want_look ? (u32 *)OSK_ALIGN_UP((uintptr_t)((u16 *)(s->range_in + n4 + nhid) + (want_occ ? nmesh : 0u)), (uintptr_t)4) : NULL;
     if (want_look) memset(s->ref_look, 0, (size_t)n4 * sizeof(u32));
     {
         uintptr_t tail = want_look ? (uintptr_t)(s->ref_look + n4)
-                                   : (uintptr_t)((u16 *)(s->range_in + n4 + nhid) + (want_occ ? h->mesh_count : 0u));
+                                   : (uintptr_t)((u16 *)(s->range_in + n4 + nhid) + (want_occ ? nmesh : 0u));
         s->ref_emit = want_emit ? (u16 *)OSK_ALIGN_UP(tail, (uintptr_t)2) : NULL;
-        if (want_emit) memset(s->ref_emit, 0xFF, (size_t)n4 * sizeof(u16));
+        if (want_emit) memset(s->ref_emit, 0xFF, (size_t)n4 * sizeof(u16)), tail = (uintptr_t)(s->ref_emit + n4);
+        s->twin = (u16 *)OSK_ALIGN_UP(tail, (uintptr_t)2), s->ntwin = (u16)ntwin;
+        memcpy(s->twin, twin, ntwin * sizeof *twin);
     }
     s->halo_done = 0;
     s->occ_terr = -1;
     if (want_occ) {
-        for (u32 m = 0; m < h->mesh_count; m++) s->mesh_occ[m] = 0xFFFFu;
+        for (u32 m = 0; m < nmesh; m++) s->mesh_occ[m] = 0xFFFFu;
         for (u32 m = 0; m < h->mesh_count; m++) {
             u64 mk = mesh_keys[m];
             if (!mk) continue;
@@ -795,11 +852,11 @@ static int parse_cell(u32 idx) {
             WO.nm_terr[lo].grid_y == s->gy)
             s->occ_terr = (s32)lo;
     }
-    s->mesh_count = h->mesh_count;
+    s->mesh_count = nmesh;
     s->refs = refs;
     s->batches = batches;
     s->nbatch = nbatch;
-    memset(s->mesh_res, 0, (5u * h->mesh_count + 2u * nbatch) * sizeof(OskResMesh)); /* + ready/wait/max_r */
+    memset(s->mesh_res, 0, (5u * nmesh + 2u * nbatch) * sizeof(OskResMesh)); /* + ready/wait/max_r */
     memset(s->batch_fallback, 0, nbatch);
     u32 ka = 0, kb = n4a;
     s->nturn = 0;
@@ -827,7 +884,7 @@ static int parse_cell(u32 idx) {
             osk_idle_hawk_sphere(hawk, r->world, r->scale > 0.f ? r->scale : 1.f, all);
             s->sx[k] = all[0], s->sy[k] = all[1], s->sz[k] = all[2], s->sr[k] = all[3];
         }
-        s->ref_mesh[k] = r->mesh_index;
+        s->ref_mesh[k] = (u16)(b == 0xFFFFu && ntwin ? twin_slot(s, r) : r->mesh_index);
         s->ref_src[k] = (u16)i;
         s->ref_batch[k] = b;
         if (want_look) s->ref_look[k] = (u32)(osk_world_snow_lookup(r->base_form_id) | osk_world_shade_lookup(r->form_id) << 8);
@@ -849,7 +906,7 @@ static int parse_cell(u32 idx) {
     /* acquire each mesh used by an unbatched ref with the max projected-size priority over its refs (meshes of batched
      * refs are only acquired if their batch fails, see batch_fallback) */
     f32 *best = (f32 *)(void *)s->mesh_wait_last; /* not in use yet; cleared again below */
-    for (u32 m = 0; m < h->mesh_count; m++) best[m] = -1.0f;
+    for (u32 m = 0; m < nmesh; m++) best[m] = -1.0f;
     for (u32 j = 0; j < ka; j++) {
         f32 dx = s->sx[j] - W.cam[0], dy = s->sy[j] - W.cam[1], dz = s->sz[j] - W.cam[2];
         f32 p = osk_res_priority(sqrtf(dx * dx + dy * dy + dz * dz), s->sr[j], W.proj_scale, 1.0f);
@@ -858,9 +915,9 @@ static int parse_cell(u32 idx) {
         if (!(refs[s->ref_src[j]].flags & (OSK_REFF_DISABLED | OSK_REFF_ENABLE_PARENT)) && s->sr[j] > s->mesh_max_r[mi])
             s->mesh_max_r[mi] = s->sr[j];
     }
-    for (u32 m = 0; m < h->mesh_count; m++)
-        if (best[m] >= 0 && mesh_keys[m]) s->mesh_res[m] = osk_res_mesh_acquire(mesh_keys[m], best[m]);
-    memset(best, 0, h->mesh_count * sizeof(f32));
+    for (u32 m = 0; m < nmesh; m++)
+        if (best[m] >= 0 && slot_key(s, m)) s->mesh_res[m] = osk_res_mesh_acquire(slot_key(s, m), best[m]);
+    memset(best, 0, nmesh * sizeof(f32));
     for (u32 b = 0; b < nbatch; b++) {
         const OskCellBatch *cb = &batches[b];
         f32 dx = cb->sphere[0] - W.cam[0], dy = cb->sphere[1] - W.cam[1], dz = cb->sphere[2] - W.cam[2];
@@ -2063,6 +2120,7 @@ void osk_world_update(const f32 cam_pos[3], const f32 cam_vel[3]) {
     if (g_osk_render_sync) s_wl_due = 1; /* T-RTIDLE: osk_world_idle_update */
     else wl_update(cam_pos, W.frame);
     we_update(W.frame);
+    twins_update();
     wp_update(W.sim_dt);
     /* stats */
     OskWorldStats *st = &W.stats;
@@ -2863,7 +2921,7 @@ static void appear_attribute(CellSlot *s, u32 i, u32 mi, u32 wf, u32 lat, int fa
     t.t_draw = now;
     t.cell_vis = at_ready ? s->t_vis_loading : 0;
     t.cell_ready = s->t_ready;
-    t.key = s->mesh_count && s->payload ? ((const u64 *)(s->payload + ((const OskCellHeader *)s->payload)->mesh_offset))[mi] : 0;
+    t.key = s->mesh_count && s->payload ? slot_key(s, mi) : 0;
     t.tl = tl;
     t.px = px;
     t.radius = s->sr[i];
@@ -5646,6 +5704,13 @@ int w_ref_find(u32 form, u32 *cell_id, u32 *ref_index) {
             *ref_index = k;
             return 1;
         }
+    return 0;
+}
+int osk_world_ref_looks_picked(u32 ref) {
+    u32 cell, ri;
+    const CellSlot *s = w_ref_find(ref, &cell, &ri) ? ph_cell(cell) : NULL;
+    for (u32 k = 0; s && s->ntwin && k < s->nunb; k++)
+        if (s->ref_src[k] == ri) return s->ref_mesh[k] >= s->mesh_count - s->ntwin && s->mesh_res[s->ref_mesh[k]] && osk_res_state(s->mesh_res[s->ref_mesh[k]]) != OSK_RES_FAILED;
     return 0;
 }
 OskResMesh w_ref_mesh(u32 cell_id, u32 ri) {

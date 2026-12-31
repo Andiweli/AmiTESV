@@ -156,6 +156,12 @@ const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref) {
     return "";
 }
 
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref) {
+    const OskRecNpc *n = osk_quest_display_name(qs, ref)[0] ? NULL : npc_of(qs, ref);
+    const char *s = n && n->short_name ? osk_q_str(qs, n->short_name) : "";
+    return s[0] ? s : osk_quest_ref_name(qs, ref);
+}
+
 static int is_lctn(const OskQuestSys *qs, u32 f);
 /* Where a reference is; a location (a location alias's) is where it is itself. */
 static u32 ref_location(const OskQuestSys *qs, u32 ref) {
@@ -1014,13 +1020,8 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
             if (osk_q_form_keywords_magic(qs, fx[e], &k, &n)) for (u32 i = 0; i < n; i++) has |= k[i] == p1;
         RET(has);
     }
-    case CF_EP_MAGIC_SPELL_HAS_SKILL: { /* actor value p1 (Destruction ...) */
-        u32 fx[16], has = 0;
-        const u32 n = subj ? osk_q_magic_effects(qs, subj, fx, 16) : 0;
-        OskRecMgef m;
-        for (u32 i = 0; i < n; i++) has |= qs->cb.form_row(qs->cb.user, OSK_FOURCC('M', 'G', 'E', 'F'), fx[i], &m, sizeof m) && (u32)m.skill == p1;
-        RET(has);
-    }
+    case CF_EP_MAGIC_SPELL_HAS_SKILL: /* actor value p1 (Destruction ...): its costliest effect's (TESV.exe 0x5057f0) */
+        RET((ctx->entry && ctx->entry->has_school ? ctx->entry->school : osk_q_magic_school(qs, subj)) == p1);
     case CF_EP_TEMPERING_ITEM_IS_ENCHANTED: { /* the item on the bench: what its record says */
         const u32 b = osk_q_ref_base(qs, subj), f = b ? b : subj, t = osk_q_fdir(qs, f);
         OskRecWeap w;

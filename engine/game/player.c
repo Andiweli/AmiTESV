@@ -28,7 +28,7 @@ void osk_player_place(OskPlayer *p, const f32 pos[3], f32 heading) {
     p->fall_peak_z = pos[2];
     p->air_steps = p->stuck_steps = 0;
     p->grounded = 0;
-    p->in_jump = 0;
+    p->in_jump = p->falling = p->flung = 0;
     p->last_land_vz = 0.f;
     p->jump_cd = 0.f;
     p->swimming = 0;
@@ -243,7 +243,7 @@ static void set_grounded(OskPlayer *p) {
             p->jump_cd = p->settings->jump_delay;
     }
     p->grounded = 1;
-    p->in_jump = 0;
+    p->in_jump = p->falling = p->flung = 0;
     p->wedged = 0;
     p->vel[2] = 0;
     p->air_steps = p->stuck_steps = 0;
@@ -491,18 +491,16 @@ static void air_move(OskPlayer *p, const OskCollisionWorld *w, f32 dt, f32 walk_
     if (p->blocker_count) blockers_clip(p, &cap, horiz);
     osk_collision_move_slide(w, &cap, p->pos, horiz, s->skin, walk_cos, 1, NULL);
 
-    /* exact integration of gravity: ascending uses s->gravity so apex matches fJumpHeightMin;
-     * descending applies fInAirFallingCharGravityMult (1.35) for Skyrim LE jump arc.
-     * When stepping off steep slopes/ledges without jumping (!in_jump), run Havok's unsupported cast
-     * (fUnsupportCastLength = 70 u) and apply fUnsupportedGravMult (4.0) if no walkable support lies below. */
+    /* Rising with gravity itself, so that a jump gets fJumpHeightMin high, and down with 1.35 of it (TESV.exe 0xdb7c00), from the
+     * first moment on. Whoever walks off something still has the ground's state while there is ground within 70 units (steps,
+     * steep slopes) and is held down to it with 4 times gravity (0xdb8530); with nothing there he falls as after a jump. That was
+     * the wrong way round, and one plummeted from Valtheim's bridge (issue #223). */
     f32 grav = s->gravity;
-    if (p->vel[2] < 0.f && s->fall_gravity_mult > 0.f) grav *= s->fall_gravity_mult;
-    if (!p->in_jump && p->vel[2] <= 0.f && s->unsupported_grav_mult > 1.0f) {
-        f32 cast_len = s->unsupport_cast_length > 0.f ? s->unsupport_cast_length : 70.0f;
+    if (p->vel[2] <= 0.f && s->fall_gravity_mult > 0.f) grav *= s->fall_gravity_mult;
+    if (!p->in_jump && !p->falling && s->unsupported_grav_mult > 1.0f) {
         OskSweepHit uh;
-        int uhit = osk_collision_ground_probe(w, &cap, p->pos, cast_len, s->skin, &uh);
-        if (!uhit || !ground_hit(w, &uh, walk_cos))
-            grav = s->gravity * s->unsupported_grav_mult;
+        if (osk_collision_ground_probe(w, &cap, p->pos, s->unsupport_cast_length > 0.f ? s->unsupport_cast_length : 70.0f, s->skin, &uh)) grav = s->gravity * s->unsupported_grav_mult;
+        else p->falling = 1;
     }
     f32 dz = p->vel[2] * dt - 0.5f * grav * dt * dt;
     p->vel[2] = gm_maxf(p->vel[2] - grav * dt, -s->max_fall_speed);
@@ -694,7 +692,7 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
     } else if (!p->swimming && depth > swim_depth) {
         p->swimming = 1;
         p->grounded = 0;
-        p->in_jump = 0;
+        p->in_jump = p->falling = p->flung = 0;
         /* Only un-sneak on water entry if there is headroom above the capsule. */
         if (p->sneaking && has_headroom(p, w)) p->sneaking = 0;
         cap = osk_player_capsule(p);
@@ -709,10 +707,12 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
     desired_velocity(p, in, target);
     f32 speed2 = target[0] * target[0] + target[1] * target[1];
     f32 rate = p->swimming ? s->ground_accel
-             : !p->grounded ? s->air_accel
              : speed2 > p->vel[0] * p->vel[0] + p->vel[1] * p->vel[1] ? s->ground_accel : s->ground_decel;
-    /* in the air with no input, momentum is kept */
-    if (p->grounded || p->swimming || speed2 > 0) approach_velocity(p->vel, target, rate, dt);
+    if (p->grounded || p->swimming) approach_velocity(p->vel, target, rate, dt);
+    else if (!p->flung) { /* he steers in the air as fast as he runs, and hangs still once the stick is let go (0xdb7c00: fJumpMoveMult of the way each step) */
+        const f32 k = 1.f - expf(-s->air_steer * dt);
+        p->vel[0] += (target[0] - p->vel[0]) * k, p->vel[1] += (target[1] - p->vel[1]) * k;
+    }
     if (p->dash_t > 0.f) { /* T-QUEST6: Whirlwind Sprint owns the horizontal velocity: dash_v for its whole steps, then a stand */
         const int on = p->dash_t > 0.5f * dt;
         p->vel[0] = on ? p->dash_v[0] : 0.f;

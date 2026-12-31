@@ -134,7 +134,7 @@ static void context() {
     c->perks = osk_app_player_perks();
 }
 static bool actor_menu(int menu, u32 ref, u32 npc, const char *name) {
-    if (menu == OSK_QMENU_CARRY) return osk_ui_open_container(ref, npc, OSK_CONT_KIND_CORPSE, 0, name, 0.f) != 0;
+    if (menu == OSK_QMENU_CARRY) return osk_ui_open_trade(ref, npc, name) != 0;
     if (menu == OSK_QMENU_TRAIN) {
         OskRecNpc n;
         OskRecClas k;
@@ -414,21 +414,34 @@ u32 ig_aim(IgV3 at, int frames) {
     return ig_offered();
 }
 bool ig_approach(u32 ref, f32 up) {
-    IgV3 at;
+    IgV3 placed;
     const OskWorldCell *cell;
     u32 index;
-    if (!ig_ref(ref, &at, &cell, &index)) return false;
+    if (!ig_ref(ref, &placed, &cell, &index)) return false;
     const OskCellRef &r = cell->refs[index];
-    const IgV3 mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
+    IgV3 at = placed, mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
+    const f32 e = 0.5f * r.sphere[3];
+    const auto lies = [&] { // a loose thing he brushed against has slid on: where it lies now
+        f32 q[3];
+        u32 w, c;
+        if (!osk_quest_ref_position(ig_qs(), ref, q, &w, &c)) return;
+        at = {q[0], q[1], q[2]};
+        mid = {r.sphere[0] + at.x - placed.x, r.sphere[1] + at.y - placed.y, r.sphere[2] + at.z - placed.z};
+    };
     static const f32 far_[] = {95.f, 130.f, 160.f, 70.f};
     for (f32 d : far_)
         for (int k = 0; k < 8; k++) {
             const f32 h = (f32)k * (f32)M_PI / 4.f;
+            lies();
             const IgV3 from = {mid.x - std::sin(h) * d, mid.y - std::cos(h) * d, at.z + 8.f + up};
             ig_stand(from, h);
+            f32 z = 1e9f;
+            for (int i = 0; i < 90 && std::fabs(ig_player().z - z) > 0.5f && at.z - ig_player().z < 190.f; i++) z = ig_player().z, ig_idle(2); // until he stands (in a wall he never does)
             const IgV3 p = ig_player();
             if (std::fabs(p.z - at.z) > 190.f || std::hypot(p.x - from.x, p.y - from.y) > 60.f) continue; // it fell, or was pushed off
-            for (const IgV3 &a : {mid, IgV3{at.x, at.y, at.z + 40.f}, IgV3{mid.x, mid.y, mid.z + 0.4f * r.sphere[3]}})
+            lies();
+            for (const IgV3 &a : {mid, IgV3{at.x, at.y, at.z + 40.f}, IgV3{mid.x, mid.y, mid.z + 0.4f * r.sphere[3]}, // (its edges: half under something)
+                                  IgV3{mid.x + e, mid.y, mid.z}, IgV3{mid.x - e, mid.y, mid.z}, IgV3{mid.x, mid.y + e, mid.z}, IgV3{mid.x, mid.y - e, mid.z}})
                 if (ig_aim(a, 25) == ref) return true;
         }
     return false;
@@ -553,6 +566,11 @@ void ig_menus_close() {
     ig_idle(4);
 }
 double ig_movie(const std::string &path) { return ui_swf.p ? swf_tonum(ui_swf.p, swf_path(ui_swf.p, path.c_str())) : NAN; }
+std::string ig_movie_text(const std::string &path) {
+    const SwfVal v = ui_swf.p ? swf_path(ui_swf.p, path.c_str()) : SwfVal{};
+    const char *t = v.t ? swf_tostr(ui_swf.p, v) : nullptr;
+    return t ? t : "";
+}
 std::string ig_sel() {
     if (!ui_swf.p) return "";
     for (const char *list : {"Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc", "Menu.ItemList", "DialogueMenu_mc.TopicListHolder.List_mc"}) {

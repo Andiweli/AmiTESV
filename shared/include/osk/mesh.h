@@ -163,6 +163,9 @@ enum {
 #define OSK_SUBMESH_ARROW_SHIFT 8
 #define OSK_SUBMESH_ARROW(flags) ((flags) >> OSK_SUBMESH_ARROW_SHIFT & 15u)
 #define OSK_QUIVER_KEY 0x5EC0A220A5B0A57Bull
+/* A plant or nest once it is picked (osk-mesh --picked, picked.osk): under its path's key ^ OSK_PICKED_KEY; none for a model
+ * that keeps its look. */
+#define OSK_PICKED_KEY 0x31C6D0F7A9E2485Dull
 
 /* Shapes the converter DROPS since v1.3 (never drawn by Skyrim in game, counted in meshes_report):
  *  - shapes named "EditorMarker*" or under such a node (Creation Kit previews: furniture horses/drivers, FX bird

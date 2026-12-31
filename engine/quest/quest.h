@@ -273,6 +273,7 @@ typedef struct OskCondEntry {
     u32 effect;         /* EPAlchemyEffectHasKeyword: the MGEF of the potion being mixed */
     u32 attack_type;    /* EPModSkillUsage / IsAttackType: the KYWD of the attack (RACE ATKD) */
     u8 poison, has_action; /* EPAlchemyGetMakingPoison; skill_action is set */
+    u8 has_school, school; /* EPMagic_SpellHasSkill: the actor value of its school when no record tells (a potion of the player's own) */
 } OskCondEntry;
 typedef struct OskCondCtx {
     u32 quest;          /* owning quest (aliases, "use aliases" parameters) */
@@ -299,6 +300,8 @@ const char *osk_quest_location_name(const OskQuestSys *qs, u32 location);
 u32 osk_quest_voice_type(const OskQuestSys *qs, u32 ref);
 /* Name of a reference's base (NPC_ FULL), "" if unknown. */
 const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref);
+/* What subtitles call it: the name a quest gives it, else the short name (NPC_ SHRT: "Ulfric"), else the name. */
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref);
 /* The name a running quest gives it (ALDN: "Halldir", "Jarl ...", the player's horse), "" = its own. Good until the 4th call after it. */
 const char *osk_quest_display_name(const OskQuestSys *qs, u32 ref);
 
@@ -347,6 +350,11 @@ void osk_quest_set_crime_gold(OskQuestSys *qs, u32 faction, int violent, s32 gol
 /* IsGuard / Actor.IsGuard: the actor is a member (rank >= 0) of the Guard Faction default object ('DOBJ' GFAC, vanilla
  * 0x86EEE) - the faction TESV.exe tests (Actor::IsGuard). Faction data only, never the name; 0 for 0 / no such actor. */
 int osk_quest_is_guard(const OskQuestSys *qs, u32 actor_ref);
+/* The crime faction `witness` tells of a crime against `victim`, whose own is `wronged` (0 = a crime against nobody in particular);
+ * 0 = he says nothing. `ignore` = OSK_FACT_F_IGNORE_* of that kind of crime. */
+u32 osk_quest_crime_told(OskQuestSys *qs, u32 witness, u32 victim, u32 wronged, u32 ignore);
+u32 osk_quest_crime_faction(OskQuestSys *qs, u32 actor); /* Actor.GetCrimeFaction */
+int osk_quest_owner_outlaw(const OskQuestSys *qs, u32 owner); /* the NPC_ something belongs to has no crime faction: taking it is no crime (TESV.exe 0x6cc0d0) */
 /* Marks an actor as alarmed about `criminal` (GetAlarmed condition, used during guard arrest force-greet). */
 void osk_quest_set_alarmed(OskQuestSys *qs, u32 actor, u32 criminal);
 u32 osk_quest_story_bribe(OskQuestSys *qs, u32 actor, s32 gold);                                           /* 'BRIB' */
@@ -398,6 +406,7 @@ typedef struct OskSceneLook { u32 actor, target; u8 face, speaking, pad[2]; } Os
 u32 osk_quest_scene_looks(const OskQuestSys *qs, OskSceneLook *out, u32 cap);
 int osk_quest_scene_action_done(const OskQuestSys *qs, u32 scene, u32 action_index);
 int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref);
+int osk_quest_scene_no_activation(const OskQuestSys *qs, u32 ref); /* its scene keeps the player's hands off it: no talk, no prompt */
 /* Advances scenes by dt (called from osk_quest_sys_update). */
 void osk_quest_scenes_update(OskQuestSys *qs, f32 dt);
 /* Records that `actor` talked to the player (GetTalkedToPC) and the say-once state of `info`. */
@@ -595,6 +604,9 @@ typedef struct OskQuestWorldFns {
     int (*let_go)(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell);
     /* The text or the name of this thing (a base form) has names of a quest in it (<Alias=...>). Optional. */
     int (*names_aliases)(void *user, u32 base);
+    /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
+     * nowhere near it, -1 = the game does not know that place. Optional. */
+    int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 

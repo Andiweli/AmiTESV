@@ -753,6 +753,18 @@ static u32 find_thing(const OskQuestSys *qs, const OskRecPkaiInput *in, u32 n, c
     }
     return 0;
 }
+/* A package may send somebody on his feet to one that flies (MQ206HeroAttackAlduin: within 425 of Alduin, who is over the
+ * abyss by then). He goes as near as the ground leads: the heroes of the Elder Scroll's vision walked over the edge, and their
+ * scene waited for them for ever, the player's controls gone. */
+#define HANGS 300.f
+static void on_foot_to(OskQuestSys *qs, AiActor *a) {
+    Spot me;
+    f32 gz;
+    if (a->kind != OSK_QAI_DIR_GOTO || !qs->wf.under || a->perch || ai_flies(qs, a) || !ref_spot(qs, a->ref, &me) ||
+        !same_space(me.world, me.cell, a->goal_world, a->goal_cell) || !qs->wf.ground ||
+        !qs->wf.ground(qs->wf.user, a->goal[0], a->goal[1], a->goal[2], me.world, me.cell, &gz) || a->goal[2] - gz < HANGS) return;
+    if (!qs->wf.under(qs->wf.user, me.pos, a->goal, me.world, me.cell)) memcpy(a->goal, me.pos, 12); /* (he stays) */
+}
 static void leaf_begin(OskQuestSys *qs, AiActor *a) {
     const OskRecPkai *p = pkai_of(qs, a->pkg);
     a->with = 0;
@@ -1018,6 +1030,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
         a->radius = rad > 128.f ? rad : 128.f;
         break;
     }
+    on_foot_to(qs, a);
 }
 
 /* T-QUEST2: next point of a logical walk inside one space: the navmesh waypoints from the game's path function when it
@@ -3258,6 +3271,7 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
     tmp.ref = actor;
     tmp.quest = p->quest;
     tmp.pkg = pack;
+    const int greets = pkg_greets(qs, pack);
     const OskRecPkaiLeaf *l = leaves_of(qs, p);
     const OskRecPkaiInput *in0 = inputs_of(qs, p);
     for (u32 i = 0; i < p->leaves.count; i++) {
@@ -3284,7 +3298,10 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
                     in[j].sub != 6 && in[j].sub != 8)
                     continue; /* near self / current location: no destination */
                 if (!input_spot(qs, &tmp, &in[j], &sp, &r, &rad)) continue;
-                if (r == actor) continue;
+                /* who is to speak to the player goes about at the place he waits at until the player comes by; the way over to
+                 * the player is greeters_want's (the guard of Markarth's museum came after him into Bleak Falls Barrow, #250).
+                 * Nor does who keeps an eye on him in the house go where he is (Alva and Hroggar) */
+                if (r == actor || (r == OSK_PLAYER_REF && (greets || pass))) continue;
                 if (world) *world = sp.cell ? 0u : sp.world;
                 if (cell) *cell = sp.cell;
                 if (pos) memcpy(pos, sp.pos, 12);
@@ -5658,6 +5675,37 @@ static void trap_right_step(OskQuestSys *qs, f32 dt) {
     OSK_LOGI("quest: the bars of Saarthal were left up: down with them");
     osk_quest_activate(qs, LEVER, LEVER);
 }
+/* The vision of Saarthal begins as he and Tolfdir come to its place, and only if neither fights then: with the fight over nobody
+ * steps into the triggers again (Tolfdir walks through the player's flames as the wall gives way, and takes it ill), and the quest
+ * stood still for good. Begun again when it should run and does not; so do games saved like that. */
+static s32 quest_var(OskQuestSys *qs, u32 quest, const char *name) {
+    OskScriptValue v;
+    const u32 id = osk_script_name(qs->vm, name);
+    return id != OSK_SCR_NONE && osk_script_form_get_var(qs->vm, quest, 0, id, &v) == OSK_OK ? v.v.i : 0;
+}
+static void vision_right_step(OskQuestSys *qs, f32 dt) {
+    enum { MG02 = 0x1F252, CELL = 0x15220, MONKS = 0xFBFDD, VISION = 0x25147, TOLFDIR = 0x1C1A1 };
+    static const f32 place[3] = {-1143.f, 6269.f, -240.f};
+    f32 p[3], *t = &qs->vision_t;
+    u32 w, c;
+    int due = qs->player_cell == CELL && !qs->cl_active && !qs->talking && osk_quest_is_running(qs, MG02) && osk_quest_stage_done(qs, MG02, 40) &&
+              !osk_quest_stage_done(qs, MG02, 50) && !osk_quest_scene_playing(qs, VISION);
+    if (due) { /* 1: Tolfdir is on his way, 2: he is there, 3: the vision has begun */
+        const s32 at = quest_var(qs, MG02, "::TolfdirUpdate_var");
+        due = (at == 3 || (at == 2 && quest_var(qs, MG02, "::PlayerVisionReady_var") == 1)) && !osk_quest_combat_target(qs, TOLFDIR) &&
+              osk_q_cond_value(qs, OSK_CF_IS_IN_COMBAT, OSK_PLAYER_REF, 0, 0) == 0.f;
+    }
+    for (u32 i = 0; due && i < 2; i++) { /* both at the place */
+        due = osk_quest_ref_position(qs, i ? TOLFDIR : OSK_PLAYER_REF, p, &w, &c) && c == CELL;
+        const f32 dx = p[0] - place[0], dy = p[1] - place[1];
+        due = due && dx * dx + dy * dy < 700.f * 700.f;
+    }
+    if (!due) { *t = 0.f; return; }
+    if ((*t += dt) < 12.f) return; /* (longer than all that comes before its scene) */
+    *t = 0.f;
+    OSK_LOGI("quest: the vision of Saarthal did not begin: now");
+    osk_script_send_event(qs->vm, osk_script_obj(MG02, 0), osk_script_name(qs->vm, "TriggerVision"), NULL, 0);
+}
 static void cell_pass_step(OskQuestSys *qs) {
     if (qs->player_cell != qs->cl_cell) {
         if (qs->place_unknown) qs->unload_due = 1;
@@ -6149,6 +6197,7 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     u64 t0 = osk_time_us();
     if (qs->nload_late) load_late_step(qs);
     trap_right_step(qs, dt);
+    vision_right_step(qs, dt);
     cell_pass_step(qs);
     fx_onload_step(qs);
     if (qs->place_unknown) qs->unknown_t += dt;
@@ -8684,7 +8733,7 @@ void osk_q_ai_reset(OskQuestSys *qs) {
     /* the place the save is in loads with its scripts, as after a start of the game: an autosave made at the door comes
      * before the pass is through, and dying in the same place left the rest of its gates and levers without it */
     qs->cl_cell = 0;
-    qs->nload_late = 0, qs->trap_t = 0.f;
+    qs->nload_late = 0, qs->trap_t = qs->vision_t = 0.f;
     memset(g_fx.loaded, 0, sizeof g_fx.loaded);
     memset(g_carriage.loaded, 0, sizeof g_carriage.loaded), g_carriage.valid_cell = 0;
     qs->sleep_stop = 0;

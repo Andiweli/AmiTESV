@@ -128,6 +128,11 @@ void ig_orders(const std::string &data) { // 20
 
     // ---- go there
     IG_CHECK(hold_on_her(), "held: she waits to be told");
+    { // "What do you need?" is said outside a conversation: it has a subtitle, with her name
+        std::string said;
+        ig_until(240, [&] { const OskDialogueView *v = osk_dialogue_view(); if (v->subtitle && !std::strcmp(v->subtitle_speaker, "Lydia")) said = v->subtitle; return !said.empty(); });
+        IG_CHECK(!said.empty(), "what she says has a subtitle: \"%s\"", said.c_str());
+    }
     const IgV3 her = whereabouts(LYDIA), him = ig_player();
     const f32 side = std::atan2(her.x - him.x, her.y - him.y) + 1.4f; // not through her
     const IgV3 spot = from_him(side, 450.f);

@@ -121,6 +121,22 @@ int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref) {
     return 0;
 }
 
+/* A scene says of each of its actors whether the player may activate them meanwhile ("No Player Activation": the funeral guests
+ * at the Skyforge, the prisoners breaking out of Cidhna Mine). All others can be talked to whatever they are doing, on the way
+ * somewhere too: they stop, and the scene waits if it says so (scene_upset). */
+int osk_quest_scene_no_activation(const OskQuestSys *qs, u32 ref) {
+    if (!qs || !ref) return 0;
+    for (u32 k = 0; k < OSK_Q_MAX_SCENES; k++) {
+        const SceneRun *r = &qs->scenes[k];
+        const OskRecScen *s = r->scene ? scen(qs, r->scene) : NULL;
+        if (!s || SCENE_WAITS(r)) continue;
+        const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+        for (u32 i = 0; act && i < s->actors.count; i++)
+            if (act[2 * i + 1] & OSK_SCEN_ACTOR_NO_ACTIVATION && osk_quest_alias_ref(qs, s->quest, act[2 * i]) == ref) return 1;
+    }
+    return 0;
+}
+
 /* First INFO of `topic` whose conditions pass for speaker; handles OSK_INFO_F_RANDOM / RANDOM_END groups
  * and avoids repeating `avoid_info` back-to-back in looping scene dialogue when another candidate passes. */
 static u32 pick_info(OskQuestSys *qs, u32 quest, u32 topic, u32 speaker, u32 avoid_info) {
@@ -559,6 +575,13 @@ static int cond_on_player(OskQuestSys *qs, u32 quest, const OskRecCond *c) {
     switch (c->func) {
     case OSK_CF_GET_STAGE: case OSK_CF_GET_STAGE_DONE: case OSK_CF_GET_VM_QUEST_VARIABLE: return osk_quest_is_running(qs, c->param1);
     case OSK_CF_GET_CURRENT_TIME: return 1;
+    case OSK_CF_GET_DEAD: { /* a fight goes on until it is won (Jyrik under Saarthal: Tolfdir went to the Eye after 20 s of it); not one he only
+                             * looks on at (MQ206: the heroes' finishing move on the dragon may fail) */
+        if (qs->player_controls & OSK_QCTL_FIGHTING) return 0;
+        const u32 who = c->run_on == OSK_COND_RUN_ALIAS ? (c->param3 >= 0 ? osk_quest_alias_ref(qs, quest, (u32)c->param3) : 0)
+                        : c->run_on == OSK_COND_RUN_REFERENCE ? c->reference : 0;
+        return who && osk_quest_ref_disabled(qs, who) <= 0 && c->op == OSK_COND_EQ && c->value.f == 1.f && !(c->flags & OSK_COND_F_USE_GLOBAL);
+    }
     case OSK_CF_GET_GLOBAL_VALUE: return c->param1 >= 0x35u && c->param1 <= 0x39u; /* GameYear .. GameDaysPassed */
     case OSK_CF_GET_DISTANCE: case OSK_CF_GET_IN_SAME_CELL:
         if (!(c->flags & OSK_COND_F_USE_ALIASES) && c->param1 == OSK_PLAYER_REF) { /* somebody who is there to be come to */

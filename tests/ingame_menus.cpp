@@ -210,6 +210,8 @@ static void talk_and_menus() {
         IG_CHECK(up, "he is spoken to again %d frames later: his choices are up (state %.0f, %s)", gap, ig_movie("DialogueMenu_mc.eMenuState"), where().c_str());
         IG_CHECK(takes_choice(), "and can be taken (%s)", where().c_str());
         IG_CHECK(free_again(), "and left (%s)", where().c_str());
+        // (what he was asked for he says to its end, and it is done: his goods are shown)
+        ig_until(150, [] { return osk_ui_screen() != OSK_UI_NONE; }), ig_menus_close(), ig_idle(20);
     }
 }
 

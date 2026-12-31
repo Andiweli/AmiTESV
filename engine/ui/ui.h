@@ -441,6 +441,9 @@ typedef struct OskUiBarter {
 } OskUiBarter;
 int osk_ui_open_barter(const OskUiBarter *b);
 int osk_ui_open_container(u32 ref, u32 base, u32 kind, int owned, const char *name, f32 auto_close_s);
+int osk_ui_open_trade(u32 ref, u32 base, const char *name); /* with a companion: their own outfit is not shown */
+typedef int (*OskUiWornFn)(u32 ref, u32 form); /* 1 = somebody has that on or in their hands */
+void osk_ui_set_worn_fn(OskUiWornFn fn);
 struct OskItemInfo;
 int osk_ui_pickpocket_chance(const struct OskItemInfo *item, s32 count, int target_skill, int target_sleeping, int player_detected);
 void osk_ui_set_pickpocket(int active, u32 target_ref, int target_skill, int target_sleeping, int player_detected);
