@@ -6106,7 +6106,13 @@ static const OskRecDest *dest_of(const OskQuestSys *qs, u32 ref) {
     return d && d->n && d->n <= OSK_DEST_STAGES ? d : NULL;
 }
 static u32 dest_first(const OskRecDest *d) { return d->stage[0].pct >= 100 ? 0u : 0xFFu; } /* the whole object: no stage, or a first one at 100 % */
-static void break_damage(OskQuestSys *qs, u32 k, const OskRecDest *d, f32 damage) {
+/* "Ignore external damage" (TESV.exe 0x449b40) stands on the stage that comes next, not on the one it is in: a blow, an arrow
+ * or a spell does nothing to an ore vein, its own script's DamageObject does. */
+static int dest_proof(const OskRecDest *d, u32 stage) {
+    const u32 next = stage == 0xFF ? 0u : stage + 1u;
+    return next < d->n && (d->stage[next].flags & OSK_DESTF_NO_EXTERNAL);
+}
+static void break_damage(OskQuestSys *qs, u32 k, const OskRecDest *d, f32 damage, int external) {
     const u32 ref = qs->breaks[k].ref;
     f32 hp = qs->breaks[k].hp - damage;
     u32 st = qs->breaks[k].stage;
@@ -6115,7 +6121,7 @@ static void break_damage(OskQuestSys *qs, u32 k, const OskRecDest *d, f32 damage
         const f32 at = (f32)d->health * (f32)d->stage[n].pct / 100.f;
         if (hp > at) break;
         st = n;
-        if (d->stage[n].flags & OSK_DESTF_CAP) { if (hp < at) hp = at; break; }
+        if (d->stage[n].flags & OSK_DESTF_CAP || (external && dest_proof(d, n))) { if (hp < at) hp = at; break; }
     }
     qs->breaks[k].hp = hp > 0.f ? hp : 0.f;
     qs->breaks[k].stage = (u8)st;
@@ -6136,7 +6142,7 @@ static u32 break_slot(OskQuestSys *qs, u32 ref) {
     for (u32 k = 0; k < OSK_Q_BREAK; k++) if (qs->breaks[k].ref == ref) return k;
     return OSK_Q_BREAK;
 }
-int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage) {
+int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage, int external) {
     const OskRecDest *d = ref == OSK_PLAYER_REF ? NULL : dest_of(qs, ref);
     if (!d) return 0;
     u32 k = break_slot(qs, ref);
@@ -6149,16 +6155,14 @@ int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage) {
         qs->breaks[k].stage = (u8)dest_first(d);
         qs->breaks[k].self = 0;
     }
-    const u32 st = qs->breaks[k].stage;
-    if (st != 0xFF && (d->stage[st].flags & OSK_DESTF_NO_EXTERNAL) && damage < 1000.f) return 1; /* DamageObject(9999) breaks it all the same */
-    break_damage(qs, k, d, damage);
+    if (!external || !dest_proof(d, qs->breaks[k].stage)) break_damage(qs, k, d, damage, external);
     return 1;
 }
 static void break_step(OskQuestSys *qs, f32 dt) {
     for (u32 k = 0; k < OSK_Q_BREAK; k++) {
         if (!qs->breaks[k].self) continue;
         const OskRecDest *d = dest_of(qs, qs->breaks[k].ref);
-        if (d) break_damage(qs, k, d, (f32)d->stage[qs->breaks[k].stage].dps * dt);
+        if (d) break_damage(qs, k, d, (f32)d->stage[qs->breaks[k].stage].dps * dt, 0);
     }
 }
 /* ObjectReference.GetCurrentDestructionStage (0x448260: -1 untouched, else how many of its stages it has passed) / ClearDestruction */
@@ -6909,7 +6913,7 @@ void osk_quest_actor_hit_ex(OskQuestSys *qs, u32 victim, u32 aggressor, u32 sour
     if (quest_trace_on()) OSK_LOGI("TRACE hit %08X by %08X with %08X, projectile %08X", (unsigned)victim, (unsigned)aggressor, (unsigned)source, (unsigned)projectile);
     osk_q_live_hit(qs, victim, aggressor, source, flags);
     osk_q_ref_event(qs, victim, qs->n_onhit, a, 7);
-    if (qs->t.dest) osk_quest_damage_object(qs, victim, qs->hit_damage > 0.f ? qs->hit_damage : OSK_QUEST_OBJECT_HIT_DAMAGE);
+    if (qs->t.dest) osk_quest_damage_object(qs, victim, qs->hit_damage > 0.f ? qs->hit_damage : OSK_QUEST_OBJECT_HIT_DAMAGE, 1);
     qs->hit_damage = 0.f;
 }
 static u32 script_obj_range(const OskQuestSys *qs, u32 cell, u32 world, u32 *first_out) {

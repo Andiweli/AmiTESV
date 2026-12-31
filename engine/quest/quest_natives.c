@@ -1414,7 +1414,7 @@ static int a_ghost(OskScriptCall *c, void *u) {
     return done(c);
 }
 static int r_damage_object(OskScriptCall *c, void *u) {
-    osk_quest_damage_object(QS(u), sref(QS(u), c), af(c, 0, 0.f));
+    osk_quest_damage_object(QS(u), sref(QS(u), c), af(c, 0, 0.f), 0);
     return done(c);
 }
 static int r_destruction_stage(OskScriptCall *c, void *u) { return ret_i(c, osk_q_destruction_stage(QS(u), sref(QS(u), c))); }

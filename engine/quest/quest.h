@@ -1296,7 +1296,7 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
  * OSK_QUEST_OBJECT_HIT_DAMAGE. */
 #define OSK_QUEST_OBJECT_HIT_DAMAGE 20.f /* [ASSUMED] a hit without a number of its own */
 void osk_quest_hit_damage(OskQuestSys *qs, f32 damage);
-int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage);
+int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage, int external); /* external: a blow, not a script or a fire of its own */
 /* T-QUEST8: `actor` holds a ward up (a ward effect was applied to it in the last OSK_Q_FX_SECONDS). */
 int osk_quest_ward_up(const OskQuestSys *qs, u32 actor);
 /* T-QUEST7: OSK_QACT_* of an actor: its base record's flags, what scripts changed on the base (ActorBase.SetEssential,

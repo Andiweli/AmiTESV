@@ -60,7 +60,7 @@ static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written no
     if (q == 0x2AA57u) return osk_quest_stage_done(qs, q, 10) && (osk_quest_objective_state(qs, q, 10) & OSK_QOBJ_COMPLETED); /* (the Pale Lady let out a second time, and laid to rest) */
     if (q == 0xA3EBCu) return osk_quest_get_stage(qs, q) >= 200 && !osk_quest_is_running(qs, q); /* (Vilkas tries him out: nothing ever shows its objective) */
     if (q == 0x362ACu) return osk_quest_get_stage(qs, q) >= 45 && osk_stat_get("Days Jailed") > 0; /* (Cidhna Mine: the ore mined, the sentence served; the quest waits for the next one) */
-    if (q == 0xAB3FAu || q == 0x167D3u || q == 0x4B869u) return osk_quest_get_stage(qs, q) >= 255 && !osk_quest_is_running(qs, q); /* (WICastMagic02/03: words from who stood by; hide-and-seek: found or not; then it stops, and nothing says so) */
+    if (q == 0xAB3FAu || q == 0x167D3u || q == 0x4B869u || q == 0x040331C0u) return osk_quest_get_stage(qs, q) >= 255 && !osk_quest_is_running(qs, q); /* (the cultists on Solstheim's roads; WICastMagic02/03: words from who stood by; hide-and-seek: found or not; then it stops, and nothing says so) */
     return -1;
 }
 static int sp_over(OskQuestSys *qs, u32 q) {

@@ -261,7 +261,7 @@ static int side_left_there(u32 ref) {
 }
 static int side_loot(u32 ref, u32 item) {
     OskQuestSys *qs = osk_quest_app_sys();
-    if (side_left_there(ref)) return 0;
+    if (side_left_there(ref) || !osk_quest_activate(qs, ref, 0x14u)) return 0; /* (opened as by hand: its scripts hear of it) */
     const u32 base = osk_quest_ref_base(qs, ref);
     const int actor = osk_quest_ref_is_actor(qs, ref);
     OskInventory *c = osk_loot_open(ref, base, actor ? OSK_CONT_KIND_CORPSE : OSK_CONT_KIND_CONTAINER);

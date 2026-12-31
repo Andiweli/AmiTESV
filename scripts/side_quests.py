@@ -122,6 +122,8 @@ def path_of(save):
 
 
 def start_of(q):
+    if q in STARTS:
+        return path_of(STARTS[q])
     for save, names in AFTER:
         if any(q.startswith(n) for n in names.split()):
             return path_of(save)
@@ -179,7 +181,7 @@ if DLC:
     SAVE_AT["dragonborn"] = "DLC2MQ04:320,DLC2MQ04:440,DLC2MQ06:200,DLC2MQ06:250,DLC2MQ06:400"  # (Nchardak's workshop; Apocrypha, the dragon, Miraak)
     FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16, DLC2BlackBook03Quest=4, DLC2BlackBook04Quest=4, DLC2BlackBook05Quest=4, DLC2BlackBook06Quest=4, DLC2KagrumezQST=6)
     ENDS_AT["DLC2SV02AncarionMerchant"] = 10  # (he buys for as long as there is any)
-    SETUP["ancarion"] = ";player.advskill Speechcraft 200000"
+    SETUP["ancarion"] = ";player.advskill Speechcraft 500000"
     SETUP["DLC2EbonyWarriorQuest"] = ";player.setlevel 80;player.setav attackdamagemult 12;player.modav health 600"  # (he comes to nobody below 80)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
@@ -189,6 +191,7 @@ if DLC:
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "DLC2MH02", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
+    SETUP["deathbrand"] += ";player.additem 40206f2 1"  # (the old Nordic pickaxe, the only kind that Stalhrim gives way to)
     SETUP["thirsk"] += ";player.additem 402b06b 10;player.additem 5ad9d 15;player.additem 4017720 50"  # (Stalhrim, ebony, the rieklings' spears: what the hall's people ask for)
     SETUP["DLC2MH02"] += ";player.additem 4017e97 10"  # (the scathecraw the rieklings' chief wants)
     for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
