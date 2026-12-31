@@ -20841,7 +20841,7 @@ static int con_spellbook(char *out, u32 cap) {
     return t != NULL;
 }
 static int con_inventory(u32 ref, char *out, u32 cap) {
-    const OskInventory *inv = con_is_player(ref) ? osk_inv_player() : NULL;
+    const OskInventory *inv = con_is_player(ref) ? osk_inv_player() : things_of(ref, 1);
     if (!inv) return 0;
     for (u32 i = 0; i < inv->n; i++) {
         OskItemInfo it;
