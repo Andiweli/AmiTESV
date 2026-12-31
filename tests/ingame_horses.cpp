@@ -181,11 +181,14 @@ static void fight(u32 horse) {
     // three of them and a wound are too many for it: it runs (whole, it stands its ground: the game weighs both sides)
     if (OskCombatant *hurt = osk_combatant_get(horse)) hurt->av.cur[0] = 0.15f * of_horse;
     const u32 more[2] = {put(0x0010FE05u, 300.f, 200.f, 3.14f), put(0x0010FE05u, 300.f, -200.f, 3.14f)};
+    for (const OskActorState &o : ig_actors()) // (robbers who came by joined in, and killed it before it was away)
+        if (o.ref_id != horse && o.ref_id != wolf && o.ref_id != more[0] && o.ref_id != more[1] && !o.dead) { char t[48]; std::snprintf(t, sizeof t, "%08x.disable", (unsigned)o.ref_id), ig_console(t); }
     OskActorState hs{};
     state(horse, &hs);
     const f32 from[2] = {hs.pos[0], hs.pos[1]};
     f32 ran = 0.f;
     ig_until(30 * 25, [&] {
+        if (OskCombatant *hurt = osk_combatant_get(horse)) hurt->av.cur[0] = 0.15f * of_horse; // (as badly hurt, but not bitten to death)
         if (state(horse, &hs)) ran = std::fmax(ran, std::hypot(hs.pos[0] - from[0], hs.pos[1] - from[1]));
         return ran > 900.f;
     });

@@ -89,13 +89,19 @@ bool back(const std::vector<u8> &img) {
 }
 struct Case { const char *what; u32 world, cell; IgV3 at; f32 hour; u32 to_world, to_cell; int late; bool saved; };
 // The first who leaves that place through a door after that hour is followed, and is there: no farther than they can have walked.
-void follow(const Case &k) {
-    ig_travel(IG_TAMRIEL, 0, {4000.f, -20000.f, -5000.f}, 0.f); // (nobody about while the clock is set)
-    hour(k.hour);
-    ig_idle(30);
-    if (!ig_travel(k.world, k.cell, k.at, 0.f)) { IG_CHECK(false, "%s: the place", k.what); return; }
-    Gone g = somebody_leaves(1800);
-    for (int n = 0; n < 6 && g.ref && !(k.to_cell ? g.cell == k.to_cell : k.to_world ? g.world == k.to_world : true); n++) g = somebody_leaves(1800);
+void follow(const Case &k, const std::vector<u8> &first) {
+    Gone g;
+    for (int day = 0; day < 3 && !g.ref; day++) { // (not everybody goes every day)
+        back(first); // (each from the same morning: nobody is home yet, or away, from the case before)
+        if (!day) { // nobody about while the clock is set
+            ig_travel(IG_TAMRIEL, 0, {4000.f, -20000.f, -5000.f}, 0.f);
+            hour(k.hour), ig_idle(30);
+        }
+        if (!ig_travel(k.world, k.cell, k.at, 0.f)) { IG_CHECK(false, "%s: the place", k.what); return; }
+        if (day) hour(k.hour); // (who should go had been put at the end of his way: this time before the player's eyes)
+        g = somebody_leaves(1800);
+        for (int n = 0; n < 6 && g.ref && !(k.to_cell ? g.cell == k.to_cell : k.to_world ? g.world == k.to_world : true); n++) g = somebody_leaves(1800);
+    }
     if (!g.ref) { IG_CHECK(false, "%s: somebody goes through a door", k.what); return; }
     if (k.saved) IG_CHECK(back(ig_save()), "%s: saved and loaded", k.what);
     const f32 d = after(g, k.late), s = (f32)k.late / 30.f + (k.saved ? 3.7f : 2.f), clock = since(g.hour); // (played: the door's fade, a second there)
@@ -185,7 +191,7 @@ void runs() {
     ig_idle(20);
     IG_CHECK(!here(gone, &s), "who took it is not in the inn any more");
     IG_CHECK(out_by(l), "the player follows");
-    ig_until(60, [&] { return here(gone, &s); });
+    ig_until(60, [&] { return here(gone, &s); }), ig_idle(20);
     const f32 d = off(gone);
     IG_CHECK(d > 60.f && d < 1500.f, "there they are, on the run (%.0f away)", (double)d);
 }
@@ -265,11 +271,12 @@ void ig_doors(const std::string &data) {
         {"... with a save loaded in between", 0, 0x165A3, {-448, -128, -320}, 19.9f, 0, 0x80C6A, 5, true},
     };
     const char *only = std::getenv("OSK_DOOR_CASE"); // (one of them, while working on it)
-    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (!only || (u32)std::atoi(only) == i) follow(k[i]);
+    const std::vector<u8> first = ig_save();
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (!only || (u32)std::atoi(only) == i) follow(k[i], first);
     const auto one = [&](u32 i) { return !only || (u32)std::atoi(only) == OSK_ARRAY_COUNT(k) + i; };
-    if (one(0)) enemy(BANDIT, "bandit", true);
-    if (one(1)) enemy(WOLF, "wolf", false);
-    if (one(2)) runs();
-    if (one(3)) company();
+    if (one(0)) back(first), enemy(BANDIT, "bandit", true);
+    if (one(1)) back(first), enemy(WOLF, "wolf", false);
+    if (one(2)) back(first), runs();
+    if (one(3)) back(first), company();
     ig_budget("through the door");
 }
