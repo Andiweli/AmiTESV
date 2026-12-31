@@ -925,6 +925,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (!there && took < 10.f) return 0;
             printf("script: MENU %s: %s after %.2f s\n", a, there ? "there" : "NOT THERE", (double)took);
         }
+        else if (!strcmp(cmd, "read")) { /* FORM: opens the book or note he carries, as from the bag ("close" after it) */
+            sscanf(a, "%x", &q);
+            printf("script: reads %08x: %d\n", q, osk_ui_read_book(q));
+        }
         else if (!strcmp(cmd, "near")) {
             f32 m[12];
             v[0] = 150.f, v[2] = 40.f;
