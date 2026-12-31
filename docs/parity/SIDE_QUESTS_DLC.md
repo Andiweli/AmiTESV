@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**88 of 109 are played to the end**, 15 more with a hand, 6 are not; 4 are cut.
+**90 of 109 are played to the end**, 15 more with a hand, 4 are not; 4 are cut.
 
 ## Dawnguard: 13 of 14
 
@@ -43,7 +43,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VampireTutorial | yes | 200 |  |
 | DLC1VQ03Vampire | yes | 200 |  |
 
-## Dawnguard, the hunters' work: 7 of 9
+## Dawnguard, the hunters' work: 9 of 9
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -53,9 +53,9 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RH03 | yes | 255 | set on along his way 2 times |
 | DLC1RH04 | yes | 255 |  |
 | DLC1RH05 | yes |  |  |
-| DLC1RH06 | no |  | did not begin: stage 0, not running: no way on, at (6844 204 -1920) cell 00000000 world 02001db8 |
+| DLC1RH06 | yes | 255 |  |
 | DLC1RH07 | yes | 255 |  |
-| DLC1RH08 | no |  | did not begin: stage 0, not running: no way on, at (6845 196 -1920) cell 00000000 world 02001db8 |
+| DLC1RH08 | yes | 255 |  |
 
 ## Dawnguard, the vampires' work: 10 of 10
 
@@ -157,12 +157,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2ThirskFFElmusBack | yes | 200 |  |
 | DLC2ThirskFFHalbarn | yes | 200 |  |
 | DLC2ThirskFFHilund | yes | 200 |  |
-| DLC2SV01 | helped | 703 | 0401ac2d (base 00098665, 116 away, 117 up) never under the crosshair |
+| DLC2SV01 | helped | 703 | taken to the spot 04025aa2, 4421 away: no way there on foot |
 | DLC2SV02 | yes | 200 |  |
 | DLC2SV02Misc | yes | 200 |  |
 | DLC2SV02AncarionMerchant | yes | 10 |  |
 | DLC2SkaalVillageFreeform1 | yes | 200 |  |
-| DLC2SkaalVillageFreeform2 | no |  | did not begin: stage 0, not running: no way on, at (73973 69452 3165) cell 00000000 world 04000800 |
+| DLC2SkaalVillageFreeform2 | no |  | did not begin: stage 0, not running: no way on, at (73974 69452 3165) cell 00000000 world 04000800 |
 | DLC2WB01 | no |  | did not begin |
 
 ## Solstheim's dungeons and books: 10 of 14

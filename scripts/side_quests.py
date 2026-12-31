@@ -412,7 +412,7 @@ def run_all(o, todo, res, rf):
                 env["OSK_SIDE_SKIP"] = "1"
             if n in ROUNDS:
                 env["OSK_SIDE_ROUNDS"] = str(ROUNDS[n])
-            if len(line) > 1 or n in ROUNDS:
+            if len(line) > 1 or n in ROUNDS or n in LINES:
                 env["OSK_MQ_SAVES"] = d + "/new"
                 env["OSK_MQ_SAVE_AT"] = SAVE_AT.get(n, "")
                 shutil.rmtree(d + "/new", ignore_errors=True)
