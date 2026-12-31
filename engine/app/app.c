@@ -19461,18 +19461,23 @@ static void player_trapped(const OskInput *in, int busy, f32 dt) {
     f32 z;
     const f32 *p = A.player.pos;
     const u32 w = DR.interior ? 0 : DR.cur_world, c = DR.interior ? DR.interior_cell : 0;
-    if (busy || !in || !A.col || w != s_trod.world || c != s_trod.cell || A.player.swimming || hypotf(p[0] - at[0], p[1] - at[1]) > TRAP_FAR * 0.6f || fabsf(p[2] - at[2]) > 250.f ||
+    static u32 in_world, in_cell;
+    static int hung; /* (a way there is, but he does not find it: hanging there a second time he is let out all the same) */
+    if (busy || !in || !A.col || w != in_world || c != in_cell || A.player.swimming || hypotf(p[0] - at[0], p[1] - at[1]) > TRAP_FAR * 0.6f || fabsf(p[2] - at[2]) > 250.f ||
         (A.player.grounded && osk_nav_locate(p, &z) && fabsf(z - p[2]) < 64.f)) {
-        memcpy(at, p, sizeof at), t = 0.f, leaps = 0, out.way = out.step = 0;
+        memcpy(at, p, sizeof at), t = 0.f, leaps = 0, out.way = out.step = 0, hung = 0, in_world = w, in_cell = c;
         return;
     }
     if (in->lx * in->lx + in->ly * in->ly > 0.36f) t += dt;
     leaps += (in->pressed & A.settings.btn_jump) != 0;
-    if (t < TRAP_S || leaps < 3 || (!A.player.grounded && !out.way && !out.step) || dt <= 0.f) return;
+    const int hangs = hypotf(p[0] - at[0], p[1] - at[1]) < 40.f && fabsf(p[2] - at[2]) < 40.f; /* (wedged between two slopes there is no ground under him: the mushrooms of Tel Mithryn) */
+    if (t < TRAP_S || leaps < 3 || (!A.player.grounded && !hangs && !out.way && !out.step) || dt <= 0.f) return;
     const int is = osk_player_way_out(&out, &A.player, A.col, 3, TRAP_FAR);
     if (is < 0) return;
-    t = 0.f, leaps = 0, out.way = out.step = 0;
-    if (is) return;
+    t = 0.f, leaps = 0, out.way = out.step = 0, hung = hangs && !A.player.grounded ? hung + 1 : 0;
+    if (is && hung < 2) return;
+    hung = 0;
+    if (w != s_trod.world || c != s_trod.cell) memcpy(s_trod.pos, p, sizeof s_trod.pos), s_trod.world = w, s_trod.cell = c; /* (a game loaded in there: he has trod nowhere yet) */
     f32 off = hypotf(p[0] - s_trod.pos[0], p[1] - s_trod.pos[1]);
     for (int k = 0; k < 256 && (off <= TRAP_FAR * 0.6f || off >= 4000.f); k++) { /* (a game saved down there: the nearest path) */
         const f32 r = 128.f * (f32)(k / 16 + 1), a = 0.3926991f * (f32)(k % 16), q[3] = {p[0] + r * sinf(a), p[1] + r * cosf(a), p[2]};

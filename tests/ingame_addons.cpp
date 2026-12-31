@@ -139,6 +139,22 @@ void blank() {
         IG_CHECK(ig_menu_up(OSK_UI_BOOK), "%x: its pages are there", (unsigned)f), ig_menus_close(), ig_idle(20);
     }
 }
+// Wedged between two giant mushrooms under Neloth's tower: no ground beneath him, and he has trod nowhere here yet (a save made in there).
+void wedged() {
+    const IgV3 hole{75995.f, 23137.f, 2323.f};
+    IG_CHECK(ig_travel(0x04000800, 0, hole, 0.f), "at Tel Mithryn"), ig_idle(60);
+    ig_stand(hole, 0.f), ig_idle(30);
+    IG_CHECK(ig_dist(ig_player(), hole) < 100.f, "in the hole, %.0f from its middle", (double)ig_dist(ig_player(), hole));
+    static const f32 way[4][2] = {{0.f, 1.f}, {1.f, 0.f}, {0.f, -1.f}, {-1.f, 0.f}};
+    int turns = 0;
+    for (; turns < 20 && ig_dist(ig_player(), hole) < 200.f; turns++) {
+        OskInput in{};
+        in.lx = way[turns % 4][0], in.ly = way[turns % 4][1];
+        ig_until(60, [] { return false; }, in), ig_press(OSK_BTN_TRIANGLE, 2);
+    }
+    IG_CHECK(turns >= 4 && ig_dist(ig_player(), hole) < 1000.f && ig_dist(ig_player(), hole) >= 200.f, "pushing and leaping he comes out of it, on the path beside it (%d turns, %.0f away)", turns,
+             (double)ig_dist(ig_player(), hole));
+}
 std::string line_of(int category, const char *name) {
     for (int i = 0; i < 40; i++) {
         const std::string e = "QuestJournalFader.Menu_mc.StatsFader.Page_mc.CategoryList.entryList." + std::to_string(category) + ".stats." + std::to_string(i);
@@ -188,5 +204,6 @@ void ig_addons(const std::string &data) {
     if (wanted("blank")) blank();
     if (wanted("statistics")) statistics();
     if (wanted("spiders")) spiders();
+    if (wanted("wedged")) wedged();
     ig_shutdown();
 }

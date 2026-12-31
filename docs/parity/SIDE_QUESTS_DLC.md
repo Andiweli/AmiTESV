@@ -14,9 +14,9 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**90 of 109 are played to the end**, 15 more with a hand, 4 are not; 4 are cut.
+**85 of 109 are played to the end**, 19 more with a hand, 5 are not; 4 are cut.
 
-## Dawnguard: 13 of 14
+## Dawnguard: 12 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -28,11 +28,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VQ03Hunter | yes | 200 |  |
 | DLC1VQElder | yes | 200 |  |
 | DLC1VQElderHandler | yes | 200 |  |
-| DLC1VQ04 | yes | 200 | set on along his way 2 times |
-| DLC1VQ05 | yes | 200 |  |
+| DLC1VQ04 | yes | 200 |  |
+| DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
 | DLC1VQ05SoulGemHandler | yes | 200 |  |
 | DLC1VQ06 | yes | 200 |  |
-| DLC1VQ07 | helped | 200 | set down behind the door 1041 units on: no way there on foot |
+| DLC1VQ07 | helped | 200 | helped in a fight: fight with 02006bdf over 300 s, beaten down to 10% health |
 | DLC1VQ08 | yes | 200 |  |
 
 ## Dawnguard, the vampires' side: 3 of 3
@@ -49,12 +49,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC1HunterBaseStage2 | yes | 200 |  |
 | DLC1RH01 | yes | 255 |  |
-| DLC1RH02 | yes |  |  |
-| DLC1RH03 | yes | 255 | set on along his way 2 times |
-| DLC1RH04 | yes | 255 |  |
+| DLC1RH02 | yes | 255 |  |
+| DLC1RH03 | yes | 255 |  |
+| DLC1RH04 | yes |  |  |
 | DLC1RH05 | yes |  |  |
 | DLC1RH06 | yes | 255 |  |
-| DLC1RH07 | yes | 255 |  |
+| DLC1RH07 | yes |  |  |
 | DLC1RH08 | yes | 255 |  |
 
 ## Dawnguard, the vampires' work: 10 of 10
@@ -63,28 +63,28 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC1Radiant | cut |  | hands out the errands (DLC1RH, DLC1RV) and never ends |
 | DLC1RV01 | yes | 255 |  |
-| DLC1RV02 | yes |  |  |
-| DLC1RV03 | yes | 200 |  |
+| DLC1RV02 | yes | 255 |  |
+| DLC1RV03 | yes | 255 |  |
 | DLC1RV04 | yes | 100 |  |
-| DLC1RV05 | yes | 255 |  |
+| DLC1RV05 | yes | 100 |  |
 | DLC1RV06 | yes | 255 |  |
-| DLC1RV07 | yes | 255 |  |
+| DLC1RV07 | yes | 100 |  |
 | DLC1RV08 | yes | 255 |  |
 | DLC1RV09 | yes | 255 |  |
 | DLC1RV10 | yes | 255 |  |
 
-## Dawnguard, beside the story: 5 of 7
+## Dawnguard, beside the story: 3 of 7
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC01SoulCairnHorseQuest2 | yes | 255 |  |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | helped | 255 | taken to the spot 0200cfe0, 81 away: no way there on foot |
+| DLC1LD | helped | 255 | taken to the spot 0200cfe0, 86 away: no way there on foot |
 | DLC1Surgery | yes | 50 |  |
-| DLC1VQDragon | yes | 60 |  |
+| DLC1VQDragon | helped | 60 | set down behind the door 4354 units on: no way there on foot |
 | DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |
-| DLC1VQFVBooks | helped | 200 | set down behind the door 4008 units on: no way there on foot |
-| DLC1VQSaint | yes | 200 |  |
+| DLC1VQFVBooks | helped | 200 | set down behind the door 4027 units on: no way there on foot |
+| DLC1VQSaint | helped | 200 | set down behind the door 564 units on: no way there on foot |
 
 ## Hearthfire: 1 of 6
 
@@ -95,7 +95,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | BYOHHouseHjaalmarch | helped | 1120 | the workbench 0300a534 (96 away, -9 up) never under the crosshair |
 | BYOHHouseBuilding | yes | 150 |  |
 | BYOHHouseBanditAttack2 | no |  |  |
-| BYOHRelationshipAdoptable | no |  | stage 0, running: 2400 s without a new stage, at (-498 -3 0) cell 000133c7 world 0000003c |
+| BYOHRelationshipAdoptable | no |  |  |
 
 ## Dragonborn: 3 of 7
 
@@ -103,7 +103,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC2MQ01 | yes | 200 |  |
 | DLC2MQ02 | yes | 200 |  |
-| DLC2MQ03 | helped | 200 | set down 93713 units on: no way there on foot |
+| DLC2MQ03 | helped | 200 | helped in a fight: 0402bb02 out of his reach 25 s, killed |
 | DLC2MQ03B | helped | 200 | helped in a fight: 04033657 out of his reach 25 s, killed |
 | DLC2MQ04 | helped | 600 | helped in a fight: 0401b3bf out of his reach 25 s, killed |
 | DLC2MQ05 | helped | 1000 | set down behind the door 952 units on: no way there on foot |
@@ -127,26 +127,26 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2RRFavor07 | yes | 200 |  |
 | DLC2TGQuest | yes | 200 |  |
 
-## Tel Mithryn: 14 of 14
+## Tel Mithryn: 9 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC2TT1 | yes | 500 |  |
 | DLC2TT1b | yes | 300 |  |
 | DLC2TT2 | yes | 600 |  |
-| DLC2TTF1 | yes | 310 |  |
-| DLC2TTF2 | yes | 500 |  |
+| DLC2TTF1 | yes |  |  |
+| DLC2TTF2 | no |  | did not begin |
 | DLC2TTR1 | yes | 300 |  |
 | DLC2TTR2 | yes | 300 |  |
-| DLC2TTR3a | yes | 300 |  |
-| DLC2TTR3b | yes | 300 |  |
+| DLC2TTR3a | yes | 300 | set on along his way 1 time |
+| DLC2TTR3b | helped | 300 | set down behind the door 915 units on: no way there on foot |
 | DLC2TTR4a | yes | 300 |  |
-| DLC2TTR4b | yes | 200 |  |
+| DLC2TTR4b | no | 300 | the run's time was up at stage 300 |
 | DLC2TTR5 | yes | 300 |  |
-| DLC2TTR7 | yes | 300 |  |
-| DLC2TTR8 | yes | 100 |  |
+| DLC2TTR7 | helped | 300 | set down behind the door 5918 units on: no way there on foot |
+| DLC2TTR8 | no |  | did not begin |
 
-## Thirsk and the Skaal: 10 of 13
+## Thirsk and the Skaal: 13 of 13
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -157,13 +157,13 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2ThirskFFElmusBack | yes | 200 |  |
 | DLC2ThirskFFHalbarn | yes | 200 |  |
 | DLC2ThirskFFHilund | yes | 200 |  |
-| DLC2SV01 | helped | 703 | taken to the spot 04025aa2, 4421 away: no way there on foot |
+| DLC2SV01 | yes | 703 |  |
 | DLC2SV02 | yes | 200 |  |
 | DLC2SV02Misc | yes | 200 |  |
 | DLC2SV02AncarionMerchant | yes | 10 |  |
 | DLC2SkaalVillageFreeform1 | yes | 200 |  |
-| DLC2SkaalVillageFreeform2 | no |  | did not begin: stage 0, not running: no way on, at (73974 69452 3165) cell 00000000 world 04000800 |
-| DLC2WB01 | no |  | did not begin |
+| DLC2SkaalVillageFreeform2 | yes | 200 |  |
+| DLC2WB01 | yes | 200 |  |
 
 ## Solstheim's dungeons and books: 10 of 14
 
@@ -174,12 +174,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2BlackBook05Quest | yes | 20 |  |
 | DLC2BlackBook06Quest | yes | 20 |  |
 | DLC2BlackBook07Quest | helped | 20 | set down behind the door 263 units on: no way there on foot |
-| DLC2KagrumezQST | yes | 250 |  |
+| DLC2KagrumezQST | helped | 250 | set down behind the door 744 units on: no way there on foot |
 | DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
 | DLC2dunHaknirTreasureQST | helped | 200 | fifty blows and 04037fea still stands: he strikes harder |
 | DLC2dunFrostmoonQSTMisc | yes | 20 |  |
 | DLC2dunKolbjornMiscQST | yes | 30 |  |
 | DLC2dunKolbjornQST | yes | 550 |  |
 | DLC2EbonyWarriorQuest | helped | 200 | fifty blows and 04030cc9 still stands: he strikes harder |
-| DLC2WE06 | helped | 255 | set down behind the door 293 units on: no way there on foot |
-| DLC2WE09 | yes |  |  |
+| DLC2WE06 | yes | 255 |  |
+| DLC2WE09 | yes | 255 |  |

@@ -49,6 +49,7 @@ static void saves() {
     ig_idle(60);
     IG_CHECK(ig_written().empty(), "nothing is saved for no reason");
 
+    ig_until(1200, [] { return !osk_dialogue_active(); }); // (somebody may have come up to him: no saving then)
     size_t n = ig_written().size();
     ig_notices_clear();
     OskInput in{};
