@@ -26,7 +26,6 @@ static struct {
     u8 flies;          /* it is a dragon: its packages lead it, he only sits on it (Bend Will) */
     f32 at[3];         /* where it was in the last frame */
 } MT;
-#define DRAGON_SEAT "dlc02/special_dragonmountsitidle"
 #define DRAGON_CAM_BACK 600.f     /* INI fOverShoulderDragonPosX 0, PosZ 0, AddY -600 */
 #define DRAGON_LOOK_UP 0.7854f    /* 45 and 70 degrees */
 #define DRAGON_LOOK_DOWN 1.2217f

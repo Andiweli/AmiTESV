@@ -554,14 +554,14 @@ static int is_horse(const OskQuestSys *qs, u32 ref) {
     u32 base = qs->t.hrse && ref ? osk_q_ref_base((OskQuestSys *)qs, ref) : 0;
     return base && osk_rec_find(qs->t.hrse, base) != NULL;
 }
-static void set_mounted(OskQuestSys *qs, u32 horse, int on) {
+static void set_mounted(OskQuestSys *qs, u32 horse, int on) { /* (a dragon: its own packages lead it) */
     AiActor *h = horse ? ai_find(qs, horse) : NULL;
     if (h) h->mounted = (u8)on;
 }
 static void dismount(OskQuestSys *qs, AiActor *a) {
     if (!a->mount) return;
-    set_mounted(qs, a->mount, 0);
-    a->mount = 0;
+    if (!a->on_dragon) set_mounted(qs, a->mount, 0);
+    a->mount = 0, a->on_dragon = 0;
 }
 /* A horse for rider `a`: an enabled, living horse of one of the rider's quest aliases (the quest that gives the package)
  * within 2048 units, not ridden by another tracked actor. Quest horses are aliases (MQ101 TulliusHorse, HadvarHorse). */
@@ -802,7 +802,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
                     (a->proc == OSK_AIPROC_TRAVEL || a->proc == OSK_AIPROC_PATROL || a->proc == OSK_AIPROC_ESCORT ||
                      a->proc == OSK_AIPROC_FOLLOW || a->proc == OSK_AIPROC_FOLLOW_TO || a->proc == OSK_AIPROC_FIND);
         if (rides) mount_pick(qs, a);
-        else dismount(qs, a);
+        else if (!a->on_dragon || a->src == AI_SRC_NPC) dismount(qs, a); /* (from a dragon once no quest leads him) */
     }
     Spot loc, tgt;
     u32 loc_ref = 0, tgt_ref = 0;
@@ -1488,7 +1488,8 @@ int osk_quest_dragon_mount(OskQuestSys *qs, u32 ref) {
     int fly = 0;
     if (!qs || !ref || !osk_q_alias_keyword(qs, ref, 0x0401BD7Du) || osk_q_ref_dead(qs, ref)) return 0; /* DLC2DragonMountKeyword (default object MNT2) */
     osk_q_ai_cond_state(qs, ref, NULL, NULL, &fly);
-    return !fly;
+    const AiActor *a = fly == 5 ? ai_find(qs, ref) : NULL; /* sent to a marker on the ground it stands there as well as on a perch */
+    return !fly || (a && fly_perch_kind(qs, a->fly_perch) == OSK_QAI_PERCH_GROUND);
 }
 /* A dragon in the air that may not fly any more comes down: on its forced landing marker, else where its package sends it
  * (when that is near), else under itself. It lands the way it does on a perch; then it is on its feet (GetFlyingState 0).
@@ -1679,7 +1680,7 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
         cur.pos[2] += (tgt[2] - cur.pos[2]) * k;
     }
     set_logical(qs, a->ref, cur.pos, cur.world, cur.cell);
-    if (a->mount) set_logical(qs, a->mount, cur.pos, cur.world, cur.cell);
+    if (a->mount && !a->on_dragon) set_logical(qs, a->mount, cur.pos, cur.world, cur.cell);
     a->moving = 1;
     qs->ai_st.moves_logical++;
     return here && dist2d(cur.pos, a->goal) <= radius;
@@ -2382,6 +2383,12 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
     if (a->fly || a->flies == 2) fly_trace(qs, a, dt);
     a->fly_stepped = 0;
     a->fly_world = 0;
+    if (a->on_dragon) { /* wherever that takes him */
+        Spot m;
+        a->moving = 0;
+        if (ref_spot(qs, a->mount, &m)) set_logical(qs, a->ref, m.pos, m.world, m.cell);
+        return;
+    }
     if (!a->pkg || a->done) { if (a->pkg) fly_on(qs, a, dt); return; }
     /* Issue #33: pause AI package movement while the player is actively talking to this actor
      * so they never walk away or transition through a load door mid-conversation. */
@@ -3734,8 +3741,8 @@ static void scan_step(OskQuestSys *qs) {
     for (u32 i = 0; i < OSK_Q_AI_MAX; i++) qs->ai[i].mounted = 0;
     for (u32 i = 0; i < OSK_Q_AI_MAX; i++) {
         AiActor *a = &qs->ai[i];
-        if (a->mount && (ref_dead(qs, a->mount) || osk_quest_ref_disabled(qs, a->mount))) a->mount = 0;
-        if (a->ref && a->mount) set_mounted(qs, a->mount, 1);
+        if (a->mount && (ref_dead(qs, a->mount) || osk_quest_ref_disabled(qs, a->mount))) a->mount = 0, a->on_dragon = 0;
+        if (a->ref && a->mount && !a->on_dragon) set_mounted(qs, a->mount, 1);
     }
     s_scan.active = 0;
 }
@@ -6587,6 +6594,7 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
     { /* heading markers and idle markers say which way */
         f32 rot[3], mp[3];
         d->rides = a->mount || a->mounted;
+        d->dragon = a->on_dragon ? a->mount : 0;
         const OskRecRefLoc *ml = a->mark ? osk_q_refl(qs, a->mark) : NULL;
         d->exact = ml && !(ml->flags & OSK_REFL_ACTOR) && a->proc != OSK_AIPROC_PATROL && a->proc != OSK_AIPROC_ESCORT && a->proc != OSK_AIPROC_SIT && a->proc != OSK_AIPROC_SLEEP && a->proc != OSK_AIPROC_EAT;
         /* who leads somebody ends up on the marker as well: Gianna, 28 units short of it, never stepped into the trigger
@@ -7928,9 +7936,19 @@ static void player_seat_step(OskQuestSys *qs) {
 }
 
 static int activate_ref(OskQuestSys *qs, u32 target, u32 actor);
+/* Somebody uses a dragon that lets itself be ridden: up on its back, as the player (Miraak at the end of the scene in Apocrypha). */
+static void dragon_on(OskQuestSys *qs, u32 dragon, u32 actor) {
+    AiActor *a = actor && actor != OSK_PLAYER_REF && actor != dragon ? ai_find(qs, actor) : NULL;
+    if (!a || a->on_dragon || dragon == qs->pmount.ref || !is_actor(qs, dragon) || !osk_quest_dragon_mount(qs, dragon)) return;
+    dismount(qs, a);
+    a->mount = dragon, a->on_dragon = 1;
+    OSK_LOGI("quest: %08x gets on the dragon %08x", (unsigned)actor, (unsigned)dragon);
+    qs->ai_st.mounts++;
+}
 int osk_quest_activate_unseated(OskQuestSys *qs, u32 target) { return qs ? activate_ref(qs, target, OSK_PLAYER_REF) : 0; }
 int osk_quest_activate(OskQuestSys *qs, u32 target, u32 actor) {
     const int ok = activate_ref(qs, target, actor);
+    dragon_on(qs, target, actor);
     /* T-QUEST8: an actor that uses furniture sits (lies, leans...) in it: OnSit on its scripts and aliases (C04, MS12);
      * the player's OnGetUp when they walk away or use it again */
     if (!ok || !target || qs->n_onsit == OSK_SCR_NONE || !osk_quest_is_furniture(qs, target)) return ok;

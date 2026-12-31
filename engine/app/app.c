@@ -10207,6 +10207,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
 static void quest_step(f32 dt, const OskInput *in);
 /* ---- T-QUEST / T-NEWGAME: script hooks (player MoveTo, controls, race menu, messages, fades) + package directives */
 #define QG_DIRECTED 96
+#define DRAGON_SEAT "dlc02/special_dragonmountsitidle" /* whoever rides one */
 static const struct { u32 form; const char *name; } kRaces[] = {
     {0x13746, "Nord"}, {0x13748, "Redguard"}, {0x13741, "Breton"}, {0x13744, "Imperial"}, {0x13740, "Argonian"},
     {0x13745, "Khajiit"}, {0x13742, "Dark Elf"}, {0x13743, "High Elf"}, {0x13749, "Wood Elf"}, {0x13747, "Orc"},
@@ -11538,7 +11539,22 @@ static void qg_directives(f32 dt) {
             u32 lw = 0, lc = 0;
             int goes_round;
             const int pose = osk_quest_ref_pose(qs, d[i].ref, ad.anchor, ad.anchor_rot, &ad.idle_clip, &ad.t, &goes_round);
-            if (pose) { /* at Helgen's block; 2: where he stands */
+            f32 seat[12];
+            OskActorState drake;
+            if (d[i].dragon && osk_actors_get_loaded(d[i].dragon, &drake) && osk_actors_saddle(d[i].dragon, seat)) {
+                /* on a dragon's back, in the seat the player has there (app_mount.inc.h): its saddle bone, turned the way it faces */
+                f32 to[9], m[9];
+                osk_refr_rot3((const f32[3]){0.f, 0.f, drake.heading}, to);
+                for (int r = 0; r < 3; r++) {
+                    ad.anchor[r] = drake.pos[r] + to[r * 3] * seat[3] + to[r * 3 + 1] * seat[7] + to[r * 3 + 2] * seat[11];
+                    for (int c = 0; c < 3; c++) m[r * 3 + c] = to[r * 3] * seat[c] + to[r * 3 + 1] * seat[4 + c] + to[r * 3 + 2] * seat[8 + c];
+                }
+                osk_refr_rot_from3(m, ad.anchor_rot);
+                ad.idle_clip = osk_path_key("meshes/actors/character/animations/" DRAGON_SEAT ".hkx");
+                memcpy(ad.goal, ad.anchor, sizeof ad.goal);
+                ad.heading = ad.anchor_rot[2];
+                ad.kind = 2;
+            } else if (pose) { /* at Helgen's block; 2: where he stands */
                 OskActorState at;
                 if (pose == 2 && osk_actors_get_loaded(d[i].ref, &at)) memcpy(ad.anchor, at.pos, sizeof ad.anchor), ad.anchor_rot[2] = at.heading;
                 ad.loop = (u8)goes_round;

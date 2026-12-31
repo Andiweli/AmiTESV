@@ -164,7 +164,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
 #define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
     PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
-#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 16}
+#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, (how) == OSK_SIDE_USE ? 16 + 128 : 16}
 #define CHIME(ref, far) {"DLC1LD_Arkngthamz", 88, 89, OSK_SIDE_CAST, ref, FIREBOLT, far}
 /* The Bloodskal Blade's door: the blade's waves, lying and upright, at its seven lines (a power attack with the blade sends them) */
 #define WAVE(ref, spell) {"DLC2RR03", 30, 49, OSK_SIDE_CAST, ref, spell, 600}, {"DLC2RR03", 30, 49, OSK_SIDE_WAIT, 0, 0, -4}
@@ -669,6 +669,8 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     }
     if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref)) return -1;
     if (s->how == OSK_SIDE_TAKE && s->amount < 0.f) return -1;
+    if (s->how == OSK_SIDE_USE && s->amount > 0.f && (int)s->amount & 128) /* (it stays used: he fell off the pedestals' floor and comes back for the last one) */
+        for (u32 i = 0; i < s_npulled && i < 32; i++) if (s_pulled[i] == ref) return -1;
     if (s->how == OSK_SIDE_TRIGGER && ref && osk_quest_ref_disabled(qs, ref)) return -1; /* (gone once somebody was in it: the moths) */
     if (s->how == OSK_SIDE_KILL && ref == LYDIA && quest == 0x4D8D6u) { /* (once the pillar holds her, not before) */
         OskScriptValue v = {0};
