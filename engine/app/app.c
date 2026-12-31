@@ -1631,27 +1631,33 @@ static void swing_frame(f32 dt) {
             nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, r->world, r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
             continue;
         }
-        OskWorldDoor *o = &draw[nd++];
-        o->form_id = s->form;
-        o->base_form_id = s->base;
-        o->wall = !(r->flags & OSK_REFF_DOOR);
-        o->slot = o->hold = 0;
-        o->parts = 0;
         const f32 scale = r->scale > 0.f ? r->scale : 1.f;
-        for (u32 p = 0; p < a->parts; p++) {
+        const u32 np = a->parts + (a->frame_sphere[3] > 0.f), entries = (np + OSK_WORLD_DOOR_PARTS - 1u) / OSK_WORLD_DOOR_PARTS;
+        if (nd + entries > OSK_WORLD_DOORS) continue;
+        OskWorldDoor *o = NULL;
+        for (u32 p = 0; p < np; p++) {
+            if (p % OSK_WORLD_DOOR_PARTS == 0) { /* (more than an entry holds: the next ones have the rest) */
+                o = &draw[nd++];
+                o->form_id = s->form;
+                o->base_form_id = s->base;
+                o->wall = !(r->flags & OSK_REFF_DOOR);
+                o->slot = (u8)(p / OSK_WORLD_DOOR_PARTS);
+                o->hold = 0;
+                o->parts = 0;
+            }
             OskWorldDoorPart *q = &o->part[o->parts++];
+            if (p == a->parts) { /* the frame */
+                memcpy(q->world, r->world, sizeof q->world);
+                swing_sphere(r->world, a->frame_sphere, scale, q->sphere);
+                q->mesh = swing_frame_key(a);
+                continue;
+            }
             f32 m[12];
             swing_part((const f32(*)[7])SW.anim[ai].key[p], s->t, m);
             swing_mul(r->world, m, q->world);
             swing_sphere(q->world, a->part[p].sphere, scale, q->sphere);
             q->mesh = (u64)a->part[p].mesh[1] << 32 | a->part[p].mesh[0];
             if (!p) memcpy(s->leaf, q->sphere, sizeof s->leaf);
-        }
-        if (a->frame_sphere[3] > 0.f) {
-            OskWorldDoorPart *q = &o->part[o->parts++];
-            memcpy(q->world, r->world, sizeof q->world);
-            swing_sphere(r->world, a->frame_sphere, scale, q->sphere);
-            q->mesh = swing_frame_key(a);
         }
     }
     osk_world_set_doors(draw, nd);

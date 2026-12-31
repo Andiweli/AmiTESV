@@ -157,16 +157,16 @@ if DLC:
         "aetherium": ("", "DLC1LD_Misc DLC1LD"),
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
         "ravenrock": ("", "DLC2RR01 DLC2RR02 DLC2RR03Intro DLC2RR03"),
+        "florentius": ("", "DLC1HunterBaseStage2 DLC1RH06 DLC1RH08"),  # (he gives the last two, whom the first brings in)
         "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01"), "rieklings": ("", "DLC2MHMisc DLC2MH02"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "raids": ("", "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
-    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "florentius": "dawnguard/DLC1VQ03Hunter", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
               "homestead": "hold_falkreath/end", "raids": "homestead/BYOHHouseFalkreath", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
-    AFTER = [("DLC1HunterBaseStage2/DLC1HunterBaseStage2", "DLC1RH06 DLC1RH08"),  # (Florentius gives them, whom that quest brings in)
-             ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
+    AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ06", "DLC1VQDragon"), ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQ05Soul"), ("dawnguard/DLC1VQ08", "DLC1VQFV"),
              ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}

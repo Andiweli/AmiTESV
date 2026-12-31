@@ -4310,6 +4310,37 @@ static void test_story_index(Env &e) {
     qs->t.smnd = old, qs->sm_first = first, qs->sm_next = next, qs->sm_quest_start = start;
 }
 
+// What a node asks, it asks about the player, not about the forge the thing was made at (Lost to the Ages: GetItemCount).
+static void test_story_asks_the_player(Env &e) {
+    const u32 ROOT = 0x7001, A = 0x7002, quest = QUEST;
+    OskQuestSys *qs = e.qs;
+    const void *old = qs->t.smnd;
+    s16 *first = qs->sm_first, *next = qs->sm_next;
+    const auto start = qs->sm_quest_start;
+    osk_quest_stop(qs, quest);
+    qs->qstate[osk_q_index(qs, quest)].flags = 0;
+    OskRecSmnd ev{}, sq{};
+    ev.type = OSK_SM_EVENT, ev.event = OSK_FOURCC('C', 'R', 'F', 'T');
+    sq.type = OSK_SM_QUEST, sq.parent = ROOT, sq.cond = {0, 1}, sq.quests = {0, 1};
+    std::vector<u8> t2 = oskr_table<OskRecSmnd>(OSK_FOURCC('S', 'M', 'N', 'D'), {{ROOT, ev}, {A, sq}});
+    OskRecTableHeader h;
+    std::memcpy(&h, t2.data(), sizeof h);
+    std::memcpy(t2.data() + h.lists_offset, &quest, 4);
+    OskRecCond c{};
+    const OskRecCond *conds = qs->conds;
+    const u32 ncond = qs->ncond;
+    qs->t.smnd = t2.data(), qs->conds = &c, qs->ncond = 1;
+    std::vector<s16> mem(osk_q_story_index_size(&qs->t) / sizeof(s16) + 8);
+    osk_q_story_index(qs, mem.data());
+    c.op = OSK_COND_EQ, c.func = OSK_CF_GET_IS_REFERENCE, c.value.f = 1.f, c.param1 = 0x9999;
+    CHECK(osk_quest_story_craft(qs, 0x9999, 0x1234) == 0);
+    c.param1 = OSK_PLAYER_REF;
+    CHECK(osk_quest_story_craft(qs, 0x9999, 0x1234) == 1);
+    osk_quest_stop(qs, quest);
+    qs->conds = conds, qs->ncond = ncond;
+    qs->t.smnd = old, qs->sm_first = first, qs->sm_next = next, qs->sm_quest_start = start;
+}
+
 int main() {
     Env e;
     if (!setup(e)) { std::printf("setup failed\n"); return 1; }
@@ -4340,6 +4371,7 @@ int main() {
     test_casts_to_base_types();
     test_issue18_dragon_flight();
     test_q_completed_open_objective(e);
+    test_story_asks_the_player(e);
     test_objective_rules(e); /* last: it restarts the quest and runs the clock on */
     if (g_fail) { std::printf("%d failure(s)\n", g_fail); return 1; }
     std::printf("quest tests ok\n");
