@@ -189,7 +189,7 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   one of Hearthfire's homes).
 #   records v33 (what hangs on a machine that moves: the bridges of Fahlbtharz, the covers on Apocrypha's summit).
 #   ui v12 (a map that is one sheet lies open as notes do: the one of the Skaal's smith showed its back).
-STAGE_FORMAT = {"env": 4, "records": 34, "scripts": 3, "doors": 16, "questai": 15, "actors": 14, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 35, "scripts": 3, "doors": 16, "questai": 16, "actors": 14, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 15, "collision": 5, "effects": 23, "ui": 12, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7, "wardrobe": 2}
 

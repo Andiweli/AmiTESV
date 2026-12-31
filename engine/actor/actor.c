@@ -4333,7 +4333,7 @@ static void apply_entry(Actor *a, int entry) {
     a->home_radius = stands ? 0.f : rad;
     if (!osk_sched_loc_eq(dst, G.loc)) { /* leave: through a door if there is one, else vanish out of view */
         f32 ap[3];
-        a->door_ref = osk_sched_route(&G.sched, G.loc, a->pos, dst, ap, &a->door_next, a->door_exit, &a->door_heading);
+        a->door_ref = osk_sched_route_to(&G.sched, G.loc, a->pos, dst, dpos, ap, &a->door_next, a->door_exit, &a->door_heading);
         if (getenv("OSK_WALK_TRACE")) OSK_LOGI("actor: %08x leaves by its package %08x for %08x/%08x (%.0f %.0f %.0f), door %08x", (unsigned)a->ref_id,
                                                   (unsigned)e->package, (unsigned)dst.world, (unsigned)dst.cell, (double)dpos[0], (double)dpos[1], (double)dpos[2], (unsigned)a->door_ref);
         a->travel = a->door_ref ? TRAVEL_DOOR : TRAVEL_VANISH;
@@ -6318,7 +6318,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         if (s_wtrace < 0) s_wtrace = getenv("OSK_WALK_TRACE") != NULL;
         if (s_wtrace && a->q_dir && (G.frame % 20u) == 0) {
             static const char *t; static u32 tr; if (!t) { t = getenv("OSK_TRACE_REF"); tr = t ? (u32)strtoul(t, 0, 16) : 0; }
-            if (a->ref_id == tr) OSK_LOGI("walk %08x mode %d at (%.0f %.0f %.0f) target (%.0f %.0f) goal (%.0f %.0f %.0f) q_goal (%.0f %.0f %.0f) r %.0f tries %d path %u/%u wait %d w %.2f blocked %.1f furn %d hidden %.1f head %.2f want %.2f turn %.2f after %d", (unsigned)a->ref_id, a->mode,
+            if (a->ref_id == tr) OSK_LOGI("walk %08x speed %.0f (run %.2f class %d q %d) mode %d at (%.0f %.0f %.0f) target (%.0f %.0f) goal (%.0f %.0f %.0f) q_goal (%.0f %.0f %.0f) r %.0f tries %d path %u/%u wait %d w %.2f blocked %.1f furn %d hidden %.1f head %.2f want %.2f turn %.2f after %d", (unsigned)a->ref_id, (double)a->speed, (double)a->run_w, a->speed_class, a->q_speed, a->mode,
                 (double)a->pos[0], (double)a->pos[1], (double)a->pos[2], (double)a->target[0], (double)a->target[1], (double)a->goal[0], (double)a->goal[1], (double)a->goal[2],
                 (double)a->q_goal[0], (double)a->q_goal[1], (double)a->q_goal[2], (double)a->q_radius, a->q_tries, a->path_i, a->path_n, a->path_wait, (double)a->walk_w, (double)a->blocked_t, a->furn_state, (double)a->hidden_t, (double)a->heading, (double)atan2f(a->target[0]-a->pos[0],a->target[1]-a->pos[1]), (double)a->turn_v, a->after_turn);
         }
@@ -6497,11 +6497,10 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         want_turn = turn_by(a, dh, TURN_RATE, dt) * (a->walk_w < 0.4f);
         want_w = 1.f - (fabsf(dh) - 0.5f); /* round a tight corner slowly */
         want_w = want_w > 1.f ? 1.f : want_w < 0.f ? 0.f : want_w;
-        if (travel && S->have[CLIP_RUN]) { /* package speed: 0 walk, 1 jog, 2 run, 3 fast walk; long trips jog */
+        if (travel && S->have[CLIP_RUN]) { /* package speed: 0 walk, 1 jog, 2 run, 3 fast walk; however long the way is (they used to jog on every long one, back to work from a talk) */
             static const f32 kRun[4] = {0.f, 0.45f, 1.f, 0.2f};
             if (a->q_dir) a->speed_class = a->q_speed;
             want_run = kRun[a->speed_class & 3];
-            if (d > 1500.f && want_run < 0.45f && !a->q_dir) want_run = 0.45f;
         }
         break;
     }

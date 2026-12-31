@@ -384,7 +384,13 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
     };
 
     // ---- door teleports (all XTEL doors; filtered to the cells schedules use below) ----
-    struct Door { u32 ref = 0, cell = 0, world = 0, dest = 0; f32 dpos[3], drot[3]; u32 xtel_flags = 0; bool locked = false; };
+    struct Door { u32 ref = 0, cell = 0, world = 0, dest = 0; f32 dpos[3], drot[3]; u32 xtel_flags = 0; bool locked = false, minimal = false; };
+    std::unordered_set<u32> minimal_doors;  // DOOR FNAM 0x08 "minimal use"
+    for (const Record &r : lo.records()) {
+        if (r.type != tag("DOOR") || lo.winner(r.form_id) != &r || r.deleted() || !lo.read(r, d)) continue;
+        const Subrecord *f = d.find(tag("FNAM"));
+        if (f && f->size >= 1 && (f->data[0] & 8)) minimal_doors.insert(r.form_id);
+    }
     std::unordered_map<u32, Door> doors;
     for (const Record &r : lo.records()) {
         if (r.type != tag("REFR") || lo.winner(r.form_id) != &r || r.deleted()) continue;
@@ -399,6 +405,8 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
         for (int i = 0; i < 3; i++) { dr.dpos[i] = rdf(x->data + 4 + 4 * i); dr.drot[i] = rdf(x->data + 16 + 4 * i); }
         if (x->size >= 32) dr.xtel_flags = rd32(x->data + 28);
         dr.locked = d.find(tag("XLOC")) != nullptr;
+        const Subrecord *base = d.find(tag("NAME"));
+        dr.minimal = base && base->size >= 4 && minimal_doors.count(ref(r, rd32(base->data)));
         doors[r.form_id] = dr;
     }
     // Entry point of an interior cell: the teleport marker of a door leading into it (first by form id).
@@ -696,6 +704,7 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
         }
         if (dr.xtel_flags & 1) l.flags |= OSK_DOORLINK_NO_ALARM;
         if (dr.locked) l.flags |= OSK_DOORLINK_LOCKED;
+        if (dr.minimal) l.flags |= OSK_DOORLINK_MINIMAL_USE;
         std::memcpy(l.dest_pos, dr.dpos, sizeof l.dest_pos);
         std::memcpy(l.dest_rot, dr.drot, sizeof l.dest_rot);
         door_t.add(df, l);

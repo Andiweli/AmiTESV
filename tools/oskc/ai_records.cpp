@@ -866,7 +866,7 @@ bool convert_ai(const esm::LoadOrder &lo, Result &R, std::string *err) {
         if (it != doors.end()) { o.dest_world = it->second.world; o.dest_cell = it->second.cell; }
         std::memcpy(o.dest_pos, a.dpos, sizeof o.dest_pos);
         o.dest_rot_z = a.drot[2];
-        o.flags = (a.xflags & 0xFF) | (a.locked ? 0x100u : 0u);
+        o.flags = (a.xflags & 0xFF) | (a.locked ? 0x100u : 0u) | (a.minimal ? 0x200u : 0u);
         door.add(kv.first, o);
     }
     // issue #21: the regions on either side of the doors

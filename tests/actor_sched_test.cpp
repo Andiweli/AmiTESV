@@ -202,6 +202,29 @@ int main() {
     CHECK(osk_sched_route(&t, cellar, cp, ext, ap, &nx, ex, &h) == DOOR_BA);  // cellar -> house (toward outside)
     CHECK(osk_sched_loc_eq(nx, house));
 
+    // ---- two doors to the same place: the way to each and behind it counts, stairs too; a locked or little used one last ----
+    {
+        enum : u32 { FRONT = 0x511, FRONT_O = 0x512, BACK = 0x513, BACK_O = 0x514 };
+        const auto shop = [&](f32 back_z, u32 back_flags) {
+            OskDoorLink front_o = door(FRONT_O, FRONT, 0, HOUSE, 500, 0), back_o = door(BACK_O, BACK, 0, HOUSE, 300, 0);
+            back_o.dest_pos[2] = back_z;
+            OskDoorLink front = door(FRONT, FRONT_O, WRLD, EXTC, 1000, 0), back = door(BACK, BACK_O, WRLD, EXTC, 1000, 300);
+            back.flags |= back_flags;
+            return table<OskDoorLink>(OSK_FOURCC('A', 'D', 'O', 'R'), {{FRONT, front}, {FRONT_O, front_o}, {BACK, back}, {BACK_O, back_o}});
+        };
+        const f32 in[3] = {0, 0, 0}, by_front[3] = {1000, -400, 0};
+        const auto way = [&](f32 z, u32 fl, const f32 *goal) {
+            const auto rows = shop(z, fl);
+            OskSchedTables s = {pk.data(), asch.data(), rows.data()};
+            return osk_sched_route_to(&s, house, in, ext, goal, ap, &nx, ex, &h);
+        };
+        CHECK(way(0.f, 0u, nullptr) == BACK);                         // the nearer one
+        CHECK(way(0.f, 0u, by_front) == FRONT);                       // the shorter way in all
+        CHECK(way(240.f, 0u, nullptr) == FRONT);                      // upstairs
+        CHECK(way(0.f, OSK_DOORLINK_LOCKED, nullptr) == FRONT);
+        CHECK(way(0.f, OSK_DOORLINK_MINIMAL_USE, nullptr) == FRONT);
+    }
+
     // ---- travel time ----
     CHECK(std::fabs(osk_sched_travel_hours(90.f * 180.f, 0) - 1.f) < 1e-4f);  // 180 s walking = 1 game hour
     CHECK(osk_sched_travel_hours(0.f, 1) > 0.f);

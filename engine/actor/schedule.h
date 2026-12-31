@@ -90,6 +90,11 @@ static inline OskSchedLoc osk_sched_entry_loc(const OskRecSchedEntry *e) {
  * point/heading in `*next` (where the actor appears). Returns the door ref form id, 0 when there is no route. */
 u32 osk_sched_route(const OskSchedTables *t, OskSchedLoc from, const f32 pos[3], OskSchedLoc to, f32 approach[3],
                     OskSchedLoc *next, f32 exit_pos[3], f32 *exit_heading);
+/* The same, for someone who goes on to `to_pos` in `to` (NULL = not known): of several doors the one with the shortest way
+ * there, stairs and what is left to walk behind it included; one that is locked or "minimal use" only when there is no other
+ * nearby. */
+u32 osk_sched_route_to(const OskSchedTables *t, OskSchedLoc from, const f32 pos[3], OskSchedLoc to, const f32 to_pos[3],
+                       f32 approach[3], OskSchedLoc *next, f32 exit_pos[3], f32 *exit_heading);
 
 /* Skyrim LE 4-tier Actor Process Levels (ProcessLists: High / MiddleHigh / MiddleLow / Low). */
 typedef enum OskProcessLevel {

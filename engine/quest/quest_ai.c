@@ -365,7 +365,17 @@ static int door_first_hop(const OskQuestSys *qs, DrSpace from, DrSpace to, DrSpa
 /* Door from space (w, c) at pos leading towards (tw, tc): the nearest door into the first space of a shortest door
  * chain, else (from an interior) any door to an exterior. Returns the DOOR row or NULL. A door that leads right into the
  * goal's space counts with the way from its other side to the goal: Arngeir, on his way to High Hrothgar's courtyard, went
- * out of the front door whenever that was a step nearer, and stood there for good (MQ105 100). */
+ * out of the front door whenever that was a step nearer, and stood there for good (MQ105 100). A floor up or down is a flight
+ * of stairs away, and a back door (locked, or for "minimal use") is only for who has no other nearby: Camilla led the way to the
+ * bridge by the shop's locked door upstairs and was gone. */
+static f32 door_way(const f32 a[3], const f32 b[3]) {
+    const f32 dz = fabsf(b[2] - a[2]);
+    return dist2d(a, b) + (dz > 64.f ? 2.f * dz : 0.f);
+}
+static f32 door_cost(const OskRecDoor *d, const f32 pos[3], const f32 *goal) {
+    return door_way(pos, d->pos) + (goal ? door_way(d->dest_pos, goal) : 0.f) + (d->flags & 0x100u ? 1024.f : 0.f) +
+           (d->flags & 0x200u ? 8192.f : 0.f);
+}
 static const OskRecDoor *door_toward(const OskQuestSys *qs, u32 w, u32 c, const f32 pos[3], const f32 goal[3], u32 tw, u32 tc, u32 *form,
                                      int multi) {
     if (!qs->t.door) return NULL;
@@ -377,7 +387,6 @@ static const OskRecDoor *door_toward(const OskQuestSys *qs, u32 w, u32 c, const 
     const OskRecDoor *best = NULL, *any_out = NULL;
     f32 bd2 = 1e30f, ad2 = 1e30f;
     u32 bf = 0, af = 0;
-    const f32 px = pos[0], py = pos[1];
     const int ends = goal && have_hop && dr_eq(hop, dr_space(tw, tc));
     for (u32 i = 0; i < h->count; i++) {
         const OskRecDoor *d = &rows[i];
@@ -385,13 +394,12 @@ static const OskRecDoor *door_toward(const OskQuestSys *qs, u32 w, u32 c, const 
         /* Check destination BEFORE distance and BEFORE osk_quest_ref_disabled: eliminates >99.9% of Tamriel's ~3000 doors! */
         const int is_hop = have_hop && (hop.c ? d->dest_cell == hop.c : (!d->dest_cell && d->dest_world == hop.w));
         if (is_hop) {
-            const f32 dx = d->pos[0] - px, dy = d->pos[1] - py;
-            const f32 dd2 = sqrtf(dx * dx + dy * dy) + (ends ? dist2d(d->dest_pos, goal) : 0.f);
+            const f32 dd2 = door_cost(d, pos, ends ? goal : NULL);
             if (dd2 >= bd2) continue;
             if (osk_quest_ref_disabled((OskQuestSys *)qs, keys[i]) || door_marker(qs, keys[i])) continue;
             bd2 = dd2; best = d; bf = keys[i];
         } else if (!best && c && !d->dest_cell && d->dest_world) {
-            const f32 dx = d->pos[0] - px, dy = d->pos[1] - py, dd2 = dx * dx + dy * dy;
+            const f32 dd2 = door_cost(d, pos, NULL);
             if (dd2 >= ad2) continue;
             if (osk_quest_ref_disabled((OskQuestSys *)qs, keys[i]) || door_marker(qs, keys[i])) continue;
             ad2 = dd2; any_out = d; af = keys[i];
@@ -2541,7 +2549,7 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
                 const f32 vx = them.pos[0] - me.pos[0], vy = them.pos[1] - me.pos[1];
                 int ahead = dist2d(them.pos, a->goal) < glen + 256.f;
                 if (!ahead && glen > 1.f && d > 1.f && (vx * gx + vy * gy) > -0.25f * d * glen) ahead = 1;
-                if (!ahead && a->iwp < a->nwp) {
+                if (!ahead && !a->walking && a->iwp < a->nwp) { /* (on his feet he has no such points: those of an earlier walk are left) */
                     const f32 wx = a->wp[a->iwp][0] - me.pos[0], wy = a->wp[a->iwp][1] - me.pos[1];
                     if (vx * wx + vy * wy > 0.f) ahead = 1;
                 }
@@ -6865,6 +6873,10 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
         /* who leads somebody ends up on the marker as well: Gianna, 28 units short of it, never stepped into the trigger
          * that begins the emperor's dinner (DB09 40) */
         if (a->proc == OSK_AIPROC_ESCORT && ml && !(ml->flags & OSK_REFL_ACTOR) && a->radius <= 128.f /* (what no radius reads as) */ && osk_q_ref_loc(qs, a->mark, mp, rot, NULL, NULL)) d->exact = dist2d(mp, a->goal) < 8.f;
+        /* (but not while he waits for them on the way: Camilla walked on to the bridge whatever the player did, and ran once she
+         * looked again, those behind her being so far off) */
+        const AiProcAux *ax = a->proc == OSK_AIPROC_ESCORT ? ai_aux(qs, a) : NULL;
+        if (ax && ax->esc_waits) d->exact = 0;
         const u32 base = a->mark && a->mark != OSK_PLAYER_REF ? (ml ? ml->base : osk_q_ref_base((OskQuestSys *)qs, a->mark)) : 0;
         if (base && (base == 0x34u || a->proc == OSK_AIPROC_USE_IDLE_MARKER) && osk_q_ref_loc(qs, a->mark, mp, rot, NULL, NULL) &&
             dist2d(mp, a->goal) < 8.f) {
