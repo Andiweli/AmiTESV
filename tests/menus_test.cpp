@@ -1591,6 +1591,30 @@ static void console_help() { // what is in the records, besides the commands
     osk_console_exec("cls");
     EXPECT(osk_console_exec("help bolt 1") == 1 && !logged("SPEL")); // commands only
     EXPECT(osk_console_exec("help bolt 4") == 1 && logged("SPEL") && logged("00000950"));
+    // its keyboard: SQUARE shows it, the D-pad goes about, CROSS types, SQUARE deletes, START runs
+    osk_console_init(), osk_console_open(1);
+    const auto key = [](u32 b) { OskInput in{}; in.buttons = in.pressed = b; osk_console_update(&in, 0.016f); in.buttons = in.pressed = 0; osk_console_update(&in, 0.016f); };
+    const auto type = [&](const char *text) {
+        static const char *const rows[] = {"1234567890-", "qwertyuiop\"", "asdfghjkl._", "zxcvbnm:=/+"};
+        for (; *text; text++) {
+            if (*text == ' ') { key(OSK_BTN_TRIANGLE); continue; }
+            static int r = 0, c = 0; // where the key before has left it
+            for (int to = 0; to < 4; to++)
+                if (const char *at = strchr(rows[to], *text)) {
+                    for (; r != to; r = (r + 1) % 5) key(OSK_BTN_DOWN);
+                    for (const int col = (int)(at - rows[to]); c != col; c = (c + 1) % 11) key(OSK_BTN_RIGHT);
+                }
+            key(OSK_BTN_CROSS);
+        }
+    };
+    key(OSK_BTN_SQUARE), type("help \"test swordx");
+    EXPECT(!strcmp(osk_console_input(), "help \"test swordx"));
+    key(OSK_BTN_SQUARE), type("\""), key(OSK_BTN_START);
+    EXPECT(!osk_console_input()[0] && logged("WEAP") && logged("00000920"));
+    key(OSK_BTN_CIRCLE);
+    EXPECT(osk_console_is_open());
+    key(OSK_BTN_CIRCLE);
+    EXPECT(!osk_console_is_open());
     osk_console_init();
 }
 

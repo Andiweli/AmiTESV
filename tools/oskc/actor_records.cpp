@@ -749,6 +749,16 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             auto ri = tr ? db.race.find(tr->race) : db.race.end();
             if (tpl && tr != n && ri != db.race.end() && !ri->second.skeleton[0].empty() &&
                 ri->second.skeleton[0].compare(0, 24, "meshes/actors/character/") != 0) {
+                // (one kind only, whom his template just lends the body, but in clothes of his own: Harkon as a vampire lord)
+                bool lists = false, t2 = false;
+                const Npc *at = n;
+                for (int k = 0; k < 8 && at && (at->tflags & 1) && at->tplt && !lists; k++) {
+                    lists = db.lvln.count(at->tplt) != 0;
+                    const auto next = db.npc.find(at->tplt);
+                    at = next == db.npc.end() ? nullptr : &next->second;
+                }
+                const u32 own = lists ? 0u : db.follow(n, 0x0100, r->form_id, &t2)->outfit;
+                if (own && own != db.follow(tr, 0x0100, r->form_id, &t2)->outfit) tr = n;
                 n = tr;
                 creature_picks++;
             }
