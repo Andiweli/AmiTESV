@@ -167,7 +167,7 @@ if DLC:
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
-             ("ravenrock/end", "DLC2RRFavor01"), ("ravenrock/DLC2RR03_30", "DLC2RR03Priest"), ("dragonborn/DLC2MQ04", "DLC2RRFavor06"), ("dragonborn/DLC2MQ02", "DLC2")]
+             ("ravenrock/end", "DLC2RRFavor01"), ("ravenrock/end", "DLC2BlackBook04"), ("kolbjorn/end", "DLC2BlackBook06"), ("ravenrock/DLC2RR03_30", "DLC2RR03Priest"), ("dragonborn/DLC2MQ04", "DLC2RRFavor06"), ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}
     for _n, (_, _l) in LINES.items():
         for _q in _l.split():
@@ -177,10 +177,12 @@ if DLC:
     CUT["DLC2RR03Priest"] = "DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts"
     SAVE_AT["ravenrock"] = "DLC2RR03:30"  # (who leaves Bloodskal Barrow while its dragon priest lives is told to go back)
     SAVE_AT["dragonborn"] = "DLC2MQ04:320,DLC2MQ04:440,DLC2MQ06:200,DLC2MQ06:250,DLC2MQ06:400"  # (Nchardak's workshop; Apocrypha, the dragon, Miraak)
-    FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16)
+    FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16, DLC2BlackBook03Quest=4, DLC2BlackBook04Quest=4, DLC2BlackBook05Quest=4, DLC2BlackBook06Quest=4, DLC2KagrumezQST=6)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3" + "".join(f";player.additem {f} 2" for f in ("3ad5b", "3ad64", "6b689", "3ad76", "3ad61", "3ad60"))  # (what Elynea's soup may want; two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
+    SETUP["DLC2KagrumezQST"] = ";player.additem 402145a 2"  # (those that lie at the ends of Nchardak and Fahlbtharz)
+    SETUP["DLC2dunFrostmoonQSTMisc"] = ";player.addspell 92c48"  # (Beast Form: the hunters at the crag talk to their own kind and turn on anybody else)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "DLC2MH02", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"

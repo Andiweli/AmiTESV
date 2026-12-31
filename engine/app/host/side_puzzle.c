@@ -101,6 +101,10 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define TELVANNI(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040177D1u, 500, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177D4u, 300, 0}
 /* The Skaal have wishes once the player has been with them and gone again (Miraak's hold on them broken) */
 #define SKAAL(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040248DAu, 300, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x04019AC9u, 1500, 0}
+#define READS(q, book) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -12}
+#define GEM(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_USE, ref, 0, 0}
+#define GEM_WAIT(s) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_WAIT, 0, 0, -(s)}
+#define GEM_FOE(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_KILL, ref, 0, 0}
 static const Step k_steps[] = {
     SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
     TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR7"),
@@ -133,6 +137,18 @@ static const Step k_steps[] = {
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
     {"DLC2MQ03B", 25, 25, OSK_SIDE_VISIT, 0x04033652u, 500, 0}, {"DLC2MQ03B", 25, 25, OSK_SIDE_SHOUT, 0x04033652u, BEND_WILL, 0}, /* (Beast) */
     {"DLC2MQ03B", 35, 35, OSK_SIDE_VISIT, 0x04033655u, 500, 0}, {"DLC2MQ03B", 35, 35, OSK_SIDE_SHOUT, 0x04033655u, BEND_WILL, 0}, /* (Sun) */
+    /* (the Kagrumez Gauntlet: resonance gems, two of them the bandits', and the three patterns that call its fights, one after another) */
+    {"DLC2KagrumezQST", 0, 249, OSK_SIDE_VISIT, 0x040374D0u, 300, 0}, {"DLC2KagrumezQST", 0, 249, OSK_SIDE_LOOT, AL(15), 0x0402145Au, 0},
+    GEM(0x0402145Eu), GEM(0x04021488u), GEM_WAIT(14), GEM_FOE(0x04027507u), GEM_FOE(0x04027503u), GEM_FOE(0x04027501u),
+    GEM_FOE(0x04027504u), GEM_FOE(0x04027505u), GEM_FOE(0x04027506u), GEM_WAIT(12),
+    GEM(0x0402145Fu), GEM(0x04021461u), GEM(0x04021488u), GEM_WAIT(14), GEM_FOE(0x04027517u), GEM_FOE(0x04027516u), GEM_FOE(0x0402751Eu),
+    GEM_FOE(0x0402751Du), GEM_FOE(0x04027519u), GEM_FOE(0x0402751Bu), GEM_FOE(0x0402751Au), GEM_WAIT(12),
+    GEM(0x04021485u), GEM(0x04021460u), GEM(0x04021486u), GEM(0x04021488u), GEM_WAIT(14), GEM_FOE(0x04027525u), GEM_FOE(0x04027529u), GEM_FOE(0x04027528u),
+    GEM_FOE(0x04027524u), GEM_FOE(0x0402751Fu), GEM_WAIT(12),
+    /* (the Black Books where they lie: read there) */
+    READS("DLC2BlackBook03Quest", 0x04016FE9u), READS("DLC2BlackBook04Quest", 0x0401EE1Au), 
+    {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
+    READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
     /* (the word wall wakes Miraak's dragon: tamed as it flies about him, ridden once it stands) */
     {"DLC2MQ06", 240, 249, OSK_SIDE_VISIT, 0x040339B9u, 110, 16}, {"DLC2MQ06", 240, 249, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ06", 250, 299, OSK_SIDE_SHOUT, 0x04019ACCu, BEND_WILL, 16}, {"DLC2MQ06", 300, 329, OSK_SIDE_USE, 0x04019ACCu, 0, 16},

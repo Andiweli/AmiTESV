@@ -734,6 +734,7 @@ static void scol_pump(void) {
 }
 
 static void swing_col_out(u32 cell);
+static u32 s_bot_press_for; /* ... at this one, not at its like beside it */
 static int s_bot, s_bot_press; /* the test player is on; presses CROSS */
 static f32 s_bot_struck_t = 99.f;  /* since a blow of his landed on anybody */
 static int s_bot_lost; /* the bot found no way over the navmesh to its target: mq_frame counts it */
@@ -14972,6 +14973,7 @@ static void use_frame(const OskFrameView *v) {
     if (osk_actors_pick(r.eye, r.fwd, 200.f, OSK_ACTOR_PICK_CONE, &pk) && pk.dist < u.dist + 16.f) return; /* somebody in front */
     s_use = u;
     if (!(IT.in.pressed & OSK_BTN_CROSS)) return;
+    if (s_bot_press_for && u.ref != s_bot_press_for && osk_quest_ref_base(qs, u.ref) == osk_quest_ref_base(qs, s_bot_press_for)) return; /* (the nine gems of Kagrumez' console, side by side: the test player aims anew) */
     s_used_last = u.ref;
     OSK_LOGI("app: uses %08x (%s)", (unsigned)u.ref, u.prompt);
     side_used(u.ref);
@@ -15051,6 +15053,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     IT.notice_t -= dt;
     IT.in = in ? *in : (OskInput){0};
     if (!app_paused()) items_autoloot(&IT.in, dt);
+    if (!s_bot_press) s_bot_press_for = 0;
     if (s_bot_press) s_bot_press = 0, IT.in.pressed |= OSK_BTN_CROSS;
     u64 tp = osk_time_us();
     const int orders = orders_frame(&F->view, &IT.in, dt);
@@ -17930,7 +17933,9 @@ static void bot_frame(f32 dt) {
             static f32 lp[3], lever_t, again_t;
             static f32 lpts[OSK_NAV_MAX_PATH][3];
             again_t -= 1.f;
-            if (MQ.on && BOT.have && !lever && BOT.stuck_t >= 2.f) {
+            const int at_goal = side_on() && BOT.have && BOT.t.alias_ref && hypotf(BOT.t.pos[0] - A.player.pos[0], BOT.t.pos[1] - A.player.pos[1]) < 200.f && fabsf(BOT.t.pos[2] - A.player.pos[2]) < 100.f &&
+                                !cb_walled(A.player.pos, 128.f, BOT.t.pos, 40.f); /* (nothing bars him: Kagrumez' gems open their own console) */
+            if (MQ.on && BOT.have && !lever && !at_goal && BOT.stuck_t >= 2.f) {
                 const OskWorldCell *cells[64];
                 const u32 nc = osk_world_ready_cells(cells, 64);
                 for (u32 c = 0; c < nc && !lever; c++)
@@ -18407,6 +18412,7 @@ static void bot_frame(f32 dt) {
             else {
                 static f32 why_t;
                 s_bot_press = !osk_app_activate() && !activation_off();
+                s_bot_press_for = side_on() && s_bot_press && !BOT.t.door && sweep_k % 24u ? BOT.t.alias_ref : 0;
                 static u32 keyed, keyed_n; /* (a gate whose key he lacks: its bars rattled eight times, not for 1200 s, Riften's south one) */
                 if (side_on() && BOT.t.door && s_bot_press && DR.target_ref == BOT.t.door && ref_lock(BOT.t.door) > 100) {
                     if (keyed != BOT.t.door) keyed = BOT.t.door, keyed_n = 0;
@@ -18460,7 +18466,7 @@ static void bot_frame(f32 dt) {
                                                                                     * can reach from here (the Black Door): the crosshair on it */
             A.camera.yaw = atan2f(dx, dy);
             A.camera.pitch = atan2f(BOT.t.pos[2] - A.player.pos[2] - osk_player_eye_height(&A.player) + 40.f * (f32)((s32)(BOT.stuck_t) % 3), hypotf(dx, dy) + 1.f);
-            s_bot_press = 1, BOT.act_t = 1.f;
+            s_bot_press = 1, s_bot_press_for = BOT.t.alias_ref, BOT.act_t = 1.f;
             return;
         }
         const int in_scene = seen && osk_quest_actor_in_scene(qs, BOT.t.alias_ref);
