@@ -1,5 +1,18 @@
 # AmiTESV changelog
 
+## 1.4.0d
+
+Test version. Coming from any other 1.4.0, replace the program.
+
+### Speed
+
+- During the game nothing is written to the drive any more unless you save. The log was written every second until now. The driver of the PiStorm's microSD card keeps the processor busy while it waits for the card, so the whole Amiga stands still for as long as the card takes. This may be why the frame rate dropped to 1 for a moment now and then
+- The log is written when a menu or a loading screen comes, after an error, and when the game crashes or hangs. `log = 1` in `Settings.txt` writes it every second as before
+
+### Log
+
+- When a picture takes longer than 0.4 seconds, `Saves/log.txt` has a line that starts with `still:`. It says how long the drive, the screen and the memory took, and which file it was
+
 ## 1.4.0c
 
 Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and `AmiTESV.info`.

@@ -546,9 +546,40 @@ static OskFileSyncStats s_sync;
 static struct Task *s_game;
 static u32 s_read_errors;
 
+/* What the drives did since the last picture, for the line about a picture that took far too long (main_android.c, still_tick). */
+static struct { u32 count, us, longest, read, written; char what[72]; } s_drive, s_drive_last;
+static u64 s_written_at;
+static void drive_did(const char *what, const char *path, u64 t0, LONG in, LONG out) {
+    const u64 now = osk_os_time_us();
+    const u32 us = (u32)(now - t0);
+    Forbid();
+    s_drive.count++, s_drive.us += us;
+    s_drive.read += in > 0 ? (u32)in : 0u, s_drive.written += out > 0 ? (u32)out : 0u;
+    if (out >= 0) s_written_at = now;
+    if (us > s_drive.longest) {
+        const size_t n = strlen(path);
+        s_drive.longest = us;
+        snprintf(s_drive.what, sizeof s_drive.what, "%s %s", what, n > 48 ? path + n - 48 : path);
+    }
+    Permit();
+}
+void osk_am_drive_frame(void) {
+    Forbid();
+    s_drive_last = s_drive;
+    memset(&s_drive, 0, sizeof s_drive);
+    Permit();
+}
+void osk_am_drive_says(char *out, u32 cap) {
+    const u32 ago = s_written_at ? (u32)((osk_os_time_us() - s_written_at) / 1000u) : 0u;
+    snprintf(out, cap, "drive %u ms in %u calls (%u KB read, %u KB written), the longest %u ms: %s; last write %u ms ago", (unsigned)(s_drive_last.us / 1000u),
+             (unsigned)s_drive_last.count, (unsigned)(s_drive_last.read >> 10), (unsigned)(s_drive_last.written >> 10), (unsigned)(s_drive_last.longest / 1000u),
+             s_drive_last.what[0] ? s_drive_last.what : "none", (unsigned)ago);
+}
+
 static OskResult open_file(OskFile *f, const char *path) {
     char b[600];
     int i;
+    const u64 t0 = osk_os_time_us();
     f->fd = -1, f->size = 0;
     BPTR h = Open((STRPTR)osk_path_map(path, 0, b, sizeof b), MODE_OLDFILE);
     if (!h) return IoErr() == ERROR_OBJECT_NOT_FOUND || IoErr() == ERROR_DIR_NOT_FOUND ? OSK_ERR_NOT_FOUND : OSK_ERR_IO;
@@ -565,6 +596,7 @@ static OskResult open_file(OskFile *f, const char *path) {
         return OSK_ERR_IO;
     }
     f->fd = i, f->size = (u64)size;
+    drive_did("open", path, t0, 0, -1);
     return OSK_OK;
 }
 static s64 read_at(OskFile *f, u64 offset, void *dst, size_t size) {
@@ -573,6 +605,7 @@ static s64 read_at(OskFile *f, u64 offset, void *dst, size_t size) {
     if (offset >= f->size) return 0;
     if (size > f->size - offset) size = (size_t)(f->size - offset);
     s64 done = 0;
+    const u64 t0 = osk_os_time_us();
     ObtainSemaphore(&a->lock);
     if (Seek(a->f, (LONG)offset, OFFSET_BEGINNING) < 0) done = OSK_ERR_IO;
     while (done >= 0 && (size_t)done < size) { /* in pieces: other files' reads get their turn */
@@ -583,6 +616,7 @@ static s64 read_at(OskFile *f, u64 offset, void *dst, size_t size) {
         else done += r;
     }
     ReleaseSemaphore(&a->lock);
+    drive_did("read", "game data", t0, (LONG)done, -1);
     if (done < 0) s_read_errors++;
     return done;
 }
@@ -634,12 +668,14 @@ static void make_dirs(const char *path) { /* every folder in front of the last /
         }
 }
 static OskResult write_file(const char *path, const void *data, u32 size) { /* mapped path */
+    const u64 t0 = osk_os_time_us();
     make_dirs(path);
     BPTR h = Open((STRPTR)path, MODE_NEWFILE);
     if (!h) return OSK_ERR_IO;
     int ok = !size || Write(h, (APTR)data, (LONG)size) == (LONG)size;
     const LONG e = ok ? 0 : IoErr();
     if (!Close(h)) ok = 0;
+    drive_did("write", path, t0, 0, (LONG)size);
     if (ok) return OSK_OK;
     DeleteFile((STRPTR)path);
     return e == ERROR_DISK_FULL ? OSK_ERR_NOMEM : OSK_ERR_IO;
@@ -659,6 +695,7 @@ OskResult osk_savefs_mkdir(const char *path) {
 OskResult osk_savefs_replace(const char *tmp, const char *dst) { /* AmigaDOS does not rename over a file */
     char a[600], b[600], old[610];
     const char *s = osk_path_map(tmp, 1, a, sizeof a), *d = osk_path_map(dst, 1, b, sizeof b);
+    const u64 t0 = osk_os_time_us();
     snprintf(old, sizeof old, "%s.old", d);
     const int had = exists(d);
     if (had) { DeleteFile((STRPTR)old); if (!Rename((STRPTR)d, (STRPTR)old)) return OSK_ERR_IO; }
@@ -667,6 +704,7 @@ OskResult osk_savefs_replace(const char *tmp, const char *dst) { /* AmigaDOS doe
         return OSK_ERR_IO;
     }
     if (had) DeleteFile((STRPTR)old);
+    drive_did("rename", d, t0, 0, 0);
     return OSK_OK;
 }
 OskResult osk_savefs_remove(const char *path) {
@@ -690,12 +728,14 @@ static void to_disk(void) { /* a file system keeps the last second in memory; wh
     if (l && l->fl_Task) DoPkt(l->fl_Task, ACTION_FLUSH, 0, 0, 0, 0, 0);
 }
 static int append(const char *path, const void *data, u32 size) {
+    const u64 t0 = osk_os_time_us();
     BPTR h = Open((STRPTR)path, MODE_READWRITE);
     if (!h) return -1;
     Seek(h, 0, OFFSET_END);
     const LONG w = Write(h, (APTR)data, (LONG)size);
     Close(h);
     if (s_pictures <= 3) to_disk(); /* while it starts */
+    drive_did("write", path, t0, 0, (LONG)size);
     return w == (LONG)size ? (int)size : -1;
 }
 int osk_os_file_create(const char *path) {
@@ -711,6 +751,17 @@ int osk_os_file_create(const char *path) {
 }
 int osk_os_file_write(int fd, const void *data, u32 size) { return fd >= 0 && fd < 4 && s_log_path[fd][0] ? append(s_log_path[fd], data, size) : -1; }
 void osk_os_file_close(int fd) { if (fd >= 0 && fd < 4) s_log_path[fd][0] = 0; }
+static void log_rescue(void) { /* the lines the log still holds in memory */
+    static char b[65536];
+    u32 n;
+    for (int i = 0; i < 4; i++) {
+        Forbid();
+        n = osk_log_take(b, sizeof b);
+        Permit();
+        if (!n) return;
+        if (s_log_path[0][0]) append(s_log_path[0], b, n);
+    }
+}
 /* Trace.txt: every line of the start, on the disk before the program goes on */
 static void am_trace(const char *line) {
     char p[300];
@@ -846,6 +897,7 @@ void am_crashed(void) {
         for (int i = 0; i < 160 && (APTR)(s + i + 1) <= t->tc_SPUpper; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%08lx%s", (unsigned long)s[i], (i & 7) == 7 ? "\n" : " ");
     snprintf(p, sizeof p, "%sCrash.txt", s_home);
     append(p, b, (u32)n);
+    log_rescue();
     if (t == s_main) osk_android_exit(20);
     s_quit = 2; /* the main task leaves at its next look at the keyboard */
     Wait(0);
@@ -897,6 +949,7 @@ static int watch(void *arg) {
         char p[300];
         snprintf(p, sizeof p, "%sHang.txt", s_home);
         append(p, b, (u32)n);
+        log_rescue();
     }
     return 0;
 }

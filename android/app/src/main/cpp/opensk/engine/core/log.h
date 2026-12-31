@@ -37,6 +37,14 @@ void osk_log_flush(void);
  * from any other long-running loop). */
 void osk_log_tick(void);
 
+#ifdef OSK_AMIGA
+/* 1: nothing goes to the drive until the buffer is full, an error comes, or osk_log_flush (in the game, see log.c). */
+void osk_log_hold(int on);
+/* What is not written yet, for a task that finds the game crashed or hanging: without the lock, which may be held for ever.
+ * Between Forbid and Permit. */
+u32 osk_log_take(char *out, u32 cap);
+#endif
+
 /* Frames between the periodic statistics blocks (profiler zones, renderer / HUD / combat counters). Formatting them costs
  * ~3 ms on HARDWARE, a missed vblank each time in the cities: rare by default (one per minute at 60 fps), 300 with
  * ux0:data/opensk/stats_log.txt. */

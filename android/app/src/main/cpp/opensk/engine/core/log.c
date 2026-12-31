@@ -13,6 +13,16 @@
 #ifdef OSK_AMIGA /* a look every 20 ms costs 0.2 ms each at the Amiga's own timers: the writer is woken instead */
 #include "platform/thread.h"
 static OskSemaphore g_log_wake;
+/* The driver of the PiStorm's card waits for the card in a loop, above every other task: as long as a card tidies itself up after a
+ * write, the whole Amiga stands still. A log written every second asked for that all the time. In the game the lines stay in memory
+ * until a menu or a loading screen comes, or 128 KB of them are there (some six minutes). */
+#undef LOG_BUF_SIZE
+#define LOG_BUF_SIZE (128 * 1024)
+static char g_log_bufs[2][LOG_BUF_SIZE]; /* (in the struct below they would be part of the program file) */
+static volatile int g_log_hold;
+void osk_log_hold(int on) { g_log_hold = on; }
+#else
+#define g_log_hold 0
 #endif
 
 /* Two buffers: lines go into bufs[cur]. A flush either writes it on the calling thread (sync mode) or, in async
@@ -30,8 +40,13 @@ static struct {
     atomic_int wpending;       /* 1 = bufs[cur ^ 1] holds wused bytes for the writer */
     u32 wused;
     OskLogStats stats;
+#ifdef OSK_AMIGA
+    char (*bufs)[LOG_BUF_SIZE];
+} g_log = { .min_level = OSK_LOG_INFO, .fd = -1, .bufs = g_log_bufs };
+#else
     char bufs[2][LOG_BUF_SIZE];
 } g_log = { .min_level = OSK_LOG_INFO, .fd = -1 };
+#endif
 
 static void drain_writer_locked(void);
 
@@ -156,7 +171,7 @@ void osk_log(int level, const char *fmt, ...)
             flush_locked();
         memcpy(g_log.bufs[g_log.cur] + g_log.used, line, (size_t)n);
         g_log.used += (u32)n;
-        if (level >= OSK_LOG_ERROR || now - g_log.last_flush_us >= LOG_FLUSH_US)
+        if (level >= OSK_LOG_ERROR || (!g_log_hold && now - g_log.last_flush_us >= LOG_FLUSH_US))
             flush_locked_ex(level >= OSK_LOG_ERROR);
     }
     osk_os_unlock(&g_log.lock);
@@ -185,10 +200,21 @@ void osk_log_flush(void)
 void osk_log_tick(void)
 {
     osk_os_lock(&g_log.lock);
-    if (g_log.used && osk_os_time_us() - g_log.last_flush_us >= LOG_FLUSH_US)
+    if (g_log.used && !g_log_hold && osk_os_time_us() - g_log.last_flush_us >= LOG_FLUSH_US)
         flush_locked_ex(0);
     osk_os_unlock(&g_log.lock);
 }
+
+#ifdef OSK_AMIGA
+u32 osk_log_take(char *out, u32 cap)
+{
+    const u32 n = !g_log_hold ? 0 : g_log.used < cap ? g_log.used : cap; /* (else it is on the drive within a second anyway) */
+    memcpy(out, g_log.bufs[g_log.cur], n);
+    g_log.used -= n;
+    memmove(g_log.bufs[g_log.cur], g_log.bufs[g_log.cur] + n, g_log.used);
+    return n;
+}
+#endif
 
 void osk_log_set_async(int on)
 {
