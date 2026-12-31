@@ -16132,9 +16132,12 @@ void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking 
 u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden, f32 (*m)[12]) {
     OskWorldPropState st;
     u32 i = 0, size = 0, n = 0;
+#ifndef __vita__
     void osk_quest_test_play_anim(OskQuestSys *qs, u32 ref, const char *name);
     if (play && osk_quest_app_sys()) osk_quest_test_play_anim(osk_quest_app_sys(), ref, play);
-    else if (play) prop_anim_play(ref, 0.f, play);
+    else
+#endif
+    if (play) prop_anim_play(ref, 0.f, play);
     const OskWorldCell *c = osk_world_prop_state(ref, &st) ? prop_cell(ref, &i) : NULL;
     const void *mem = c ? app_prop_clip(NULL, 0, c->refs[i].base_form_id, &size) : NULL;
     const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;
@@ -18450,6 +18453,22 @@ static void bot_frame(f32 dt) {
     static u32 was_for;
     if (side_on() && (was_for != BOT.t.alias_ref || hypotf(was[0] - A.player.pos[0], was[1] - A.player.pos[1]) > 350.f)) /* (there and back again is not lost) */
         was_for = BOT.t.alias_ref, was_t = 0.f, was[0] = A.player.pos[0], was[1] = A.player.pos[1];
+    if (side_on() && have_way) { /* the last resort, after five minutes round one spot: a hole the map knows no way out of (fallen beside a platform of Apocrypha) */
+        static f32 spot[3], spot_t;
+        static u32 spot_for;
+        if (spot_for != BOT.t.alias_ref || hypotf(spot[0] - A.player.pos[0], spot[1] - A.player.pos[1]) > 600.f) spot_for = BOT.t.alias_ref, spot_t = 0.f, memcpy(spot, A.player.pos, 12);
+        const f32 wx = way[0] - A.player.pos[0], wy = way[1] - A.player.pos[1], wz = way[2] - A.player.pos[2];
+        /* ... and out of the Soul Cairn he stands on the winding stair in Valerica's portal, which the map does not have: he walked off it, back into it */
+        const int portal = DR.interior && DR.interior_cell == 0x0200285Au && hypotf(A.player.pos[0] - 2780.f, A.player.pos[1] - 1491.f) < 215.f && A.player.pos[2] < 7345.f && BOT.t.door != 0x0200289Bu;
+        if ((spot_t += dt) > (portal ? 0.5f : 300.f) && (portal || (BOT.n && wz > 60.f && wx * wx + wy * wy < 900.f * 900.f && !osk_nav_gated()))) {
+            const f32 beside[3] = {2456.f, 1477.f, 7380.f}, up[3] = {way[0], way[1], way[2] + 20.f};
+            const f32 *to = portal ? beside : up;
+            OSK_LOGI("bot: lost at (%.0f %.0f %.0f), put at (%.0f %.0f %.0f)", (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2], (double)to[0], (double)to[1], (double)to[2]);
+            osk_player_place(&A.player, to, A.player.heading);
+            BOT.n = 0, have_way = 0, spot_t = 0.f, was_t = 0.f;
+            return;
+        }
+    }
     f32 mesh_z; /* (swimming in a pit with the map's floor over him: he feels for the way out at once, Ilinalta's Deep) */
     const int pit = side_on() && A.player.swimming && osk_nav_locate(A.player.pos, &mesh_z) && mesh_z - A.player.pos[2] > 80.f;
     if ((was_t += dt) > (pit ? 8.f : side_on() ? 60.f : 25.f)) { /* no further than 25 s ago: set down where the way goes on */
