@@ -24,8 +24,12 @@ void am_measure_start(void);
 void am_measure_stop(void);
 void am_pi_state(const char *when);
 
+/* mode_amiga.c */
+int am_mode_choose(unsigned long *mode); /* the screen mode, 0 = like the Workbench; returns 0 when the player cancels */
+void am_mode_forget(void);     /* it could not be opened: ask again the next time */
+
 /* screen_amiga.c */
-int am_screen_open(void);
+int am_screen_open(unsigned long mode);
 void am_screen_close(void);
 struct Window *am_window(void);
 void am_splash_close(void);    /* the start picture on the Workbench */

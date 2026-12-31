@@ -36,7 +36,8 @@ itself if it is newer than yours in `LIBS:`.
 > No sound card? In the AHI preferences, set Unit 0 to a 14-bit Paula mode (e.g. "Paula: Fast 14 bit stereo++ calibrated"), as 8-bit modes produce an audible background hiss.
 
 It is developed for and tested on an Amiga 1200 with a CM4. There version 1.3.0b runs at 35 to 40 pictures per second while
-you stand still and at 22 to 32 while you move. The game opens its screen in the mode of the Workbench.
+you stand still and at 22 to 32 while you move. The game asks for the screen mode at the first start.
+Hold down a Shift key while it starts to choose another one.
 
 ## Preparing the game data
 
@@ -91,7 +92,7 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 
 `Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench, 0 =
 off), `intro` (the film with the Bethesda logo before the title menu, 0 = off), `bars` (1 = a 16:9 picture with black bars on
-4:3, 5:4 and 16:10 screens, which are filled otherwise), `log` (1 = show the log in the shell) and `profile` (1 = measure where
+4:3, 5:4 and 16:10 screens, which are filled otherwise), `screen` (1 = ask for the screen mode at every start), `log` (1 = show the log in the shell) and `profile` (1 = measure where
 the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report the changed vector
 `Level_3 Autovector`: that is the measurement.
 

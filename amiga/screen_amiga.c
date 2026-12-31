@@ -1,5 +1,5 @@
 /* A screen of our own with a borderless window over all of it and an ogles3 context in that window; the EGL calls of
- * gles_core.c end here. A copy of the Workbench's screen is tried first: the monitor shows that mode for certain. */
+ * gles_core.c end here. The mode is the one the player chose (mode_amiga.c), else that of the Workbench: the monitor shows it for certain. */
 #define OSK_AMIGA_SCREEN
 #include "amiga.h"
 #include "png_amiga.h"
@@ -216,6 +216,7 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     am_console(0);
     am_say("  1 opening the screen\n");
     s_scr = OpenScreenTags(NULL, id ? SA_DisplayID : SA_LikeWorkbench, id ? id : TRUE, id ? SA_Depth : TAG_IGNORE, depth, SA_Type, CUSTOMSCREEN,
+                           id ? SA_Width : TAG_IGNORE, id ? GetCyberIDAttr(CYBRIDATTR_WIDTH, id) : 0, id ? SA_Height : TAG_IGNORE, id ? GetCyberIDAttr(CYBRIDATTR_HEIGHT, id) : 0,
                            SA_ShowTitle, FALSE, SA_Quiet, TRUE, SA_Behind, s_splash != NULL, SA_Draggable, FALSE, SA_ErrorCode, (ULONG)&err, TAG_DONE);
     if (!s_scr) { am_console(1); am_say("    cannot be opened (error %lu)\n", (unsigned long)err); return 0; }
     am_say("  2 open, mode 0x%08lx\n", (unsigned long)GetVPModeID(&s_scr->ViewPort));
@@ -250,12 +251,16 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     am_console(1);
     return 0;
 }
-static int open_screen(void) {
+static int open_screen(ULONG chosen) {
     ULONG id, best[6], score[6], ww = 0, wh = 0;
     int n = 0, i, j;
     struct Screen *wb = LockPubScreen(NULL);
     if (wb) { ww = (ULONG)wb->Width, wh = (ULONG)wb->Height; UnlockPubScreen(NULL, wb); }
     am_say("Workbench: %lux%lu\n", (unsigned long)ww, (unsigned long)wh);
+    if (chosen) {
+        if (try_mode(chosen, 24) || try_mode(chosen, 32)) return 1;
+        am_mode_forget();
+    }
     if (try_mode(0, 0)) return 1;
     for (id = INVALID_ID; (id = NextDisplayInfo(id)) != INVALID_ID;) { /* others: the closest below the Workbench's size first */
         if (!IsCyberModeID(id) || !fits(GetCyberIDAttr(CYBRIDATTR_PIXFMT, id))) continue;
@@ -338,7 +343,7 @@ int osk_am_screen(int vsync, int msaa) {
     OSK_LOGI("screen: V-Sync %s, MSAA %s", osk_am_vsync ? "on" : "off", osk_am_msaa ? "4x" : "off");
     return ok ? 1 : 2;
 }
-int am_screen_open(void) {
+int am_screen_open(ULONG mode) {
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
     CyberGfxBase = OpenLibrary((STRPTR)"cybergraphics.library", 40);
@@ -351,7 +356,7 @@ int am_screen_open(void) {
     look_up_settings();
     say_card();
     splash_open();
-    if (!open_screen()) {
+    if (!open_screen(mode)) {
         am_splash_close();
         am_fail("There is no suitable RTG screen mode\nwith 32 bit colours.");
         return 0;

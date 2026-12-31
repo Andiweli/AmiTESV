@@ -2,7 +2,11 @@
 
 ## 1.4.0d
 
-Test version. Coming from any other 1.4.0, replace the program.
+Test version. Copy the whole package over the old folder, `shaders` and `libs` as well.
+
+### Screen
+
+- AmiTESV asks for the screen mode at the first start. The list has the P96 modes with 32 bits from 640x360 to 1920x1200. The choice is kept in `Saves/screen.txt`: hold down a Shift key while AmiTESV starts to choose again, or set `screen = 1` in `Settings.txt` to be asked every time. Until now the game took the mode of the Workbench, however large, and at 2560x1440 the graphics chip had nine times as many pixels to draw as at 854x480
 
 ### Speed
 
@@ -11,12 +15,13 @@ Test version. Coming from any other 1.4.0, replace the program.
 
 ### Movement
 
-- Without V-Sync everything moves evenly now. At about 40 frames per second the world went on by 16.7 and 33.3 ms by turns although a frame came every 25 ms, and that looked like half as many frames. With V-Sync nothing has changed
+- Without V-Sync everything moves evenly now. At about 40 frames per second the world went on by 16.7 and 33.3 ms by turns although a frame came every 25 ms, and that looked like half as many frames
+- With V-Sync the game follows the refresh rate of the monitor. It took 60 Hz for granted, so on a monitor with 50 Hz, for example, everything moved unevenly
 
 ### Log
 
 - When a picture takes longer than 0.4 seconds, `Saves/log.txt` has a line that starts with `still:`. It says how long the drive, the screen and the memory took, and which file it was
-- Every 10 seconds a line that starts with `pace:` says how evenly the frames come and whether V-Sync is on
+- Every 10 seconds a line that starts with `pace:` says how evenly the frames come, how many Hz the monitor has and whether V-Sync is on
 
 ## 1.4.0c
 

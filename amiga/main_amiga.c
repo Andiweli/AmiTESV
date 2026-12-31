@@ -55,11 +55,13 @@ int main(int argc, char **argv) {
     osk_am_fps = am_tooltype("FPS");
     am_say("FPS counter: %s\n", osk_am_fps ? "on" : "off");
     if (!data_there()) { am_os_close(); return 10; }
+    ULONG mode = 0;
+    if (!am_mode_choose(&mode)) { am_os_close(); return 0; }
     am_say("Clock: %s\n", am_pi_clock() ? "Pi" : "Amiga");
     am_pi_state("start");
     am_measure_start();
     am_watch_start(); /* before the screen: opening it can stand still, too */
-    if (!am_screen_open()) { am_screen_close(); am_measure_stop(); am_os_close(); return 20; }
+    if (!am_screen_open(mode)) { am_screen_close(); am_measure_stop(); am_os_close(); return 20; }
     osk_android_exit(osk_android_main());
     return 0;
 }
