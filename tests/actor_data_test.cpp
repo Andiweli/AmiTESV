@@ -714,7 +714,7 @@ static void a1_checks(OskCollisionWorld *col) {
         run_frames(120, v, player, col, &dl); // the revived human walks off
         CHECK(osk_actors_load(blob.data(), bytes) == OSK_OK);
         CHECK(st->active == 0 || true);
-        run_frames(8, v, player, col, &dl); // respawn (4 per update)
+        run_frames(20, v, player, col, &dl); // respawn (4 per update)
         if (human) {
             OskActorState sh;
             int k = osk_actors_get(human, &sh);

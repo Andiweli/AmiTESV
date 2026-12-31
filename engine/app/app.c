@@ -1776,6 +1776,8 @@ static int gate_of_bars(u32 base) {
         0x0005e91du, 0x000ec563u,                                        /* SDoorJail01, FarmhouseJailDoor01 */
         0x000aa043u, 0x0010aa96u, 0x000ce0abu, 0x000f5bdeu,              /* MetalCageDoor01, MetalCageLongGate01 */
         0x00094101u, 0x00099367u,                                        /* RTIronGate01, 02 */
+        0x00034451u, 0x00094a5cu, 0x00052e9du,                           /* NorBridgeCageExSm01, ImpWallcage01 */
+        0x040337d1u,                                                     /* DLC2RRJailGrate01 */
     };
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kGate); i++)
         if (kGate[i] == base) return 1;
