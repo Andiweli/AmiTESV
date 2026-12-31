@@ -50,8 +50,6 @@ OK_MARK, BAD_MARK = ("√", "×") if WINDOWS else ("✔", "✘")  # the Windows 
 CONF_PATH = os.path.join(os.path.expanduser("~"), ".opensk", "installer.json")
 TITLE_ID = "OSKV00001"
 VITA_DIR = "ux0:data/opensk/"
-NEEDED_GAME_FILES = ["Skyrim.esm", "Update.esm", "Skyrim - Meshes.bsa", "Skyrim - Textures.bsa", "Skyrim - Animations.bsa",
-                     "Skyrim - Interface.bsa", "Skyrim - Misc.bsa", "Skyrim - Sounds.bsa", "Update.bsa"]  # and the voices: convert_all.has_voices
 PAK_EXT = (".osk", ".oswf", ".oswz", ".mp4")
 # files the game keeps in its folder that are not test switches
 KEEP_ON_VITA = {"log.txt", "data_root.txt", "opensk_manifest.txt"}
@@ -137,6 +135,11 @@ def skyrim_candidates():
     return [p for p in convert_all.skyrim_data_candidates() if os.path.isfile(os.path.join(p, "Skyrim.esm"))]
 
 
+def with_edition(path):
+    """the folder, and which Skyrim it is"""
+    return f"{path}   ({'Special Edition' if convert_all.special_edition(path) else 'Skyrim of 2011'})"
+
+
 def check_skyrim(path):
     """(ok, message)"""
     if not path:
@@ -145,15 +148,15 @@ def check_skyrim(path):
         return False, f"{path} does not exist"
     if os.path.isfile(os.path.join(path, "Data", "Skyrim.esm")):
         return False, "choose the Data folder inside it: " + os.path.join(path, "Data")
-    missing = [f for f in NEEDED_GAME_FILES if not os.path.isfile(os.path.join(path, f))]
+    missing = [f for f in convert_all.needed_game_files(path) if not os.path.isfile(os.path.join(path, f))]
     if not convert_all.has_voices(path):
-        missing.append("Skyrim - Voices.bsa")
+        missing.append("Skyrim - Voices_en0.bsa" if convert_all.special_edition(path) else "Skyrim - Voices.bsa")
     if missing:
         if "Skyrim.esm" in missing:
             return False, "no Skyrim.esm here: this is not Skyrim's Data folder"
-        return False, "missing " + ", ".join(missing)
-    if os.path.isfile(os.path.join(path, "SkyrimSE.exe")) or os.path.isfile(os.path.join(path, "..", "SkyrimSE.exe")):
-        return False, "this is Skyrim Special Edition; OpenSK-Vita needs the 2011 game (Legendary Edition data)"
+        if len(missing) > 4:
+            missing[3:] = [f"{len(missing) - 3} more"]
+        return False, "missing " + ", ".join(missing) + " (let Steam finish the download, or check the game's files there)"
     return True, path
 
 
@@ -808,7 +811,7 @@ def status(conf):
     """[(label, ok, text)]"""
     rows = []
     ok, msg = check_skyrim(conf["data"])
-    rows.append(("Skyrim data", ok, msg))
+    rows.append(("Skyrim data", ok, with_edition(msg) if ok else msg))
     if ok:
         lang, found = language(conf)
         others = [x for x in found if x != lang]
@@ -852,7 +855,8 @@ def status(conf):
 INSTALL_HELP = f"""\
 What you need
   - A PS Vita that runs homebrew (HENkaku / h-encore / Enso) with VitaShell.
-  - Skyrim (2011) on this {HOST} (Steam). Special Edition does not work.
+  - Skyrim on this {HOST} (Steam): the 2011 game, the Special Edition or the Anniversary Edition. All give the same
+    game on the Vita; the Creation Club's additions are left out.
   - ffmpeg ({FFMPEG_HOW}) for music and voices.
   - About 17 GB free on the {HOST} while converting, about 7 GB free on the Vita's memory card.
 
@@ -1141,14 +1145,15 @@ class UI:
         cands = skyrim_candidates()
         if cands:
             lines.append("")
-            lines.append("Skyrim installs found: " + ", ".join(cands))
+            lines.append("Skyrim installs found: " + ", ".join(with_edition(c) for c in cands))
         self.message("Check my setup", "\n".join(lines))
 
     def do_data(self):
-        items = [(p, p) for p in skyrim_candidates()]
+        items = [(with_edition(p), p) for p in skyrim_candidates()]
         items.append(("Type or drag a folder…", "__ask"))
-        p = self.choose("Skyrim Data folder", items, "OpenSK-Vita reads Skyrim (2011) from its Data folder, the one with "
-                        "Skyrim.esm and the 'Skyrim - *.bsa' archives. Nothing in it is changed.")
+        p = self.choose("Skyrim Data folder", items, "OpenSK-Vita reads Skyrim from its Data folder, the one with "
+                        "Skyrim.esm and the 'Skyrim - *.bsa' archives. Nothing in it is changed. The 2011 game and the Special "
+                        "Edition give the same game; with both installed, take the 2011 one.")
         if p == "__ask":
             p = self.ask("Skyrim Data folder", "Type the path of Skyrim's Data folder, or drag the folder from "
                          f"{FILE_MANAGER} into this window.", self.conf["data"])
@@ -1172,7 +1177,9 @@ class UI:
             return True
         x = self.choose("Language", [(f"{n}{'   (chosen now)' if n == lang else ''}", n) for n in found],
                         "The language of the texts, menus and signs, as this copy of Skyrim has them. Voices are those of its "
-                        "voice archive." + ("" if len(found) > 1 else "\n\nThis copy has only this one. To add another, choose it for "
+                        "voice archive." + (f"\n\nThe Special Edition always has the texts of all of them, but only the voices Steam installed: "
+                                            f"{convert_all.voice_language(self.conf['data']) or 'of another language'}."
+                                            if convert_all.special_edition(self.conf["data"]) else "" if len(found) > 1 else "\n\nThis copy has only this one. To add another, choose it for "
                                             "Skyrim in Steam (Properties, Language) and let Steam download it."))
         if not x:
             return False
@@ -1468,6 +1475,8 @@ def cli_convert(conf, args):
     if not ok:
         sys.exit(f"Skyrim Data folder: {msg} (use --data)")
     lang, found = language(conf)
+    if len(found) > 1 and not lang and convert_all.voice_language(conf["data"]) == found[0] and convert_all.special_edition(conf["data"]):
+        lang = conf["lang"] = found[0]  # it has the texts of every language; the voices say which was installed
     if len(found) > 1 and not lang:
         sys.exit(f"this copy of Skyrim has {', '.join(found)}: choose with --lang")
     cmd = convert_cmd("--data", conf["data"], "--out", conf["out"])

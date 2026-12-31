@@ -1741,15 +1741,19 @@ static void town_forms_quests(void) {
     EXPECT(N0u("referencealias", "getreference", Q_LIFE) == ANNA && N0u("alias", "getowningquest", Q_LIFE) == Q_LIFE);
     N("referencealias", "forcerefto", Q_LIFE, O(BORIS));
     EXPECT(N0u("referencealias", "getreference", Q_LIFE) == BORIS && osk_quest_alias_ref(W.qs, Q_LIFE, 0) == BORIS);
-    CALL0("referencealias", "clear", Q_LIFE);
-    EXPECT(N0u("referencealias", "getreference", Q_LIFE) == 0);
+    N("referencealias", "forcerefto", Q_LIFE, O(0)), CALL0("referencealias", "clear", Q_LIFE); /* neither empties one the quest cannot be without */
+    EXPECT(N0u("referencealias", "getreference", Q_LIFE) == BORIS);
     s_self_aux = 2;
     EXPECT(N0u("locationalias", "getlocation", Q_LIFE) == TOWN);
     N("locationalias", "forcelocationto", Q_LIFE, O(DEEP));
     EXPECT(N0u("locationalias", "getlocation", Q_LIFE) == DEEP);
     CALL0("locationalias", "clear", Q_LIFE);
-    EXPECT(N0u("locationalias", "getlocation", Q_LIFE) == 0);
-    s_self_aux = 3;
+    EXPECT(N0u("locationalias", "getlocation", Q_LIFE) == DEEP);
+    s_self_aux = 3; /* an optional one */
+    EXPECT(N0u("referencealias", "getreference", Q_LIFE) == 0);
+    N("referencealias", "forcerefto", Q_LIFE, O(ANNA));
+    EXPECT(N0u("referencealias", "getreference", Q_LIFE) == ANNA);
+    CALL0("referencealias", "clear", Q_LIFE);
     EXPECT(N0u("referencealias", "getreference", Q_LIFE) == 0);
     s_self_aux = 0;
     /* a scene of two phases, two seconds each */

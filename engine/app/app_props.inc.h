@@ -15,8 +15,9 @@
 static struct { struct { u32 base, size; void *mem; } e[PROP_CLIP_SLOTS]; u32 n; u8 *rows, *pool, *dmdl, *parts, *nodes, *graphs; ptrdiff_t tracked; } s_clips;
 static u32 prop_base_type(u32 base) { /* record type of a base, 0 = not known */
     const OskQuestSys *qs = osk_quest_app_sys();
-    const void *t = qs && base ? osk_quest_tables(qs)->fdir : NULL;
-    const u32 *v = t ? (const u32 *)osk_rec_find(t, base) : NULL;
+    const OskQuestTables *q = qs && base ? osk_quest_tables(qs) : NULL;
+    const u32 *v = q && q->fdir ? (const u32 *)osk_rec_find(q->fdir, base) : NULL;
+    if (!v && q && q->btyp) v = (const u32 *)osk_rec_find(q->btyp, base); /* (doors, activators, furniture, movable statics) */
     return v ? *v : 0;
 }
 /* 'PCLP' and its names, whole (1.3 MB in all): game/rec_lookup.h takes 'PCLS' for a table with keys, and no file is to be
@@ -997,8 +998,11 @@ static f32 app_prop_world_play(void *user, u32 ref, u32 base, u32 cell_id, u32 r
     u32 swung = 0;
     if (base && ui_row("DRAN", base, &da, sizeof da)) {
         if (!(da.flags & OSK_DOORF_SCRIPTED) || da.flags & (OSK_DOORF_PIECES | OSK_DOORF_WALL)) return 0.f;
-        if (!(anim = prop_swing_anim(ref, base, &da, anim))) return 0.f;
-        swung = WPROP_SWUNG;
+        PropGraph own; /* a gate with a graph of its own in 'PGRF' (the DLCs'): that knows the word, and what stands where */
+        if (!(prop_graph_src(base, &own) && prop_graph_knows(&own, anim))) {
+            if (!(anim = prop_swing_anim(ref, base, &da, anim))) return 0.f;
+            swung = WPROP_SWUNG;
+        }
     }
     if (prop_broken(ref)) return 0.f; /* what broke moves no more */
     const int now = prop_cell_fresh(cell_id);

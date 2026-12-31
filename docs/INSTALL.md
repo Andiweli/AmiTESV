@@ -16,7 +16,7 @@ are for your own use and must never be shared.
 | A PS Vita | that runs homebrew (HENkaku, h-encore or Enso) with [VitaShell](https://github.com/TheOfficialFloW/VitaShell) |
 | Memory card | about **7 GB free** (5 GB without the extra voices: then most people outside Riverwood and Whiterun are silent) |
 | A computer | a **Mac** (macOS 12 or newer, Apple silicon or Intel) or a **Windows PC** (Windows 10 or 11, 64-bit), with about **17 GB free** while converting (about 7 GB after) |
-| Skyrim | the **2011** game (Legendary Edition data), installed with Steam. Skyrim Special Edition does **not** work |
+| Skyrim | installed with Steam: the **2011** game (with or without its DLCs, or the Legendary Edition), the **Special Edition** or the Anniversary Edition ([what to know](#special-edition)) |
 | ffmpeg | for Skyrim's music, voices and the logo film before the title. Mac: `brew install ffmpeg` ([Homebrew](https://brew.sh)). Windows: the installer offers to install it (`winget install Gyan.FFmpeg`) |
 | Python 3 | Mac: comes with the Xcode command line tools (`xcode-select --install`). Windows: included in the download |
 | A USB cable | to copy the files to the Vita |
@@ -128,12 +128,27 @@ signature that few people have run so far. Don't take our word for it:
 You can also build the converters yourself from the source: the README says how. They read your Skyrim folder, write the
 output folder, need no administrator rights and don't use the network.
 
+## Special Edition
+
+The installer finds the Special Edition by itself. When both editions are installed it takes the 2011 one; Skyrim Data folder
+(menu 2) changes that. On the Vita it is the same game either way:
+
+- You get the 2011 game's look: its weather, light and picture sizes, and about as much grass. The Special Edition's god rays
+  and its sharper pictures are not used.
+- A few plants, rocks and everyday things keep the shapes Bethesda gave them in the Special Edition.
+- The menus are the Special Edition's own. They name the buttons as a PlayStation 4 does (OPTIONS is START), and the system
+  menu has two more rows: Quicksave, and Installed Content, which stays grey.
+- Dawnguard, Hearthfire and Dragonborn are always part of it (`--dlc none` leaves them out).
+- The Creation Club's additions are left out, also those of the Anniversary Edition. Mods are not supported.
+- It has the texts of nine languages but only the voices of the one Steam installed. The installer asks which texts you want.
+- Going from one edition to the other converts everything again.
+
 ## If something goes wrong
 
 | Problem | What to do |
 |---|---|
 | "no Skyrim.esm here" | Choose Skyrim's **Data** folder: the one with `Skyrim.esm` and the `Skyrim - *.bsa` files. |
-| "this is Skyrim Special Edition" | OpenSK-Vita reads the 2011 game's files only. |
+| "missing Skyrim - Textures3.bsa ..." | Steam hasn't finished downloading, or a file is gone: in Steam, Skyrim > Properties > Installed Files > Verify. |
 | "ffmpeg not found" | Mac: `brew install ffmpeg`. Windows: choose Convert and let it install ffmpeg, or `winget install Gyan.FFmpeg`. Then press `r` in the installer. |
 | A conversion stage failed | The message names its log (`<output folder>/logs/<stage>.log`). Convert again to retry from that stage. |
 | No Vita found | VitaShell must be in USB mode (SELECT, ux0:). The card appears in Finder, or as a drive in File Explorer. If the installer does not see it, type its path when asked (for example `/Volumes/PS Vita` or `E:`). |

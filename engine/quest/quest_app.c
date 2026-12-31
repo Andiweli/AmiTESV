@@ -628,6 +628,7 @@ OskResult osk_quest_init(const OskQuestAppConfig *cfg) {
     qc.tables.refl = table(OSK_FOURCC('R', 'E', 'F', 'L'));
     qc.tables.lctn = table(OSK_FOURCC('L', 'C', 'T', 'N'));
     qc.tables.fdir = table(OSK_FOURCC('F', 'D', 'I', 'R'));
+    qc.tables.btyp = table(OSK_FOURCC('B', 'T', 'Y', 'P'));
     qc.tables.npc = table(OSK_FOURCC('N', 'P', 'C', '_'));
     qc.tables.lvln = table(OSK_FOURCC('L', 'V', 'L', 'N')); /* issue #22: 45 KB */
     qc.tables.agro = table(OSK_FOURCC('A', 'G', 'R', 'O')); /* 2 KB */

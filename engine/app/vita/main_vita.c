@@ -2425,7 +2425,7 @@ int main(void) {
                                       map ? 0.f : seen->weather_precip, seen->weather_spgd_type,
                                       seen->weather_spgd[0], {seen->weather_spgd[1], seen->weather_spgd[2]},
                                       seen->weather_spgd[3], seen->weather_spgd[4], seen->weather_spgd_tex,
-                                      {seen->weather_spgd[5], seen->weather_spgd[6]}, {seen->weather_spgd[7], seen->weather_spgd[8]}, seen->weather_spgd[9]};
+                                      {seen->weather_spgd[5], seen->weather_spgd[6]}, {seen->weather_spgd[7], seen->weather_spgd[8]}, seen->weather_spgd[9], seen->weather_roof};
             osk_gfx_set_weather(&gw);
         }
         if (F->decal_clear) osk_gfx_decal_clear();

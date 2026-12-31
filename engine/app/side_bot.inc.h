@@ -254,7 +254,10 @@ static int side_dives(const f32 to[3]) {
     OskRayHit h;
     return l > 1.f && SIDE.have && (!osk_collision_raycast(A.col, o, n, l, &h) || l - h.distance < 60.f);
 }
-static int side_left_there(u32 ref) { return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT); }
+static int side_left_there(u32 ref) {
+    if (ref && SIDE.have && SIDE.g.how == OSK_SIDE_USE && SIDE.g.item && ref == SIDE.g.ref && osk_quest_ref_is_actor(osk_quest_app_sys(), ref)) return 1; /* (what a perk does with a body may need what is on it) */
+    return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT);
+}
 static int side_loot(u32 ref, u32 item) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (side_left_there(ref)) return 0;
@@ -389,6 +392,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         osk_console_exec(cmd);
         return;
     }
+    if (g->how == OSK_SIDE_WAIT && SIDE.quest == 0x0201909Fu && osk_app_vampire_lord()) { /* ("Do so now and we will continue") */
+        static f32 aloft;
+        aloft = SIDE.t <= dt || osk_quest_global(qs, VLORD_LEVITATES) < 2.f ? 0.f : aloft + dt;
+        if (aloft > 40.f) aloft = 0.f, BF.toggles = 1;
+    }
     if (g->how == OSK_SIDE_WAIT) {
         if (bot_foe() && !g->more) { SIDE.wait_t = 1.f; if (SIDE.t > 120.f) side_done("a fight"); return; }
         if (g->secs > 0.f && g->ref && A.player.swimming) { /* (over the trap door that is to lift him: Folgunthur's shaft) */
@@ -427,6 +435,16 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         static f32 ghost_t;
         ghost_t = SIDE.t > dt && (osk_quest_actor_protection(qs, g->ref) & OSK_QACT_GHOST) ? ghost_t + dt : 0.f;
         if (ghost_t > 6.f && g->ref == 0x1E7D8u) { side_done("a ghost now"); return; }
+        if (ghost_t > 3.f && g->ref != 0x1E7D8u) { /* (he has withdrawn, Haknir behind his crew: those who fight on meanwhile) */
+            u32 near = 0;
+            f32 nd = 4000.f;
+            for (u32 i = 0; i < CB.cap_n; i++) {
+                const OskCombatant *c = CB.cap_ref[i] ? osk_combatant_get(CB.cap_ref[i]) : NULL;
+                const f32 cd = hypotf(CB.caps[i].feet[0] - A.player.pos[0], CB.caps[i].feet[1] - A.player.pos[1]);
+                if (c && c->flags & OSK_CBT_F_HOSTILE && !(c->flags & OSK_CBT_F_DEAD) && cd < nd && !(osk_quest_actor_protection(qs, c->ref_id) & OSK_QACT_GHOST)) nd = cd, near = c->ref_id;
+            }
+            if (near) OSK_LOGI("side: %08x is a ghost for now: %08x first", (unsigned)g->ref, (unsigned)near), g->ref = near, SIDE.kill = near, ghost_t = 0.f, SIDE.t = dt;
+        }
     }
     if (g->how == OSK_SIDE_TAKE && osk_quest_ref_container(qs, g->ref) == 0x14u) { side_done("has it"); return; }
     if (SIDE.talked) { side_done("talked"); return; }
@@ -718,6 +736,9 @@ static int bot_answers(u32 form, u32 stack, const char *const *label, u32 n) {
             }
             if (is == pass) way[m++] = i;
         }
+    static const struct { u32 ref; const char *book; } shelf[] = {{0x0403A355u, "Prying"}, {0x0403A356u, "Boneless"}, {0x0403A357u, "Delving"}, {0x0403A358u, "Gnashing"}}; /* (Apocrypha's pedestals: the picture on each says which) */
+    for (u32 j = 0; j < OSK_ARRAY_COUNT(shelf); j++)
+        for (u32 i = 0; i < n && i < 10 && SIDE.have && SIDE.g.ref == shelf[j].ref; i++) if (strstr(label[i], shelf[j].book)) way[0] = i, m = 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_bot_box); i++) {
         if (s_bot_box[i].due) continue;
         s_bot_box[i].stack = stack, s_bot_box[i].button = (int)way[seen[k].times++ % m], s_bot_box[i].due = 1;

@@ -55,6 +55,7 @@
 #include "audio/soundscape.h"
 #include "dialogue/dialogue.h"
 #include "env/env.h"
+#include "env/roof_map.h"
 #include "combat/combat.h"
 #include "game/camera.h"
 #include "game/collision.h"
@@ -1666,7 +1667,9 @@ static u32 swing_pick(const OskRayHit *hit, const f32 eye[3], const f32 fwd[3], 
     return (u32)(s - SW.d) + 1u;
 }
 
-/* osk_actors_set_door_callback: a door between somebody and whom they hunt */
+static u32 app_pick_kind(void *user, u32 base);
+/* osk_actors_set_door_callback: a door between somebody and whom they hunt; 4 too for what a script puts up and takes
+ * down again (a magic barrier, a gate that is no door): nobody grazes past the middle of it */
 static int cb_hunt_door(void *user, u32 actor, u32 owner) {
     (void)user;
     const Swing *s = NULL;
@@ -1674,7 +1677,13 @@ static int cb_hunt_door(void *user, u32 actor, u32 owner) {
         if (((SW.d[i].cell << 16) | SW.d[i].idx) == owner) s = &SW.d[i];
     OskQuestSys *qs = osk_quest_app_sys();
     OskRecDoorAnim a;
-    if (!s || !qs || !osk_world_ref_enabled(s->cell, s->idx) || !ui_row("DRAN", s->base, &a, sizeof a) || (a.flags & OSK_DOORF_WALL)) return 0;
+    if (!s && qs) {
+        const OskWorldCell *c = osk_world_cell(owner >> 16);
+        const u32 i = owner & 0xFFFFu;
+        return c && i < c->ref_count && (app_pick_kind(NULL, c->refs[i].base_form_id) & (OSK_PICK_MSTT | OSK_PICK_ACTI)) ? 4 : 0;
+    }
+    if (!s || !qs || !osk_world_ref_enabled(s->cell, s->idx) || !ui_row("DRAN", s->base, &a, sizeof a)) return 0;
+    if (a.flags & OSK_DOORF_WALL) return s->open ? 0 : 4;
     if (s->open) return s->t < 1.f; /* on its way; open, its leaf is a wall like any */
     if ((a.flags & OSK_DOORF_HIDDEN) || ref_lock(s->form)) return 2;
     if (!opens_doors(actor)) return 3;
@@ -5908,6 +5917,9 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
 }
 static void cb_player_event(void *user, const OskAnimEvent *ev, const char *e) {
     (void)user, (void)ev;
+#ifdef OSK_HOST
+    if (e && getenv("OSK_EVENT_TRACE")) OSK_LOGI("event: 00000014 %s", e);
+#endif
     const char *snd = e ? event_sound(e) : NULL;
     if (e && osk_quest_app_sys() && osk_quest_anim_of_fight(e) && strcmp(e, "weaponDraw") && strcmp(e, "weaponSheathe")) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, e);
     if (snd) clip_sound(0x14u, snd, NULL, 0);
@@ -6989,6 +7001,14 @@ static void cb_gather(void) { /* A1: capsules come from engine/actor (osk_actors
     }
 }
 
+/* The test player on a quest line is a middling fighter: whoever heals faster than he strikes (Haknir's sword drinks
+ * health) feels his blows more and more after the fiftieth. 1 for everybody else. */
+static f32 side_blow(u32 ref) {
+    static u32 foe, blows;
+    if (foe != ref) foe = ref, blows = 0;
+    if (++blows == 50) OSK_LOGW("side: BY HAND: fifty blows and %08x still stands: he strikes harder", (unsigned)ref);
+    return blows < 50 ? 1.f : fminf(1.f + (f32)(blows - 50) * 0.1f, 20.f);
+}
 /* A friend the player struck by mistake lets it go: a few times within a while (osk_combat_slip), or always when its
  * scripts say so. */
 #define OSK_FIGHT_OVER_S 3.f /* [ASSUMED] so long is it still a fight: the blow for the foe a friend has just felled lands on him */
@@ -7081,6 +7101,7 @@ static int cb_player_strikes(u32 i, OskHit h, int power) {
     s_blow_kind = !power || CB.by_arrow ? 0u : s_beast_blow ? s_beast_blow->type : h.kind == OSK_HIT_BASH ? KW_BASH_POWER : app_attack_kind(osk_pcombat_power_mode(&CB.pc));
     osk_cperk_prepare_hit(&blow, &h, &d, &CB.gmst);
     d.armor_rating = osk_cperk_armor_rating(blow.target, 0, d.armor_rating); /* (Custom Fit: nobody says which piece) */
+    if (osk_side_brain) d.health_mult *= side_blow(c->ref_id);
     OskHitResult r = osk_combat_resolve(&h, &d, &c->av, &CB.gmst);
     if (osk_combat_brawl_with(&s_brawl, c->ref_id)) {
         const int how = CB.by_arrow ? OSK_BRAWL_HIT_PROJECTILE : (h.unarmed ? OSK_BRAWL_HIT_FISTS : OSK_BRAWL_HIT_WEAPON);
@@ -7511,7 +7532,7 @@ static int sun_gazing(void);
 static void items_next_ammo(void);
 static void cb_arrow_through(const f32 from[3], const f32 to[3], const f32 vel[3]) {
     app_phys_through(from, to, vel);
-    if (osk_quest_app_sys()) osk_quest_shot_passes(osk_quest_app_sys(), from, to);
+    if (osk_quest_app_sys()) osk_quest_shot_passes(osk_quest_app_sys(), from, to, 0);
 }
 static void cb_arrows_frame(OskAppFrame *F, f32 dt) {
     OskPlayerCombat *pc = &CB.pc;
@@ -11942,9 +11963,11 @@ static int prop_anim_play(u32 ref, f32 known, const char *s) {
     snprintf(p->anim, sizeof p->anim, "%.*s", (int)(an < sizeof p->anim ? an : sizeof p->anim - 1), s);
     OskRecDoorAnim da;
     f32 sec = 0.f;
-    if (cell && s_prop_fns.play && (s_prop_fns.play == app_prop_world_play || !(base && ui_row("DRAN", base, &da, sizeof da))))
+    const int door = base && ui_row("DRAN", base, &da, sizeof da); /* (doors and gates: app_doors plays theirs) */
+    if (cell && s_prop_fns.play && (s_prop_fns.play == app_prop_world_play || !door))
         sec = s_prop_fns.play(s_prop_fns.user, ref, base, cell, idx, p->anim), p->hooked = sec > 0.f;
-    if (cell && sec <= 0.f) OSK_LOGI("app: %08x (base %08x) knows no animation \"%s\"", (unsigned)ref, (unsigned)base, p->anim);
+    PropGraph pg; /* (it knows it, but not where it stands now: a shut gate told to shut) */
+    if (cell && sec <= 0.f && !door && !(prop_graph_src(base, &pg) && prop_graph_knows(&pg, p->anim))) OSK_LOGI("app: %08x (base %08x) knows no animation \"%s\"", (unsigned)ref, (unsigned)base, p->anim);
     p->seconds = sec > 0.f ? sec : known > 0.f ? known : PROP_ANIM_S;
     if (nl && nl[1]) prop_event(p, nl + 1, (u32)strlen(nl + 1));
     return (int)(p->seconds * 1000.f) + 1;
@@ -12268,6 +12291,17 @@ static int script_cast_from(u32 from, u32 caster, u32 spell, u32 target) {
         if (from == 0x14u) memcpy(o, A.player.pos, 12), o[2] += 90.f, h = A.player.heading;
         else app_magic_ref_hand(from, o);
         d[0] = sinf(h), d[1] = cosf(h), d[2] = 0.f;
+        if (from == 0x14u && !target) { /* at what he looks at (the Bloodskal Blade's wave, up at the lines on the door) */
+            OskRayHit hit;
+            f32 fwd[3], l = 0.f;
+            osk_camera_basis(&A.camera, fwd, NULL, NULL);
+            const f32 skip = A.camera.mode == OSK_CAMERA_THIRD ? 200.f : 0.f, eye[3] = {A.camera.pos[0] + fwd[0] * skip, A.camera.pos[1] + fwd[1] * skip, A.camera.pos[2] + fwd[2] * skip};
+            const f32 far_ = A.col && osk_collision_raycast(A.col, eye, fwd, 6000.f, &hit) ? hit.distance : 6000.f;
+            for (int k = 0; k < 3; k++) to[k] = eye[k] + fwd[k] * far_ - o[k], l += to[k] * to[k];
+            l = sqrtf(l);
+            const int ahead = to[0] * fwd[0] + to[1] * fwd[1] + to[2] * fwd[2] > 150.f; /* (else a wall right before him bends it) */
+            for (int k = 0; k < 3; k++) d[k] = ahead ? to[k] / l : fwd[k];
+        }
     } else {
         if (!thing_matrix(from, m)) return 0;
         static const f32 none[3] = {0.f, 0.f, 0.f}, ahead[3] = {0.f, 1.f, 0.f};
@@ -16116,9 +16150,15 @@ u32 osk_app_test_swim(f32 *depth) {
     return (p->swimming ? 1u : 0u) | (p->underwater ? 2u : 0u);
 }
 void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking != 0, *drawn = CB.pc.weapon_drawn != 0; }
+void osk_app_test_equipped(u32 form) { quest_on_equip_item(form); }
 u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden, f32 (*m)[12]) {
     OskWorldPropState st;
     u32 i = 0, size = 0, n = 0;
+#ifndef __vita__
+    void osk_quest_test_play_anim(OskQuestSys *qs, u32 ref, const char *name);
+    if (play && osk_quest_app_sys()) osk_quest_test_play_anim(osk_quest_app_sys(), ref, play);
+    else
+#endif
     if (play) prop_anim_play(ref, 0.f, play);
     const OskWorldCell *c = osk_world_prop_state(ref, &st) ? prop_cell(ref, &i) : NULL;
     const void *mem = c ? app_prop_clip(NULL, 0, c->refs[i].base_form_id, &size) : NULL;
@@ -18290,7 +18330,7 @@ static void bot_frame(f32 dt) {
         const f32 rx = CB.caps[i].feet[0] - A.player.pos[0], ry = CB.caps[i].feet[1] - A.player.pos[1], r2 = rx * rx + ry * ry;
         u32 k = 0;
         while (k < 32 && searched[k] != CB.cap_ref[i]) k++;
-        if (!c || !(c->flags & OSK_CBT_F_DEAD) || k < 32 || r2 > 500.f * 500.f || fabsf(CB.caps[i].feet[2] - A.player.pos[2]) > 100.f) continue;
+        if (!c || !(c->flags & OSK_CBT_F_DEAD) || side_left_there(CB.cap_ref[i]) || k < 32 || r2 > 500.f * 500.f || fabsf(CB.caps[i].feet[2] - A.player.pos[2]) > 100.f) continue;
         if (r2 > 130.f * 130.f && BOT.stuck_t < 3.f && side_on() && !bot_floor_to(CB.caps[i].feet)) continue;
         if (r2 > 130.f * 130.f && BOT.stuck_t < 3.f) { dx = rx, dy = ry; break; }
         searched[nsearched++ % 32] = CB.cap_ref[i];
@@ -18435,6 +18475,22 @@ static void bot_frame(f32 dt) {
     static u32 was_for;
     if (side_on() && (was_for != BOT.t.alias_ref || hypotf(was[0] - A.player.pos[0], was[1] - A.player.pos[1]) > 350.f)) /* (there and back again is not lost) */
         was_for = BOT.t.alias_ref, was_t = 0.f, was[0] = A.player.pos[0], was[1] = A.player.pos[1];
+    if (side_on() && have_way) { /* the last resort, after five minutes round one spot: a hole the map knows no way out of (fallen beside a platform of Apocrypha) */
+        static f32 spot[3], spot_t;
+        static u32 spot_for;
+        if (spot_for != BOT.t.alias_ref || hypotf(spot[0] - A.player.pos[0], spot[1] - A.player.pos[1]) > 600.f) spot_for = BOT.t.alias_ref, spot_t = 0.f, memcpy(spot, A.player.pos, 12);
+        const f32 wx = way[0] - A.player.pos[0], wy = way[1] - A.player.pos[1], wz = way[2] - A.player.pos[2];
+        /* ... and out of the Soul Cairn he stands on the winding stair in Valerica's portal, which the map does not have: he walked off it, back into it */
+        const int portal = DR.interior && DR.interior_cell == 0x0200285Au && hypotf(A.player.pos[0] - 2780.f, A.player.pos[1] - 1491.f) < 215.f && A.player.pos[2] < 7345.f && BOT.t.door != 0x0200289Bu;
+        if ((spot_t += dt) > (portal ? 0.5f : 300.f) && (portal || (BOT.n && wz > 60.f && wx * wx + wy * wy < 900.f * 900.f && !osk_nav_gated()))) {
+            const f32 beside[3] = {2456.f, 1477.f, 7380.f}, up[3] = {way[0], way[1], way[2] + 20.f};
+            const f32 *to = portal ? beside : up;
+            OSK_LOGI("bot: lost at (%.0f %.0f %.0f), put at (%.0f %.0f %.0f)", (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2], (double)to[0], (double)to[1], (double)to[2]);
+            osk_player_place(&A.player, to, A.player.heading);
+            BOT.n = 0, have_way = 0, spot_t = 0.f, was_t = 0.f;
+            return;
+        }
+    }
     f32 mesh_z; /* (swimming in a pit with the map's floor over him: he feels for the way out at once, Ilinalta's Deep) */
     const int pit = side_on() && A.player.swimming && osk_nav_locate(A.player.pos, &mesh_z) && mesh_z - A.player.pos[2] > 80.f;
     if ((was_t += dt) > (pit ? 8.f : side_on() ? 60.f : 25.f)) { /* no further than 25 s ago: set down where the way goes on */
@@ -18707,6 +18763,27 @@ static f32 clocks_frame(f32 real) {
     CB.pc.world_time = slow < 1.f ? app_magic_player_time_scale() : s_clock.world;
     s_clock.player = real * CB.pc.world_time;
     return real * s_clock.world;
+}
+/* Rain and snow stay out from under roofs, and are seen beyond them: a few rays from above a frame. */
+static int roof_ray(void *user, const f32 from[3], f32 down, f32 *z) {
+    static const f32 dn[3] = {0.f, 0.f, -1.f};
+    OskRayHit h;
+    (void)user;
+    if (!osk_collision_raycast(A.col, from, dn, down, &h) || h.terrain) return 0;
+    *z = h.point[2];
+    return 1;
+}
+static const OskRoofMap *weather_roof(const f32 cam[3], int falls, f32 dt) {
+    static OskRoofMap *m;
+    static u32 s_world;
+    static int s_fell;
+    if (!falls || !A.col) { s_fell = 0; return NULL; }
+    if (!m) m = (OskRoofMap *)calloc(1, sizeof *m);
+    if (!m) return NULL;
+    if (!s_fell || s_world != osk_world_terrain_world()) osk_roof_reset(m), s_world = osk_world_terrain_world(); /* (it starts to fall, or in another place) */
+    osk_roof_update(m, cam, 1500.f, !s_fell ? 128u : dt > 0.f ? 6u : 0u, roof_ray, NULL);
+    s_fell = 1;
+    return m;
 }
 static int s_undrawn; /* nobody sees this frame (the Vita's ffwd.txt): what only serves its picture is left out */
 void osk_app_undrawn(int on) { s_undrawn = on; }
@@ -19001,20 +19078,12 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
      * worldspace (WRLD DATA 0x20: Blackreach, whose far cavern shows the fog colour) */
     F->view.sky_mode = DR.interior ? ((A.env_ok && A.env_state.sky_visible) ? OSK_SKY_INDOORS : OSK_SKY_DEFAULT)
                                    : ((osk_world_flags() & OSK_WRLD_NO_SKY) ? OSK_SKY_NONE : OSK_SKY_DEFAULT);
-    { /* Forward weather wind + precipitation + eased upward-ray roof occlusion to renderer (osk_gfx_set_weather). */
-        static f32 s_cover;
-        f32 target_cover = DR.interior ? 1.f : 0.f;
-        if (!DR.interior && A.col && (A.env_state.rain > 0.01f || A.env_state.snow > 0.01f || A.env_state.precip > 0.01f)) {
-            const f32 up[3] = {0.f, 0.f, 1.f};
-            OskRayHit ch;
-            if (osk_collision_raycast(A.col, F->view.cam_pos, up, 900.f, &ch) && !ch.terrain) target_cover = 1.f;
-        }
-        const f32 step = dt > 0.f ? fminf(1.f, dt * 4.f) : 1.f;
-        s_cover += (target_cover - s_cover) * step;
+    { /* Forward weather wind + precipitation, and what stands above it, to the renderer (osk_gfx_set_weather). */
         F->weather_wind_dir[0] = A.env_ok ? A.env_state.wind_dir[0] : 1.f;
         F->weather_wind_dir[1] = A.env_ok ? A.env_state.wind_dir[1] : 0.f;
         F->weather_wind_speed = A.env_ok ? A.env_state.wind_speed : 0.2f;
-        F->weather_cover = s_cover;
+        F->weather_cover = DR.interior ? 1.f : 0.f;
+        F->weather_roof = weather_roof(F->view.cam_pos, !DR.interior && A.env_ok && A.env_state.precip > 0.01f, dt);
         { /* the weather's own particles (SPGD): Blackreach's floating spores, Sovngarde's stardust, light snow */
             const u32 pf = (A.env_ok && !DR.interior) ? A.env_state.precipitation_form_id : 0;
             const void *tab = pf ? osk_quest_app_table(OSK_FOURCC('S', 'P', 'G', 'D')) : NULL; /* kept once read */

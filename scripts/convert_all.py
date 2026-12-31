@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Converts your own copy of Skyrim (2011, "Legendary Edition" data) into everything OpenSK-Vita loads: the whole world,
-interiors, people, animations, sound, menus and the optional extras the game mounts when present.
+"""Converts your own copy of Skyrim (the 2011 game or the Special Edition) into everything OpenSK-Vita loads: the whole
+world, interiors, people, animations, sound, menus and the optional extras the game mounts when present.
 
   convert_all.py [--data "<Skyrim>/Data"] [--out DIR] [options]      (macOS, Windows, Linux; Python 3.9 or newer)
 
-  --data DIR         Skyrim's Data folder (default: Steam's usual folder). Opened READ ONLY.
+  --data DIR         Skyrim's Data folder (default: Steam's usual folder; the 2011 game's when both editions are there).
+                     Opened READ ONLY.
   --out DIR          where the converted files go (default ~/OpenSK-Vita-install). Never the Data folder.
   --bin DIR          the converters (default: bin/ of a release, else build/host/tools/oskc of a checkout)
   --lang LANGUAGE    text and voice language: English, German, French, Italian, Spanish, Polish, Czech, Russian, Chinese (Japanese: untested)
-                     (detected from Data/Strings; English when it is there too)
+                     (detected from Data/Strings, English when it is there too; from the voices in the Special Edition)
   --dlc auto|none    Dawnguard, Hearthfire and Dragonborn: those found in the Data folder (auto, the default), or none of them
   --no-extra-voices  leave out voices_quests.osk, voices_generic.osk and voices_dlc.osk (about 2.9 GB: every voice line but those of the first main quests,
                      Riverwood and Whiterun's quests; people elsewhere are then silent)
@@ -32,11 +33,13 @@ Vulkan graphics card it takes the processor an hour or more. Nothing it writes m
 of the game.
 """
 import copy
+import functools
 import glob
 import heapq
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -174,7 +177,7 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   doors v14 (the domes of the Oculory, rings and hub of the Tower of Mzark, the fire pillars of Irkngthand and hinge triggers: each
 #   stood still, and the Oculory's armillary had two lights too many) and effects v22 (particles.osk: those pillars' flames go round
 #   with the ring they come out of).
-STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 29, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 22, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
@@ -385,7 +388,27 @@ def steam_libraries():
 
 
 def skyrim_data_candidates():
-    return [os.path.join(lib, "steamapps", "common", "Skyrim", "Data") for lib in steam_libraries()]
+    """where Steam puts Skyrim: the 2011 game in every library first, then the Special Edition"""
+    return [os.path.join(lib, "steamapps", "common", name, "Data") for name in ("Skyrim", "Skyrim Special Edition") for lib in steam_libraries()]
+
+
+def special_edition(data):
+    """Is this the Data folder of Skyrim Special Edition (or the Anniversary Edition, the same with more add-ons)?"""
+    return (os.path.isfile(os.path.join(data, "Skyrim - Meshes0.bsa")) and not os.path.isfile(os.path.join(data, "Skyrim - Meshes.bsa")))
+
+
+def edition(data):
+    return "Special Edition" if special_edition(data) else "2011"
+
+
+def needed_game_files(data):
+    """what the conversion reads, and the voices (has_voices). The Special Edition has everything of the DLCs in its own
+    archives; what comes from its creation club (cc*, _ResourcePack) is not used."""
+    if special_edition(data):
+        return (["Skyrim.esm", "Update.esm", "Skyrim - Meshes0.bsa", "Skyrim - Meshes1.bsa"] + [f"Skyrim - Textures{i}.bsa" for i in range(9)]
+                + ["Skyrim - Animations.bsa", "Skyrim - Interface.bsa", "Skyrim - Misc.bsa", "Skyrim - Sounds.bsa"])
+    return ["Skyrim.esm", "Update.esm", "Skyrim - Meshes.bsa", "Skyrim - Textures.bsa", "Skyrim - Animations.bsa",
+            "Skyrim - Interface.bsa", "Skyrim - Misc.bsa", "Skyrim - Sounds.bsa", "Update.bsa"]
 
 
 def has_voices(data):
@@ -1669,35 +1692,73 @@ DLCS = (("Dawnguard.esm", "Dawnguard", "Dawnguard.bsa"), ("HearthFires.esm", "He
 
 
 def dlcs_there(data):
-    """the DLCs whose plugin and archive are both in the Data folder: [(plugin, name)]"""
+    """the DLCs whose plugin and archive are both in the Data folder: [(plugin, name)]; the Special Edition has no archives for them"""
     have = {n.lower(): n for n in os.listdir(data)}
-    return [(have[esm.lower()], name) for esm, name, bsa in DLCS if esm.lower() in have and bsa.lower() in have]
+    se = special_edition(data)
+    return [(have[esm.lower()], name) for esm, name, bsa in DLCS if esm.lower() in have and (se or bsa.lower() in have)]
+
+
+@functools.lru_cache(maxsize=8)
+def archive_names(path, _size, _changed):
+    """the files in an archive of the Special Edition (version 105), as folder\\name; the contents are tools/oskc/bsa.cpp's affair"""
+    with open(path, "rb") as f:
+        head = f.read(36)
+        magic, version, at, _, folders, files, _, names_size, _ = struct.unpack("<4s8I", head)
+        if magic != b"BSA\0" or version != 105 or folders > 1 << 20 or files > 1 << 24:
+            return []
+        f.seek(at)
+        counts = [struct.unpack_from("<8xI", f.read(24))[0] for _ in range(folders)]
+        out = []
+        for n in counts:
+            out += [f.read(f.read(1)[0]).rstrip(b"\0")] * n
+            f.seek(16 * n, 1)
+        names = f.read(names_size).split(b"\0")
+    return [(d + b"\\" + n).decode("cp1252", "replace").lower() for d, n in zip(out, names)]
+
+
+def string_tables(data):
+    """{language in small letters: its name} of the string tables of this copy: in the "Strings" folder, or in the Special Edition's
+    interface archive, which has all of them whatever language was installed"""
+    try:
+        names = sorted(os.listdir(strings_dir(data)))
+    except OSError:
+        names = []
+    if special_edition(data):
+        for a in ("Skyrim - Interface.bsa", "Skyrim - Patch.bsa"):
+            path = os.path.join(data, a)
+            try:
+                st = os.stat(path)
+                names += [n[8:] for n in archive_names(path, st.st_size, st.st_mtime_ns) if n.startswith("strings\\")]
+            except (OSError, struct.error, IndexError):
+                pass
+    return {m.group(1).lower(): m.group(1) for m in (re.fullmatch(r"skyrim_(\w+)\.strings", n, re.I) for n in names) if m}
 
 
 def has_strings(data, lang):
-    target = f"skyrim_{lang}.strings".lower()
-    d = strings_dir(data)
-    try:
-        names = os.listdir(d)
-    except OSError:
-        return False
-    return any(n.lower() == target and os.path.isfile(os.path.join(d, n)) for n in names)
+    return lang.lower() in string_tables(data)
+
+
+def voice_language(data):
+    """The language the Special Edition was installed in: that of its voices ("Skyrim - Voices_de0.bsa"), or "" """
+    codes = {"en": "English", "de": "German", "fr": "French", "it": "Italian", "es": "Spanish", "pl": "Polish", "ru": "Russian", "ja": "Japanese"}
+    here = {m.group(1) for m in (re.fullmatch(r"skyrim - voices_([a-z]+)\d*\.bsa", n.lower()) for n in os.listdir(data)) if m}
+    return next((v for k, v in codes.items() if k in here and (k != "en" or len(here) == 1)), "")
 
 
 def found_languages(data):
     """The languages of this copy of the game: those it was sold in first, then others (players' translations have their own names)"""
-    try:
-        names = os.listdir(strings_dir(data))
-    except OSError:
-        return []
-    here = {m.group(1).lower(): m.group(1) for m in (re.fullmatch(r"skyrim_(\w+)\.strings", n, re.I) for n in sorted(names)) if m}
+    here = string_tables(data)
     known = [x for x in LANGUAGES if x.lower() in here]
+    if special_edition(data):  # its voices' language before the others
+        known.sort(key=lambda x: x != voice_language(data))
     return known + [v.capitalize() for k, v in sorted(here.items()) if k not in {x.lower() for x in LANGUAGES}]
 
 
 def thousands_of_letters(data, lang):
     """Is the text Chinese or Japanese (UTF-8)? Translations made by players often sit in the English files."""
     target = f"skyrim_{lang}.strings".lower()
+    if special_edition(data) and lang.lower() in ("chinese", "japanese"):
+        return True
     try:
         folder = os.path.join(data, "Strings")
         name = next(n for n in os.listdir(folder) if n.lower() == target)
@@ -1780,15 +1841,17 @@ def main(argv):
     data = (a["data"] or default_data()).rstrip("/\\") or "/"
     if not os.path.isfile(os.path.join(data, "Skyrim.esm")):
         die(f'no Skyrim.esm in "{data}": point --data at Skyrim\'s Data folder')
-    for f in ("Update.esm", "Skyrim - Meshes.bsa", "Skyrim - Textures.bsa", "Skyrim - Animations.bsa",
-              "Skyrim - Interface.bsa", "Skyrim - Misc.bsa", "Skyrim - Sounds.bsa", "Update.bsa"):
+    se = special_edition(data)
+    for f in needed_game_files(data):
         if not os.path.isfile(os.path.join(data, f)):
-            die(f'"{data}" has no "{f}". OpenSK-Vita needs Skyrim (2011) with its original archives.')
+            die(f'"{data}" has no "{f}". OpenSK-Vita needs Skyrim (2011) or Skyrim Special Edition with its original archives.')
     # Select the localized text tables before doing any expensive conversion. Skyrim's English and German archives may
     # coexist; allow an explicit choice in that case.
     lang = a["lang"]
     if not lang:
         found = [x for x in LANGUAGES if has_strings(data, x)]
+        if se and voice_language(data) in found:  # every copy has all the texts
+            found = [voice_language(data)]
         if not found:
             die(f"no Skyrim string table of a known language found in {data}/Strings; specify --lang LANGUAGE")
         if len(found) > 1 and found[0] != "English":
@@ -1807,7 +1870,8 @@ def main(argv):
     else:
         os.environ.pop("OSKC_PLUGINS", None)
     if not has_voices(data):  # osk-audio --lang opens the neutral archive and the chosen language's
-        die(f'"{data}" has no "Skyrim - Voices.bsa". OpenSK-Vita needs Skyrim (2011) with its original archives.')
+        voices = "Skyrim - Voices_en0.bsa" if se else "Skyrim - Voices.bsa"
+        die(f'"{data}" has no "{voices}". OpenSK-Vita needs Skyrim (2011) or Skyrim Special Edition with its original archives.')
     if not has_strings(data, lang):
         die(f"no Skyrim_{lang}.STRINGS found in {data}/Strings")
     out = a["out"]
@@ -1890,6 +1954,13 @@ def main(argv):
     changed = []
     if previous_lang.lower() != lang_mark.lower():
         changed.append(f"language changed from {previous_lang} to {lang_mark}")
+    try:
+        with open(os.path.join(stages_dir, "edition")) as f:
+            previous_edition = f.read().strip()
+    except OSError:
+        previous_edition = "2011"
+    if previous_edition != edition(data):
+        changed.append(f"Skyrim's edition changed from {previous_edition} to {edition(data)}" if any(done_marks(stages_dir)) else "")
     if previous_plugins.lower() != ",".join(plugins).lower():
         changed.append("the DLCs changed" if any(done_marks(stages_dir)) else "")
     if changed:
@@ -1904,7 +1975,7 @@ def main(argv):
             os.remove(os.path.join(out, "opensk_manifest.txt"))
         except OSError:
             pass
-    for name, text in (("language", lang_mark), ("plugins", ",".join(plugins))):
+    for name, text in (("language", lang_mark), ("plugins", ",".join(plugins)), ("edition", edition(data))):
         with open(os.path.join(stages_dir, name + ".tmp"), "w", newline="\n") as f:
             f.write(text + "\n")
         replace(os.path.join(stages_dir, name + ".tmp"), os.path.join(stages_dir, name))
@@ -1977,7 +2048,7 @@ def main(argv):
         replace(tmp, os.path.join(out, "opensk_manifest.txt"))
 
     n = sum(1 for s in STAGES if want_stage(s))
-    say(f"convert_all: Skyrim data  {data}", f"convert_all: output       {out}", f"convert_all: language     {lang}",
+    say(f"convert_all: Skyrim data  {data}{' (Special Edition)' if se else ''}", f"convert_all: output       {out}", f"convert_all: language     {lang}",
         f"convert_all: DLCs         {', '.join(name for _, name in dlcs) or 'none'}",
         f"convert_all: converters   {bin_dir}", f"convert_all: ffmpeg       {ffmpeg or '(not found)'}", f"@@ BEGIN {n}")
     run = Run(conv, [s for s in STAGES if want_stage(s)], redo, stages_dir, missing_programs, write_manifest, a["extra_voices"], t0)

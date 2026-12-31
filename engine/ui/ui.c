@@ -105,6 +105,7 @@ static const char *const k_action_names[OSK_ACT_ALL] = { /* the menu's own words
 OSK_STATIC_ASSERT(OSK_ACT_MORE <= sizeof((OskUiSettings *)0)->more_binds / sizeof(u32), "more_binds has room for every action");
 #define PAD_BUTTONS (OSK_BTN_CROSS | OSK_BTN_CIRCLE | OSK_BTN_SQUARE | OSK_BTN_TRIANGLE | OSK_BTN_L | OSK_BTN_R | OSK_BTN_START | \
                      OSK_BTN_SELECT | OSK_BTN_UP | OSK_BTN_DOWN | OSK_BTN_LEFT | OSK_BTN_RIGHT)
+#define EXT_BUTTONS (OSK_BTN_EXT_L2 | OSK_BTN_EXT_R2 | OSK_BTN_EXT_L3 | OSK_BTN_EXT_R3) /* a PlayStation 3 or 4 controller's */
 static u32 *bind_of(OskUiSettings *s, int action) { return action < OSK_ACT_COUNT ? &s->keybinds[action] : &s->more_binds[action - OSK_ACT_COUNT]; }
 
 void osk_ui_controls_defaults(u32 out_binds[OSK_ACT_ALL]) {
@@ -151,13 +152,17 @@ const char *osk_ui_controls_button_name(u32 vita_btn) {
     case OSK_BTN_LEFT:     return "Left";
     case OSK_BTN_RIGHT:    return "Right";
     case OSK_BTN_CROSS:    return "PS3_A";
+    case OSK_BTN_EXT_L2:   return "PS3_LT";
+    case OSK_BTN_EXT_R2:   return "PS3_RT";
+    case OSK_BTN_EXT_L3:   return "PS3_L3";
+    case OSK_BTN_EXT_R3:   return "PS3_R3";
     default:               return "UnknownKey"; /* the menu's empty key: a touch half's name is written in it, or it is hidden */
     }
 }
 
 int osk_ui_controls_remap(int action, u32 vita_btn) {
     if (action < 0 || action >= OSK_ACT_ALL) return 0;
-    u32 bit = vita_btn & (PAD_BUTTONS | OSK_BTN_TOUCH);
+    u32 bit = vita_btn & (PAD_BUTTONS | EXT_BUTTONS | OSK_BTN_TOUCH);
     if (!bit) return 0;
     /* Isolate lowest set bit if multiple pressed */
     bit &= (u32)(-(s32)bit);
@@ -179,7 +184,7 @@ int osk_ui_controls_remap(int action, u32 vita_btn) {
     return 1;
 }
 
-void osk_ui_controls_reset(void) { default_binds(&U.settings); }
+void osk_ui_controls_reset(void) { default_binds(&U.settings), U.settings.swap_sticks = 0; }
 
 u32 osk_ui_controls_touch(int playing) {
     if (ui_journal_remapping()) return OSK_BTN_TOUCH;
@@ -1174,6 +1179,7 @@ int osk_ui_settings_from_image(const void *data, u32 size) {
         const u32 left = PAD_BUTTONS & ~used;
         s.more_binds[OSK_ACT_FAVORITES - OSK_ACT_COUNT] = left & OSK_BTN_UP ? OSK_BTN_UP : left & (u32)(-(s32)left);
     }
+    s.swap_sticks = s.swap_sticks != 0;
     U.settings = s;
     return 1;
 }

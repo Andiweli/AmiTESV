@@ -710,6 +710,7 @@ void osk_q_live_alarm(OskQuestSys *qs, u32 who, u32 criminal); /* they call for 
 void osk_q_live_reported(OskQuestSys *qs, u32 victim, u32 trespasser);
 void osk_q_ai_cond_state(const OskQuestSys *qs, u32 ref, int *moving, int *sitting, int *flying_state);
 u32 osk_q_fdir(const OskQuestSys *qs, u32 form); /* table fourcc or 0 */
+u32 osk_q_base_type(const OskQuestSys *qs, u32 base); /* record type or 0; doors, activators, furniture and plants too */
 void osk_q_bind_natives(OskQuestSys *qs);
 /* quest_cond.c: the value of condition function `func` (CTDA index) for `ref`, as a native sees it */
 f32 osk_q_cond_value(OskQuestSys *qs, u32 func, u32 ref, u32 p1, u32 p2);

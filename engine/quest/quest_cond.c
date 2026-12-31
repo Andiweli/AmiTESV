@@ -401,8 +401,9 @@ static int ck_form_type(u32 fourcc) {
 static u32 base_type(const OskQuestSys *qs, u32 subj) {
     if (!subj) return 0;
     if (subj == OSK_PLAYER_REF) return OSK_FOURCC('N', 'P', 'C', '_');
-    const u32 base = osk_q_ref_base(qs, subj), t = osk_q_fdir(qs, base ? base : subj);
+    const u32 base = osk_q_ref_base(qs, subj), t = osk_q_base_type(qs, base ? base : subj);
     if (t) return t;
+    if (qs->t.door && osk_rec_find(qs->t.door, subj)) return OSK_FOURCC('D', 'O', 'O', 'R'); /* (data without 'BTYP') */
     return osk_q_traits_npc(qs, subj) ? OSK_FOURCC('N', 'P', 'C', '_') : 0;
 }
 static int is_actor(const OskQuestSys *qs, u32 ref) {
@@ -1571,6 +1572,18 @@ static int eval_one(OskQuestSys *qs, const OskRecCond *c, const OskCondCtx *ctx)
     }
 }
 
+#ifndef __vita__
+/* OSK_COND_TRACE=3000c36: the first condition that fails, for everything asked on behalf of this quest */
+static void cond_trace(OskQuestSys *qs, const OskRecCond *c, u32 at, const OskCondCtx *ctx) {
+    static u32 q = 1;
+    if (q == 1) { const char *e = getenv("OSK_COND_TRACE"); q = e ? (u32)strtoul(e, NULL, 16) : 0; }
+    if (!q || !ctx || ctx->quest != q) return;
+    f32 v = 0.f;
+    const int known = func_value(qs, c, ctx->subject, ctx, &v);
+    OSK_LOGI("COND %08x subject %08x: condition %u fails: function %u (%08x %08x) run on %u/%d gives %g for the subject%s, wanted %u %g", (unsigned)q, (unsigned)ctx->subject, (unsigned)at,
+             (unsigned)c->func, (unsigned)c->param1, (unsigned)c->param2, (unsigned)c->run_on, (int)c->param3, (double)v, known ? "" : " (unknown)", (unsigned)c->op, (double)c->value.f);
+}
+#endif
 int osk_quest_cond_eval(OskQuestSys *qs, OskRecCondRef ref, const OskCondCtx *ctx) {
     if (!ref.count || !qs->conds) return 1;
     if (ref.first + ref.count > qs->ncond) return 1;
@@ -1587,7 +1600,13 @@ int osk_quest_cond_eval_list(OskQuestSys *qs, const OskRecCond *c, u32 n, const 
         group = in_group ? (group || r) : r;
         in_group = 1;
         if (!(c[i].flags & OSK_COND_F_OR)) {  /* closes the group */
-            if (!group) { all = 0; break; }
+            if (!group) {
+                all = 0;
+#ifndef __vita__
+                cond_trace(qs, &c[i], i, ctx);
+#endif
+                break;
+            }
             in_group = 0;
         }
     }
@@ -1845,7 +1864,7 @@ int osk_q2_fill_alias_step(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, Q
                 if (qs->fill_cache[k].gen == qs->fill_gen && qs->fill_cache[k].key == sc->key) fc = &qs->fill_cache[k];
             if (fc) { /* same search earlier in this start: first candidate no alias took yet */
                 u32 found = 0;
-                for (u32 k = 0; k < fc->n && !found; k++) if (!alias_already_used(qs, qi, fc->cand[k])) found = fc->cand[k];
+                for (u32 k = 0; k < fc->n && !found; k++) if ((a->flags & OSK_QALIAS_F_ALLOW_REUSE) || !alias_already_used(qs, qi, fc->cand[k])) found = fc->cand[k];
                 if (found || fc->full) return fill_end(qs, quest, a, sc, t0, found, out);
                 /* every cached candidate used and the list was capped: full scan, no new cache entry */
             }
@@ -1887,6 +1906,7 @@ int osk_q2_fill_alias_step(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, Q
     const u32 *keys = (const u32 *)((const u8 *)qs->t.refl + h->keys_offset);
     const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);
     const int allow_dead = (mine->flags & 0x10) != 0, allow_disabled = (mine->flags & OSK_QALIAS_F_ALLOW_DISABLED) != 0;
+    const int reuse = (a->flags & OSK_QALIAS_F_ALLOW_REUSE) != 0;
     const int in_loaded = (mine->flags & 0x20u) != 0; /* "In Loaded Area" */
     u32 rt_first = 0, rt_n = 0; /* reftype: index range of the type (static data: a suspended scan keeps only cursor) */
     if (sc->reftype) {
@@ -1928,7 +1948,8 @@ int osk_q2_fill_alias_step(OskQuestSys *qs, int qi, const OskRecQuestAlias *a, Q
         if (!allow_dead && (r->flags & OSK_REFL_ACTOR) && ref_dead(qs, f)) continue;
         if (!osk_q2_alias_free(qs, a, f, 0)) continue;
         if (in_loaded && !osk_q_ref_loaded(qs, f)) continue; /* (people about him, not a child of another town) */
-        if (used_all) {
+        if (reuse) { /* (the Pale's steward is its Jarl: BYOHHousePale) */
+        } else if (used_all) {
             u32 k = 0;
             while (k < nused && used[k] != f) k++;
             if (k < nused) continue;

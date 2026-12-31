@@ -915,6 +915,8 @@ int app_magic_equip_shout(u32 form) {
             if (M.cur_shout != i) shout_equip_i(i, 1);
             return M.cur_shout == i;
         }
+    for (u32 i = 0; i < M.power_n; i++)
+        if (M.powers[i] == form) return (power_equip(form), power_on()); /* (a power does as well) */
     return 0;
 }
 static void h_skill(void *user, s16 skill_av, f32 base_xp) {
@@ -3371,7 +3373,7 @@ void app_magic_pre_body(const AppMagicFrame *f) {
     if (osk_quest_app_sys()) /* a spell on its way through a volume that shots set off (TG07's ramp) */
         for (u32 i = 0; i < OSK_MAGIC_MAX_PROJ; i++) {
             const OskMagicProjectile *p = &M.m.proj[i];
-            if (flew[i] || p->live) osk_quest_shot_passes(osk_quest_app_sys(), flew[i] ? was[i] : p->origin, p->pos);
+            if (flew[i] || p->live) osk_quest_shot_passes(osk_quest_app_sys(), flew[i] ? was[i] : p->origin, p->pos, p->spell ? p->spell->form_id : 0u);
         }
     cloaks_frame(in.dt);
     item_charge_frame(1, in.dt);

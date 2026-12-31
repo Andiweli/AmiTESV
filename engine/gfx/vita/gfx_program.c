@@ -1440,7 +1440,7 @@ int gfx_program_snow(int idx) {
             {"lit_v", "lit_snow_v"}, {"lit_pl1_v", "lit_snow_pl1_v"}, {"lit_pl4_v", "lit_snow_pl4_v"},
             {"litnm_v", "litnm_snow_v"}, {"litnm_spec_v", "litnm_snow_v"}, {"litnm_pl1_v", "litnm_snow_pl1_v"},
             {"litnm_pl2_v", "litnm_snow_pl2_v"}, {"litnm_plv_v", "litnm_snow_plv_v"},
-            {"litnm_spec_pl2_v", "litnm_snow_pl2_v"}, {"litnm_spec_plv_v", "litnm_snow_plv_v"},
+            {"litnm_spec_pl1_v", "litnm_snow_pl1_v"}, {"litnm_spec_pl2_v", "litnm_snow_pl2_v"}, {"litnm_spec_plv_v", "litnm_snow_plv_v"},
         };
         static const char *const kf[][2] = {
             {"lit_f", "lit_snow_f"}, {"lit_at_f", "lit_snow_at_f"},
@@ -1448,8 +1448,9 @@ int gfx_program_snow(int idx) {
             {"litnm_spec_f", "litnm_snow_f"}, {"litnm_spec_fast_f", "litnm_snow_fast_f"},
             {"litnm_pl1_f", "litnm_snow_pl1_f"}, {"litnm_pl1_fast_f", "litnm_snow_pl1_fast_f"},
             {"litnm_pl2_f", "litnm_snow_pl2_f"}, {"litnm_pl2_fast_f", "litnm_snow_pl2_fast_f"},
+            {"litnm_spec_pl1_f", "litnm_snow_pl1_f"}, {"litnm_spec_pl1_fast_f", "litnm_snow_pl1_fast_f"},
             {"litnm_spec_pl2_f", "litnm_snow_pl2_f"}, {"litnm_spec_pl2_fast_f", "litnm_snow_pl2_fast_f"},
-        };
+        }; /* (tests/check_snow_twins.py: every program the switches above can choose is in here) */
         const char *vs = NULL, *fs = NULL;
         if (p->abi && p->blend == GFX_BLEND_NONE) {
             for (unsigned i = 0; i < OSK_ARRAY_COUNT(kv); i++)
