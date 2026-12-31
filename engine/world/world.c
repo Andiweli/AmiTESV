@@ -5492,7 +5492,15 @@ static void pr_emit(const OskFrameView *v, OskDrawList *out) {
             if ((far_at > 0.f && dist > far_at) || !osk_world_room_visible_sphere(c, rad)) continue;
         }
         const u8 *glow = osk_world_emit_lookup(d[i].form);
-        emit_mesh(out, d[i].mesh, d[i].world, dist, v, 0, glow, d[i].look, 0, 0);
+        const u32 first = out->count;
+        emit_mesh(out, d[i].mesh, d[i].world, dist, v, 0, glow, d[i].look, 0, d[i].fade);
+        if (!d[i].fade) continue;
+        for (u32 k = first; k < out->count; k++) { /* what is blended has no dither: its own alpha goes */
+            OskDrawItem *it = &out->items[k];
+            if (it->pass != OSK_PASS_TRANSLUCENT) continue;
+            if (!it->tint[3]) it->tint[0] = it->tint[1] = it->tint[2] = it->tint[3] = 255;
+            it->tint[3] = (u8)((u32)it->tint[3] * d[i].fade / 255u), it->dither_fade = 0, it->snow = OSK_DRAW_BODY;
+        }
     }
 }
 
