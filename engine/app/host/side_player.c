@@ -742,7 +742,7 @@ static int sp_key(OskQuestSys *qs, OskSideGoal *g) {
     if (!key || !bot_cast_ok(door ^ key, 3)) return 0;
     for (u32 q = 0; q < qs->nquest; q++) for (u32 a = 0; a < qs->qrows[q].aliases.count; a++) {
         const u32 it = qs->alias_fill[qs->qrows[q].aliases.first + a], in = it && osk_q_ref_base(qs, it) == key ? osk_q_ref_container(qs, it) : 0;
-        if (in && in != OSK_PLAYER_REF && sp_key_at(qs, g, key, in, NULL)) goto found;
+        if (in && in != OSK_PLAYER_REF && !sp_store_room(qs, in) && sp_key_at(qs, g, key, in, NULL)) goto found;
     }
     for (u32 c = 0; c < nc; c++)
         for (u32 i = 0; i < cells[c]->ref_count; i++) {
