@@ -40,6 +40,7 @@ static const struct { u32 base; u8 kind; } kSitBase[] = {
     {0x0010F636u, SK_JARL}, {0x001075FEu, SK_JARL}, {0x00107355u, SK_JARL}, {0x00107354u, SK_JARL}, {0x00107353u, SK_JARL}, {0x00107352u, SK_JARL},
     {0x00107351u, SK_JARL}, {0x000B244Bu, SK_JARL}, {0x000985C2u, SK_JARL}, {0x00103445u, SK_CART}, {0x0005E511u, SK_JARL}, {0x000613A6u, SK_ORE_FLOOR},
     {0x000613A7u, SK_ORE_TABLE}, {0x000E2BC7u, SK_ORE_WALL}, {0x00074A4Eu, SK_LEVER}, {0x00073128u, SK_LEVER}, {0x0009C6DFu, SK_MILL},
+    {0x0403A491u, SK_ORE_FLOOR}, {0x0403A492u, SK_ORE_TABLE}, {0x0403C71Au, SK_ORE_TABLE}, {0x0403A493u, SK_ORE_WALL}, /* Dragonborn's Stalhrim */
     {0x00102010u, SK_FOUNTAIN}, {0x0001A2ADu, SK_ANVIL}, /* the converter takes both for a forge, by their names */
 };
 static const f32 kSeatUp = 34.f; /* a seat's marker lies this high above the floor he stands on (engine/actor SEAT_UP) */

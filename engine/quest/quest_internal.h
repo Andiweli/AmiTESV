@@ -123,7 +123,7 @@ enum { OSK_QX_FLAGS = 0 /* OSK_QAS_* */, OSK_QX_SCALE, OSK_QX_LANDING, OSK_QX_EX
        /* ref 0 */
        OSK_QX_LAST_HORSE = 64, OSK_QX_CHARGEN, OSK_QX_GAMEFLAGS /* OSK_QG_* */, OSK_QX_PERK_POINTS, OSK_QX_CAMERA_TARGET,
        OSK_QX_SEED /* this game's own: whom the levelled lists of people give in it (quest_level.c) */ };
-enum { OSK_QG_GOD = 1u, OSK_QG_NO_FAST_TRAVEL = 2u, OSK_QG_BEAST = 4u, OSK_QG_NO_REPORT = 8u, OSK_QG_LANDING = 16u };
+enum { OSK_QG_GOD = 1u, OSK_QG_NO_FAST_TRAVEL = 2u, OSK_QG_BEAST = 4u, OSK_QG_NO_REPORT = 8u, OSK_QG_NO_LANDING = 32u };
 enum { OSK_QC_EXPELLED = 0, OSK_QC_INFAMY, OSK_QC_INFAMY_VIOLENT, OSK_QC_STOLEN, OSK_QC_STOLEN_NOCRIME, OSK_QC_MURDER, OSK_QC_ATTACK };
 #define osk_q_bribe_amount osk_quest_bribe_cost
 s32 osk_q_actor_level(OskQuestSys *qs, u32 actor);
@@ -180,6 +180,7 @@ typedef struct OskQFxOver { OskScriptValue obj; u32 target, caster; } OskQFxOver
 #define OSK_Q_TRAIL 64         /* horse path points per tether, >= 16 units apart (T-QUEST2; T-INTROVIS 48 -> 64) */
 #define OSK_Q_QNPK 1024        /* alias actors with own quest-dependent packages (vanilla: see the init log) */
 #define OSK_Q_QAPK 6144        /* alias packages (QAPK) flattened with their alias slots (vanilla: 4125) */
+#define OSK_Q_QGIFT 512        /* alias keywords and spells (QALX; vanilla and its three DLCs: 274) */
 #define OSK_Q_QAFC 2048        /* alias factions (QAFC) indexed by faction (vanilla: 1215) */
 #define OSK_Q_TRIG_GRID 9216   /* trigger volume grid entries (a volume is listed in every 4096-unit cell it overlaps; base game 6100, with the DLCs 7418) */
 #define OSK_Q_ANIM_REGS 96
@@ -227,6 +228,8 @@ typedef struct AiActor {
     f32 fly_to[3];             /* where it comes down on the ground (Actor.SetAllowFlying(false)) */
     f32 fly_way[3];            /* where its package had it fly before (fly_led) */
     u8 fly_led;
+    f32 ground_t;              /* until its abilities are asked again whether it may fly (grounds: it may not) */
+    u8 grounds;
     u8 fly, fly_stepped;       /* fly_stepped: fly_step moved it this update */
     u8 with;                   /* a Shout leaf + 1 it does while it flies the current one (Simultaneous); 0 none, or done */
     /* Swept trigger-volume tracking: last checked position and space so fast movement never tunnels thin triggers. */
@@ -410,6 +413,8 @@ struct OskQuestSys {
     u32 nstart_waiters;
     struct { u32 qi, stack; f32 left; } stop_clear[OSK_Q_STOP_CLEARS]; /* T-QUEST8; stack: its shut down stage's script, waited for */
     u32 nstop_clear;
+    struct { u32 ref; f32 left; } fading[OSK_QUEST_FADING_MAX]; /* Disable(true): what fades out first, seconds to go */
+    u32 nfading;
     struct { u32 speaker, info; f32 left; } says[OSK_Q_SAYS]; /* lines of Say that are being spoken */
     struct { u32 quest, stack; f32 left; } scene_stop[16]; /* T-QUEST8: "stop quest on end", after the end fragment */
     u32 nscene_stop;
@@ -520,6 +525,8 @@ struct OskQuestSys {
     u32 save_plugins; /* the plugins (bit = load order) the loaded save has quests of; ~0: nothing to start (osk_quest_start_new_plugins) */
     struct { u32 faction, slot; u32 qi; } qafc[OSK_Q_QAFC]; /* QAFC by faction: alias slot (alias_fill index), quest */
     u32 nqafc;
+    struct { u32 form, slot, qi, has; } qgift[OSK_Q_QGIFT]; /* what an alias gives whoever fills it: the keywords by form, then the spells (has: who has it) */
+    u32 ngift_kw, ngifts, gift_gen;
     /* SetVehicle / TetherToHorse: offsets in the vehicle's frame at attach time (vehicle heading h0) */
     struct { u32 rider, vehicle; f32 off[3], h0, rh0; } riders[OSK_Q_RIDERS]; /* rh0: rider heading at attach (T-QUEST2) */
     u32 nriders;
@@ -586,6 +593,8 @@ struct OskQuestSys {
     u8 fg_built, pad_fg[3];
     u32 (*near_actors_fn)(void *user, OskQuestNearActor *out, u32 cap);
     void *near_actors_user;
+    /* what the player rides (osk_quest_player_mounted, every frame), and what he asks of a dragon */
+    struct { u32 ref, look; u8 flies, land, found; f32 at[3], t; } pmount; /* land: he wants down; found: at `at`; look: how many places were looked at */
     u32 dragon_ground[8]; /* fighting dragons the actor module has on the ground (landed / Dragonrend): GetFlyingState 0 */
     /* issue #9: activators of the loaded cells that are not in 'REFL' (non-persistent REFRs whose script is on the
      * base ACTI: standing stones, shrines), reported by the game (world_acti_fn) */
@@ -707,6 +716,7 @@ u32 osk_q_flst_at(OskQuestSys *qs, u32 list, s32 idx); /* AddForm's forms too, 0
 s32 osk_q_list_count(OskQuestSys *qs, u32 who, u32 item); /* osk_q_item_count, of a form list all its items */
 int osk_q_alias_faction(OskQuestSys *qs, u32 actor, u32 faction); /* QAFC (quest_ai.c) */
 void osk_q_alias_joins(OskQuestSys *qs, u32 slot, u32 ref);
+int osk_q_alias_keyword(const OskQuestSys *qs, u32 ref, u32 keyword);
 void osk_q_alias_leaves_factions(OskQuestSys *qs, u32 ref);
 void osk_q_set_vehicle(OskQuestSys *qs, u32 rider, u32 vehicle); /* Actor.SetVehicle (quest_ai.c), 0 = get off */
 void osk_q_tether(OskQuestSys *qs, u32 cart, u32 horse);        /* ObjectReference.TetherToHorse */
@@ -799,6 +809,7 @@ const struct OskRecNpc *osk_q_npc_part(const OskQuestSys *qs, u32 base, u32 tpl_
  * player alone until a script sets him on.) */
 const struct OskRecNpc *osk_q_actor_npc_part_as(const OskQuestSys *qs, u32 actor, u32 npc, u32 tpl_flag);
 const struct OskRecNpc *osk_q_actor_npc_part(const OskQuestSys *qs, u32 actor, u32 tpl_flag);
+u32 osk_q_leveled_base(OskQuestSys *qs, u32 ref); /* what Actor.GetLeveledActorBase gives */
 u32 osk_q_entry(const OskQuestSys *qs, u32 actor, u32 base); /* the levelled list's entry it is, 0 = its base takes from none */
 u32 osk_q_npc_part_form(const OskQuestSys *qs, u32 base, u32 tpl_flag); /* the same, as a form id (base if none) */
 #define OSK_TPL_SCRIPT 0x200u
@@ -901,6 +912,7 @@ void osk_q_stop_combat_alarm(OskQuestSys *qs, u32 actor);
 void osk_q_combat_over(OskQuestSys *qs, u32 actor);
 u32 osk_q_fights(OskQuestSys *qs, u32 ref); /* whom, 0 nobody (nor when either is dead) */
 void osk_q_ai_player_left(OskQuestSys *qs, u32 world, u32 cell); /* the player has gone from there: those who go with him as well */
+void osk_q_fading_step(OskQuestSys *qs, f32 dt); /* dt < 0: all of it is over at once (a save) */
 void osk_q_set_disabled(OskQuestSys *qs, u32 ref, int dis); /* ObjectReference.Disable / Enable */
 void osk_q_set_restrained(OskQuestSys *qs, u32 ref, int on); /* Actor.SetRestrained / EnableAI(false) */
 void osk_q_set_motion_type(OskQuestSys *qs, u32 ref, s32 mode); /* ObjectReference.SetMotionType (Keyframed/Fixed freezes cart) */

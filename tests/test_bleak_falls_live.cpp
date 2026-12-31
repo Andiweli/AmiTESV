@@ -771,6 +771,8 @@ static void others() {
                     if (osk_nav_locate(w, &z) && std::fabs(z - p[2]) < 80) { q[0] = w[0], q[1] = w[1], q[2] = z + 4; break; }
                 }
                 go(q[0], q[1], q[2]), idle(20), osk_quest_activate(QS(), t.moves, 0x14u);
+                // (it strikes who stands there as it comes up; the one of Irkngthand goes on and off by itself besides, and to use one that runs stops it)
+                for (int n = 0; n < 6 && t.hurts && (idle(100), s_least >= h - 4.f); n++) go(q[0], q[1], q[2]), osk_quest_activate(QS(), t.moves, 0x14u);
             }
             idle(150);
             if (t.moves == kMace && s_mace_fell) std::printf("  (someone else set it off before: %s)\n", t.name);

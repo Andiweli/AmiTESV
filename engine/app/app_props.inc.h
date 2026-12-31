@@ -250,7 +250,8 @@ static int prop_break_set_mesh(u32 ref, u32 base, int at) {
     OskRecDestModel m;
     if (!prop_dmdl_find(base, at, &m)) return 0;
     u64 key = ((u64)m.mesh[1] << 32) | (u64)m.mesh[0];
-    if ((m.model_flags & OSK_DMDLF_MISSING) || m.sphere[3] <= 0.f) key = 0;
+    if ((m.model_flags & OSK_DMDLF_MISSING) || m.sphere[3] <= 0.f || key == osk_path_key("meshes/markers/marker_linkmarker.nif")) key = 0; /* (an editor's marker is
+                                                                                    never seen: the Stalhrim that closes Gyldenhul Barrow is gone once it is hewn out) */
     else if (key && !osk_assets_find(key, NULL)) return 0;
     const int solid = key && (m.model_flags & OSK_DMDLF_COLLISION) && !(m.flags & 0x06u); /* DSTD Disable/Destroy: passable */
     return osk_world_ref_set_mesh(ref, key, solid ? OSK_PROP_MESHF_SOLID : 0u);
@@ -861,6 +862,7 @@ static WProp *wprop_get(u32 ref, int add) {
     p->ref = ref;
     return p;
 }
+static void prop_late_clear(void);
 static void wprops_reset(void) {
     clip_sounds_end(), cb_dragon_streams_end(1);
     osk_world_prop_clear_all();
@@ -869,6 +871,7 @@ static void wprops_reset(void) {
     s_pads.n = s_pads.nin = 0;
     s_prop_came = 1; /* (how the things rest, and what is broken, is looked at again) */
     memset(&s_wp, 0, sizeof s_wp);
+    prop_late_clear();
 }
 static void prop_turn_of(const f32 m[12], f32 turn[3]) { /* REFR Euler angles of a matrix (world.c wm_matrix) */
     const f32 s = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), k = s > 1e-6f ? 1.f / s : 1.f, sy = -m[2] * k;
@@ -1042,6 +1045,34 @@ static f32 app_prop_world_play(void *user, u32 ref, u32 base, u32 cell_id, u32 r
     return now ? 0.001f : PROP_ANIM_S;
 }
 
+/* What scripts play on things whose cell has not come in yet: an OnLoad runs as soon as he is near, before the cell has been
+ * read (a gate that starts open stood shut for good). The last word to each; it is so when the cell is there. */
+#define PROP_LATE 48u
+static struct { struct { u32 ref; char anim[OSK_PROP_NAME]; } e[PROP_LATE]; u32 n; } s_late;
+static void prop_late_add(u32 ref, const char *anim) {
+    u32 i = 0;
+    while (i < s_late.n && s_late.e[i].ref != ref) i++;
+    if (i == PROP_LATE) i--, memmove(&s_late.e[0], &s_late.e[1], sizeof s_late.e[0] * i); /* full: the oldest has gone by */
+    else if (i == s_late.n) s_late.n++;
+    s_late.e[i].ref = ref;
+    snprintf(s_late.e[i].anim, sizeof s_late.e[i].anim, "%s", anim);
+}
+static void prop_late_clear(void) { s_late.n = 0; }
+static void prop_late_play(void) {
+    for (u32 i = 0; i < s_late.n;) {
+        u32 k = 0;
+        const u32 ref = s_late.e[i].ref;
+        const OskWorldCell *c = prop_cell(ref, &k);
+        if (!c) { i++; continue; }
+        char anim[OSK_PROP_NAME];
+        memcpy(anim, s_late.e[i].anim, sizeof anim);
+        s_late.n--;
+        memmove(&s_late.e[i], &s_late.e[i + 1], sizeof s_late.e[0] * (s_late.n - i));
+        OskRecDoorAnim da;
+        const u32 base = c->refs[k].base_form_id;
+        if (s_prop_fns.play == app_prop_world_play || !ui_row("DRAN", base, &da, sizeof da)) s_prop_fns.play(s_prop_fns.user, ref, base, c->id, k, anim);
+    }
+}
 static int prop_anim_play(u32 ref, f32 known, const char *s);
 /* ApplyHavokImpulse on what hangs held back: it falls, once. 0 = it is not such a thing. */
 static int app_prop_fall(u32 ref) {
@@ -1359,7 +1390,7 @@ static void wsta_load(const OskSaveImage *img) {
 static void wprops_rings_down(void);
 /* What a save says of the things in the cells that have come in since. */
 static void wprops_restore(void) {
-    if (!s_wp.pending || !s_scol_came) return;
+    if (!(s_wp.pending || s_late.n) || !s_scol_came) return;
     s_scol_came = 0;
     for (u32 i = 0; i < s_wp.n; i++) {
         WProp *p = &s_wp.e[i];
@@ -1402,6 +1433,7 @@ static void wprops_restore(void) {
             if (!osk_world_prop_play(p->ref, anim, NULL, 1.f, loops ? 0u : (u32)OSK_PROP_PLAYF_INSTANT)) p->flags &= ~(u32)(WPROP_QUIET | WPROP_ANIM);
         }
     }
+    if (s_late.n && s_prop_fns.play) prop_late_play();
     wprops_rings_down();
 }
 /* 1.0 let a ring of a puzzle door turn while the door went down: it came back up and stood in the way for good. In such a

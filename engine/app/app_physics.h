@@ -38,6 +38,8 @@ void app_phys_frame(const OskCollisionWorld *col, f32 dt, const f32 player_pos[3
 
 /* An explosion of that force (its record's) throws everything loose within `radius` of `c`. Returns how many things moved. */
 u32 app_phys_blast(const f32 c[3], f32 radius, f32 force);
+/* Something solid went (its sphere): the loose things within it with nothing under them any more fall. How many. */
+u32 app_phys_floor_gone(const OskCollisionWorld *col, const f32 c[3], f32 radius);
 #define APP_PHYS_BALL (1ull << 63) /* in a body's user: an effect's ball (app/fx_art.c), neither seen nor heard, which moves nothing */
 /* The same for a body of its own (h of game/physics.h; what flies out of the explosion's model). */
 void app_phys_explode_body(u32 h, const f32 c[3], f32 force, f32 mass);

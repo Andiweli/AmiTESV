@@ -753,20 +753,27 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
         f32 move[3] = { p->vel[0] * dt, p->vel[1] * dt, dz };
         if (p->blocker_count) blockers_clip(p, &cap, move);
         p->vel[2] = dt > 0.f ? dz / dt : 0.f;
-        f32 from[3];
-        gm_copy(from, p->pos);
+        const f32 level[3] = { move[0], move[1], 0.f }, want2 = move[0] * move[0] + move[1] * move[1];
+        f32 start[3], slid[3];
+        gm_copy(start, p->pos);
         osk_collision_move_slide(w, &cap, p->pos, move, s->skin, walk_cos, 0, NULL);
+        gm_copy(slid, p->pos);
+        /* what he steps over on foot he gets over in the water too: a pool's stairs and rims start below his feet */
+        if (want2 > 0.f && dz >= 0.f && horizontal_dist2(slid, start) < want2 * 0.999f &&
+            (step_up(p, w, &cap, start, slid, level, walk_cos, s->step_height, 0) || large_step_up(p, w, &cap, start, slid, level, walk_cos))) {
+            p->grounded = 0; /* how deep it is there tells the next frame whether he stands */
+            if (p->pos[2] <= start[2]) gm_copy(p->pos, slid);
+        }
         p->fall_peak_z = p->pos[2];
         p->air_steps = 0;
-        const f32 want2 = move[0] * move[0] + move[1] * move[1];
         if (p->climb_t > 0.f) {
             OskSweepHit h;
-            if (p->pos[2] >= p->climb_z - 1.f && horizontal_dist2(p->pos, from) > 0.f && osk_collision_ground_probe(w, &cap, p->pos, 4.f, s->skin, &h) && ground_hit(w, &h, walk_cos)) {
+            if (p->pos[2] >= p->climb_z - 1.f && horizontal_dist2(p->pos, start) > 0.f && osk_collision_ground_probe(w, &cap, p->pos, 4.f, s->skin, &h) && ground_hit(w, &h, walk_cos)) {
                 p->climb_t = 0.f;
                 p->swimming = 0;
                 set_grounded(p);
             }
-        } else if (mag > 0.3f && want2 > 1e-4f && horizontal_dist2(p->pos, from) < 0.16f * want2 && p->pos[2] > surf_z - 24.f && swim_ledge(p, w, &cap, water, walk_cos, &p->climb_z)) {
+        } else if (mag > 0.3f && want2 > 1e-4f && horizontal_dist2(p->pos, start) < 0.16f * want2 && p->pos[2] > surf_z - 24.f && swim_ledge(p, w, &cap, water, walk_cos, &p->climb_z)) {
             p->climb_t = 1.f;
         }
     } else {

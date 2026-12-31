@@ -493,10 +493,15 @@ void osk_world_ref_state_changed(void);
  * (default OFF). When gated ON and a callback is installed, we_update skips the 30-frame periodic rescan while
  * the generation is unchanged and rescans immediately whenever it changes. */
 typedef u32 (*OskWorldRefGenFn)(void *user);
+/* References a script lets fade away: drawn as what leaves its fade range is (forms: kept by the caller, 0 = none). */
+void osk_world_set_vanishing(const u32 *forms, u32 n);
 void osk_world_set_ref_gen_fn(OskWorldRefGenFn fn, void *user);
 void osk_world_enable_set_gen_gate(int on);
 int osk_world_enable_gen_gate(void);
 u32 osk_world_enable_eval_count(void);
+/* The masks as of now, if the generation has moved on since they were made: for who asks osk_world_ref_enabled before the next
+ * osk_world_update (the collision). */
+void osk_world_enable_catch_up(void);
 /* 1 when the ref (cell id, OskCellRef index) is currently enabled (enable parents + state callback applied). */
 int osk_world_ref_enabled(u32 cell_id, u32 ref_index);
 void osk_world_late_trace_dump(void); /* OSK_LATE_TRACE (world.c): writes what it has and starts anew */

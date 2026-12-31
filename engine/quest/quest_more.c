@@ -2063,7 +2063,7 @@ static int g_flag(OskScriptCall *c, void *u, u32 bit, int on, int what, int arg)
 static int g_travel_on(OskScriptCall *c, void *u) { const int on = ab(c, 0, 1); return g_flag(c, u, OSK_QG_NO_FAST_TRAVEL, !on, OSK_QDO_FAST_TRAVEL_ENABLE, on); }
 static int g_report(OskScriptCall *c, void *u) { const int on = ab(c, 0, 1); return g_flag(c, u, OSK_QG_NO_REPORT, !on, OSK_QDO_REPORT_CRIME, on); }
 static int g_beast(OskScriptCall *c, void *u) { const int on = ab(c, 0, 0); return g_flag(c, u, OSK_QG_BEAST, on, OSK_QDO_BEAST_FORM, on); }
-static int g_landing(OskScriptCall *c, void *u) { const int on = ab(c, 0, 1); return g_flag(c, u, OSK_QG_LANDING, on, OSK_QDO_FLYING_MOUNT_LANDING, on); }
+static int g_landing(OskScriptCall *c, void *u) { const int on = ab(c, 0, 1); return g_flag(c, u, OSK_QG_NO_LANDING, !on, OSK_QDO_FLYING_MOUNT_LANDING, on); }
 static int d_god(OskScriptCall *c, void *u) { const int on = ab(c, 0, 1); return g_flag(c, u, OSK_QG_GOD, on, OSK_QDO_GOD_MODE, on); }
 static int g_travel_is(OskScriptCall *c, void *u) { return ret_b(c, !(osk_q_x(QS(u), 0, OSK_QX_GAMEFLAGS) & OSK_QG_NO_FAST_TRAVEL)); }
 static int g_travel_controls(OskScriptCall *c, void *u) { return ret_b(c, !(osk_q_x(QS(u), 0, OSK_QX_GAMEFLAGS) & OSK_QG_NO_FAST_TRAVEL) && !(QS(u)->player_controls & OSK_QCTL_MENU)); }

@@ -189,6 +189,9 @@ typedef struct OskQuestConfig {
     int lenient_alias_fill;
 } OskQuestConfig;
 
+/* The keywords (KWDA) and spells (ALSP) quest aliases give to who fills them, for as long as he does. rows: records' QALX,
+ * n times quest, alias, OSK_QALX_*, form; the other kinds are left out. Once, after osk_quest_sys_create. */
+void osk_quest_alias_gifts(OskQuestSys *qs, const u32 *rows, u32 n);
 void osk_quest_default_config(OskQuestConfig *cfg);
 size_t osk_quest_sys_mem_size(const OskQuestConfig *cfg);
 /* Binds the quest natives into cfg->vm (osk_script_bind_native) and installs form_is_a / attach_on_demand. Note:
@@ -474,6 +477,9 @@ int osk_quest_door_front(const OskQuestSys *qs, u32 ref, f32 out[3]);
 /* Opening hours of a load door into a place with an owner and a lock: 1 shut now, 0 open now, -1 = it keeps none. */
 int osk_quest_door_hours(OskQuestSys *qs, u32 ref);
 /* The console and the game's own use of ObjectReference.Enable / Disable, SetLockLevel, SetScale and Actor.Resurrect */
+/* The references a script disabled with a fade, still there for the moment (fFadeOutTime): fills out, returns how many. */
+#define OSK_QUEST_FADING_MAX 16u
+u32 osk_quest_refs_fading(const OskQuestSys *qs, u32 out[OSK_QUEST_FADING_MAX]);
 void osk_quest_ref_set_disabled(OskQuestSys *qs, u32 ref, int disabled);
 void osk_quest_ref_set_lock_level(OskQuestSys *qs, u32 ref, s32 level);
 void osk_quest_ref_set_scale(OskQuestSys *qs, u32 ref, f32 scale);
@@ -607,6 +613,9 @@ typedef struct OskQuestWorldFns {
     /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
      * nowhere near it, -1 = the game does not know that place. Optional. */
     int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
+    /* Under pos: dry level ground, `room` units each way. 1: there, and pos[2] is on it. Optional (a dragon with a rider finds no
+     * place to land but its marker). */
+    int (*land_room)(void *user, f32 pos[3], f32 room, u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 
@@ -818,7 +827,8 @@ enum { /* osk_quest_actor_state bits */
     OSK_QAS_NO_PLAYER_CONTROLS = 1u << 20, OSK_QAS_SNEAK = 1u << 21, OSK_QAS_WEAPON_DRAWN = 1u << 22, OSK_QAS_WEAPON_SHEATHED = 1u << 23,
     OSK_QAS_FIGHT_STOPPED = 1u << 24, /* StopCombat, StopCombatAlarm: until its next fight */
     OSK_QAS_RAISED = 1u << 25,        /* a spell has it up again: it dies when that is over */
-    OSK_QAS_THRALL = 1u << 26         /* ... which it never is */
+    OSK_QAS_THRALL = 1u << 26,        /* ... which it never is */
+    OSK_QAS_GROUNDS = 1u << 27        /* it has had an ability that keeps it from flying (actor value 153), as long as its conditions hold */
 };
 u32 osk_quest_actor_state(const OskQuestSys *qs, u32 ref);
 void osk_quest_set_actor_state(OskQuestSys *qs, u32 ref, u32 bits, int on);
@@ -851,6 +861,15 @@ u32 osk_quest_encounter_level(OskQuestSys *qs, u32 ref);
 /* Leveled*.AddForm: the i-th entry scripts added to a levelled list; returns how many there are. */
 u32 osk_quest_leveled_added(const OskQuestSys *qs, u32 list, u32 i, u32 *form, s32 *level, s32 *count);
 u32 osk_quest_ingredient_known(const OskQuestSys *qs, u32 ingr); /* Ingredient.Learn*: bit i = effect i */
+/* What the player rides, told every frame (0: nothing). flies: a dragon, whose packages go on leading it. */
+void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies);
+/* The rider wants the dragon to land (on), or no longer. 0: not here (Game.SetAllowFlyingMountLandingRequests, the places the game
+ * keeps dragons off the ground). It looks for level ground; once it stands there GetFlyingState is 0. */
+int osk_quest_mount_land(OskQuestSys *qs, int on);
+int osk_quest_flying_state(const OskQuestSys *qs, u32 ref); /* GetFlyingState: 0 on the ground .. 5 perched */
+int osk_quest_mount_landing(const OskQuestSys *qs); /* 0 no, 1 it looks for a place, 2 it comes down */
+int osk_quest_dragon_mount(OskQuestSys *qs, u32 ref); /* 1: a dragon that lets itself be ridden (its keyword) and stands on the ground */
+int osk_quest_can_fly_here(const OskQuestSys *qs, u32 world);
 void osk_quest_set_last_horse(OskQuestSys *qs, u32 horse);       /* the player mounted it: his own or nobody's (0: none) */
 u32 osk_quest_last_horse(const OskQuestSys *qs);
 /* Puts the reference down there, as MoveTo would. */
@@ -1055,6 +1074,7 @@ typedef struct OskQuestAiDirective {
     f32 goal[3];
     u32 world, cell;              /* goal space (exterior world / interior cell) */
     f32 radius;
+    u32 may;                      /* what he may do about the place (OSK_QMAY_*; osk_quest_package_may) */
     u32 unarmed, drawn;           /* the package keeps his weapons off / in hand */
     u32 ignores;                  /* the package has him take no notice of fights */
     u32 fights;                   /* issue #18: a dragon in the air that leaves its flight to fight (dragon_behave) */
@@ -1212,6 +1232,9 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
 int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out); /* what it has him use his weapon on where he is (fires_*); 0 nothing */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
+/* What a package that has its people about a place lets them do there: OSK_QMAY_* (OSK_QMAY_ALL when it says nothing of it). */
+enum { OSK_QMAY_EAT = 1, OSK_QMAY_SLEEP = 2, OSK_QMAY_TALK = 4, OSK_QMAY_MARKERS = 8, OSK_QMAY_SIT = 16, OSK_QMAY_WANDER = 32, OSK_QMAY_SPECIAL = 64, OSK_QMAY_ALL = 127 };
+u32 osk_quest_package_may(void *qs, u32 pack_form);
 /* The round of a package that patrols: the marker after *node (0: where it begins, at the nearest if it says so), where it is and faces,
  * how long he stands there. 0: no patrol; 1: go on to it; 2: there is only this one, his post. After the last comes the first. */
 int osk_quest_package_round(void *qs, u32 pack, u32 actor, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
@@ -1260,6 +1283,7 @@ u32 osk_quest_greet_player_goal(OskQuestSys *qs, const u32 *quests, u32 nquests,
 u32 osk_quest_door_near(const OskQuestSys *qs, u32 world, u32 cell, const f32 pos[3], f32 max_dist, f32 door_pos[3]);
 /* Trigger volumes containing `ref` (player included), up to cap. */
 u32 osk_quest_triggers_at(const OskQuestSys *qs, u32 ref, u32 *out, u32 cap);
+void osk_quest_body_moves(OskQuestSys *qs, u32 ref); /* a dead body falls or is dragged: the volumes it comes into and leaves (their OnTriggerEnter, OnTriggerLeave) */
 /* Combat events from the game (or the replay's abstract fights): OnHit on the victim, OnCombatStateChanged
  * (0 not in combat, 1 in combat, 2 searching) on the actor; both reach its alias scripts too. */
 void osk_quest_actor_hit(OskQuestSys *qs, u32 victim, u32 aggressor, u32 weapon);
@@ -1291,7 +1315,7 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
  * OSK_QUEST_OBJECT_HIT_DAMAGE. */
 #define OSK_QUEST_OBJECT_HIT_DAMAGE 20.f /* [ASSUMED] a hit without a number of its own */
 void osk_quest_hit_damage(OskQuestSys *qs, f32 damage);
-int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage);
+int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage, int external); /* external: a blow, not a script or a fire of its own */
 /* T-QUEST8: `actor` holds a ward up (a ward effect was applied to it in the last OSK_Q_FX_SECONDS). */
 int osk_quest_ward_up(const OskQuestSys *qs, u32 actor);
 /* T-QUEST7: OSK_QACT_* of an actor: its base record's flags, what scripts changed on the base (ActorBase.SetEssential,

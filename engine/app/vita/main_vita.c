@@ -35,6 +35,7 @@
  * streaming is idle (window captures, compare with osk-view via img-diff). T-PARTICLES: optional trailing tokens
  * cell=CELL (interior, x y z cell-local) or world=WRLD (another exterior worldspace) travel there first, as the GPU
  * matrix poses do; "settled" then also waits for the arrival. */
+#include <psp2/appmgr.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/processmgr.h>
 #include "app/app.h"
@@ -1753,6 +1754,10 @@ int main(void) {
             fclose(rf);
             OSK_LOGI("app: pak folder %s (data_root.txt)", ac.data_root);
         }
+    }
+    { /* (a save or a log that will not go onto a full card is told apart by this) */
+        uint64_t size = 0, left = 0;
+        if (sceAppMgrGetDevInfo("ux0:", &size, &left) >= 0) OSK_LOGI("boot: the card has %u of %u MB free", (unsigned)(left >> 20), (unsigned)(size >> 20));
     }
     /* E5: residency budgets from the renderer's real GPU pools (the fixed 48 + 64 + 6 MB defaults exceeded them) */
     osk_gfx_suggest_budgets(&ac.budget_mesh_mb, &ac.budget_texture_mb, &ac.budget_terrain_mb);

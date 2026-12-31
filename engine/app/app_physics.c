@@ -648,6 +648,21 @@ u32 app_phys_blast(const f32 c[3], f32 radius, f32 force) {
     return hit;
 }
 
+u32 app_phys_floor_gone(const OskCollisionWorld *col, const f32 c[3], f32 radius) {
+    u32 n = 0;
+    for (u32 i = 0; M.ok && col && i < M.ncand; i++) {
+        const Cand *k = &M.cand[i];
+        f32 p[3];
+        lies_at(k, p);
+        const f32 d[3] = {p[0] - c[0], p[1] - c[1], p[2] - c[2]}, l = radius + k->r, down[3] = {0.f, 0.f, -1.f};
+        OskRayHit h;
+        if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > l * l || osk_collision_raycast(col, p, down, k->r + 24.f, &h)) continue;
+        const u32 b = body_of(i, 1);
+        if (b) osk_phys_push(b, NULL, (const f32[3]){0.f, 0.f, -1.f}), n++;
+    }
+    return n;
+}
+
 u32 app_phys_wave(const f32 origin[3], const f32 dir[3], f32 from_d, f32 to_d, f32 half, f32 force) {
     if (!M.ok || to_d <= from_d || force <= 0.f) return 0;
     u32 hit = 0;
