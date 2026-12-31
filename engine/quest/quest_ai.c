@@ -5780,7 +5780,9 @@ static int cell_pass_scripted(const OskQuestSys *qs, u32 ref, const OskRecRefLoc
     const OskScrBindForm *b = osk_script_bindings_find(qs->bind, ref);
     const OskScrBindAttach *at = b ? (const OskScrBindAttach *)((const u8 *)qs->bind + b->attach_off) : NULL;
     for (u32 k = 0; b && b->kind == OSK_SCR_BK_REFR && k < b->attach_count; k++) if (at[k].alias == 0) return 1;
-    return l->base && !(l->flags & OSK_REFL_ACTOR) && osk_script_bindings_find(qs->bind, l->base) != NULL;
+    /* (people hear it as they appear; but who is switched off never appears, and it is his script that switches him on: the bard hired
+     * for a Hearthfire home) */
+    return l->base && (!(l->flags & OSK_REFL_ACTOR) || osk_quest_ref_disabled(qs, ref)) && osk_script_bindings_find(qs->bind, l->base) != NULL;
 }
 static void load_late_step(OskQuestSys *qs) {
     for (u32 i = 0; i < qs->nload_late;) {
