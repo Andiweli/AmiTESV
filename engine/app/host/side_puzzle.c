@@ -737,7 +737,7 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
     if (ref >= 0x04017601u && ref <= 0x04017604u && st >= 500 && !strcmp(id, "DLC2MQ04")) return 1; /* (Nchardak's boilers run: a cube out of one again, and the reading room has no steam) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if (k_steps[i].ref == ref && k_steps[i].how == OSK_SIDE_USE && step_for(qs, &k_steps[i], id, st)) return 1;
-    return 0;
+    return side_puzzle_leave(qs->player_cell, ref, 0); /* (nor one better left alone) */
 }
 /* He knows better than the quest's marker what comes first here (a step with 16), and has not tried it yet. */
 int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {
