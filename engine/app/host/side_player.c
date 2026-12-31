@@ -700,7 +700,7 @@ static u32 sp_targets(OskQuestSys *qs, u32 q, OskQuestTarget *t, u32 cap);
 static int sp_tale(OskQuestSys *qs, u32 q, OskSideGoal *g) {
     const int hunt = g_bot.cell == 0xA9194u && !strncmp(osk_quest_edid(qs, q), "WE100Obj", 8); /* (the treasure of Rebel's Cairn lies in Red Eagle's tomb, which his sword opens) */
     static const u32 scrolls[] = {0x0200284Fu, 0x02002850u, 0x2D512u}; /* DLC1VQElder: the scroll in the Soul Cairn (DLC1VQ04, 05), the one Septimus knows of (DA04) */
-    for (u32 i = 0; q == 0x02005DA9u && SP.wq == SP.tq && osk_quest_get_stage(qs, q) >= 10 && osk_quest_get_stage(qs, q) < 40 && i < OSK_ARRAY_COUNT(scrolls); i++) {
+    for (u32 i = 0; q == 0x02005DA9u && osk_quest_get_stage(qs, q) >= 10 && osk_quest_get_stage(qs, q) < 40 && i < OSK_ARRAY_COUNT(scrolls); i++) {
         const u32 o = scrolls[i];
         if (sp_over(qs, o) || (o == 0x2D512u && osk_inv_count(osk_inv_player(), 0x2D513u))) continue;
         OSK_LOGI("side: a scroll is still wanted: %s first", osk_quest_edid(qs, o));

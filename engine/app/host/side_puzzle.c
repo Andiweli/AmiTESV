@@ -295,7 +295,8 @@ static const Step k_steps[] = {
     /* "Waking Dreams": each chapter's puzzle book opens the way to the next tome, the scryes unfold halls and gates; in the last one each book on its own pedestal (side_bot.inc.h answers their boxes) */
     APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
     {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B207u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B208u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_WAIT, 0, 0, -20}, /* (into both side halls: then the great one swings round to the book) */
-    APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
+    APO(OSK_SIDE_USE, 0x0403B0FCu), {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403BC8Fu, 300, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B1D3u, 400, 16}, /* (round by the south: the hall to the east has drawn in, its end is a wall) */
+    APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
     APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
@@ -323,7 +324,7 @@ static const Step k_steps[] = {
     {"@336FB", 0, 0, OSK_SIDE_TAKE, 0xE390Au, 0, 0}, {"@336FB", 0, 0, OSK_SIDE_USE, 0x8CDF7u, 0, 0}, /* Valthume: the claw lies before its door */
     {"@22F52", 0, 0, OSK_SIDE_TAKE, 0x7C25Fu, 0, 0}, /* Forelhost: the gate opens when the claw is taken off its pedestal */
     {"@200285A", 0, 0, OSK_SIDE_USE, 0x02018E7Au, 0, 4}, /* and in the cell before it: the portcullis's outer chain hangs a room away */
-    {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200D9EDu, 0, 4 | 32}, {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200DA69u, 0, 4 | 32}, /* Volkihar's undercroft: a lever for either bridge, up beside it */
+    {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200D9EDu, 0x0200D9DBu, 4 | 32}, {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200DA69u, 0x0200DA25u, 4 | 32}, /* Volkihar's undercroft: a lever for either bridge, up beside it */
     {"@ABD31", 0, 0, OSK_SIDE_USE, 0xD01E3u, 0, 0}, /* Frostmere Crypt: the lever of the bridge and the gate below it */
     {"@15229", 0, 0, OSK_SIDE_USE, 0xAA6D4u, 0, 4 | 32}, {"@15229", 0, 0, OSK_SIDE_USE, 0xAA6D3u, 0, -1}, /* Rannveig's Fast: the lever of the portcullis, a floor up */
     {"@151FA", 0, 0, OSK_SIDE_TRIGGER, 0x26460u, 0, 0}, /* Serpent's Bluff: the plate before the little gate lifts it */
@@ -647,7 +648,9 @@ int side_puzzle_first(OskQuestSys *qs, u32 cell, OskSideGoal *g) {
     for (u32 i = 0; cell && i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
         if (s->quest[0] != '@' || s->amount < 0.f || !((int)s->amount & 32) || (u32)strtoul(s->quest + 1, NULL, 16) != cell || side_puzzle_leave(cell, s->ref, 0)) continue;
-        if (put(qs, g, s->how, s->ref, s->item)) return 1;
+        const u32 raised = s->how == OSK_SIDE_USE ? s->item : 0; /* (only while this one stands open: a bridge that is down would go up) */
+        if (raised && !osk_quest_door_open(qs, raised)) continue;
+        if (put(qs, g, s->how, s->ref, raised ? 0 : s->item)) return 1;
     }
     return 0;
 }
