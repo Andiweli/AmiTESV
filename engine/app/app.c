@@ -17461,6 +17461,15 @@ static void mq_frame(f32 dt) {
             fall_t = 0.f;
             osk_app_teleport(up ? (const f32[3]){ok_pos[0], ok_pos[1], ok_pos[2] + 20.f} : (const f32[3]){A.player.pos[0], A.player.pos[1], z_land + 20.f}, A.player.heading);
             OSK_LOGI("mq: onto the land at (%.0f %.0f %.0f)", (double)A.player.pos[0], (double)A.player.pos[1], (double)z_land);
+            /* the same place again: he hangs caught between things there (Tel Mithryn's mushrooms): to where one can stand near by */
+            static f32 land_was[3];
+            const int again = !up && hypotf(A.player.pos[0] - land_was[0], A.player.pos[1] - land_was[1]) < 64.f;
+            memcpy(land_was, A.player.pos, 12);
+            for (int k = 0, found = 0; again && !found && k < 96; k++) {
+                const f32 far = 100.f * (f32)(k / 12 + 1), dir = (f32)(k % 12) * 0.5236f;
+                f32 q[3] = {land_was[0] + far * sinf(dir), land_was[1] + far * cosf(dir), z_land};
+                if (mq_stands(NULL, q) && fabsf(q[2] - z_land) < 500.f) osk_app_teleport(q, A.player.heading), BOT.n = 0, found = 1;
+            }
         } else if ((fall_t += dt) > 8.f && !(ok_w + ok_c && w == ok_w && c == ok_c) && s_mq_entry_ok && s_mq_entry_w == w && s_mq_entry_c == c) {
             OSK_LOGW("mq: FELL out of the world at (%.0f %.0f %.0f) cell %08x before standing anywhere here: back to where he came in (%.0f %.0f %.0f)",
                      (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2], (unsigned)c, (double)s_mq_entry[0],
