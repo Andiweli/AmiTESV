@@ -28,12 +28,14 @@ public:
     // also Update.bsa's tables of the clips' own movement, which know the DLCs' projects.
     // patched: all of Update.bsa over the first archive too, as the game has it (its behaviour graphs know the finishing moves of
     // the 1.5 patch and of the DLCs).
+    // In a Special Edition's folder all of these are in the first archive ("Update.bsa" stands for it as well).
     bool open(const std::string &path, std::string *err, bool patched = false);
     const std::vector<HkxBsaFile> &files() const { return files_; }
     const HkxBsaFile *find(const std::string &path) const;  // any case / slash spelling
     bool extract(const HkxBsaFile &f, std::vector<u8> &out, std::string *err) const;
 
 private:
+    bool open_se(const std::string &dir, const std::string &path, std::string *err);
     std::vector<u8> blob_;  // whole archive (Animations.bsa is ~42 MB; fine for a desktop tool)
     u32 flags_ = 0;
     std::vector<std::shared_ptr<oska::BsaArchive>> over_;

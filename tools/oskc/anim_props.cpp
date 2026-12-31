@@ -80,14 +80,14 @@ struct Graph {
     struct Trigger { f32 t; std::string event, object; };
     std::vector<Trigger> triggers(u32 clip) const {
         std::vector<Trigger> r;
-        const u32 stride = al(8) + 2 * pk.ptr_size();
+        const u32 P = pk.ptr_size(), stride = 4 * P; // hkbClipTrigger { hkReal localTime; { hkInt32 id; payload* }; hkBool relativeToEnd ... }
         for (u32 k : kids(clip)) {
             u32 d = 0, n = 0;
             if (!is(k, "hkbClipTriggerArray") || !pk.array(k + body(), d, n)) continue;
             for (u32 i = 0; i < n; i++) {
                 const u32 at = d + i * stride;
-                Trigger t{pk.f32_at(at), event(pk.s32_at(at + 4)), payload(at + 8)};
-                const bool from_end = pk.u8_at(at + 8 + pk.ptr_size()) != 0;
+                Trigger t{pk.f32_at(at), event(pk.s32_at(at + P)), payload(at + 2 * P)};
+                const bool from_end = pk.u8_at(at + 3 * P) != 0;
                 if (from_end) t.t = std::min(-std::fabs(t.t), -1e-3f);
                 r.push_back(std::move(t));
             }

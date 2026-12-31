@@ -642,14 +642,12 @@ int main(int argc, char **argv) {
     }
 
     if (!no_lod) {
-        for (const std::string &n : oska::list_dir(data_dir)) {
-            if (n.size() > 4 && strcasecmp(n.c_str() + n.size() - 4, ".bsa") == 0) {
-                size_t before = opt.archive_files.size();
-                if (!world::bsa_list_files(data_dir + "/" + n, opt.archive_files, &err))
-                    std::fprintf(stderr, "warning: %s: %s\n", n.c_str(), err.c_str());
-                else
-                    std::printf("listed %s: %zu files\n", n.c_str(), opt.archive_files.size() - before);
-            }
+        for (const std::string &n : oska::all_archives(data_dir)) {
+            size_t before = opt.archive_files.size();
+            if (!world::bsa_list_files(data_dir + "/" + n, opt.archive_files, &err))
+                std::fprintf(stderr, "warning: %s: %s\n", n.c_str(), err.c_str());
+            else
+                std::printf("listed %s: %zu files\n", n.c_str(), opt.archive_files.size() - before);
         }
     }
 
