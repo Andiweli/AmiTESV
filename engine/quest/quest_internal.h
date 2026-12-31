@@ -565,6 +565,7 @@ struct OskQuestSys {
     u32 un_next;            /* next ref state unload_step looks at */
     u32 load_late[64], nload_late; /* loaded from a save in the middle of a move: they hear it when that is over */
     f32 trap_t;                    /* how long the bars of Saarthal are up for nothing (trap_right_step) */
+    f32 vision_t;                  /* how long Saarthal's vision should have begun (vision_right_step) */
     u32 cl_mnext;           /* T-QUEST8: ... then the next ref state (refs that were moved into the cell) */
     u8 cl_active, cx_active, cx_on, pad_cl[1];
     /* T-QUEST8: what the player can use around them (levers, altars, scripted furniture, talking activators): a list

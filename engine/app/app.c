@@ -19611,6 +19611,7 @@ int osk_app_save_settled(void) {
 u32 osk_app_save_state(void *buf, u32 cap, const OskSaveMeta *meta_in, OskAppSaveExtraFn extra, void *user) {
     u64 t0 = osk_time_us(), tp = t0;
     u32 us[10] = {0}; /* where the time goes: base, quest, combat, items, magic, chargen, skills, stats+world, wsta, extra */
+    osk_dialogue_settle();
 #define SAVE_LAP(i) do { const u64 tn = osk_time_us(); us[i] = (u32)(tn - tp); tp = tn; } while (0)
     OskSaveWriter w;
     osk_save_writer_init(&w, buf, cap);

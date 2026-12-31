@@ -132,6 +132,9 @@ int osk_dialogue_force_greet(u32 actor);
 void osk_dialogue_set_listener(const f32 pos[3], u32 world, u32 cell);
 void osk_dialogue_end(void);
 void osk_dialogue_leave(void); /* T-QUEST8: the player's way out (Cancel): a walk-away line first, if there is one */
+/* A conversation that ends in the middle of a line: the speaker finishes the sentence, and the line's script runs then.
+ * This runs it at once (before a save, which does not keep the sentence). */
+void osk_dialogue_settle(void);
 int osk_dialogue_active(void);
 /* Issue 4 lip sync: the voices playing now (conversation line, scene lines, barks) and who says them; returns the
  * count (<= cap). Finished handles may be listed until the line ends (osk_audio_voice_level answers 0 for them). */

@@ -349,6 +349,22 @@ int main() {
     CHECK(osk_dialogue_active() && v->info == I_AWAY);
     osk_dialogue_update(0.1f, &skip);
     CHECK(!osk_dialogue_active());
+    // he turns away in the middle of a line: the speaker finishes it, and its end counts then; a save, or the next
+    // conversation, does not wait for that
+    CHECK(osk_dialogue_begin_topic(ACHR_A, D_YES) == 1 && v->info == I_YES && v->speaking);
+    osk_dialogue_leave();
+    CHECK(!osk_dialogue_active() && osk_dialogue_speaking(ACHR_A));
+    for (int i = 0; i < 60 * 6; i++) osk_dialogue_update(1.f / 60.f, nullptr);
+    CHECK(!osk_dialogue_speaking(ACHR_A));
+    CHECK(osk_dialogue_begin_topic(ACHR_A, D_YES) == 1);
+    osk_dialogue_leave();
+    osk_dialogue_settle();
+    CHECK(!osk_dialogue_speaking(ACHR_A));
+    CHECK(osk_dialogue_begin_topic(ACHR_A, D_YES) == 1);
+    osk_dialogue_end();
+    CHECK(osk_dialogue_speaking(ACHR_A) && osk_dialogue_begin_topic(ACHR_A, D_YES) == 1 && !osk_dialogue_speaking(ACHR_A));
+    osk_dialogue_reset_memory();
+    CHECK(!osk_dialogue_active() && !osk_dialogue_speaking(ACHR_A));
     osk_quest_set_stage(qs, Q_MAIN, 10);
     CHECK(osk_dialogue_pick_info(D_TOPIC, ACHR_A) == I_TOPIC_LATE);
     // Sigrid has no greeting (IsID Alvor) but can be asked the topic

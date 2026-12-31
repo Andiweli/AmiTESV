@@ -68,6 +68,7 @@ static struct {
         f32 left, wait;
         OskVoice voice;
         u8 scene, started; /* started: the voice is playing (the line was retimed to its clip) */
+        u8 talk, bye;      /* the conversation it belongs to was left in the middle of it; bye: a goodbye comes after it */
     } speech[8];
     struct Bark { u32 sub; u32 row; s32 prio; f32 dprio; } *barks; /* topics by subtype, the weightiest first */
     u32 nbarks;
@@ -624,6 +625,39 @@ static struct Speech *speech_of(u32 speaker) {
 static void line_emotion(u32 speaker, const OskRecInfoResponse *r) {
     osk_quest_set_line_emotion(D.qs, speaker, r ? (int)(r->emotion & 0xFFu) : -1, r ? (int)(r->emotion >> 8 & 0xFFu) : 0);
 }
+static u32 fragment(u32 info, u32 speaker, int kind) {
+    const void *bind = osk_quest_bindings(D.qs);
+    OskScriptValue arg = osk_script_obj(speaker, 0);
+    const u32 f = bind ? osk_script_run_fragment_args(osk_quest_vm(D.qs), bind, info, kind, 0, &arg, 1) : 0;
+    if (f) D.st.fragments++;
+    return f;
+}
+/* The line is broken off: what its end sets off comes all the same. */
+static void speech_cut(struct Speech *s) {
+    const u32 speaker = s->speaker, info = s->info;
+    if (!speaker) return;
+    if (s->voice) osk_audio_stop(s->voice, 0.1f);
+    s->speaker = 0, s->voice = 0;
+    line_emotion(speaker, NULL);
+    if (!s->scene) fragment(info, speaker, OSK_SCR_FK_END);
+}
+/* The player leaves in the middle of a line (or the game ends the conversation there). The speaker finishes the sentence
+ * and the line's script runs then, as in the original: Tolfdir's last words after the vision under Saarthal set the
+ * quest's next stage, and who left on them had a quest that did not go on. */
+static void speech_take_line(void) {
+    struct Speech *s = speech_of(D.speaker);
+    for (u32 i = 0; !s && i < OSK_ARRAY_COUNT(D.speech); i++)
+        if (!D.speech[i].speaker) s = &D.speech[i];
+    if (!s) s = &D.speech[0];
+    speech_cut(s);
+    *s = (struct Speech){.speaker = D.speaker, .info = D.info, .r = D.resps, .n = D.resp + 1u, .i = D.resp, .left = D.left, .wait = D.wait,
+                         .voice = D.voice, .started = (u8)D.voice_seen_playing, .talk = 1};
+    D.voice = 0;
+}
+void osk_dialogue_settle(void) {
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(D.speech); i++)
+        if (D.speech[i].talk) speech_cut(&D.speech[i]);
+}
 static void speech_say(struct Speech *s) {
     const OskRecInfoResponse *r = &s->r[s->i];
     line_emotion(s->speaker, r);
@@ -643,17 +677,9 @@ static void speech_start(u32 speaker, u32 info, const OskRecInfoResponse *r, u32
     for (u32 i = 0; !s && i < OSK_ARRAY_COUNT(D.speech); i++)
         if (!D.speech[i].speaker) s = &D.speech[i];
     if (!s) s = &D.speech[0];
-    if (s->speaker && s->voice) osk_audio_stop(s->voice, 0.1f);
-    if (s->speaker && s->speaker != speaker) line_emotion(s->speaker, NULL);
-    *s = (struct Speech){speaker, info, r, n, 0, 0.f, 0.f, 0, (u8)scene, 0};
+    speech_cut(s);
+    *s = (struct Speech){.speaker = speaker, .info = info, .r = r, .n = n, .scene = (u8)scene};
     speech_say(s);
-}
-static u32 fragment(u32 info, u32 speaker, int kind) {
-    const void *bind = osk_quest_bindings(D.qs);
-    OskScriptValue arg = osk_script_obj(speaker, 0);
-    const u32 f = bind ? osk_script_run_fragment_args(osk_quest_vm(D.qs), bind, info, kind, 0, &arg, 1) : 0;
-    if (f) D.st.fragments++;
-    return f;
 }
 static void speech_update(f32 dt) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(D.speech); i++) {
@@ -676,9 +702,11 @@ static void speech_update(f32 dt) {
         if (!s->started) osk_fid_note("fallback", s->voice ? "dialogue.voice_never_started" : "dialogue.line_unvoiced");
         if (++s->i < s->n) { speech_say(s); continue; }
         const u32 speaker = s->speaker, info = s->info;
+        const int bye = s->bye;
         s->speaker = 0;
         if (D.state == ST_IDLE || D.speaker != speaker) line_emotion(speaker, NULL);
         if (!s->scene) fragment(info, speaker, OSK_SCR_FK_END);
+        if (bye) osk_dialogue_bark(speaker, OSK_FOURCC('G', 'B', 'Y', 'E'), 1);
     }
 }
 int osk_dialogue_speaking(u32 ref) { return speech_of(ref) != NULL; }
@@ -1008,6 +1036,7 @@ static void go_on(const OskRecInfo *in) {
 }
 static void line_finished(void) {
     const OskRecInfo *in = info_of(D.info);
+    D.state = ST_SETTLING; /* (said to its end: nothing is left for osk_dialogue_end to finish) */
     D.frag = 0;
     const void *bind = osk_quest_bindings(D.qs);
     if (bind) {
@@ -1018,7 +1047,7 @@ static void line_finished(void) {
     if (D.leaving || (in && (in->flags & OSK_INFO_F_GOODBYE) && !(in->flags & OSK_INFO_F_INVIS_CONTINUE))) { osk_dialogue_end(); return; }
     /* T-QUEST8: the script runs first: what the player can say next depends on the stage it sets ("Narfi is dead" was
      * offered again, and paid twice, in Nazir's contracts) */
-    if (D.frag) { D.state = ST_SETTLING; D.settle = SETTLE_MAX; return; }
+    if (D.frag) { D.settle = SETTLE_MAX; return; }
     go_on(in);
 }
 
@@ -1030,6 +1059,7 @@ void osk_dialogue_leave(void) {
         const u32 away = walk_away_topic(D.info), said = away ? osk_dialogue_pick_info(away, D.speaker) : 0;
         if (said) {
             if (D.voice) { osk_audio_stop(D.voice, 0.05f); D.voice = 0; }
+            if (D.state == ST_SAYING) fragment(D.info, D.speaker, OSK_SCR_FK_END);
             D.leaving = 1;
             if (say(away, said)) return;
         }
@@ -1040,19 +1070,23 @@ void osk_dialogue_leave(void) {
             const OskRecInfo *ni = next ? info_of(next) : NULL;
             if (!ni || (ni->prompt && osk_quest_strp(D.qs, ni->prompt)[0])) continue;
             if (D.voice) { osk_audio_stop(D.voice, 0.05f); D.voice = 0; }
+            if (D.state == ST_SAYING) fragment(D.info, D.speaker, OSK_SCR_FK_END);
             D.leaving = 1;
             if (say(c[i], next)) return;
         }
     }
     const u32 who = D.state != ST_IDLE ? D.speaker : 0;
     osk_dialogue_end();
-    if (who) osk_dialogue_bark(who, OSK_FOURCC('G', 'B', 'Y', 'E'), 1); /* "Farewell." as the player turns away */
+    struct Speech *s = speech_of(who);
+    if (s && s->talk) s->bye = !(in && in->flags & OSK_INFO_F_GOODBYE); /* once the sentence is over */
+    else if (who) osk_dialogue_bark(who, OSK_FOURCC('G', 'B', 'Y', 'E'), 1); /* "Farewell." as the player turns away */
 }
 
 void osk_dialogue_activated(u32 actor) { D.activated = actor; }
 int osk_dialogue_begin(u32 actor) {
     if (!D.ok || !actor) return 0;
     if (D.state != ST_IDLE) osk_dialogue_end();
+    osk_dialogue_settle(); /* what the line left in the middle sets off comes before the next conversation */
     if (D.activated != actor && !osk_quest_is_talking_activator(D.qs, actor)) osk_quest_story_activate_actor(D.qs, 0, actor); /* 'AFAV': the player came up to them */
     D.activated = 0;
     memset(&D.view, 0, sizeof D.view);
@@ -1085,6 +1119,7 @@ int osk_dialogue_begin_topic(u32 actor, u32 topic) {
     u32 info = D.ok && topic ? osk_dialogue_pick_info(topic, actor) : 0;
     if (!info) return osk_dialogue_begin(actor);
     if (D.state != ST_IDLE) osk_dialogue_end();
+    osk_dialogue_settle();
     memset(&D.view, 0, sizeof D.view);
     D.view.emotion = -1;
     D.speaker = actor;
@@ -1111,6 +1146,7 @@ static int force_greet_hook(void *user, u32 actor, u32 topic) {
 }
 
 void osk_dialogue_end(void) {
+    if (D.state == ST_SAYING) speech_take_line();
     if (D.voice) { osk_audio_stop(D.voice, 0.2f); D.voice = 0; }
     if (D.state != ST_IDLE) line_emotion(D.speaker, NULL);
     D.state = ST_IDLE;
@@ -1310,6 +1346,7 @@ void osk_dialogue_load(void *user, const void *data, u32 size) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(D.lately); i++) D.lately[i].info = sv.lately[i].info, D.lately[i].hour = sv.lately[i].hour;
 }
 void osk_dialogue_reset_memory(void) {
+    D.state = D.state == ST_SAYING ? ST_SETTLING : D.state; /* the loaded game knows nothing of the line */
     if (D.state != ST_IDLE) osk_dialogue_end();
     for (u32 i = 0; i < OSK_ARRAY_COUNT(D.speech); i++) {
         if (D.speech[i].voice) osk_audio_stop(D.speech[i].voice, 0.05f);
