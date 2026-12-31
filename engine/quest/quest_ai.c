@@ -7183,7 +7183,52 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
     else if (best) osk_q_spell_lands(qs, caster, spell, best);
     return best;
 }
-u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) {
+/* Cached open-addressing set of all filled alias refs across running quests (rebuilt only on alias/running change):
+ * turns use_matters()'s O(1815 quests * aliases) scan per nearby activator into an O(1) L1 hash probe! */
+#define RUN_ALIAS_HASH 4096u
+static struct {
+    const OskQuestSys *qs;
+    u32 gen, rgen, overflow;
+    u32 tab[RUN_ALIAS_HASH];
+    u8 keeps[RUN_ALIAS_HASH]; /* what an alias makes of its person: OSK_QACT_ESSENTIAL, OSK_QACT_PROTECTED */
+} s_run_alias;
+/* Where the set has it: its place + 1, 0: no running quest's alias holds it, ~0: the set is too small to say. */
+static u32 run_alias_at(const OskQuestSys *qs, u32 ref) {
+    if (s_run_alias.qs != qs || s_run_alias.gen != qs->alias_gen + 1u || s_run_alias.rgen != qs->run_gen + 1u) {
+        s_run_alias.qs = qs;
+        s_run_alias.gen = qs->alias_gen + 1u;
+        s_run_alias.rgen = qs->run_gen + 1u;
+        s_run_alias.overflow = 0;
+        memset(s_run_alias.tab, 0, sizeof s_run_alias.tab);
+        memset(s_run_alias.keeps, 0, sizeof s_run_alias.keeps);
+        u32 count = 0;
+        for (u32 qi = 0; qi < qs->nquest; qi++) {
+            if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
+            const OskRecList al = qs->qrows[qi].aliases;
+            const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, al, 16);
+            for (u32 i = 0; i < al.count; i++) {
+                const u32 f = qs->alias_fill[al.first + i];
+                if (!f) continue;
+                if (count >= RUN_ALIAS_HASH * 3u / 4u) { s_run_alias.overflow = 1; break; }
+                u32 slot = (f * 2654435761u) & (RUN_ALIAS_HASH - 1u);
+                while (s_run_alias.tab[slot] && s_run_alias.tab[slot] != f) slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
+                if (!s_run_alias.tab[slot]) { s_run_alias.tab[slot] = f; count++; }
+                if (a[i].kind != OSK_QALIAS_REF) continue;
+                if (a[i].flags & OSK_QALIAS_F_ESSENTIAL) s_run_alias.keeps[slot] |= OSK_QACT_ESSENTIAL;
+                if (a[i].flags & OSK_QALIAS_F_PROTECTED_RT) s_run_alias.keeps[slot] |= OSK_QACT_PROTECTED;
+            }
+            if (s_run_alias.overflow) break;
+        }
+    }
+    if (s_run_alias.overflow) return ~0u;
+    u32 slot = (ref * 2654435761u) & (RUN_ALIAS_HASH - 1u);
+    while (s_run_alias.tab[slot]) {
+        if (s_run_alias.tab[slot] == ref) return slot + 1u;
+        slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
+    }
+    return 0;
+}
+u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) { /* (of everybody in sight, four times a second) */
     OskQuestSys *qs = (OskQuestSys *)cqs;
     if (!qs || !actor || actor == OSK_PLAYER_REF) return 0;
     u32 base = osk_q_ref_base(qs, actor), f = 0;
@@ -7196,7 +7241,9 @@ u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) {
     const RefState *gr = osk_q_ref(qs, actor, 0);
     if (gr && (gr->flags & RS_GHOST_SET)) f = (f & ~OSK_QACT_GHOST) | ((gr->flags & RS_GHOST) ? OSK_QACT_GHOST : 0u);
     /* a running quest's alias makes its actor essential (FNAM 0x40) or protected (0x400) while it holds it */
-    if (!(f & OSK_QACT_ESSENTIAL) && ref_in_running_alias(qs, actor))
+    const u32 at = f & OSK_QACT_ESSENTIAL ? 0u : run_alias_at(qs, actor);
+    if (at && at != ~0u) f |= s_run_alias.keeps[at - 1u];
+    else if (at)
         for (u32 qi = 0; qi < qs->nquest && !(f & OSK_QACT_ESSENTIAL); qi++) {
             if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
             const OskRecQust *q = &qs->qrows[qi];
@@ -7702,45 +7749,10 @@ int osk_quest_is_furniture(const OskQuestSys *qs, u32 ref) {
     const u32 base = qs->t.furn && ref ? osk_q_ref_base(qs, ref) : 0;
     return base && osk_rec_find(qs->t.furn, base) != NULL;
 }
-/* Cached open-addressing set of all filled alias refs across running quests (rebuilt only on alias/running change):
- * turns use_matters()'s O(1815 quests * aliases) scan per nearby activator into an O(1) L1 hash probe! */
-#define RUN_ALIAS_HASH 4096u
-static struct {
-    const OskQuestSys *qs;
-    u32 gen, rgen, overflow;
-    u32 tab[RUN_ALIAS_HASH];
-} s_run_alias;
 static int ref_in_running_alias(const OskQuestSys *qs, u32 ref) {
     if (!ref) return 0;
-    if (s_run_alias.qs != qs || s_run_alias.gen != qs->alias_gen + 1u || s_run_alias.rgen != qs->run_gen + 1u) {
-        s_run_alias.qs = qs;
-        s_run_alias.gen = qs->alias_gen + 1u;
-        s_run_alias.rgen = qs->run_gen + 1u;
-        s_run_alias.overflow = 0;
-        memset(s_run_alias.tab, 0, sizeof s_run_alias.tab);
-        u32 count = 0;
-        for (u32 qi = 0; qi < qs->nquest; qi++) {
-            if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
-            const OskRecList al = qs->qrows[qi].aliases;
-            for (u32 i = 0; i < al.count; i++) {
-                const u32 f = qs->alias_fill[al.first + i];
-                if (!f) continue;
-                if (count >= RUN_ALIAS_HASH * 3u / 4u) { s_run_alias.overflow = 1; break; }
-                u32 slot = (f * 2654435761u) & (RUN_ALIAS_HASH - 1u);
-                while (s_run_alias.tab[slot] && s_run_alias.tab[slot] != f) slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
-                if (!s_run_alias.tab[slot]) { s_run_alias.tab[slot] = f; count++; }
-            }
-            if (s_run_alias.overflow) break;
-        }
-    }
-    if (!s_run_alias.overflow) {
-        u32 slot = (ref * 2654435761u) & (RUN_ALIAS_HASH - 1u);
-        while (s_run_alias.tab[slot]) {
-            if (s_run_alias.tab[slot] == ref) return 1;
-            slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
-        }
-        return 0;
-    }
+    const u32 at = run_alias_at(qs, ref);
+    if (at != ~0u) return at != 0;
     for (u32 qi = 0; qi < qs->nquest; qi++) {
         if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
         const OskRecList al = qs->qrows[qi].aliases;

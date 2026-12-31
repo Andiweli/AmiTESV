@@ -1240,6 +1240,7 @@ static int ab_race(OskScriptCall *c, void *u) {
             if (qs->kv[i].kind == KV_RACE && qs->kv[i].val && qs->kv[i].a != OSK_PLAYER_REF && osk_q_ref_base(qs, qs->kv[i].a) == sf) return ret_o(c, qs->kv[i].val);
     return ret_o(c, n ? n->race : 0);
 }
+void osk_quest_set_faction_rank(OskQuestSys *qs, u32 actor, u32 faction, s32 rank) { if (actor && faction) osk_q_faction_set(qs, actor, faction, rank); }
 void osk_quest_set_teammate(OskQuestSys *qs, u32 actor, int on, int favors) {
     u32 *k = actor ? osk_q_kv(qs, KV_TEAMMATE, actor, 0, 1) : NULL;
     if (k) *k = !on ? 0u : favors ? 1u : 3u; /* 3: one who takes no orders */

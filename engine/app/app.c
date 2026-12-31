@@ -1631,27 +1631,33 @@ static void swing_frame(f32 dt) {
             nd += osk_pieces_draw(pc, data, s->t, d2 < 3000.f * 3000.f, s->form, s->base, r->world, r->scale > 0.f ? r->scale : 1.f, draw + nd, OSK_WORLD_DOORS - nd);
             continue;
         }
-        OskWorldDoor *o = &draw[nd++];
-        o->form_id = s->form;
-        o->base_form_id = s->base;
-        o->wall = !(r->flags & OSK_REFF_DOOR);
-        o->slot = o->hold = 0;
-        o->parts = 0;
         const f32 scale = r->scale > 0.f ? r->scale : 1.f;
-        for (u32 p = 0; p < a->parts; p++) {
+        const u32 np = a->parts + (a->frame_sphere[3] > 0.f), entries = (np + OSK_WORLD_DOOR_PARTS - 1u) / OSK_WORLD_DOOR_PARTS;
+        if (nd + entries > OSK_WORLD_DOORS) continue;
+        OskWorldDoor *o = NULL;
+        for (u32 p = 0; p < np; p++) {
+            if (p % OSK_WORLD_DOOR_PARTS == 0) { /* (more than an entry holds: the next ones have the rest) */
+                o = &draw[nd++];
+                o->form_id = s->form;
+                o->base_form_id = s->base;
+                o->wall = !(r->flags & OSK_REFF_DOOR);
+                o->slot = (u8)(p / OSK_WORLD_DOOR_PARTS);
+                o->hold = 0;
+                o->parts = 0;
+            }
             OskWorldDoorPart *q = &o->part[o->parts++];
+            if (p == a->parts) { /* the frame */
+                memcpy(q->world, r->world, sizeof q->world);
+                swing_sphere(r->world, a->frame_sphere, scale, q->sphere);
+                q->mesh = swing_frame_key(a);
+                continue;
+            }
             f32 m[12];
             swing_part((const f32(*)[7])SW.anim[ai].key[p], s->t, m);
             swing_mul(r->world, m, q->world);
             swing_sphere(q->world, a->part[p].sphere, scale, q->sphere);
             q->mesh = (u64)a->part[p].mesh[1] << 32 | a->part[p].mesh[0];
             if (!p) memcpy(s->leaf, q->sphere, sizeof s->leaf);
-        }
-        if (a->frame_sphere[3] > 0.f) {
-            OskWorldDoorPart *q = &o->part[o->parts++];
-            memcpy(q->world, r->world, sizeof q->world);
-            swing_sphere(r->world, a->frame_sphere, scale, q->sphere);
-            q->mesh = swing_frame_key(a);
         }
     }
     osk_world_set_doors(draw, nd);
@@ -13781,8 +13787,9 @@ static OskInventory *things_of(u32 ref, int make) {
     return osk_quest_ref_is_actor(qs, ref) ? osk_loot_open(ref, base, OSK_CONT_KIND_CORPSE) : NULL;
 }
 /* What is on somebody or in a chest nobody has looked into yet counts all the same (GetItemCount: the heart a dead Briarheart
- * still has, DLC2TTR5). The last few asked about are remembered for a second. */
-#define PEEK_N 4u
+ * still has, DLC2TTR5). Whom it was asked of lately is remembered for ten seconds (each
+ * locked door on somebody's way asks for its key). */
+#define PEEK_N 24u
 #define PEEK_STACKS 64u
 static struct { u32 ref, t; OskInventory inv; OskInvStack s[PEEK_STACKS]; } s_peek[PEEK_N];
 static void peek_forget(void) { for (u32 i = 0; i < PEEK_N; i++) s_peek[i].ref = 0; }
@@ -13803,7 +13810,7 @@ static s32 items_q_count(void *u, u32 container, u32 item) {
     if (!base || (!chest && !osk_quest_ref_is_actor(qs, container))) return -1;
     u32 i = 0, old = 0;
     for (; i < PEEK_N && s_peek[i].ref != container; i++) if (s_peek[i].t < s_peek[old].t || !s_peek[i].ref) old = i;
-    if (i == PEEK_N || A.frame_index - s_peek[i].t > 60u) {
+    if (i == PEEK_N || A.frame_index - s_peek[i].t > 600u) {
         if (i == PEEK_N) i = old;
         if (!s_peek[i].inv.cap) osk_inv_init(&s_peek[i].inv, s_peek[i].s, PEEK_STACKS);
         osk_loot_peek(container, base, chest ? OSK_CONT_KIND_CONTAINER : OSK_CONT_KIND_CORPSE, &s_peek[i].inv);
@@ -16480,6 +16487,15 @@ void osk_app_test_walls(void) { /* what stands before the player and under him, 
         if (i < 5u) printf("script: WALL %.0f up: %08x (base %08x) at %.0f\n", (double)kUp[i], (unsigned)ref, (unsigned)base, on ? (double)hit.distance : -1.);
         else printf("script: FLOOR %.0f ahead: %08x (base %08x) %.0f under his feet\n", (double)out, (unsigned)ref, (unsigned)base, on ? (double)hit.distance - 100. : -1.);
     }
+    for (u32 i = 0; i < 8u && A.col; i++) { /* and his body, all about him */
+        const f32 h = A.camera.yaw + 0.7853982f * (f32)i, way[3] = {60.f * sinf(h), 60.f * cosf(h), 0.f}, from[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + 10.f};
+        const OskCapsule cap = {22.f, 100.f};
+        OskSweepHit sh;
+        if (!osk_collision_sweep_capsule(A.col, &cap, from, way, 1.f, &sh)) continue;
+        const OskRayHit r = {.owner = sh.owner, .terrain = sh.terrain, .shape = sh.shape, .tri = sh.tri};
+        printf("script: BODY %u of 8 about: %08x after %.0f, at (%.0f %.0f %.0f), normal (%.2f %.2f %.2f)\n", (unsigned)i, (unsigned)hit_ref(&r, NULL), (double)(60.f * sh.t), (double)sh.point[0], (double)sh.point[1],
+               (double)sh.point[2], (double)sh.normal[0], (double)sh.normal[1], (double)sh.normal[2]);
+    }
 }
 #endif
 u32 osk_app_test_aim(const f32 at[3]) {
@@ -18792,7 +18808,7 @@ static void bot_frame(f32 dt) {
     static f32 aside_t, aside_yaw; /* the way brushes something its map does not know (the lamp in a gap of Bloodlet Throne): a step aside, then on */
     if (aside_t > 0.f) aside_t -= dt, QG.walk_yaw = aside_yaw;
     else if (side_on() && BOT.n && BOT.stuck_t >= 1.f && feel_aside(A.player.pos, BOT.pts[0], &aside_yaw)) aside_t = 0.25f, QG.walk_yaw = aside_yaw;
-    else if (side_on() && BOT.n && BOT.stuck_t >= 2.f && feel_round(BOT.pts[0])) return;
+    else if (side_on() && BOT.n && BOT.stuck_t >= 2.f && feel_round(BOT.pts[BOT.n > 1 && hypotf(BOT.pts[0][0] - A.player.pos[0], BOT.pts[0][1] - A.player.pos[1]) < 60.f])) return; /* (a point he cannot stand on: to the next one) */
 #endif
     if (side_on() && !s_bot_jump && leapt < 0.f && A.player.grounded && A.col) { /* he runs; at a brink and before a sharp turn he walks */
         const f32 l = fmaxf(hypotf(dx, dy), 1.f);
@@ -20995,6 +21011,11 @@ static int con_command(void *u, const char *cmd, u32 ref, int argc, const char *
         return 1;
     }
     if (!strcmp(cmd, "removespell")) return con_spell(ref, form, 0);
+    if (!strcmp(cmd, "addfac") || !strcmp(cmd, "removefac")) {
+        if (!qs || !form) return 0;
+        osk_quest_set_faction_rank(qs, con_is_player(ref) ? 0x14u : ref, form, *cmd == 'r' ? -1 : argc > 1 ? atoi(argv[1]) : 0);
+        return 1;
+    }
     if (!strcmp(cmd, "equipitem") || !strcmp(cmd, "unequipitem")) return osk_quest_equip(qs, con_is_player(ref) ? 0x14u : ref, form, *cmd == 'e'), qs != NULL;
     if (!strcmp(cmd, "pms")) {
         if (!osk_rec_efsh(form)) return 0;

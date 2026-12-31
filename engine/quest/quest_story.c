@@ -154,7 +154,7 @@ static int walk_quests(OskQuestSys *qs, const SmView *v, SmWalk *w) {
             if (was && *was && now >= *was && (f32)(now - *was) < *hours * 60.f) continue;
         }
         const OskRecQcnd *qc = osk_q2_qcnd(qs, quest);
-        OskCondCtx qctx = {.quest = quest, .subject = ev->ref1, .target = ev->ref2, .event = ev};
+        OskCondCtx qctx = {.quest = quest, .subject = OSK_PLAYER_REF, .target = OSK_PLAYER_REF, .event = ev};
         if (qc && !osk_quest_cond_eval(qs, qc->event, &qctx)) {
             for (u32 i = 0; quest == qs->story_luck[0] && getenv("OSK_STORY_TRACE") && i < qc->event.count; i++) { /* (the quest looked for: why not) */
                 OskRecCondRef one = qc->event;
@@ -188,7 +188,8 @@ static int walk_run(OskQuestSys *qs, SmWalk *w) {
             w->qnode = -1;
             continue;
         }
-        const OskCondCtx ctx = {.subject = w->ev.ref1, .target = w->ev.ref2, .event = &w->ev};
+        /* what a node or a quest asks, it asks about the player, whomever the event is about (TESV.exe 0x63f6a0, 0x63f8b0, 0x63fa90) */
+        const OskCondCtx ctx = {.subject = OSK_PLAYER_REF, .target = OSK_PLAYER_REF, .event = &w->ev};
         if (!w->depth) {
             u32 i = (u32)(w->root + 1);
             while (i < v.n && (v.rows[i].type != OSK_SM_EVENT || v.rows[i].event != w->ev.type || !osk_quest_cond_eval(qs, v.rows[i].cond, &ctx))) i++;

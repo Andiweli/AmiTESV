@@ -338,7 +338,7 @@ static int is_child(OskQuestSys *qs, u32 ref) { /* the race says so (DATA 0x4); 
 enum {
     CF_GET_POS = 6, CF_GET_ANGLE = 8, CF_GET_STARTING_POS = 10, CF_GET_STARTING_ANGLE = 11, CF_GET_SECONDS_PASSED = 12,
     CF_GET_SCALE = 24, CF_IS_TURNING = 26, CF_GET_LINE_OF_SIGHT = 27, CF_GET_CLOTHING_VALUE = 41, CF_SAME_FACTION = 42, CF_SAME_RACE = 43,
-    CF_SAME_SEX = 44, CF_FACTION_RANK_DIFFERENCE = 60, CF_GET_ATTACKED = 63, CF_GET_LOCK_LEVEL = 65, CF_GET_IS_ALERTED = 91,
+    CF_SAME_SEX = 44, CF_FACTION_RANK_DIFFERENCE = 60, CF_GET_ATTACKED = 63, CF_GET_LOCK_LEVEL = 65, CF_GET_QUEST_VARIABLE = 79, CF_GET_IS_ALERTED = 91,
     CF_PLAYER_CONTROLS_DISABLED = 98, CF_GET_HEADING_ANGLE = 99, CF_IS_TORCH_OUT = 102, CF_IS_SHIELD_OUT = 103,
     CF_GET_WEAPON_ANIM_TYPE = 108, CF_IS_WEAPON_SKILL_TYPE = 109, CF_GET_CURRENT_AI_PACKAGE = 110, CF_IS_INTIMIDATED = 116,
     CF_IS_GREETING_PLAYER = 123, CF_HAS_BEEN_EATEN = 127, CF_GET_STAMINA_PERCENT = 128, CF_SAME_FACTION_PC = 133, CF_SAME_RACE_PC = 134,
@@ -859,6 +859,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_EQUIPPED_ITEM_TYPE: RET(is_actor(qs, subj) ? osk_q_equipped_type(qs, subj, (int)p1) : 0);
     case CF_IS_WARD_STATE: RET((subj && osk_quest_ward_up(qs, subj) ? 1u : 0u) == p1); /* 0 none, 1 absorbing, 2 broken */
+    case CF_GET_QUEST_VARIABLE: RET(0); /* TESV.exe 0x504620: 0 whatever it is asked (Winterhold's children at play, two lines of Jorleif's) */
     case CF_GET_KEYWORD_DATA_FOR_ALIAS: {
         const u32 l = alias_of(qs, quest, p1), *k = l ? osk_q_kv(qs, KV_LOCKW, is_lctn(qs, l) ? l : ref_location(qs, l), p2, 0) : NULL;
         RET(k ? *(const f32 *)k : 0.f);

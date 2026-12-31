@@ -127,7 +127,7 @@ static u32 side_targets(OskQuestSys *qs, OskQuestTarget *t, u32 cap) {
     }
     if (SIDE.g.how == OSK_SIDE_USE && !SIDE.place && t->in_player_space && !t->door) { /* drawn far from where it is placed (the lid of the meadery's vat, 312 above the vat's foot): there */
         const OskCellRef *drawn = bot_drawn_ref(SIDE.g.ref);
-        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && fabsf(drawn->sphere[2] - t->pos[2]) > 150.f)
+        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && (fabsf(drawn->sphere[2] - t->pos[2]) > 150.f || (drawn->sphere[3] < 60.f && hypotf(drawn->sphere[0] - t->pos[0], drawn->sphere[1] - t->pos[1]) > 120.f))) /* (or out on the moondial's ring, DLC1VQ04) */
             SIDE.place = 1, memcpy(SIDE.g.pos, drawn->sphere, 12), memcpy(t->pos, drawn->sphere, 12), SIDE.g.world = DR.interior ? 0 : DR.cur_world, SIDE.g.cell = DR.interior ? DR.interior_cell : 0;
     }
     if (SIDE.g.how == OSK_SIDE_LEAVE && t->in_player_space && !t->door) t->door = SIDE.g.ref;
@@ -388,6 +388,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
                 app_magic_unlock_shout(g->item);
             }
         if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = g->ref ? atan2f(g->pos[0] - A.player.pos[0], g->pos[1] - A.player.pos[1]) : A.camera.yaw, MQ.shout_pitch = g->ref ? 0.f : -0.3f; /* (whom he calls comes where he looks: to the ground) */
+        else if (SIDE.hit && g->item == 0xC4DE2u && SIDE.wait_t < 3.f && g->ref && osk_quest_ref_is_actor(qs, g->ref)) { /* (charmed for half a minute: bitten at once) */
+            SIDE.wait_t -= dt, s_pc.wanted = 1;
+            if (perk_choice_offer(g->ref, PC_PERSON) || SIDE.wait_t <= 0.f) side_done(SIDE.wait_t > 0.f ? "charmed and bitten" : "not charmed");
+        }
         else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > 10.f) side_done(SIDE.hit ? "done" : "does not know it");
         return;
     }

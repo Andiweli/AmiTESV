@@ -1454,6 +1454,7 @@ void osk_quest_conjured(OskQuestSys *qs, u32 ref, u32 base);
 u32 osk_quest_commander(const OskQuestSys *qs, u32 actor);
 int osk_quest_is_teammate(const OskQuestSys *qs, u32 actor); /* SetPlayerTeammate */
 void osk_quest_set_teammate(OskQuestSys *qs, u32 actor, int on, int favors);
+void osk_quest_set_faction_rank(OskQuestSys *qs, u32 actor, u32 faction, s32 rank); /* AddToFaction, SetFactionRank; -1: out of it */
 int osk_quest_takes_orders(const OskQuestSys *qs, u32 actor); /* ... of one who does favours (its second argument) */
 int osk_quest_player_rank(OskQuestSys *qs, u32 actor);        /* relationship rank with the player, -4 archnemesis .. 4 lover */
 int osk_quest_reaction(OskQuestSys *qs, u32 a, u32 b);        /* of their factions: 0 neutral 1 enemy 2 ally 3 friend */

@@ -14,26 +14,26 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**28 of 112 are played to the end**, 8 more with a hand, 76 are not; 1 are cut.
+**30 of 112 are played to the end**, 8 more with a hand, 74 are not; 1 are cut.
 
-## Dawnguard: 7 of 14
+## Dawnguard: 11 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC1VQ00 | yes | 200 |  |
 | DLC1VQ01MiscObjective | yes | 250 |  |
-| DLC1VQ01 | helped | 200 | helped in a fight: fight with 0201a5a2 over 300 s, beaten down to 10% health |
+| DLC1VQ01 | yes | 200 |  |
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
-| DLC1VQElder | no | 30 | stage 30, running: no way on, at (1776 1968 256) cell 02015054 world 0000003c; open objective: 10 "Find The Elder Scroll (Dragon)" |
+| DLC1VQElder | yes | 200 |  |
 | DLC1VQElderHandler | yes | 200 |  |
-| DLC1VQ04 | yes | 200 | set on along his way 1 time |
-| DLC1VQ05 | helped | 200 | set down behind the door 486 units on: no way there on foot |
-| DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (-20051 -16002 2075) cell 00000000 world 02001408 |
-| DLC1VQ06 | no |  | did not begin |
-| DLC1VQ07 | no |  | did not begin |
-| DLC1VQ08 | no |  | did not begin |
+| DLC1VQ04 | yes | 200 | set on along his way 3 times |
+| DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
+| DLC1VQ05SoulGemHandler | no |  | not played yet |
+| DLC1VQ06 | yes | 200 |  |
+| DLC1VQ07 | helped | 200 | set down behind the door 1169 units on: no way there on foot |
+| DLC1VQ08 | yes | 200 |  |
 
 ## Dawnguard, the vampires' side: 2 of 3
 
@@ -50,73 +50,73 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1HunterBaseStage2 | yes | 200 |  |
 | DLC1RH01 | yes | 255 |  |
 | DLC1RH02 | yes | 255 |  |
-| DLC1RH03 | yes |  |  |
-| DLC1RH04 | yes |  |  |
-| DLC1RH05 | yes |  |  |
-| DLC1RH06 | no |  | did not begin |
-| DLC1RH07 | yes |  |  |
-| DLC1RH08 | no |  |  |
+| DLC1RH03 | yes | 255 |  |
+| DLC1RH04 | yes | 255 |  |
+| DLC1RH05 | yes | 100 |  |
+| DLC1RH06 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
+| DLC1RH07 | yes | 255 |  |
+| DLC1RH08 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 
-## Dawnguard, the vampires' work: 0 of 11
-
-| quest | played to the end | stage | reason |
-|---|---|---|---|
-| DLC1Radiant | no |  | not played yet |
-| DLC1RV01 | no |  | not played yet |
-| DLC1RV02 | no |  | not played yet |
-| DLC1RV03 | no |  | not played yet |
-| DLC1RV04 | no |  | not played yet |
-| DLC1RV05 | no |  | not played yet |
-| DLC1RV06 | no |  | not played yet |
-| DLC1RV07 | no |  | not played yet |
-| DLC1RV08 | no |  | not played yet |
-| DLC1RV09 | no |  | not played yet |
-| DLC1RV10 | no |  | not played yet |
-
-## Dawnguard, beside the story: 2 of 7
+## Dawnguard, the vampires' work: 5 of 10
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC01SoulCairnHorseQuest2 | no |  | not played yet |
+| DLC1Radiant | cut |  | hands out the errands (DLC1RH, DLC1RV) and never ends |
+| DLC1RV01 | yes | 255 |  |
+| DLC1RV02 | yes | 255 |  |
+| DLC1RV03 | helped | 200 | set down behind the door 1897 units on: no way there on foot |
+| DLC1RV04 | no | 10 | stage 10, running: 2400 s without a new stage, at (138196 37640 -12650) cell 00000000 world 0001691d; open objective: 10 "Kill the Vampire at Bloodskal Barrow" |
+| DLC1RV05 | yes | 100 |  |
+| DLC1RV06 | no | 10 | stage 10, running: 2400 s without a new stage, at (-723 2200 -16) cell 000165a3 world 0001a26f; open objective: 10 "Mesmerize and turn Lydia into a vampire." |
+| DLC1RV07 | no | 10 | stage 10, running: no way on, at (1770 2544 172) cell 0009ccdd world 00016bb4; open objective: 10 "Turn Valindor into a vampire" |
+| DLC1RV08 | no | 10 | stage 10, running: 2400 s without a new stage, at (137104 36850 -12592) cell 00000000 world 0001691d; open objective: 110 "Retrieve the Ring of The Beast from Gloomreach"; 120 "Retrieve the Ring of the Erudite from Bloodskal Barrow" |
+| DLC1RV09 | yes | 255 |  |
+| DLC1RV10 | yes | 255 |  |
+
+## Dawnguard, beside the story: 4 of 8
+
+| quest | played to the end | stage | reason |
+|---|---|---|---|
+| DLC01SoulCairnHorseQuest2 | yes | 255 |  |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | no | 190 | stage 190, running: 2400 s without a new stage, at (88169 -87408 13615) cell 00000000 world 0000003c; open objective: 190 "Find the Aetherium Forge" |
+| DLC1LD | no | 221 | stage 221, running: 2400 s without a new stage, at (13626 4404 627) cell 02005734 world 0000003c; open objective: 225 "Use the Aetherium Forge" |
 | DLC1Surgery | yes | 50 |  |
-| DLC1VQDragon | no |  | stage 0, running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
-| DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |
-| DLC1VQFVBooks | no | 30 | stage 30, running: no way on, at (117691 112488 -6912) cell 00000000 world 0000003c; open objective: 10 "Bring Ancient Falmer Tome to Urag-gro Shub" |
-| DLC1VQSaint | no |  | stage 0, running: no way on, at (-171943 153692 -12936) cell 00000000 world 0000003c |
+| DLC1VQDragon | yes | 60 |  |
+| DLC1VQDragonMisc | no |  | not played yet |
+| DLC1VQFVBooks | helped | 200 | set down behind the door 4008 units on: no way there on foot |
+| DLC1VQSaint | helped | 200 | set down behind the door 244 units on: no way there on foot |
 
-## Hearthfire: 3 of 6
+## Hearthfire: 1 of 6
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| BYOHHouseFalkreath | helped | 1010 | the workbench 03003066 (67 away, -2 up) never under the crosshair |
-| BYOHHousePale | yes | 130 |  |
-| BYOHHouseHjaalmarch | yes | 130 |  |
+| BYOHHouseFalkreath | helped | 1120 | the workbench 03003066 (63 away, -2 up) never under the crosshair |
+| BYOHHousePale | helped | 1120 | the workbench 0300c3b0 (96 away, -1 up) never under the crosshair |
+| BYOHHouseHjaalmarch | helped | 1120 | the workbench 0300a534 (96 away, -9 up) never under the crosshair |
 | BYOHHouseBuilding | yes | 150 |  |
-| BYOHHouseBanditAttack2 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
-| BYOHRelationshipAdoptable | no |  | stage 0, running: 2400 s without a new stage, at (-84130 7806 -4141) cell 00000000 world 0000003c |
+| BYOHHouseBanditAttack2 | no |  | not played yet |
+| BYOHRelationshipAdoptable | no |  |  |
 
-## Dragonborn: 2 of 7
+## Dragonborn: 0 of 7
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2MQ01 | yes | 200 |  |
-| DLC2MQ02 | helped | 200 | set down 3550 units on: no way there on foot |
-| DLC2MQ03 | helped | 200 | set down 93713 units on: no way there on foot |
-| DLC2MQ03B | yes | 200 |  |
-| DLC2MQ04 | no | 530 | stage 530, running: 2400 s without a new stage, at (169 -219 5) cell 04034fd2 world 04000800; open objective: 50 "Release the book from the Dwemer contraption" |
-| DLC2MQ05 | no |  | did not begin |
-| DLC2MQ06 | no |  | did not begin |
+| DLC2MQ01 | no |  | not played yet |
+| DLC2MQ02 | no |  | not played yet |
+| DLC2MQ03 | no |  | not played yet |
+| DLC2MQ03B | no |  | not played yet |
+| DLC2MQ04 | no |  | not played yet |
+| DLC2MQ05 | no |  | not played yet |
+| DLC2MQ06 | no |  | not played yet |
 
 ## Raven Rock: 0 of 13
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2RR01 | helped | 200 | set down 38268 units on: no way there on foot |
-| DLC2RR02 | no |  | did not begin |
-| DLC2RR03Intro | no | 20 | the run's time was up at stage 20 |
-| DLC2RR03 | no | 40 | the run's time was up at stage 40 |
+| DLC2RR01 | no |  | not played yet |
+| DLC2RR02 | no |  | not played yet |
+| DLC2RR03Intro | no |  | not played yet |
+| DLC2RR03 | no |  | not played yet |
 | DLC2RR03Priest | no |  | not played yet |
 | DLC2RRFavor01 | no |  | not played yet |
 | DLC2RRFavor02 | no |  | not played yet |
@@ -127,32 +127,32 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2RRFavor07 | no |  | not played yet |
 | DLC2TGQuest | no |  | not played yet |
 
-## Tel Mithryn: 2 of 14
+## Tel Mithryn: 0 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2TT1 | yes | 500 |  |
-| DLC2TT1b | yes | 300 |  |
-| DLC2TT2 | no |  | did not begin |
-| DLC2TTF1 | no | 200 | stage 200, running: 2400 s without a new stage, at (185477 66690 -14112) cell 00000000 world 0000003c; open objective: 200 "Talk to Talvas" |
-| DLC2TTF2 | no |  |  |
-| DLC2TTR1 | no |  | did not begin |
-| DLC2TTR2 | helped | 300 | set down behind the door 159 units on: no way there on foot |
-| DLC2TTR3a | no |  | did not begin |
-| DLC2TTR3b | no |  | did not begin |
-| DLC2TTR4a | no |  |  |
-| DLC2TTR4b | no |  | did not begin |
-| DLC2TTR5 | no | 100 | stage 100, running: no way on, at (-119724 26451 1180) cell 00000000 world 0000003c; open objective: 100 "Examine a Briarheart warrior" |
-| DLC2TTR7 | no |  |  |
-| DLC2TTR8 | no |  | did not begin |
+| DLC2TT1 | no |  | not played yet |
+| DLC2TT1b | no |  | not played yet |
+| DLC2TT2 | no |  | not played yet |
+| DLC2TTF1 | no |  | not played yet |
+| DLC2TTF2 | no |  | not played yet |
+| DLC2TTR1 | no |  | not played yet |
+| DLC2TTR2 | no |  | not played yet |
+| DLC2TTR3a | no |  | not played yet |
+| DLC2TTR3b | no |  | not played yet |
+| DLC2TTR4a | no |  | not played yet |
+| DLC2TTR4b | no |  | not played yet |
+| DLC2TTR5 | no |  | not played yet |
+| DLC2TTR7 | no |  | not played yet |
+| DLC2TTR8 | no |  | not played yet |
 
-## Thirsk and the Skaal: 1 of 14
+## Thirsk and the Skaal: 0 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2MHMisc | no |  | did not begin: stage 0, not running: no way on, at (67605 59103 5308) cell 00000000 world 04000800 |
-| DLC2MH01 | yes | 200 |  |
-| DLC2MH02 | no |  |  |
+| DLC2MHMisc | no |  | not played yet |
+| DLC2MH01 | no |  | not played yet |
+| DLC2MH02 | no |  | not played yet |
 | DLC2ThirskFFElmus | no |  | not played yet |
 | DLC2ThirskFFElmusBack | no |  | not played yet |
 | DLC2ThirskFFHalbarn | no |  | not played yet |
@@ -165,7 +165,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2SkaalVillageFreeform2 | no |  | not played yet |
 | DLC2WB01 | no |  | not played yet |
 
-## Solstheim's dungeons and books: 2 of 14
+## Solstheim's dungeons and books: 0 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -175,11 +175,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2BlackBook06Quest | no |  | not played yet |
 | DLC2BlackBook07Quest | no |  | not played yet |
 | DLC2KagrumezQST | no |  | not played yet |
-| DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
-| DLC2dunHaknirTreasureQST | helped | 200 | set down 76572 units on: no way there on foot |
+| DLC2dunHaknirTreasureQSTMisc | no |  | not played yet |
+| DLC2dunHaknirTreasureQST | no |  | not played yet |
 | DLC2dunFrostmoonQSTMisc | no |  | not played yet |
-| DLC2dunKolbjornMiscQST | yes | 30 |  |
-| DLC2dunKolbjornQST | no | 140 | stage 140, running: 2400 s without a new stage, at (-1802 1022 1690) cell 040142ee world 04000800; open objective: 75 "Wait for a message from Ralis" |
+| DLC2dunKolbjornMiscQST | no |  | not played yet |
+| DLC2dunKolbjornQST | no |  | not played yet |
 | DLC2EbonyWarriorQuest | no |  | not played yet |
 | DLC2WE06 | no |  | not played yet |
 | DLC2WE09 | no |  | not played yet |

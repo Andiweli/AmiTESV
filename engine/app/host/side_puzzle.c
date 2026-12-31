@@ -1,6 +1,7 @@
 /* The test player at puzzles (side_puzzle.h). What stands where is read from the puzzle's own scripts. */
 #include "app/host/side_puzzle.h"
 #include "app/host/side_craft.h"
+#include "actor/actor.h"
 #include <math.h>
 
 #include <stdlib.h>
@@ -71,12 +72,31 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 static int vale(OskQuestSys *qs, OskSideGoal *g) {
     static const struct { u32 prelate, basin; s32 done; } k[4] = {{0x0200A8AFu, 0x02015FBDu, 82}, {0x0200A8B8u, 0x02015FBEu, 87}, {0x0200A8BBu, 0x02015FBFu, 92}, {0x0200A8BFu, 0x02015FC0u, 97}};
     static u32 at[4];
-    for (int round = 0; round < 3; round++)
+    for (u32 round = 1; round <= 3u; round++) { /* the nearest first: from one to the next it is a long way */
+        f32 best = 1e12f, b[3], p[3];
+        u32 w, c, n = 4;
+        if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
         for (u32 i = 0; i < 4; i++) {
-            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * (u32)(round + 1)) continue;
-            return at[i]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[i].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[i].prelate, 0);
+            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * round || !osk_quest_ref_position(qs, k[i].prelate, b, &w, &c)) continue;
+            const f32 d = hypotf(b[0] - p[0], b[1] - p[1]);
+            if (d < best) best = d, n = i;
         }
+        if (n < 4) return at[n]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[n].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[n].prelate, 0);
+    }
     return 0;
+}
+static u32 citizen(OskQuestSys *qs) {
+    OskActorState as[64];
+    const u32 n = osk_actors_list(as, 64);
+    f32 p[3], best = 5000.f;
+    u32 w, c, who = 0;
+    if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
+    for (u32 i = 0; i < n; i++) {
+        const f32 d = hypotf(as[i].pos[0] - p[0], as[i].pos[1] - p[1]);
+        if (as[i].dead || d >= best || osk_quest_actor_protection(qs, as[i].ref_id) || osk_q_cond_value(qs, 560, as[i].ref_id, 0x13794u, 0) == 0.f) continue; /* ActorTypeNPC */
+        best = d, who = as[i].ref_id;
+    }
+    return who;
 }
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
@@ -86,6 +106,7 @@ static int vale(OskQuestSys *qs, OskSideGoal *g) {
 #define REFUGEE(id) (0xC0000000u | (id))       /* WEJS14's: the afflicted one on the road */
 #define KID(id) (0xD0000000u | (id))           /* WIChangeLocation08's: a child who wants to play */
 #define HUNTER(id) (0xB0000000u | (id))        /* whatever WE100's holds: the dead treasure hunter's encounter */
+#define CITIZEN 0xE0000000u                    /* whoever is nearest and may die */
 #define SPARKS 0x2DD2Au
 #define LYDIA 0xA2C94u
 #define HIRE 0xB0EE6u      /* "Follow me. I need your help." */
@@ -119,9 +140,12 @@ static const Step k_steps[] = {
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
+    {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2329u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2327u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2325u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2317u, 0, 0}, {"DLC1LD", 135, 135, OSK_SIDE_USE, 0xF2304u, 0, 0}, /* (Raldbthar's bridge: he swims over without it, and is on the wrong side on the way back) */
     {"DLC1LD", 142, 142, OSK_SIDE_LEAVE, 0x00078304u, 0, 0}, {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
     {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x0201644Bu, FIREBOLT, 1300}, {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x020164ABu, FIREBOLT, 1300}, /* (the forge's hall: two of the same over its door) */
-    {"DLC1LD", 220, 221, OSK_SIDE_LOOT, 0x02014F11u, 0, 0}, {"DLC1LD", 221, 225, OSK_SIDE_CRAFT, 0x02014B60u, 0x02005759u, 0}, /* (the shield, of what the chest holds) */
+    {"DLC1LD", 220, 221, OSK_SIDE_LOOT, 0x02014F11u, 0, 0}, {"DLC1LD", 221, 225, OSK_SIDE_CRAFT, 0x02014120u, 0x02005759u, 0}, /* (the shield, of what the chest holds) */
+    {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C847u, 0, 0}, {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C855u, 0, 0}, {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C845u, 0, 0},
+    {"DLC1VQFVBooks", 0, 30, OSK_SIDE_USE, 0x0200C84Du, 0, 0}, {"DLC1VQFVBooks", 30, 30, OSK_SIDE_TALK, 0x0001C1B4u, 0, 0}, /* (picked up in the vale, then to Urag) */
     {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015368u, 0, 0}, {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015369u, 0, 0}, /* (the steam) */
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
     /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
@@ -131,6 +155,10 @@ static const Step k_steps[] = {
     {"DLC1VQ06", 10, 19, OSK_SIDE_USE, 0x02010A2Cu, 0, 0}, {"DLC1VQ06", 20, 29, OSK_SIDE_USE, 0x02019329u, 0, 0},
     {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Cu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Bu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C640u, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C641u, 0, 0},
     {"DLC1VQ06", 50, 69, OSK_SIDE_VISIT, 0x02009051u, 60, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WEAR, 0, 0x020118F9u, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WAIT, 0, 0, -60},
+    /* the court's errands: a murder in the streets, and the gift of blood for the one who is to have it */
+    {"DLC1RV03", 1, 10, OSK_SIDE_VISIT, AL(2), 500, 0}, {"DLC1RV03", 1, 10, OSK_SIDE_WAIT, 0, 14, 0}, {"DLC1RV03", 1, 10, OSK_SIDE_KILL, CITIZEN, 0, 0}, {"DLC1RV03", 1, 10, OSK_SIDE_WAIT, 0, 0, -10},
+    {"DLC1RV07", 10, 50, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1RV07", 10, 50, OSK_SIDE_VISIT, AL(1), 200, 0}, {"DLC1RV07", 10, 50, OSK_SIDE_SHOUT, AL(1), 0xC4DE2u, 0}, {"DLC1RV07", 10, 50, OSK_SIDE_USE, AL(1), 0x101, 0}, {"DLC1RV07", 10, 50, OSK_SIDE_WAIT, 0, 0, -20},
+    {"DLC1RV06", 10, 70, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1RV06", 10, 70, OSK_SIDE_VISIT, AL(2), 200, 0}, {"DLC1RV06", 10, 70, OSK_SIDE_SHOUT, AL(2), 0xC4DE2u, 0}, {"DLC1RV06", 10, 70, OSK_SIDE_USE, AL(2), 0x101, 0}, {"DLC1RV06", 10, 70, OSK_SIDE_WAIT, 0, 0, -20},
     /* the Moth Priest, beaten: the vampires' charm makes him the court's thrall */
     {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_USE, 0x02007B88u, 0x101, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, /* (it holds him for half a minute, once a day) */
     /* Durnehviir is called to the fields by the western watchtower, three times: each time he teaches a word */
@@ -524,7 +552,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     const Step *s = k_steps;
     for (;; s++) if (step_for(qs, s, id, stage) && !k--) break;
     last = s;
-    const u32 of = s->ref & 0xF0000000u, ref = of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0) : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
+    const u32 of = s->ref & 0xF0000000u, ref = s->ref == CITIZEN ? citizen(qs) : of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0) : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
     if (s->ref && !ref) return -1;
     if (quest == 0x25231u) { /* (only if he is in the mine) */
         f32 p[3];

@@ -183,8 +183,8 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
 #   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
-STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 15, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 10, "audio": 5, "voices": 4,
+STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 11, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
 
 
