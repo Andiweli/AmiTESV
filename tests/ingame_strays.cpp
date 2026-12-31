@@ -141,7 +141,7 @@ void ig_strays(const std::string &data) {
         f32 at[3], rot[3];
         u32 w = 0, c = 0;
         IG_CHECK(osk_quest_ref_moved(ig_qs(), ARCADIA, at, rot, &w, &c) && c == KEEP, "Arcadia is put into the keep");
-        IG_CHECK(ig_until(6000, [&] { return !osk_quest_ref_moved(ig_qs(), ARCADIA, at, rot, &w, &c) || c == SHOP; }), "and goes home from there (cell %08X)", (unsigned)c);
+        IG_CHECK(ig_until(6000, [&] { return !osk_quest_ref_moved(ig_qs(), ARCADIA, at, rot, &w, &c) || c == SHOP; }), "and goes home from there");
         IG_CHECK(back(save, 300), "the barrow's game again");
     }
     crimes(save);

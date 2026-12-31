@@ -1,5 +1,5 @@
 /* Models that are a trigger themselves: pressure plates, bear traps, tripwires, strings of bones, trapped pedestals, the
- * College's rupture, flocks and gas. Their
+ * College's rupture, flocks and gas, the weapon racks of a player's home. Their
  * NIFs have the volume as a Havok phantom (bhkSPCollisionObject, layer L_TRIGGER), where a placed trigger box has an XPRM; the
  * boxes here are those phantoms' (osk-collision writes them as #phantom entries). The scripts hear OnTriggerEnter and
  * OnTriggerLeave of it like of any other volume.
@@ -13,8 +13,9 @@
 #include <osk/hash.h>
 #include <osk/types.h>
 
-enum { OSK_PROP_PAD_THINGS = 1 /* it goes by what lies on it */, OSK_PROP_PAD_JAWS = 2 /* "Trigger01" shuts it on who stands in it */,
-       OSK_PROP_PAD_SPIKES = 3 /* hurts who comes down on it */, OSK_PROP_PAD_FLAMES = 4 /* hurts in its arms (osk_prop_pad_arm) while "Trans01" turns them */ };
+enum { OSK_PROP_PAD_THINGS = 1 /* it goes by what lies on it */, OSK_PROP_PAD_RACK = 2 /* ... by what a script hung on it (MoveToNode), and nobody who stands there */,
+       OSK_PROP_PAD_JAWS = 3 /* "Trigger01" shuts it on who stands in it */,
+       OSK_PROP_PAD_SPIKES = 4 /* hurts who comes down on it */, OSK_PROP_PAD_FLAMES = 5 /* hurts in its arms (osk_prop_pad_arm) while "Trans01" turns them */ };
 typedef struct OskPropPad {
     const char *model;
     f32 min[3], max[3]; /* in the model's space */
@@ -22,6 +23,13 @@ typedef struct OskPropPad {
 } OskPropPad;
 static const OskPropPad kOskPropPad[] = {
     {"clutter/magicanomalyspawner/magicanomalyspawner.nif", {-1500.0f, -1500.0f, 0.0f}, {1500.0f, 1500.0f, 500.0f}, 0},
+    {"clutter/weaponrack/wrdaggercase01.nif", {-28.6f, -7.3f, 3.0f}, {28.6f, 6.5f, 10.8f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrdisplaycase01.nif", {-57.3f, -27.1f, 49.3f}, {57.1f, 21.8f, 74.0f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrplaque01.nif", {-43.7f, 2.0f, -20.2f}, {43.7f, 9.4f, 20.2f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrplaqueleft01.nif", {19.5f, 0.0f, 21.3f}, {42.9f, 9.4f, 44.7f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrplaqueright01.nif", {-42.9f, 0.0f, 21.3f}, {-19.5f, 9.4f, 44.7f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrplaqueshield01.nif", {-4.0f, 0.0f, -24.2f}, {4.0f, 9.4f, -16.2f}, OSK_PROP_PAD_RACK},
+    {"clutter/weaponrack/wrsingle01.nif", {-10.0f, 2.0f, 24.0f}, {10.0f, 9.4f, 132.0f}, OSK_PROP_PAD_RACK},
     {"effects/fxbatgroup.nif", {-589.4f, -1329.5f, -663.4f}, {413.3f, 1275.8f, 332.5f}, 0},
     {"effects/fxbirdflockfleepine.nif", {-1714.1f, -1716.7f, -488.1f}, {1803.2f, 1688.9f, 5073.9f}, 0},
     {"effects/fxcobwebroundwall01.nif", {-105.4f, -15.3f, -4.0f}, {105.4f, 15.3f, 215.4f}, 0},

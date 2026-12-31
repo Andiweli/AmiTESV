@@ -183,9 +183,12 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
 #   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
 #   anims v15 (the DLCs' clips for people have their movement and events: the shaft of Tel Mithryn, every step with a crossbow).
-STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+#   wardrobe v2 (what fades in once it is put on, Dragon Aspect's armour, is seen).
+#   records v32 (lines that an expansion moves to another topic: the children's bedroom of the town houses, a spouse who is to move to
+#   one of Hearthfire's homes).
+STAGE_FORMAT = {"env": 4, "records": 32, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 15, "collision": 5, "effects": 22, "ui": 11, "audio": 5, "voices": 4,
-                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
+                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7, "wardrobe": 2}
 
 
 def merge_paks(out, paks):

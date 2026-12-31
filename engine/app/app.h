@@ -120,6 +120,7 @@ OskResult osk_app_init(const OskAppConfig *cfg);
 void osk_app_read_ahead(const char *data_root);
 /* One frame of simulation + visibility. dt in seconds (clamped). */
 void osk_app_set_bot(int on); /* a test player follows the quest markers */
+int osk_app_script_put(u32 ref, u32 base, int kind); /* a scene's `put`: into the container he has opened; 0: nothing was to go there */
 void osk_app_test_die(void);
 void osk_app_test_cast(u32 ref, u32 spell); /* `ref` casts it on itself, as a script has it */
 int osk_app_test_explode(u32 expl, f32 ahead, f32 up); /* an explosion record (EXPL) goes off so far before him; 0: no such record */
@@ -387,6 +388,8 @@ const OskAppItemInfo *osk_app_item_info(void);
 /* Deferred fx_art mesh animation time flush: call after osk_gfx_rt_record() / osk_gfx_rt_sync() on Vita. */
 void osk_art_flush_anim_times(void);
 /* ObjectReference.SetMotionType bridge for non-cart Havok clutter/props (app_physics.c). */
+/* What is not there (disabled) has no body and lies nowhere. */
+void app_phys_set_gone_fn(int (*fn)(u32 ref));
 void app_phys_set_motion_type(u32 ref_form, s32 mode);
 /* Map ambient loop audio fade-in / fade-out (fMapLoopFadeTimeSeconds = 1.0 s). */
 void osk_app_map_audio(int open, f32 fade_s);

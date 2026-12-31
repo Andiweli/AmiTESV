@@ -845,6 +845,7 @@ typedef struct OskActorRefState {
     u8 moved;
     u8 place;   /* counts the script placements (MoveTo): another number = put it at pos now */
     u8 glides;  /* a script has it on its way through the air (TranslateTo): pos every frame, and no ground under it */
+    u8 held;    /* a script switched its AI off */
     f32 pos[3], heading;
     u32 world, cell;
 } OskActorRefState;

@@ -159,7 +159,8 @@ int osk_sched_pick_ref(const OskSchedTables *t, const OskRecActorSched *row, f32
         if (need_dest) {
             /* alias locations and travel / carry / patrol whose destination lives in the procedure: runnable when the
              * target hook resolves them; an alias package that is a "do it here" activity runs where the actor is */
-            const int here = (e[i].flags & OSK_SCHED_F_STAY) && stay_proc(p->proc);
+            const int here = (e[i].flags & OSK_SCHED_F_STAY) && (stay_proc(p->proc) || (p->proc == OSK_PROC_TRAVEL && !(p->flags & OSK_PACKF_ALIAS) &&
+                                                                 (p->loc_type == OSK_PLOC_NEAR_SELF || p->loc_type == OSK_PLOC_NEAR_CURRENT))); /* ("stay at the current location") */
             if (!here && !hook_target(e[i].package, ref, 0, 0)) continue;
         }
         return (int)i;
@@ -176,7 +177,8 @@ int osk_sched_entry_dest(const OskSchedTables *t, const OskRecActorSched *row, u
     if (!e) return 0;
     const OskRecPackage *p = osk_sched_package(t, e->package);
     /* (with a target it is no wandering about: "near self" is only where he looks for a weapon, UseWeapon has a place of its own) */
-    const int uses = p && (e->flags & OSK_SCHED_F_STAY) && p->proc == OSK_PROC_WANDER && p->target_type >= 0;
+    /* (nor is work at a thing: whoever loads the mill or pulls a lever goes there; the millers all stayed where the night had left them) */
+    const int uses = p && (e->flags & OSK_SCHED_F_STAY) && ((p->proc == OSK_PROC_WANDER && p->target_type >= 0) || p->proc == OSK_PROC_OTHER);
     if (p && ((p->flags & OSK_PACKF_ALIAS) || ((e->flags & OSK_SCHED_F_STAY) && !stay_proc(p->proc)) || uses || (e->flags & OSK_SCHED_F_TREE)) &&
         hook_target(e->package, ref, loc, pos))
         return 1;

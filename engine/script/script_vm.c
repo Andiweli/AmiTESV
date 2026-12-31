@@ -1017,6 +1017,19 @@ OskResult osk_script_form_get_var(const OskScriptVM *vm, u32 form_id, u16 alias,
     return OSK_ERR_NOT_FOUND;
 }
 
+/* Every variable of the scripts on (form, alias), base classes first: for the console's ShowQuestVars and the test scripts. */
+void osk_script_form_each_var(const OskScriptVM *vm, u32 form_id, u16 alias, void (*fn)(void *user, const char *cls, const char *name, const OskScriptValue *v), void *user) {
+    u32 *head = objmap_slot((OskScriptVM *)vm, form_id, alias, 0);
+    for (u32 h = head ? *head : 0; h; h = vm->inst[h - 1].next) {
+        const Instance *in = &vm->inst[h - 1];
+        const ClassRT *c = in->cls;
+        for (int d = 0; c && d < 64; c = c->parent, d++) {
+            const OskScrVar *v = (const OskScrVar *)(c->base + c->h->var_off);
+            for (u32 i = 0; i < c->h->var_count; i++) fn(user, osk_script_name_str(vm, in->cls->h->name), osk_script_name_str(vm, v[i].name), &in->vars[c->h->var_base + i]);
+        }
+    }
+}
+
 /* The console's SetPQV: a number or a truth value of a property or variable, by its name. */
 OskResult osk_script_form_set_number(OskScriptVM *vm, u32 form_id, const char *name, f32 x) {
     char auto_var[128];

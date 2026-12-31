@@ -12,7 +12,7 @@
 
 /* ---- where a model's animation comes from */
 #define PROP_CLIP_SLOTS 2048u /* bases with an answer (about 1300 have clips); a power of two */
-static struct { struct { u32 base, size; void *mem; } e[PROP_CLIP_SLOTS]; u32 n; u8 *rows, *pool, *dmdl, *parts, *nodes, *graphs; ptrdiff_t tracked; } s_clips;
+static struct { struct { u32 base, size; void *mem; } e[PROP_CLIP_SLOTS]; u32 n; u8 *rows, *pool, *dmdl, *parts, *nodes, *graphs, *hangs; ptrdiff_t tracked; } s_clips;
 static u32 prop_base_type(u32 base) { /* record type of a base, 0 = not known */
     const OskQuestSys *qs = osk_quest_app_sys();
     const OskQuestTables *q = qs && base ? osk_quest_tables(qs) : NULL;
@@ -43,6 +43,7 @@ static void prop_clips_open(void) { /* doors.osk is mounted */
     if (!s_clips.nodes) s_clips.nodes = prop_table(OSK_FOURCC('P', 'N', 'O', 'D'), sizeof(OskRecList));
     if (!s_clips.graphs) s_clips.graphs = prop_table(OSK_FOURCC('P', 'G', 'R', 'F'), sizeof(OskRecList));
     if (!s_clips.parts) s_clips.parts = prop_table(OSK_FOURCC('P', 'H', 'V', 'C'), sizeof(OskRecList));
+    if (!s_clips.hangs) s_clips.hangs = prop_table(OSK_FOURCC('N', 'O', 'D', 'E'), sizeof(OskRecList));
     if (s_clips.rows) return;
     s_clips.rows = prop_table(OSK_FOURCC('P', 'C', 'L', 'P'), sizeof(OskRecPropModel));
     s_clips.pool = s_clips.rows ? prop_table(OSK_FOURCC('P', 'C', 'L', 'S'), 1u) : NULL;
@@ -192,7 +193,7 @@ static const void *app_prop_clip(void *user, u64 mesh, u32 base, u32 *size) {
 }
 static void prop_clips_free(void) { /* after the world: what moves in a cell points into them */
     for (u32 i = 0; i < PROP_CLIP_SLOTS; i++) free(s_clips.e[i].mem);
-    free(s_clips.rows), free(s_clips.pool), free(s_clips.dmdl), free(s_clips.parts), free(s_clips.nodes), free(s_clips.graphs);
+    free(s_clips.rows), free(s_clips.pool), free(s_clips.dmdl), free(s_clips.parts), free(s_clips.nodes), free(s_clips.graphs), free(s_clips.hangs);
     osk_mem_track(OSK_MEM_WORLD, -s_clips.tracked);
     memset(&s_clips, 0, sizeof s_clips);
 }
@@ -367,7 +368,7 @@ static void prop_rests_frame(void) {
 }
 /* Who is on which plate, wire or bear trap (world_prop_pad.h), and what lies on which pedestal. */
 typedef struct PropPad { u32 ref, base, cell; const OskPropPad *pad; f32 m[12], at[3], reach; } PropPad;
-static struct { PropPad e[256]; u32 n; struct { u32 pad, who; u8 thing, seen, hurts; } in[64]; u32 nin, at; } s_pads;
+static struct { PropPad e[256]; u32 n; struct { u32 pad, who; u8 thing, seen, hurts; } in[128]; u32 nin, at; } s_pads;
 static u32 app_pick_kind(void *user, u32 base);
 static int app_thing_gone(u32 ref); /* taken, or put away by a script (app.c) */
 static void prop_pad_event(u32 ref, const char *event, u32 who) {
@@ -395,6 +396,15 @@ static void prop_pads_evict(u32 cell) {
     for (u32 i = s_pads.n; i-- > 0;)
         if (s_pads.e[i].cell == cell) s_pads.e[i] = s_pads.e[--s_pads.n];
 }
+/* A thing hangs on this rack; 0 = the rack is not here (yet). */
+static int prop_pad_hung(u32 rack, u32 who) {
+    for (u32 i = 0; i < s_pads.n; i++)
+        if (s_pads.e[i].ref == rack) {
+            if (prop_pad_in(rack, who) < 0 && !app_thing_gone(who)) prop_pad_enter(rack, who, 1, 1);
+            return 1;
+        }
+    return 0;
+}
 static const PropPad *prop_pad_add(u32 ref, u32 base, u32 cell, const OskPropPad *pad, const f32 m[12]) {
     PropPad *p = &s_pads.e[s_pads.n++];
     p->ref = ref, p->base = base, p->cell = cell, p->pad = pad;
@@ -414,6 +424,7 @@ static void prop_pad_placed(u32 ref, u32 base, u64 model, const f32 m[12], int h
     if (here && s_pads.n < OSK_ARRAY_COUNT(s_pads.e)) prop_pad_add(ref, base, ref, pad, m);
 }
 static void prop_pads_scan_cell(u32 cell, const OskWorldCell *c) {
+    int racks = 0;
     for (u32 i = 0; c && i < c->ref_count && s_pads.n < OSK_ARRAY_COUNT(s_pads.e); i++) {
         const OskCellRef *r = &c->refs[i];
         const OskPropPad *pad = r->base_form_id && r->form_id && r->mesh_index < c->mesh_count ? osk_prop_pad_find(c->mesh_keys[r->mesh_index]) : NULL;
@@ -425,6 +436,12 @@ static void prop_pads_scan_cell(u32 cell, const OskWorldCell *c) {
             const f32 o[3] = {t->pos[0], t->pos[1], t->pos[2] - 8.f};
             if (osk_prop_pad_holds(pad, p->m, o, 8.f, 16.f) && prop_pad_in(p->ref, t->form_id) < 0 && !app_thing_gone(t->form_id)) prop_pad_enter(p->ref, t->form_id, 1, 1);
         }
+        racks |= pad->kind == OSK_PROP_PAD_RACK;
+    }
+    for (u32 j = 0; racks && j < c->ref_count; j++) { /* the weapons that lay there from the start, and which their racks have hung up */
+        const OskCellRef *t = &c->refs[j];
+        const u32 on = t->base_form_id && app_pick_kind(NULL, t->base_form_id) == OSK_PICK_ITEM ? osk_quest_ref_hung(osk_quest_app_sys(), t->form_id) : 0;
+        if (on) prop_pad_hung(on, t->form_id);
     }
 }
 /* A trap's plate or wire on the next `far` units that way (the test player walks round it, as anybody does who has seen one). */
@@ -460,7 +477,7 @@ static void prop_pads_body(u32 who, const f32 feet[3], f32 radius, f32 height, c
     for (u32 i = 0; i < s_pads.n; i++) {
         const PropPad *p = &s_pads.e[i];
         const f32 dx = feet[0] - p->at[0], dy = feet[1] - p->at[1], r = p->reach + radius;
-        if (dx * dx + dy * dy > r * r || p->at[2] > feet[2] + height + p->reach || p->at[2] < feet[2] - p->reach) continue;
+        if (p->pad->kind == OSK_PROP_PAD_RACK || dx * dx + dy * dy > r * r || p->at[2] > feet[2] + height + p->reach || p->at[2] < feet[2] - p->reach) continue;
         if (!osk_prop_pad_holds(p->pad, p->m, feet, radius, height)) continue;
         if (p->pad->kind == OSK_PROP_PAD_FLAMES) {
             OskWorldPropState st;
@@ -1187,6 +1204,23 @@ static int glide_native(OskScriptCall *c, void *user) {
     const int r = s_glide[what].fn(c, s_glide[what].user);
     c->args = args;
     return r;
+}
+/* ObjectReference.MoveToNode: a weapon hangs on its rack as the rack's model has it. 0 = that model has no such node (or is not here). */
+static int prop_hang(u32 ref, u32 on, const char *node) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    f32 m[12], w[12], at[3], turn[3];
+    u32 n = 0, world = 0, cell = 0;
+    const OskRecNodeAt *p = qs && node && on ? (const OskRecNodeAt *)(const void *)prop_list(s_clips.hangs, osk_quest_ref_base(qs, on), sizeof *p / 4u, &n) : NULL;
+    const u32 name = p ? osk_anim_name_hash(node) : 0;
+    while (p && n && p->name != name) p++, n--;
+    if (!p || !n || !osk_world_ref_matrix(on, m) || !osk_quest_ref_position(qs, on, at, &world, &cell)) return 0;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++) w[r * 4 + c] = m[r * 4] * p->m[c] + m[r * 4 + 1] * p->m[4 + c] + m[r * 4 + 2] * p->m[8 + c] + (c == 3 ? m[r * 4 + 3] : 0.f);
+    prop_turn_of(w, turn);
+    osk_quest_ref_put(qs, ref, (const f32[3]){w[3], w[7], w[11]}, turn, world, cell);
+    osk_quest_ref_hang(qs, ref, on);
+    prop_pad_hung(on, ref);
+    return 1;
 }
 static int app_stand_up(u32 ref, int gets_up); /* ... a dead actor gets up (con_resurrect, below) */
 static int resurrect_native(OskScriptCall *c, void *user) {

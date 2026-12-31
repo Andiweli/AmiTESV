@@ -337,9 +337,6 @@ void osk_ui_control_names(char *out, u32 cap, const char *text);
 /* The settings' control list on the pad's state, before the game sees it (not in menus: their keys stay). */
 void osk_ui_controls_apply(OskInput *in);
 
-/* Staff Enchanter workbench mode (Dragonborn / Skyrim parity). */
-int osk_ui_open_staff_enchanter(u32 furniture);
-
 /* ---- the map's places (ui_map.c), the journal (ui_records.c) ---- */
 typedef struct OskUiMarker {
     OskMapMarker at;

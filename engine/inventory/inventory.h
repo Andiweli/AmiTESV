@@ -476,6 +476,8 @@ typedef struct OskDressWho {
     const u32 *given;    /* what the player and scripts gave it besides: worn and taken up where it is better (osk_loot_given) */
     u32 given_n;
     u8 follows;          /* goes with the player: only then armour and clothes that were given are put on (anybody takes up a weapon) */
+    const u32 *on, *off; /* what scripts put on it, over what is there, and took off it (Actor.EquipItem, UnequipItem) */
+    u32 on_n, off_n;
 } OskDressWho;
 #define OSK_DRESS_WORN 24
 #define OSK_DRESS_HELD 3
@@ -491,6 +493,7 @@ typedef struct OskDress {
 /* Is there a weapon or something to wear among its levelled items? */
 int osk_items_levelled_gear(u32 npc);
 int osk_loot_dress(const OskDressWho *who, OskDress *out);
+void osk_loot_set_outfit_fn(u32 (*fn)(u32 ref)); /* the outfit scripts gave somebody (Actor.SetOutfit), 0 = its own: worn, and on its body */
 /* What a creature of that race looks like with one piece on: rows as OskDress.worn; the slots it takes in *covered. */
 u32 osk_items_worn_by(u32 armo, u32 race, int female, u32 (*out)[4], u32 cap, u32 *covered);
 /* Who the body is: inventory = whose things are on it (0: as osk_loot_resolve_npc has it, at `level`), base and entry where
@@ -681,6 +684,7 @@ void osk_witems_set_box_fn(int (*fn)(u32 cell_id, u32 ref_index, u32 ref, f32 mn
 int osk_witems_is_taken(u32 ref);
 /* Taken and no longer in the world. A picked OSK_WUSE_PLANT is taken but stands (known once its cell is indexed). */
 int osk_witems_is_gone(u32 ref);
+void osk_witems_stands(u32 ref); /* this one, taken or not, is such a plant though no cell holds it (a script put it there) */
 /* Nearest pickable along the ray within reach that is not behind an occluder: `occluder` = distance of the first
  * static-collision hit along the ray (pass a large value when unknown); hits within max(1.5 r, 40) units before the
  * target's centre do not occlude (its own collision, the cart / basket / shelf it lies in). Items, containers and
@@ -694,6 +698,11 @@ s32 osk_witems_take_to(const OskWorldItemTarget *t, OskInventory *inv); /* someb
 void osk_witems_set_taken(u32 ref, int taken);
 u32 osk_witems_taken_count(void);
 u32 osk_witems_revision(void);            /* changes when the taken set changes (app re-evaluates world masks) */
+/* A script puts one of the player's `item` into the world as the reference `ref` (ObjectReference.DropObject: a weapon on its rack): the
+ * one he holds, or any. What it was - improved, enchanted, named - it is again when somebody takes it, this one. 0 = he has none. */
+#define OSK_WITEMS_PUT_MAX 256 /* so many that are more than their record says */
+int osk_witems_put_ref(u32 ref, u32 item);
+u32 osk_witems_put_form(u32 ref);         /* the form such a one is, 0 = as its base */
 /* Drops count of a player stack on the ground in front of the player (osk_witems_set_player). Quest items stay.
  * Returns the count dropped. Dropped piles are pickable, drawn by the app and saved. */
 s32 osk_witems_drop(u32 stack_idx, s32 count);

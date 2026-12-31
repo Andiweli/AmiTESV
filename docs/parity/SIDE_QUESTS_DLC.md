@@ -14,26 +14,26 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**33 of 112 are played to the end**, 10 more with a hand, 69 are not; 1 are cut.
+**31 of 112 are played to the end**, 10 more with a hand, 71 are not; 1 are cut.
 
-## Dawnguard: 11 of 14
+## Dawnguard: 9 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC1VQ00 | yes | 200 |  |
 | DLC1VQ01MiscObjective | yes | 250 |  |
-| DLC1VQ01 | yes | 200 |  |
+| DLC1VQ01 | helped | 200 | helped in a fight: fight with 0201a5a2 over 300 s, beaten down to 10% health |
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
 | DLC1VQElder | yes | 200 |  |
 | DLC1VQElderHandler | yes | 200 |  |
-| DLC1VQ04 | yes | 200 | set on along his way 3 times |
+| DLC1VQ04 | yes | 200 | set on along his way 2 times |
 | DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
 | DLC1VQ05SoulGemHandler | no |  | not played yet |
 | DLC1VQ06 | yes | 200 |  |
-| DLC1VQ07 | helped | 200 | set down behind the door 1169 units on: no way there on foot |
-| DLC1VQ08 | yes | 200 |  |
+| DLC1VQ07 | no | 120 | the run's time was up at stage 120 |
+| DLC1VQ08 | no |  | did not begin |
 
 ## Dawnguard, the vampires' side: 2 of 3
 
