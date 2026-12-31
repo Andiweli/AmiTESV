@@ -3,13 +3,17 @@
 // Backends:
 //  - Vulkan GPU (default when a Vulkan 1.0/1.1 GPU is available; dynamically loaded with zero build-time SDK deps):
 //    exact 2-level CPU BVH reachability + position-welded normal-cone meshlets + spatial per-cell culling +
-//    2-stage solid-angle front-to-back Hi-Z occluders + textureGather Hi-Z + depth-tested atomicOr visibility.
+//    2-stage solid-angle front-to-back Hi-Z occluders + triangles culled one by one + textureGather Hi-Z + depth-tested
+//    atomicOr visibility.
 //  - Fast portable CPU fallback (--cpu, or automatic when no Vulkan ICD is present):
 //    exact 2-level BVH reachability + welded normal-cone meshlets + 2-stage software Hi-Z + NEON/SSE2 SIMD rasterizer.
 //
 // Usage:
 //   osk-pvs --data DIR --world 0x1A26F [--world ...] --out pvs.osk
 //           [--view 256] [--view-z 128] [--res 320] [--samples 2] [--threads N] [--cpu] [--only X Y Z]
+//   osk-pvs --data DIR --world ... --parts DIR2 [--read FILE] --out pvs.osk
+//     the worlds side by side, as many at a time on the GPU as its memory takes; each is kept in DIR2 when it is done, and not
+//     made again if it is there. FILE appears once the paks of DIR are read and closed.
 //   osk-pvs --merge A.osk [--merge B.osk ...] --out pvs.osk
 #include "util.h"
 #include "pak_read.h"
@@ -1465,12 +1469,12 @@ static bool solve_vulkan(pvs_vk::Context &vk, const World &w, const Params &pa, 
     auto cpCullOccNear = make_comp(kPvsSpv_k_cull_occ_near_comp, sizeof(kPvsSpv_k_cull_occ_near_comp), 28, {SB, SB, SB, SB, SB, SB, SB, SB, SB});
     auto cpCullOccFar  = make_comp(kPvsSpv_k_cull_occ_far_comp, sizeof(kPvsSpv_k_cull_occ_far_comp), 12, {SB, SB, SB, SB, SB, SB, SB, CS, SI, SI});
     auto cpPrefixOcc   = make_comp(kPvsSpv_k_prefix_occ_comp, sizeof(kPvsSpv_k_prefix_occ_comp), 16, {SB, SB, SB});
-    auto cpCopyOcc     = make_comp(kPvsSpv_k_copy_occ_comp, sizeof(kPvsSpv_k_copy_occ_comp), 0, {SB, SB, SB, SB, SB});
+    auto cpCopyOcc     = make_comp(kPvsSpv_k_copy_occ_comp, sizeof(kPvsSpv_k_copy_occ_comp), 8, {SB, SB, SB, SB, SB, SB, SB, CS, SI, SI});
     auto cpHizAll      = make_comp(kPvsSpv_k_hiz_all_comp, sizeof(kPvsSpv_k_hiz_all_comp), 8, {CS, SI, SI, SB});
     auto cpCullVisObj  = make_comp(kPvsSpv_k_cull_vis_obj_comp, sizeof(kPvsSpv_k_cull_vis_obj_comp), 28, {SB, SB, SB, SB, SB, SB, SB, SB, SB, SB, SB, CS, SI, SI});
     auto cpCullVisCl   = make_comp(kPvsSpv_k_cull_vis_cl_comp, sizeof(kPvsSpv_k_cull_vis_cl_comp), 12, {SB, SB, SB, SB, SB, SB, SB, SB, CS, SI, SI});
     auto cpPrefixVis   = make_comp(kPvsSpv_k_prefix_vis_comp, sizeof(kPvsSpv_k_prefix_vis_comp), 12, {SB, SB, SB});
-    auto cpCopyVis     = make_comp(kPvsSpv_k_copy_vis_comp, sizeof(kPvsSpv_k_copy_vis_comp), 0, {SB, SB, SB, SB, SB});
+    auto cpCopyVis     = make_comp(kPvsSpv_k_copy_vis_comp, sizeof(kPvsSpv_k_copy_vis_comp), 4, {SB, SB, SB, SB, SB, SB, SB, CS, SI, SI});
 
     VkDescriptorSetLayoutBinding gbinds[4] = {
         {0, SB, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
@@ -1560,6 +1564,11 @@ static bool solve_vulkan(pvs_vk::Context &vk, const World &w, const Params &pa, 
     wi(cpCullVisCl.ds, 9, SI, R.imgHiz4.v, VK_IMAGE_LAYOUT_GENERAL); wi(cpCullVisCl.ds, 10, SI, R.imgHiz16.v, VK_IMAGE_LAYOUT_GENERAL);
     wb(cpPrefixVis.ds, 0, R.bIndVis.b); wb(cpPrefixVis.ds, 1, R.bDisp.b); wb(cpPrefixVis.ds, 2, R.bOvf.b);
     wb(cpCopyVis.ds, 0, R.bClusters.b); wb(cpCopyVis.ds, 1, R.bIndices.b); wb(cpCopyVis.ds, 2, R.bIndVis.b); wb(cpCopyVis.ds, 3, R.bWorkV.b); wb(cpCopyVis.ds, 4, R.bDstVis.b);
+    for (const CompPipe *cp : {&cpCopyOcc, &cpCopyVis}) {
+        wb(cp->ds, 5, R.bVerts.b); wb(cp->ds, 6, R.bSamples.b);
+        wi(cp->ds, 7, CS, R.imgDepth.v, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, R.samp);
+        wi(cp->ds, 8, SI, R.imgHiz4.v, VK_IMAGE_LAYOUT_GENERAL); wi(cp->ds, 9, SI, R.imgHiz16.v, VK_IMAGE_LAYOUT_GENERAL);
+    }
     wb(gDsOcc, 0, R.bVerts.b); wb(gDsOcc, 1, R.bSamples.b); wb(gDsOcc, 2, R.bDstOcc.b); wb(gDsOcc, 3, R.bVisBits.b);
     wb(gDsVis, 0, R.bVerts.b); wb(gDsVis, 1, R.bSamples.b); wb(gDsVis, 2, R.bDstVis.b); wb(gDsVis, 3, R.bVisBits.b);
 
@@ -1663,6 +1672,8 @@ static bool solve_vulkan(pvs_vk::Context &vk, const World &w, const Params &pa, 
 
             vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyOcc.p);
             vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyOcc.pl, 0, 1, &cpCopyOcc.ds, 0, nullptr);
+            u32 pc_co[2] = {(u32)pa.res, 0u}; // (no depth to test against yet)
+            vk.vkCmdPushConstants(cb, cpCopyOcc.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 8, pc_co);
             vk.vkCmdDispatchIndirect(cb, R.bDisp.b, 0);
             mem_bar(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
                     VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_INDEX_READ_BIT);
@@ -1705,6 +1716,8 @@ static bool solve_vulkan(pvs_vk::Context &vk, const World &w, const Params &pa, 
 
             vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyOcc.p);
             vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyOcc.pl, 0, 1, &cpCopyOcc.ds, 0, nullptr);
+            pc_co[1] = 1u;
+            vk.vkCmdPushConstants(cb, cpCopyOcc.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 8, pc_co);
             vk.vkCmdDispatchIndirect(cb, R.bDisp.b, 0);
             img_bar(cb, R.imgDepth.im, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                     VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
@@ -1750,6 +1763,7 @@ static bool solve_vulkan(pvs_vk::Context &vk, const World &w, const Params &pa, 
 
             vk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyVis.p);
             vk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cpCopyVis.pl, 0, 1, &cpCopyVis.ds, 0, nullptr);
+            vk.vkCmdPushConstants(cb, cpCopyVis.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 4, pc_co);
             vk.vkCmdDispatchIndirect(cb, R.bDisp.b, 32);
 
             img_bar(cb, R.imgDepth.im, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -2051,10 +2065,102 @@ int merge_tables(const std::vector<std::string> &in, const std::string &out) {
     return 0;
 }
 
+bool open_data(Data &d, const std::string &dir) {
+    for (const char *n : {"worlds.osk", "world_tamriel.osk"}) {
+        auto p = std::make_unique<oska::PakReader>();
+        if (p->open(dir + n)) d.worlds.push_back(std::move(p));
+    }
+    for (const char *n : {"meshes.osk", "meshes_lodblk.osk"}) {
+        auto p = std::make_unique<oska::PakReader>();
+        if (p->open(dir + n)) d.meshes.push_back(std::move(p));
+    }
+    d.has_nav = d.nav.open(dir + "navmesh.osk");
+    d.has_hide = d.hide.open(dir + "landhide.osk");
+    if (d.worlds.empty() || d.meshes.empty() || !d.has_nav) {
+        std::fprintf(stderr, "error: %s: worlds / meshes / navmesh paks missing\n", dir.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool write_part(const std::string &out, u32 id, const std::vector<u8> &payload) {
+    PakWriter pw;
+    const std::string tmp = out + ".tmp";
+    char nm[32];
+    std::snprintf(nm, sizeof nm, "pvs/%08x", id);
+    if (!pw.open(tmp, 1) || !pw.add(osk_synth_key(OSK_ASSET_PVS, id, 0, 0), OSK_ASSET_PVS, payload.data(), payload.size(), nm) ||
+        !pw.finish() || std::rename(tmp.c_str(), out.c_str()) != 0) {
+        std::fprintf(stderr, "error: cannot write %s\n", out.c_str());
+        return false;
+    }
+    std::printf("osk-pvs: world %08x -> %s\n", id, out.c_str());
+    std::fflush(stdout);
+    return true;
+}
+
+// The worlds' passes wait for one another inside the GPU (cull, draw, reduce, cull ...), so one world alone leaves it idle for
+// about half the time; two or three at once fill the gaps. Each has buffers of its own, about 700 MB.
+int bake_parts(const std::string &dir, const std::vector<u32> &ids, const Params &pa, const std::string &parts,
+               const std::string &read_mark, const std::string &out) {
+    std::vector<std::string> files;
+    std::vector<size_t> todo;
+    for (size_t i = 0; i < ids.size(); i++) {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "/%X.osk", ids[i]);
+        files.push_back(parts + nm);
+        oska::PakReader have;
+        if (!have.open(files[i])) todo.push_back(i);
+    }
+    std::vector<std::unique_ptr<World>> worlds(todo.size());
+    std::atomic<bool> ok{true};
+    oska::parallel_for(todo.size(), pa.threads, [&](size_t i) {
+        Data d;
+        auto w = std::make_unique<World>();
+        if (!open_data(d, dir)) ok = false;
+        else if (!load_world(d, ids[todo[i]], *w)) std::fprintf(stderr, "error: world %08x: no data or no navmesh\n", ids[todo[i]]);
+        else worlds[i] = std::move(w);
+    });
+    if (!ok) return 1;
+    if (!read_mark.empty())
+        if (std::FILE *f = std::fopen(read_mark.c_str(), "wb")) std::fclose(f);
+
+    std::vector<std::unique_ptr<pvs_vk::Context>> gpus;
+    if (!pa.force_cpu && !todo.empty()) {
+        for (size_t most = 1; gpus.size() < most;) {
+            auto vk = std::make_unique<pvs_vk::Context>();
+            if (!vk->init()) break;
+            if (gpus.empty()) {
+                most = vk->deviceLocalBytes >= (7000ull << 20) ? 4 : vk->deviceLocalBytes >= (5000ull << 20) ? 3 : vk->deviceLocalBytes >= (3500ull << 20) ? 2 : 1;
+                most = std::min(most, todo.size());
+            }
+            gpus.push_back(std::move(vk));
+        }
+    }
+    if (gpus.empty()) std::printf("osk-pvs: no Vulkan GPU used, using fast CPU backend\n");
+    else std::printf("osk-pvs: using Vulkan GPU (%s), %zu worlds at a time\n", gpus[0]->gpuName.c_str(), gpus.size());
+    std::fflush(stdout);
+    std::atomic<size_t> next{0};
+    const auto run = [&](pvs_vk::Context *vk) {
+        for (size_t i; (i = next++) < todo.size();) {
+            const u32 id = ids[todo[i]];
+            std::vector<u8> payload;
+            if (!worlds[i]) continue;
+            if (!build(*worlds[i], pa, vk, payload)) std::fprintf(stderr, "error: world %08x: no view cells\n", id);
+            else if (!write_part(files[todo[i]], id, payload)) ok = false;
+            worlds[i].reset();
+        }
+    };
+    std::vector<std::thread> th;
+    for (size_t k = 1; k < gpus.size(); k++) th.emplace_back(run, gpus[k].get());
+    run(gpus.empty() ? nullptr : gpus[0].get());
+    for (auto &t : th) t.join();
+    return ok ? merge_tables(files, out) : 1;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
-    std::string dir, out;
+    std::string dir, out, parts, read_mark;
     std::vector<u32> ids;
     std::vector<std::string> merge;
     Params pa;
@@ -2068,6 +2174,8 @@ int main(int argc, char **argv) {
         else if (a == "--world") ids.push_back((u32)std::strtoul(next(), nullptr, 0));
         else if (a == "--out") out = next();
         else if (a == "--merge") merge.push_back(next());
+        else if (a == "--parts") parts = next();
+        else if (a == "--read") read_mark = next();
         else if (a == "--view") pa.view_xy = (float)std::atof(next());
         else if (a == "--view-z") pa.view_z = (float)std::atof(next());
         else if (a == "--res") pa.res = std::atoi(next());
@@ -2086,21 +2194,9 @@ int main(int argc, char **argv) {
         return 2;
     }
     if (dir.back() != '/') dir += '/';
+    if (!parts.empty()) return bake_parts(dir, ids, pa, parts, read_mark, out);
     Data d;
-    for (const char *n : {"worlds.osk", "world_tamriel.osk"}) {
-        auto p = std::make_unique<oska::PakReader>();
-        if (p->open(dir + n)) d.worlds.push_back(std::move(p));
-    }
-    for (const char *n : {"meshes.osk", "meshes_lodblk.osk"}) {
-        auto p = std::make_unique<oska::PakReader>();
-        if (p->open(dir + n)) d.meshes.push_back(std::move(p));
-    }
-    d.has_nav = d.nav.open(dir + "navmesh.osk");
-    d.has_hide = d.hide.open(dir + "landhide.osk");
-    if (d.worlds.empty() || d.meshes.empty() || !d.has_nav) {
-        std::fprintf(stderr, "error: %s: worlds / meshes / navmesh paks missing\n", dir.c_str());
-        return 1;
-    }
+    if (!open_data(d, dir)) return 1;
 
     pvs_vk::Context vk;
     pvs_vk::Context *vk_ptr = nullptr;
