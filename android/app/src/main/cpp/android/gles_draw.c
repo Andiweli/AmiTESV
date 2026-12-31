@@ -611,7 +611,7 @@ static void draw_item(const OskDrawItem *it, int far_plane) {
     const int veiled = !it->lod && (it->dither_fade & OSK_FADE_VEIL);
     /* an effect without Effect_Lighting takes no emittance colour, one with it leaves the room's light then */
     const int emit = (d->kind == K_EFFECT || d->kind == K_PARTICLE) && osk_draw_emittance(it), plain = emit && !(d->mflags & OSK_MAT_EFFECT_LIT);
-    const int fade = fades < 255u && (veiled || it->pass < OSK_PASS_WATER);
+    const int fade = fades < 255u && (veiled || it->pass < OSK_PASS_WATER || d->kind == K_EFFECT);
     const OskBodyLook *look = osk_look_of(s_list, it);
     if (s_veil == 1 && d->blend) return;
     if (g->layout == OSK_VF_SKINNED && (!it->bones || !d->palette)) return;
