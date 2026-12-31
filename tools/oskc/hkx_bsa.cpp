@@ -32,6 +32,7 @@ static u32 rd32(const u8 *p) { u32 v; std::memcpy(&v, p, 4); return v; }
 
 bool HkxBsa::open(const std::string &path, std::string *err, bool patched) {
     auto fail = [&](const char *m) { if (err) *err = path + ": " + m; return false; };
+    source_ = path;
     const size_t cut = path.find_last_of("/\\");
     const std::string dir = cut == std::string::npos ? "." : path.substr(0, cut);
     if (oska::special_edition(dir)) return open_se(dir, path, err);

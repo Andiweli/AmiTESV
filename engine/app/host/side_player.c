@@ -1305,7 +1305,34 @@ static int sp_overseas(OskQuestSys *qs, u32 q) { /* all its markers are on the o
     for (u32 i = 0; i < n; i++) over += (u32)sp_lies_over_sea(qs, &t[i]);
     return n && over == n;
 }
-static int sp_at_once(OskQuestSys *qs, u32 q) { return side_puzzle_at_once(qs, q) || sp_overseas(qs, q); }
+/* Neloth's tower is two floors 2000 units apart: up and down goes who uses what floats in the shaft between them. */
+static int sp_floats(OskQuestSys *qs, u32 q, const f32 pos[3], OskSideGoal *g) {
+    const u32 tower = 0x04017787u;
+    const int in = qs->player_cell == tower;
+    f32 p[3];
+    u32 w = 0, c = 0;
+    if (g->how && g->ref) memcpy(p, g->pos, 12), w = g->world, c = g->cell;
+    else {
+        OskQuestTarget t[8];
+        if (g->how || osk_q_index(qs, q) < 0 || !bot_targets(qs, q, t, 8)) return 0;
+        const u32 at = t[0].container ? t[0].container : t[0].alias_ref;
+        if (!at || !osk_quest_ref_position(qs, at, p, &w, &c)) return 0;
+    }
+    const int up = in && pos[2] > -1000.f, to = c == tower && p[2] > -1000.f; /* (its only door is below) */
+    const u32 ref = up ? 0x0403BD7Eu : 0x0403BD7Du;
+    if (up == to || !osk_quest_ref_position(qs, ref, p, NULL, NULL)) return 0;
+    memset(g, 0, sizeof *g);
+    g->how = OSK_SIDE_USE, g->ref = ref, g->cell = tower;
+    memcpy(g->pos, p, 12);
+    OSK_LOGI("side: %s the shaft of Tel Mithryn", up ? "down" : "up");
+    return 1;
+}
+static int sp_other_floor(OskQuestSys *qs, u32 q) { /* what its marker is on */
+    OskSideGoal g = {0};
+    f32 p[3];
+    return osk_quest_ref_position(qs, 0x14u, p, NULL, NULL) && sp_floats(qs, q, p, &g);
+}
+static int sp_at_once(OskQuestSys *qs, u32 q) { return side_puzzle_at_once(qs, q) || sp_overseas(qs, q) || sp_other_floor(qs, q); }
 static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
     if (sp_overseas(qs, q)) {
         OskQuestTarget t[8];
@@ -1314,12 +1341,15 @@ static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell,
         g_sp_goal = g;
         if (sp_sail(qs, sp_shore(qs->player_world, qs->player_cell) ? 0x3Cu : SOLSTHEIM, 0, g)) return;
     }
+    memset(g, 0, sizeof *g);
+    if (sp_floats(qs, q, pos, g)) { g_sp_goal = g; return; }
     sp_next(qs, q, pos, world, cell, g);
     if (g->how && g->how != OSK_SIDE_WAIT && g->how != OSK_SIDE_DID && g->ref) {
         const OskSideGoal was = *g;
         if (sp_sail(qs, g->world, g->cell, g)) { g->hours = g->secs = g->from = 0.f, g->pass = 0, g->more = 0; return; }
         *g = was;
     }
+    (void)sp_floats(qs, q, pos, g);
 }
 static int sp_sailor(const OskDialogueView *v) { /* his fare first, then whatever brings the talk to it */
     static const u32 kWord[] = {0x04018FD3u, 0x0402ADC9u, 0x04039DC0u, 0x04018FD4u, 0x0403A135u, 0x04039DC2u, 0x04039DC5u, 0x04039DC3u, 0x04039DC4u, 0x04039DC6u, 0x0402ADCCu, 0x0402ADCDu};

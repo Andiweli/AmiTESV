@@ -238,7 +238,8 @@ static const struct { u32 base; u8 use; } kFurnBase[] = {
 };
 /* Marked high up like a seat, or named like a workbench, and neither: pull chains, webs, the altar of Molag Bal, Boethiah's
  * pillar, Dragonsreach's trap, a bare shelf, the Underforge's fountain, the headsman's block. Nobody idles there by himself. */
-static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu};
+static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu,
+                                    0x04039CB9u, 0x0403A641u}; /* (and what floats in the shaft of Tel Mithryn) */
 static int furn_not_idle(u32 base) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kFurnNotIdle); i++)
         if (kFurnNotIdle[i] == base) return 1;
