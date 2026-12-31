@@ -31,6 +31,7 @@ typedef struct OskQuestSys OskQuestSys;
 /* records.osk payloads (each the start of an OSKR table payload, used in place). Any may be NULL. */
 typedef struct OskQuestTables {
     const void *qust, *glob, *refl, *lctn, *fdir, *npc, *fact, *strp;
+    const void *btyp; /* the types of placed bases 'fdir' has not (optional) */
     const void *lvln; /* issue #22: levelled actor lists (records.osk 'LVLN', optional), see osk_q_actor_npc_part_as */
     const void *agro; /* how near one may come to whom (OskRecAggro, optional) */
     /* Q2 (osk/records_dialogue.h): conditions, quest condition blocks, dialogue, scenes, story manager */

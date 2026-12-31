@@ -401,8 +401,9 @@ static int ck_form_type(u32 fourcc) {
 static u32 base_type(const OskQuestSys *qs, u32 subj) {
     if (!subj) return 0;
     if (subj == OSK_PLAYER_REF) return OSK_FOURCC('N', 'P', 'C', '_');
-    const u32 base = osk_q_ref_base(qs, subj), t = osk_q_fdir(qs, base ? base : subj);
+    const u32 base = osk_q_ref_base(qs, subj), t = osk_q_base_type(qs, base ? base : subj);
     if (t) return t;
+    if (qs->t.door && osk_rec_find(qs->t.door, subj)) return OSK_FOURCC('D', 'O', 'O', 'R'); /* (data without 'BTYP') */
     return osk_q_traits_npc(qs, subj) ? OSK_FOURCC('N', 'P', 'C', '_') : 0;
 }
 static int is_actor(const OskQuestSys *qs, u32 ref) {

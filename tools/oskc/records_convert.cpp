@@ -1464,6 +1464,12 @@ bool convert_records(const esm::LoadOrder &lo, const esm::StringTables *st, cons
     convert_dialogue_views(lo, qs, subrec_payloads, out.counts, rep);
     convert_subrecord_tables(lo, qs, subrec_payloads, out.counts, rep);
 
+    // ---- BTYP: what the placed bases are that no table above has (FDIR names tables of this pak) ----
+    Table<u32> btyp(fourcc("BTYP"));
+    for (const Record &r : lo.records())
+        for (u32 t : {tag("DOOR"), tag("ACTI"), tag("FURN"), tag("MSTT"), tag("TREE"), tag("FLOR"), tag("TACT"), tag("APPA"), tag("IDLM")})
+            if (r.type == t && !r.deleted() && lo.winner(r.form_id) == &r) btyp.add(r.form_id, r.type);
+
     // ---- aux tables ----
     Table<u32> edid_t(fourcc("EDID")), edhx(fourcc("EDHX")), fdir(fourcc("FDIR"));
     edhx.key_kind = OSK_REC_KEY_EDID_HASH;
@@ -1504,6 +1510,7 @@ bool convert_records(const esm::LoadOrder &lo, const esm::StringTables *st, cons
     push(edid_t.payload("records:EDID"), "EDID", edid_t.rows.size());
     push(edhx.payload("records:EDHX"), "EDHX", edhx.rows.size());
     push(fdir.payload("records:FDIR"), "FDIR", fdir.rows.size());
+    push(btyp.payload("records:BTYP"), "BTYP", btyp.rows.size());
     push(scrl.payload("records:SCRL"), "SCRL", scrl.rows.size());
     push(lvsp.payload("records:LVSP"), "LVSP", lvsp.rows.size());
     push(csty.payload("records:CSTY"), "CSTY", csty.rows.size());

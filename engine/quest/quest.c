@@ -139,6 +139,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     if (qs->t.refl && !table_ok(qs->t.refl, OSK_FOURCC('R', 'E', 'F', 'L'), sizeof(OskRecRefLoc))) qs->t.refl = NULL;
     if (qs->t.lctn && !table_ok(qs->t.lctn, OSK_FOURCC('L', 'C', 'T', 'N'), sizeof(OskRecLctn))) qs->t.lctn = NULL;
     if (qs->t.fdir && !table_ok(qs->t.fdir, OSK_FOURCC('F', 'D', 'I', 'R'), 4)) qs->t.fdir = NULL;
+    if (qs->t.btyp && !table_ok(qs->t.btyp, OSK_FOURCC('B', 'T', 'Y', 'P'), 4)) qs->t.btyp = NULL;
     if (qs->t.npc && !table_ok(qs->t.npc, OSK_FOURCC('N', 'P', 'C', '_'), sizeof(OskRecNpc))) qs->t.npc = NULL;
     if (qs->t.agro && !table_ok(qs->t.agro, OSK_FOURCC('A', 'G', 'R', 'O'), sizeof(OskRecAggro))) qs->t.agro = NULL;
     if (qs->t.lvln && !table_ok(qs->t.lvln, OSK_FOURCC('L', 'V', 'L', 'N'), sizeof(OskRecLvl))) qs->t.lvln = NULL;
@@ -272,6 +273,12 @@ u32 osk_q_fdir(const OskQuestSys *qs, u32 form) {
     if (!qs->t.fdir) return 0;
     const u32 *v = (const u32 *)osk_rec_find(qs->t.fdir, form);
     return v ? *v : 0;
+}
+
+u32 osk_q_base_type(const OskQuestSys *qs, u32 base) {
+    const u32 t = base ? osk_q_fdir(qs, base) : 0;
+    const u32 *v = !t && base && qs->t.btyp ? (const u32 *)osk_rec_find(qs->t.btyp, base) : NULL;
+    return v ? *v : t;
 }
 
 int g_osk_q_refl_cache_opt = 0; /* T-NEON2: default OFF (cpu_opt.txt / OSK_CPU_OPT) */
@@ -2192,6 +2199,7 @@ u32 osk_q_form_type(const OskQuestSys *qs, u32 form) {
     if (table_has(qs->t.race, form)) return FCC("RACE");
     if (table_has(qs->t.fact, form)) return FCC("FACT");
     if (table_has(qs->t.npc, form)) return FCC("NPC_");
+    if (table_has(qs->t.btyp, form)) return osk_q_base_type(qs, form);
     if (table_has(qs->t.door, form)) return FCC("DOOR");
     const OskScrBindForm *bf = qs->bind ? osk_script_bindings_find(qs->bind, form) : NULL; /* the converter's 'FDIR' leaves some bases out */
     if (bf && bf->kind == OSK_SCR_BK_ACTI) return FCC("ACTI");
