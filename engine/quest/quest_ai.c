@@ -4621,7 +4621,11 @@ static int anim_lands(OskQuestSys *qs, u32 sender, const char *name) {
 int osk_quest_anim_of_fight(const char *name) {
     static const char *const kFight[] = {"DragonKnockbackEvent", "flightCrashLandStart", "weaponSwing", "weaponLeftSwing", "HitFrame", "preHitFrame",
         "weaponDraw", "weaponSheathe", "bowDraw", "bowDrawn", "bowDrawStart", "arrowRelease", "staggerStop", "GetUpEnd", "BeginCastRight", "BeginCastLeft",
-        "BeginCastVoice", "MRh_SpellFire_Event", "MLh_SpellFire_Event", "Voice_SpellFire_Event", "giantStompEffect", "FrostShootSpell", "FrostImpactBurst"};
+        "BeginCastVoice", "MRh_SpellFire_Event", "MLh_SpellFire_Event", "Voice_SpellFire_Event", "giantStompEffect", "FrostShootSpell", "FrostImpactBurst",
+        "bashRelease", "bashStop", "bashExit", "AttackPowerStanding_FXstart", "AttackPowerForward_FXstart", "AttackPowerBackward_FXstart",
+        "AttackPowerLeft_FXstart", "AttackPowerRight_FXstart", "RitualSpellOut",
+        /* the vampire lord (game/vlord.c) */
+        "GroundStart", "LevitateStart", "LiftoffStart", "LandStart", "BiteStart", "TransformToHuman", "BatSprintOn", "BatSprintOff"};
     const size_t n = strlen(name);
     if (!strncmp(name, "Dragon", 6) && n > 12 && !strcmp(name + n - 6, "Effect")) return 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kFight); i++) if (!strcasecmp(name, kFight[i])) return 1;
@@ -5961,7 +5965,8 @@ int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage) {
     if (!d) return 0;
     u32 k = break_slot(qs, ref);
     if (k == OSK_Q_BREAK) {
-        k = qs->break_rr++ % OSK_Q_BREAK;
+        k = break_slot(qs, 0);
+        if (k == OSK_Q_BREAK) k = qs->break_rr++ % OSK_Q_BREAK;
         qs->nbreak_self -= qs->breaks[k].self;
         qs->breaks[k].ref = ref;
         qs->breaks[k].hp = (f32)d->health;

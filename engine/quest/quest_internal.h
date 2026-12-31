@@ -167,7 +167,7 @@ typedef struct SceneRun {
 #define OSK_Q_AI_WP 8          /* T-QUEST2: waypoints kept per logical walker */
 #define OSK_Q_TRIG_IN 128
 #define OSK_Q_SUMMONS 8 /* T-QUEST6: living conjured actors (one per caster) */
-#define OSK_Q_BREAK 24 /* T-QUEST8: damaged objects remembered (the oldest one is forgotten) */
+#define OSK_Q_BREAK 128 /* T-QUEST8: damaged objects remembered, the veins mined out among them (the oldest one is forgotten) */
 #define OSK_Q_XACT 256 /* T-QUEST7: pending activate-parent activations */
 #define OSK_Q_FX_OVER 16
 typedef struct OskQFxOver { OskScriptValue obj; u32 target, caster; } OskQFxOver;
@@ -363,6 +363,7 @@ enum { OSK_QLIVE_NONE = 0, OSK_QLIVE_DOOR /* v = 2 opening, 4 closing */, OSK_QL
 typedef struct QLive { u32 ref, a, b, src; f32 v, until; u32 kind; } QLive;
 
 struct OskQuestSys {
+    u8 hush; /* AddItem / RemoveItem / EquipItem with abSilent: the player is not told (osk_quest_hushed) */
     OskQuestConfig cfg;
     OskScriptVM *vm;
     const void *bind;
@@ -887,6 +888,7 @@ void osk_q_ai_scene_end(OskQuestSys *qs, u32 scene);
 int osk_q_ai_quest_travelling(const OskQuestSys *qs, u32 quest);
 #define OSK_Q_SCENE_TRAVEL_CAP 15.f
 #define OSK_Q_SCENE_WALK_CAP 90.f /* x the timeout: an actor a phase waits on still walking there off-screen */
+u32 osk_q_hand_spell(OskQuestSys *qs, u32 actor, u32 source); /* what it has ready: 0 left, 1 right, 2 voice */
 void osk_q_ai_anim_sent(OskQuestSys *qs, u32 sender); /* PlayIdle / PlayAnimation / SendAnimationEvent on sender */
 void osk_q_stop_combat_alarm(OskQuestSys *qs, u32 actor);
 void osk_q_combat_over(OskQuestSys *qs, u32 actor);

@@ -2518,6 +2518,7 @@ static void load_ext(OskQuestSys *qs, const u8 *p, u32 n) {
             if (qs->xload) qs->xload(qs->xsave_user, d, k);
         }
 #define QEXT_GET(t, field) else if (tag == (t) && k == sizeof(field)) memcpy(&field, d, k);
+        else if (tag == OSK_FOURCC('B', 'R', 'K', 'S') && k < sizeof qs->breaks && k % sizeof qs->breaks[0] == 0) memcpy(qs->breaks, d, k); /* (a save from when it had fewer) */
         QEXT_TABLES(QEXT_GET)
 #undef QEXT_GET
     }

@@ -284,7 +284,7 @@ static int prop_break_stage(u32 ref, u32 base) { /* its place among the base's s
     memset(&c, 0, sizeof c);
     c.vm = osk_quest_vm(qs), c.self = osk_script_obj(ref, 0), c.native_id = OSK_SCR_NONE;
     s_break_stage.fn(&c, s_break_stage.user);
-    for (u32 i = 0; c.ret.type == OSK_SCR_T_INT && i < d->n && i < OSK_DEST_STAGES; i++) if ((s32)d->stage[i].index == c.ret.v.i) at = (int)i;
+    if (c.ret.type == OSK_SCR_T_INT && c.ret.v.i > 0 && c.ret.v.i <= d->n) at = c.ret.v.i - 1; /* (it says how many of them it has passed) */
     return at;
 }
 static int prop_broken(u32 ref) {
