@@ -3357,16 +3357,17 @@ static void town_work2(void) {
     EXPECT(P.lines == 2);
     world_close(&W);
     s_t.dial = s_t.info = NULL;
-    /* UseWeapon: fires at them for as long as it takes; whom a quest needs lives */
-    for (u32 i = 0; i < 3; i++) {
-        static const u32 at[] = {GUARD, ANNA /* essential */, PLAYER};
+    /* UseWeapon: at them until its blows are struck (one, where it does not say), or for a while where nobody is there to see. What
+     * they do is the game's: nobody dies of the package itself (Kematu's paralysis killed Saadia) */
+    for (u32 i = 0; i < 4; i++) {
+        static const u32 at[] = {GUARD, ANNA /* essential */, PLAYER, GUARD};
         s[0] = ref, s[0].proc = OSK_AIPROC_USE_WEAPON, s[0].a = at[i];
         at_work(4, s, 1, 0, 0);
         tick(2.f);
-        EXPECT(dir(BORIS).fires_at == at[i] && dir(BORIS).target == at[i] && !dir(BORIS).done && !N0b("actor", "isdead", GUARD));
-        tick(2.5f);
-        EXPECT(dir(BORIS).done && N0b("actor", "isdead", GUARD) == !i && !osk_quest_ref_dead(W.qs, at[i]) == (i > 0));
-        if (!i) EXPECT(osk_quest_ref_killer(GUARD) == BORIS);
+        EXPECT(dir(BORIS).fires_at == at[i] && dir(BORIS).target == at[i] && !dir(BORIS).done);
+        if (i == 3) osk_quest_ai_struck(W.qs, BORIS), tick(0.1f);
+        else tick(2.5f);
+        EXPECT(dir(BORIS).done && !dir(BORIS).fires_at && !osk_quest_ref_dead(W.qs, at[i]));
         world_close(&W);
     }
     /* UseMagic, Shout: the spell, once, after the wind-up; where it was aimed */

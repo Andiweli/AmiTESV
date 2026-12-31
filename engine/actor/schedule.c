@@ -175,7 +175,9 @@ int osk_sched_entry_dest(const OskSchedTables *t, const OskRecActorSched *row, u
     const OskRecSchedEntry *e = osk_sched_entry(t, row, i);
     if (!e) return 0;
     const OskRecPackage *p = osk_sched_package(t, e->package);
-    if (p && ((p->flags & OSK_PACKF_ALIAS) || ((e->flags & OSK_SCHED_F_STAY) && !stay_proc(p->proc)) || (e->flags & OSK_SCHED_F_TREE)) &&
+    /* (with a target it is no wandering about: "near self" is only where he looks for a weapon, UseWeapon has a place of its own) */
+    const int uses = p && (e->flags & OSK_SCHED_F_STAY) && p->proc == OSK_PROC_WANDER && p->target_type >= 0;
+    if (p && ((p->flags & OSK_PACKF_ALIAS) || ((e->flags & OSK_SCHED_F_STAY) && !stay_proc(p->proc)) || uses || (e->flags & OSK_SCHED_F_TREE)) &&
         hook_target(e->package, ref, loc, pos))
         return 1;
     if (e->flags & OSK_SCHED_F_STAY) return 0;

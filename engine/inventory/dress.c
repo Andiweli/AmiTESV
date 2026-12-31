@@ -10,9 +10,9 @@
 #define SHIELD_SLOT 0x200u
 #define BODY_SLOT 0x4u
 
-/* Is it still on somebody who was robbed? */
+/* Is it still on somebody who was robbed? What is not playable nobody can take (the hole in a Briarheart's chest). */
 static int left(const OskDressWho *w, u32 form, OskDress *o) {
-    if (!w->left || (osk_loot_has(w->ref, form) && !osk_loot_laid(w->ref, form))) return 1; /* (what was put with a body lies there, its own kind as well) */
+    if (!w->left || !osk_item_shown(form) || (osk_loot_has(w->ref, form) && !osk_loot_laid(w->ref, form))) return 1; /* (what was put with a body lies there, its own kind as well) */
     o->missing++;
     return 0;
 }

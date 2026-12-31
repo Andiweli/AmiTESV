@@ -125,6 +125,7 @@ void osk_app_test_cast(u32 ref, u32 spell); /* `ref` casts it on itself, as a sc
 int osk_app_test_explode(u32 expl, f32 ahead, f32 up); /* an explosion record (EXPL) goes off so far before him; 0: no such record */
 /* Tests: he looks at a point (0: only asks); returns what CROSS would use now (a lever, a chest), 0 = nothing. */
 u32 osk_app_test_aim(const f32 at[3]);
+void osk_app_test_walls(void); /* host: what is before the player and under him */
 u32 osk_app_test_swim(f32 *depth); /* one log line: where the player is in the water */
 struct OskMountState;
 const struct OskMountState *osk_app_test_mount(void); /* the horse under him (game/mount.h) */
@@ -232,6 +233,7 @@ int osk_app_activate(void);
 /* Travel to a location through the loading state (fade, stream, place): interior_cell != 0 opens that
  * interior, else the exterior world `world_form_id` (0 = the current/default world). */
 OskResult osk_app_travel(u32 world_form_id, u32 interior_cell, const f32 pos[3], f32 heading);
+int osk_app_door_automatic(u32 base); /* a DOOR that is gone through by coming near it */
 void osk_app_arrival_hold(const f32 pos[3]); /* the automatic doors in reach of pos wait until the player has gone from it */
 /* Short multi-line HUD text (stats), valid until the next call. */
 const char *osk_app_hud_text(void);

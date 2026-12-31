@@ -532,8 +532,8 @@ bool convert_records(const esm::LoadOrder &lo, const esm::StringTables *st, cons
         } else if (const Subrecord *s2 = d.find(tag("BOD2")); s2 && s2->size >= 8) {
             a.biped_flags = rd32(s2->data);
             a.armor_type = rd32(s2->data + 4);
-            // The Special Edition keeps "not for the player" in the record's flags.
-            if (lo.plugins()[r.plugin]->special_edition && r.flags & 0x4) a.flags = OSK_RARMO_NOT_PLAYABLE;
+            // BOD2 has no place for "not for the player": the record's own flag (Dragonborn, the Special Edition).
+            if (r.flags & 0x4) a.flags = OSK_RARMO_NOT_PLAYABLE;
         }
         a.race = c.sub_ref(r, d, "RNAM");
         a.enchantment = c.sub_ref(r, d, "EITM");

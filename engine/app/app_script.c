@@ -654,6 +654,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             osk_imod_reset();
         } else if (!strcmp(cmd, "particles")) { /* the emitters that are at work, in the log */
             osk_particles_log_slots(), osk_body_emit_log();
+        } else if (!strcmp(cmd, "walls")) {
+#ifndef __vita__
+            osk_app_test_walls();
+#endif
         } else if (!strcmp(cmd, "prop")) { /* REF [EVENT]: how a placed thing that moves stands, or that is played on it */
             OskWorldPropState st;
             u32 sets = 0, gone = 0;

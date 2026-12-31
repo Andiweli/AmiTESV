@@ -327,6 +327,7 @@ int osk_actors_command(u32 ref_id, u32 cmd);
 void osk_actors_set_combat_target(u32 ref_id, const f32 target[3], f32 reach);
 /* After the above: the weapon is out and the target is faced (arrows are shot at it), but walking somewhere comes first. */
 void osk_actors_combat_soft(u32 ref_id);
+void osk_actors_combat_use(u32 ref_id); /* it strikes at what it is given without a fight: a guard at the dummy */
 /* After the above, for one that warns the target off instead of attacking: it stops, faces it with its weapon out and does nothing
  * more; now: it threatens this moment, with its kind's animation if there is one. */
 void osk_actors_threatens(u32 ref_id, int now);

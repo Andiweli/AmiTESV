@@ -1181,7 +1181,7 @@ struct AtkSet;
 static void atk_drop(AnimSet *S);
 static int atk_busy(const AnimSet *S);
 static const OskAnimClip *atk_clip_of(const Actor *a, const AnimSet *S);
-enum { SOFT_WATCH = 1, SOFT_THREAT }; /* Actor.combat_soft: faces its target with its weapon out, and does nothing to it */
+enum { SOFT_WATCH = 1, SOFT_THREAT, SOFT_USE }; /* Actor.combat_soft: faces its target with its weapon out, and does nothing to it; _USE: strikes at it, and that is no fight */
 static const OskAnimClip *gait_clip(const Actor *a, const AnimSet *S);
 /* Is `dir` ("bear", "dlc02/riekling") the folder of this set's skeleton? */
 static int set_of(const AnimSet *S, const char *dir) {
@@ -10400,7 +10400,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         return search_behave(a, S, col, dt);
     }
     /* watching a dragon go over does not stop who has somewhere to be */
-    if (a->combat_soft == SOFT_THREAT ? a->talking || a->q_still : a->combat_soft && (a->talking || a->q_still || (a->mode == MODE_TRAVEL && a->blocked_t < 2.f) || a->mode == MODE_WALK || a->furn_state)) {
+    if (a->combat_soft == SOFT_USE ? a->talking || a->furn_state : a->combat_soft == SOFT_THREAT ? a->talking || a->q_still : a->combat_soft && (a->talking || a->q_still || (a->mode == MODE_TRAVEL && a->blocked_t < 2.f) || a->mode == MODE_WALK || a->furn_state)) {
         if (a->combat == 4) a->combat = 0;
         return 0;
     }
@@ -10426,6 +10426,11 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     if (!flees && !a->combat_soft && cs_tactics(a, S, col, d, dt)) {
         a->mode = MODE_FACE;
         a->t_idle = osk_anim_time(&S->clip[CLIP_IDLE], a->t_idle + dt, 1);
+        return 1;
+    }
+    if (flees && d > (G.loc.cell ? 2048.f : 4096.f)) { /* fCombatFleeDistanceInterior, -Exterior: far enough */
+        cs_walk_anim(a, S, 0.f, dt);
+        a->speed = 0.f;
         return 1;
     }
     /* a caster nearer than its spell's optimal range: walks away (no clip walks backwards: it turns, as a retreat does)
@@ -10479,7 +10484,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     }
     /* the way there: straight while nothing stands between, else over the navmesh */
     f32 ax = dx, ay = dy;
-    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || a->combat_soft || a->combat_reach > 300.f), dt);
+    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > 300.f), dt);
     { /* OSK_CHASE_TRACE: once a second how each chase goes */
         const int on = chase_trace();
         if (on && (G.frame % (on > 1 ? 1u : 30u)) == 0) /* (2: every frame) */
@@ -10492,12 +10497,12 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dh = wrap_pi(atan2f(ax, ay) - a->heading), turn = CHASE_TURN * dt;
     a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));
     a->mode = MODE_FACE;
-    const int bow = a->combat_soft || a->combat_reach > 300.f;
+    const int bow = (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > 300.f;
     if (d <= a->combat_reach && (bow || (level && !a->chase_wall))) {
         a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
         a->run_w = approach(a->run_w, 0.f, dt * 4.f);
         a->speed = 0.f;
-        if (!strikes && a->combat_cool <= 0.f && ready && S->have[CLIP_ATTACK] && (!a->combat_soft || (SHOOTS(a->arm_kind) && a->combat_soft != SOFT_THREAT))) {
+        if (!strikes && a->combat_cool <= 0.f && ready && S->have[CLIP_ATTACK] && (!a->combat_soft || a->combat_soft == SOFT_USE || (SHOOTS(a->arm_kind) && a->combat_soft != SOFT_THREAT))) {
             const int what = combat_strikes(a, (AnimSet *)S, d, dx, dy);
             if (what > 0) return 1;
             a->combat_cool = what < 0 ? 0.f : 0.25f;
@@ -10758,6 +10763,10 @@ void osk_actors_combat_soft(u32 ref) {
     Actor *a = find_actor(ref);
     if (a) a->combat_soft = 1;
 }
+void osk_actors_combat_use(u32 ref) {
+    Actor *a = find_actor(ref);
+    if (a && !a->combat_dead) a->combat_soft = SOFT_USE;
+}
 void osk_actors_threatens(u32 ref, int now) {
     Actor *a = find_actor(ref);
     if (!a || a->combat_dead) return;
@@ -10937,7 +10946,7 @@ int osk_actors_combat_info(u32 ref, OskActorCombatInfo *o) {
     const Actor *a = find_actor(ref);
     if (!a || !o) return 0;
     memset(o, 0, sizeof *o);
-    o->combat_state = a->combat_dead || a->combat_soft == SOFT_THREAT ? 0 : a->combat_reach > 0.f || a->combat == 3 || a->km_on ? 1 : a->searching ? 2 : 0;
+    o->combat_state = a->combat_dead || a->combat_soft >= SOFT_THREAT ? 0 : a->combat_reach > 0.f || a->combat == 3 || a->km_on ? 1 : a->searching ? 2 : 0;
     o->tactic = a->km_on ? OSK_TACTIC_KILLMOVE : a->tactic;
     o->blocking = (u8)guard_up(a), o->guard_hit = a->guard_hit > 0.f;
     o->potions = a->potions;

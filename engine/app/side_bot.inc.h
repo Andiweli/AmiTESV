@@ -682,6 +682,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         } /* fall through */
     case OSK_SIDE_USE:
     default:;  /* C before C23 wants a statement after a label, not a declaration (the VitaSDK's GCC 10) */
+        if (g->how == OSK_SIDE_USE && s_pc.wanted && osk_quest_ref_is_actor(qs, g->ref) && osk_quest_ref_dead(qs, g->ref)) { /* what a perk does with a body, as he loots one */
+            if (SIDE.at_t > 1.5f) side_done(perk_choice_offer(g->ref, PC_BODY) ? "done" : "no such choice");
+            break;
+        }
         const u32 kind = osk_quest_ref_kind(qs, g->ref); /* (0: no script knows it, a gate that a lever moves) */
         if (SIDE.at_t > (kind ? 1.f : 20.f) && !SIDE.hit && !SIDE.used && !osk_quest_ref_is_actor(qs, g->ref) && (!kind || kind == OSK_FOURCC('A', 'C', 'T', 'I')) && osk_items_kind(osk_quest_ref_base(qs, g->ref)) == OSK_ITEM_NONE && !osk_quest_usable(qs, g->ref)) {
             /* a plate, a wire, a place that hears him walk in: no hand can use it, his feet do */
@@ -853,7 +857,7 @@ static void side_frame(OskQuestSys *qs, f32 dt) {
         return;
     }
     if (!SIDE.more && (bot_foe() || (SIDE.busy && SIDE.busy_t < 75.f))) { SIDE.idle_t = 0.f; return; }
-    if (SIDE.more) goto next;
+    if (SIDE.more || osk_side_brain->overseas(qs, q)) goto next;
     if (SIDE.barred) BOT.have = 0, SIDE.idle_t += 3.f; /* (its marker lies behind a door he cannot open) */
     const f32 d = BOT.have ? hypotf(BOT.t.pos[0] - A.player.pos[0], BOT.t.pos[1] - A.player.pos[1]) : 0.f;
     const int at = BOT.have && !BOT.t.door && d < 220.f && fabsf(BOT.t.pos[2] - A.player.pos[2]) < 200.f;
