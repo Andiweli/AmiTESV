@@ -220,6 +220,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     qs->enable_gen = 1u; /* T-NEON2: non-zero initial generation */
     osk_q_route_reset();
     qs->game_days = cfg->start_game_days;
+    qs->save_plugins = ~0u;
     qs->st.quests = qs->nquest;
     qs->n_oninit = osk_script_name(qs->vm, "oninit");
     qs->n_ondeath = osk_script_name(qs->vm, "ondeath");
@@ -2141,6 +2142,23 @@ u32 osk_quest_sys_start_game(OskQuestSys *qs, u32 new_game_quest) {
     return n;
 }
 
+/* A DLC that came after the save was made: none of its quests are in it, and those that run from the start of a game begin now,
+ * as they do in the original. */
+u32 osk_quest_start_new_plugins(OskQuestSys *qs) {
+    u32 n = 0;
+    const u32 seen = qs->save_plugins;
+    qs->save_plugins = ~0u;
+    for (u32 i = 0; i < qs->nquest && seen != ~0u; i++) {
+        const u32 plugin = qs->qkeys[i] >> 24;
+        const OskRecQust *q = &qs->qrows[i];
+        if (plugin >= 32u || (seen >> plugin & 1u) || !(q->flags & OSK_QUST_F_START_GAME_ENABLED) || q->event || (qs->qstate[i].flags & QS_STARTED)) continue;
+        n += osk_quest_start(qs, qs->qkeys[i]) != 0;
+        osk_script_run(qs->vm, 0.f, 0, 20000);
+    }
+    if (n) OSK_LOGI("quest: %u quests of DLCs this save has not seen yet started", (unsigned)n);
+    return n;
+}
+
 /* ---------------------------------------------------------------- VM hooks */
 #define FCC(s) OSK_FOURCC(s[0], s[1], s[2], s[3])
 static u32 table_has(const void *t, u32 form) { return t && osk_rec_find(t, form) != NULL; }
@@ -2698,10 +2716,12 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     qs->hud_obj = qr32(&r);
     qs->journal_gen++;
     u32 nt = qr32(&r), clearing[OSK_Q_STOP_CLEARS], nclearing = 0;
+    qs->save_plugins = 1u;
     for (u32 i = 0; i < nt && !r.bad; i++) {
         u32 form = qr32(&r), flags = qr32(&r), stage = qr32(&r);
         int qi = osk_q_index(qs, form);
         const OskRecQust *q = qi >= 0 ? &qs->qrows[qi] : NULL;
+        if (form >> 24 < 32u) qs->save_plugins |= 1u << (form >> 24);
         if (q) {
             qs->qstate[qi].flags = (u16)(flags & ~(u32)QS_CLEARING);
             qs->qstate[qi].stage = (s32)stage;

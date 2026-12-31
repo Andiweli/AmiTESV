@@ -43,6 +43,25 @@ static int oculory(OskQuestSys *qs, OskSideGoal *g) {
     for (int i = 0; i < 3; i++) if (var_of(qs, lens[i], "DomeReady") <= 0) return put(qs, g, OSK_SIDE_USE, button[i], 0);
     return 0;
 }
+/* Serana's tomb (DLC1VQ01 19): each brazier goes to one of two rings, away from the side he pushes on; the first one's line of
+ * light reaches the second, and so on round. */
+static int tomb(OskQuestSys *qs, OskSideGoal *g) {
+    static const struct { u32 brazier, from; } k[5] = {{0x02003E88u, 0x02003E8Du}, {0x02003E8Fu, 0x02003E93u}, {0x02003E90u, 0x02003E95u}, {0x02003E91u, 0x02003E98u}, {0x02003E92u, 0x02003E9Au}};
+    static u32 at[5];
+    for (u32 i = 0; i < 5; i++) {
+        if (var_of(qs, k[i].brazier, "::solved_var") > 0) continue;
+        const u32 step = at[i]++ & 1u; /* beside it first, then the push */
+        if (!step) { const int r = put(qs, g, OSK_SIDE_VISIT, k[i].from, 90); g->more = 1; return r; }
+        f32 m[3], o[3];
+        u32 w, c;
+        const u32 other = k[i].from == 0x02003E8Du ? 0x02003E8Eu : k[i].from == 0x02003E93u ? 0x02003E94u : k[i].from == 0x02003E95u ? 0x02003E96u : k[i].from == 0x02003E98u ? 0x02003E97u : 0x02003E99u;
+        if (!put(qs, g, OSK_SIDE_USE, k[i].brazier, 0) || !osk_quest_ref_position(qs, k[i].from, m, &w, &c) || !osk_quest_ref_position(qs, other, o, &w, &c)) return 0;
+        for (u32 j = 0; j < 3; j++) g->pos[j] = (m[j] + o[j]) * 0.5f;
+        g->place = 1;
+        return 1;
+    }
+    return 0;
+}
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
 #define AL(id) (0xA0000000u | (id))            /* whatever the quest's alias `id` holds */
@@ -64,6 +83,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
     {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CBu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xC061Cu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 2}
 static const Step k_steps[] = {
+    {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
     {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE3u, 0, 0}, {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE4u, 0, 0}, /* Soljund's Sinkhole: a lever on either wall for the one gate */
     /* Folgunthur: the claw in the keyhole for the bridge, then the two levers of four that leave all four gates open */
@@ -517,6 +537,7 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     const char *id = hunt ? "WE100" : osk_quest_edid(qs, quest);
     if (hunt) stage = 0;
     if (!strcmp(id, "mg06") && stage == 50) return oculory(qs, g);
+    if (!strcmp(id, "DLC1VQ01") && stage == 19) return tomb(qs, g);
     if (!strcmp(id, "DA15") && stage == 100) return pelagius(qs, g);
     for (u32 i = 0; i < 40; i++) {
         const int r = steps(qs, quest, id, stage, s_at, g);

@@ -513,6 +513,7 @@ struct OskQuestSys {
     u32 npending_trigs;
     AiTrigCell trig_grid[OSK_Q_TRIG_GRID];
     u32 ntrig_grid;
+    u32 save_plugins; /* the plugins (bit = load order) the loaded save has quests of; ~0: nothing to start (osk_quest_start_new_plugins) */
     struct { u32 faction, slot; u32 qi; } qafc[OSK_Q_QAFC]; /* QAFC by faction: alias slot (alias_fill index), quest */
     u32 nqafc;
     /* SetVehicle / TetherToHorse: offsets in the vehicle's frame at attach time (vehicle heading h0) */

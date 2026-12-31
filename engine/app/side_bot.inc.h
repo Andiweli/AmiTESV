@@ -186,7 +186,7 @@ static int side_round(u32 ref, const f32 to[3], u32 k) {
     return 0;
 }
 static void side_begin(void) { /* SIDE.g, from now on */
-    SIDE.have = 1, SIDE.t = SIDE.at_t = SIDE.wait_t = 0.f, SIDE.hit = SIDE.talked = SIDE.said = SIDE.used = SIDE.barred = SIDE.casts = 0, SIDE.ok = 1, SIDE.waited = 0, SIDE.place = 0, SIDE.kill = s_side_kill = 0;
+    SIDE.have = 1, SIDE.t = SIDE.at_t = SIDE.wait_t = 0.f, SIDE.hit = SIDE.talked = SIDE.said = SIDE.used = SIDE.barred = SIDE.casts = 0, SIDE.ok = 1, SIDE.waited = 0, SIDE.place = SIDE.g.place, SIDE.kill = s_side_kill = 0;
     SIDE.space = DR.interior ? DR.interior_cell : DR.cur_world;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_talk_from); i++)
         if (SIDE.g.how == OSK_SIDE_TALK && SIDE.g.ref == k_talk_from[i].who) SIDE.place = 1, SIDE.g.world = k_talk_from[i].world, SIDE.g.cell = 0, memcpy(SIDE.g.pos, k_talk_from[i].at, 12);

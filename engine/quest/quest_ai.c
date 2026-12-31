@@ -7191,7 +7191,7 @@ void osk_quest_player_bow_shot(OskQuestSys *qs, u32 weapon, u32 ammo, f32 power,
     ref_ev(qs, OSK_PLAYER_REF, "onplayerbowshot", a, 4);
 }
 void osk_quest_item_sold(OskQuestSys *qs, u32 item_ref, u32 seller) { OskScriptValue a = osk_script_obj(seller, 0); ref_ev(qs, item_ref, "onsell", &a, 1); }
-void osk_quest_player_load_game(OskQuestSys *qs) { ref_ev(qs, OSK_PLAYER_REF, "onplayerloadgame", NULL, 0); }
+void osk_quest_player_load_game(OskQuestSys *qs) { osk_quest_start_new_plugins(qs); ref_ev(qs, OSK_PLAYER_REF, "onplayerloadgame", NULL, 0); }
 /* RegisterForTrackedStatsEvent receivers: KV_GLOBAL_EXTRA (form, OSK_Q_TRACKED_KEY) = alias id + 1 (saved with the game) */
 #define OSK_Q_TRACKED_KEY 5u
 void osk_q_tracked_register(OskQuestSys *qs, OskScriptValue self, int on) {

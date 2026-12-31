@@ -27,6 +27,7 @@ typedef struct OskSideGoal {
     int pass;  /* one of many: passed over when no way is found to it */
     f32 pos[3];
     u32 world, cell;
+    u8 place; /* USE: it stands at pos, not where its record says (Serana's braziers are parts that slide about) */
     u8 more; /* a spell of several in a row (the nightmares of Pelagius are on a clock): the next step at once */
 } OskSideGoal;
 typedef struct OskSideBrain {

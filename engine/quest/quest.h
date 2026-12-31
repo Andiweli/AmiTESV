@@ -1499,6 +1499,8 @@ void osk_quest_ai_stats(const OskQuestSys *qs, OskQuestAiStats *out);
 /* ---- persistence: quest state + globals + ref/value stores + the VM blob (osk_script_save) ---- */
 u32 osk_quest_save(OskQuestSys *qs, void *out, u32 cap);         /* bytes written, 0 if too small */
 OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size);
+/* After osk_quest_load, once everything else of the save is back: the quests of DLCs the save was made without. */
+u32 osk_quest_start_new_plugins(OskQuestSys *qs);
 /* Would osk_quest_load take it? Reads all of it and changes nothing (UNSUPPORTED: a newer build's). */
 OskResult osk_quest_save_check(const void *data, u32 size);
 /* Another module's state saved inside the quest blob (version 2+): `save` writes at most cap bytes and returns the
