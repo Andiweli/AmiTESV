@@ -270,6 +270,7 @@ typedef struct OskCondEntry {
     u32 effect;         /* EPAlchemyEffectHasKeyword: the MGEF of the potion being mixed */
     u32 attack_type;    /* EPModSkillUsage / IsAttackType: the KYWD of the attack (RACE ATKD) */
     u8 poison, has_action; /* EPAlchemyGetMakingPoison; skill_action is set */
+    u8 has_school, school; /* EPMagic_SpellHasSkill: the actor value of its school when no record tells (a potion of the player's own) */
 } OskCondEntry;
 typedef struct OskCondCtx {
     u32 quest;          /* owning quest (aliases, "use aliases" parameters) */

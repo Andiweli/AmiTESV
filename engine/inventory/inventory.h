@@ -377,6 +377,7 @@ typedef struct OskInvEnchBonuses {
     u8 pad[2];
 } OskInvEnchBonuses;
 
+int osk_inv_effect_school(void); /* while perks are asked about a potion or a worn enchantment: the actor value of its school, 0 none; else -1 */
 void osk_inv_ench_bonuses(OskInvEnchBonuses *out);       /* worn armor enchantments only */
 void osk_inv_consumable_bonuses(OskInvEnchBonuses *out); /* active timed potion/food buffs only */
 void osk_inv_total_bonuses(OskInvEnchBonuses *out);      /* worn armor enchantments + active consumable buffs */

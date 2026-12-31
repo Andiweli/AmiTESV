@@ -236,6 +236,21 @@ static void test_shrines_diseases_vampirism_lycanthropy_sleep(void) {
     osk_blessings_init(&b2);
     CHECK(osk_blessings_save_apply(&b2, p, sz) == 1);
     CHECK(b2.active_stone == b.active_stone && b2.is_werewolf == 1 && b2.beast_transformations == 1);
+    /* A blessing and a stone are as strong as they were when received (#246); a new one starts afresh, a save of 1.4 has none. */
+    osk_blessings_init(&b2);
+    osk_blessings_activate_shrine(&b2, OSK_SHRINE_ARKAY), b2.shrine_k = 1.5f;
+    osk_blessings_activate_stone(&b2, OSK_STONE_LADY), b2.stone_k = 2.f;
+    osk_blessings_save_fill(&b2, &sv);
+    CHECK(osk_blessings_save_apply(&b2, &sv, sizeof sv) == 1);
+    osk_blessings_compute(&b2, 0, &bon);
+    CHECK(bon.health_bonus == 37.5f && bon.health_regen_pct == 50.f);
+    sv.version = 2;
+    CHECK(osk_blessings_save_apply(&b2, &sv, OSK_BLESSINGS_SAVE_V2) == 1);
+    osk_blessings_compute(&b2, 0, &bon);
+    CHECK(bon.health_bonus == 25.f && bon.health_regen_pct == 25.f);
+    b2.stone_k = 2.f;
+    osk_blessings_activate_stone(&b2, OSK_STONE_LORD), osk_blessings_compute(&b2, 0, &bon);
+    CHECK(bon.magic_resist_pct == 25.f);
     sv.active_stone = 99;
     CHECK(osk_blessings_save_apply(&b2, &sv, sizeof sv) == 0);
 }

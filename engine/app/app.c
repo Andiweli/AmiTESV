@@ -4513,9 +4513,10 @@ static void app_on_ability_changed(u32 spell, int added) {
     osk_quest_player_ability_changed(osk_quest_app_sys(), spell, added);
     if (added) {
         const OskStandingStone st = osk_blessings_stone_from_form(spell);
-        if (st != OSK_STONE_NONE) osk_blessings_activate_stone(&s_bless, st);
+        const f32 k = osk_perk_value2(osk_app_player_perks(), OSK_EP_MOD_INCOMING_SPELL_MAGNITUDE, spell, osk_perk_value3(osk_app_player_perks(), OSK_EP_MOD_SPELL_MAGNITUDE, spell, 0x14u, 100.f)) / 100.f; /* (#246) */
+        if (st != OSK_STONE_NONE) osk_blessings_activate_stone(&s_bless, st), s_bless.stone_k = k;
         const OskShrineDivine sh = osk_blessings_shrine_from_form(spell);
-        if (sh != OSK_SHRINE_NONE) osk_blessings_activate_shrine(&s_bless, sh);
+        if (sh != OSK_SHRINE_NONE) osk_blessings_activate_shrine(&s_bless, sh), s_bless.shrine_k = k;
         if (spell == OSK_LYCAN_POWER_BEAST) osk_blessings_set_werewolf(&s_bless, 1);
         if (osk_blessings_disease_from_form(spell) != OSK_DISEASE_COUNT || osk_blessings_disease_def(spell))
             osk_blessings_contract_form(&s_bless, spell, 0.f, 0.f);
