@@ -445,6 +445,7 @@ typedef struct OskCombatant {
     u8 ranged, sees, target, close; /* a bow; what it shoots at is in view; whom it goes for now: 0 nobody 1 the player 2 foe 3 watch 4 the player, whom it warns off;
                                 * strikes instead of shooting (cb_near) */
     f32 hello_at, chat_at, shout_at; /* when it may next greet, chat or taunt, shout (the app's clock) */
+    f32 pain_at;                     /* ... cry out for a spell that hurts it */
     f32 fight_at;            /* when it last fought */
     f32 wonders_until;       /* it heard or half saw something and looks about until then (the app's clock) */
     u8 walled;               /* within a blade's reach of whom it goes for, but on the other side of a wall */

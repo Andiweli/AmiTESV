@@ -151,7 +151,10 @@ static int bark_topic(const OskRecDial *d) {
     static const u32 kMisc[] = {OSK_FOURCC('G', 'B', 'Y', 'E'), OSK_FOURCC('B', 'U', 'M', 'P'), OSK_FOURCC('T', 'R', 'E', 'S'),
                                 OSK_FOURCC('S', 'T', 'O', 'L'), OSK_FOURCC('A', 'S', 'S', 'A'), OSK_FOURCC('M', 'U', 'R', 'D'),
                                 OSK_FOURCC('O', 'B', 'S', 'V'), OSK_FOURCC('T', 'I', 'M', 'E'), OSK_FOURCC('S', 'H', 'O', 'W'), OSK_FOURCC('A', 'G', 'R', 'E'),
-                                OSK_FOURCC('R', 'E', 'F', 'U'), OSK_FOURCC('M', 'R', 'E', 'F'), OSK_FOURCC('F', 'E', 'X', 'T')};
+                                OSK_FOURCC('R', 'E', 'F', 'U'), OSK_FOURCC('M', 'R', 'E', 'F'), OSK_FOURCC('F', 'E', 'X', 'T'),
+                                /* breath: sprinting, out of it, the bow's zoom begun and over, out of the water */
+                                OSK_FOURCC('B', 'R', 'E', 'A'), OSK_FOURCC('O', 'U', 'T', 'B'), OSK_FOURCC('E', 'N', 'B', 'Z'), OSK_FOURCC('E', 'X', 'B', 'Z'),
+                                OSK_FOURCC('L', 'W', 'B', 'S')};
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kMisc); i++) if (d->subtype == kMisc[i]) return 1;
     return d->category == OSK_DIAL_CAT_COMBAT || d->category == OSK_DIAL_CAT_DETECTION || d->subtype == OSK_FOURCC('H', 'E', 'L', 'O') ||
            d->subtype == OSK_FOURCC('I', 'D', 'L', 'E');
@@ -519,6 +522,7 @@ static OskVoice play_voice(u32 info, u32 number, u32 speaker, u64 *key_out, int 
     else D.st.voice_missing++;
     f32 clip = osk_audio_clip_duration_cached(key);
     if (!v && scene) return 0;
+    if (speaker != PLAYER_REF)
     OSK_LOGI("dialogue: voice start %s (%.2f s) at (%.0f %.0f %.0f) -> %s", path, (double)clip, (double)p.pos[0], (double)p.pos[1],
              (double)p.pos[2], v ? "queued" : !osk_audio_clip_exists(key) ? "not in a mounted voice pack" : "rejected (out of earshot or no voice slot)");
     return v;
@@ -757,6 +761,13 @@ static void subtitle_update(void) {
     subst(b.info, b.who, osk_quest_strd(D.qs, b.r->text), D.sub_text, sizeof D.sub_text);
     snprintf(D.sub_speaker, sizeof D.sub_speaker, "%s", osk_quest_ref_short_name(D.qs, b.who));
 }
+u32 osk_dialogue_line(u32 ref, u32 *subtype) {
+    const struct Speech *s = ref ? speech_of(ref) : NULL;
+    const OskRecInfo *in = s ? info_of(s->info) : NULL;
+    const OskRecDial *d = in ? dial_of(in->topic) : NULL;
+    if (subtype) *subtype = d ? d->subtype : 0;
+    return in ? s->info : 0;
+}
 int osk_dialogue_speaking(u32 ref) { return speech_of(ref) != NULL; }
 int osk_dialogue_emotion(u32 ref, int *type, int *value) { return D.ok && ref && osk_quest_line_emotion(D.qs, ref, type, value); }
 
@@ -775,12 +786,18 @@ int osk_dialogue_bark(u32 speaker, u32 subtype, int now) {
     if (s && (!now || s->scene)) return 0;
     for (u32 i = 0; i < D.nask; i++)
         if (D.ask[i].speaker == speaker) {
-            if (!now || i == 0) return 0;
+            if (!now || (i == 0 && speaker != PLAYER_REF)) return 0;
+            if (i == 0) D.look.on = 0;
             D.ask[i].sub = subtype, D.ask[i].now = 1;
             return 1;
         }
-    if (D.nask == OSK_ARRAY_COUNT(D.ask)) return 0;
-    D.ask[D.nask].speaker = speaker, D.ask[D.nask].sub = subtype, D.ask[D.nask].now = (u8)now;
+    u32 at = D.nask;
+    if (speaker == PLAYER_REF && at > 1) { /* the player's own cry goes with the blow: before all that wait */
+        at = 1;
+        if (D.nask == OSK_ARRAY_COUNT(D.ask)) D.nask--;
+        memmove(&D.ask[2], &D.ask[1], sizeof D.ask[0] * (D.nask - 1u));
+    } else if (at == OSK_ARRAY_COUNT(D.ask)) return 0;
+    D.ask[at].speaker = speaker, D.ask[at].sub = subtype, D.ask[at].now = (u8)now;
     D.nask++;
     return 1;
 }
@@ -800,6 +817,7 @@ static void bark_say(u32 speaker, u32 info) {
     if (D.nask && D.ask[0].sub == OSK_FOURCC('H', 'E', 'L', 'O')) D.st.hellos++, osk_quest_story_hello(D.qs, 0, speaker, PLAYER_REF); /* 'AHEL' */
     speech_start(speaker, info, r, src->responses.count, 0);
     D.st.barks++;
+    if (speaker == PLAYER_REF) return; /* (a breath a second while sprinting: no heads turn, no line in the log) */
     const u32 w = D.said_n < 8 ? D.said_n++ : 7;
     D.said[w].speaker = speaker, D.said[w].seconds = speech_of(speaker)->left;
     OSK_LOGI("dialogue: %s says \"%s\" (%08x, sound %08x -> voice %08x)", osk_quest_ref_name(D.qs, speaker), osk_quest_strd(D.qs, r->text), (unsigned)info,

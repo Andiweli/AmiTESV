@@ -159,6 +159,7 @@ u32 osk_dialogue_drain_scene_lines(u32 *speakers, f32 *seconds, u32 cap);
 #define OSK_DIALOGUE_BARK_US 200u
 int osk_dialogue_bark(u32 speaker, u32 subtype, int now);
 int osk_dialogue_speaking(u32 ref); /* a line of theirs is being heard */
+u32 osk_dialogue_line(u32 ref, u32 *subtype); /* ... which: its INFO and its topic's subtype, 0 none */
 /* The face `ref` makes: 1 and TRDT type (0..7) / value (0..100) of what they say now (conversation, scene, bark), 0 when
  * they say nothing. The same as the conditions GetDialogueEmotion / GetDialogueEmotionValue answer. */
 int osk_dialogue_emotion(u32 ref, int *type, int *value);

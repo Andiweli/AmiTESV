@@ -598,7 +598,8 @@ static void kf_my_event(void *user, const OskAnimEvent *ev, const char *e) {
     if (!e) return;
     e += !strncmp(e, "2_", 2) ? 2 : !strncmp(e, "NPC", 3) ? 3 : 0;
     if (!strcmp(e, "KillActor")) { if (!KM.dead) kf_kill(); }
-    else if (strcmp(e, "DeathEmote") && strcmp(e, "Decapitate")) cb_player_event(user, ev, e);
+    else if (!strcmp(e, "DeathEmote")) cry_death();
+    else if (strcmp(e, "Decapitate")) cb_player_event(user, ev, e);
 }
 static void kf_his_event(void *user, const OskAnimEvent *ev, const char *e) {
     (void)user, (void)ev;

@@ -4070,6 +4070,7 @@ static void scene_switches(OskAppFrame *F) {
 }
 static f32 qcb_perk_entry(void *user, u32 actor, int entry, u32 target, f32 value);
 #include "app/app_worn.inc.h"
+#include "app/app_cries.inc.h"
 #include "app/app_flash.inc.h"
 static int space_is_here(u32 world, u32 cell);
 #include "app/app_visual.inc.h"
@@ -5436,12 +5437,17 @@ static void cb_foe_seen(const OskCombatant *c, u32 i, int at) {
     f.held = c->held;
     osk_actors_set_foe(c->ref_id, &f);
 }
+static void cb_shout(u32 ref, u32 what);
 /* The attack it begins (engine/actor asks before every swing): 1 a blow, 2 a power attack, 0 none this time, -1 none for where its
  * target is. TESV.exe FUN_00815710: within the attack's width (a third off), and as far as it strikes and the attack carries it. */
 static int cb_npc_begins(void *user, u32 ref, OskActorSwing *s) {
     (void)user;
     OskCombatant *c = osk_combatant_get(ref);
-    if (!c || !c->atk.n) return fabsf(s->angle) >= 35.f ? -1 : s->dist <= s->reach;
+    if (!c || !c->atk.n) {
+        if (fabsf(s->angle) >= 35.f) return -1;
+        if (s->dist <= s->reach) cb_shout(ref, OSK_FOURCC('A', 'T', 'C', 'K'));
+        return s->dist <= s->reach;
+    }
     OskAttackMood m = {s->style->attack_staggered_mult, s->style->power_attack_staggered_mult, s->style->power_attack_blocking_mult, (u8)s->staggered, (u8)s->blocking, c->av.cur[2] <= 0.f, 0u};
     int near = 0;
     for (u32 i = 0; i < c->atk.n; i++) {
@@ -5459,7 +5465,11 @@ static int cb_npc_begins(void *user, u32 ref, OskActorSwing *s) {
     if (k < 0) return 0;
     const OskAttack *a = &c->atk.a[k];
     s->event = a->event, s->held = c->held, s->pace = c->atk_pace, s->side = a->angle;
-    if (a->kind != OSK_ATTACK_POWER) return !kf_wants(ref);
+    if (a->kind != OSK_ATTACK_POWER) {
+        if (kf_wants(ref)) return 0;
+        cb_shout(ref, OSK_FOURCC('A', 'T', 'C', 'K'));
+        return 1;
+    }
     OskItemInfo w;
     const u32 form = cb_weapon_of(ref);
     const f32 weight = form && osk_items_get(form, &w) ? w.weight : 1.f; /* (TESV.exe 0x59a540: 1 without one) */
@@ -5608,6 +5618,7 @@ static void cb_out_of_health(OskCombatant *c) { /* not by a blow: a script, a tr
         return;
     }
     c->flags |= OSK_CBT_F_DEAD;
+    osk_dialogue_bark(c->ref_id, OSK_FOURCC('D', 'E', 'T', 'H'), 1);
     osk_actors_command(c->ref_id, OSK_ACTOR_CMD_DIE);
     quest_on_kill(c->ref_id, 0);
 }
@@ -5888,7 +5899,6 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
     if (!strcmp(e, "weaponSwing") || !strcmp(e, "weaponLeftSwing")) {
         const OskCsndWeapon *w = o.armed && o.weapon ? osk_strike_weapon(o.weapon) : NULL;
         if (w) osk_strike_play(w->swing, at, 1.f);
-        cb_shout(ref, OSK_FOURCC('A', 'T', 'C', 'K'));
         const OskCombatant *c = osk_combatant_get(ref); /* what the perks of whom it strikes at do then: Quick Reflexes (TESV.exe 0x6e3d50) */
         const u32 at_whom = !c || c->flags & OSK_CBT_F_DEAD ? 0u : c->target == 1 ? 0x14u : c->target == 2 ? c->foe : 0u;
         const OskBlow b = app_blow(ref, at_whom, o.weapon);
@@ -5925,13 +5935,14 @@ static void cb_player_sounds(void) {
     if (out != CB.snd_out && osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, out ? "weaponDraw" : "weaponSheathe");
     CB.snd_out = out;
     osk_body_action_events(a, begun ? 0.f : CB.snd_t, t, cb_player_event, NULL);
+    if (begun) cry_attack(a);
     CB.snd_action = a, CB.snd_t = t;
     if (CB.ground_wait) CB.ground_wait--;
     else CB.ground_wait = 6, CB.ground_mat = osk_strike_ground(A.col, A.player.pos), s_ground_crc = osk_strike_ground_crc(CB.ground_mat);
 }
 /* ---- what people say (osk_dialogue_bark) */
 #define CB_SAYS(a, b, c, d) OSK_FOURCC(a, b, c, d)
-/* In a fight: a shout as it strikes (fCombatDialogueAttackMinElapsedTime), a cry as it is struck. */
+/* In a fight: a shout as it strikes, by its kind (fCombatDialogueAttackMinElapsedTime: one pause for all of them). */
 static void cb_shout(u32 ref, u32 what) {
     OskCombatant *c = osk_combatant_get(ref);
     if (!c || CB.clock < c->shout_at) return;
@@ -6451,6 +6462,7 @@ static void bleed_tick(OskQuestSys *qs) {
         OskCombatant *bc = osk_combatant_get(BL.ref[i]);
         if (bc) bc->av.essential_down = (u8)(down != 0);
         if (down) { i++; continue; }
+        if (bc && bc->flags & OSK_CBT_F_IN_COMBAT) osk_dialogue_bark(BL.ref[i], OSK_FOURCC('B', 'L', 'E', 'D'), 1); /* (as it gets up: 0x6e19c0) */
         BL.ref[i] = BL.ref[--BL.n];
     }
 }
@@ -6524,6 +6536,7 @@ static void cb_dies_of_reflection(OskCombatant *c, int players) { /* actor value
     if (c->av.cur[0] > 0.f || c->flags & OSK_CBT_F_DEAD) return;
     if (c->flags & OSK_CBT_F_ESSENTIAL || (c->flags & OSK_CBT_F_PROTECTED && !players)) { c->av.cur[0] = 1.f; return; }
     c->flags |= OSK_CBT_F_DEAD;
+    osk_dialogue_bark(c->ref_id, OSK_FOURCC('D', 'E', 'T', 'H'), 1);
     osk_actors_command(c->ref_id, OSK_ACTOR_CMD_DIE);
 }
 static f32 cb_reflects(u32 actor) {
@@ -6637,7 +6650,7 @@ static void cb_npc_strikes(OskCombatant *c, OskCombatant *t) {
         quest_on_kill(t->ref_id, c->ref_id);
         cb_foe_end(c);
     } else {
-        cb_shout(t->ref_id, OSK_FOURCC('H', 'I', 'T', '_'));
+        cry_of(t->ref_id, r.block_hit, 0.f);
         if (r.stagger) osk_actors_command(t->ref_id, OSK_ACTOR_CMD_STAGGER);
         t->mood &= (u8)~OSK_MOOD_CALM;
         if (!t->foe) t->foe = c->ref_id, quest_npc_combat(t->ref_id, c->ref_id, 1); /* struck: it strikes back */
@@ -6733,6 +6746,7 @@ static int cb_flees(const OskCombatant *c, u32 i) {
 static void cb_combat_event(void *user, u32 ref, u32 ev, u32 form, const f32 pos[3]) {
     (void)user;
     if ((ev == OSK_ACTOR_CEV_CAST || ev == OSK_ACTOR_CEV_HEAL || ev == OSK_ACTOR_CEV_STAFF) && form) app_magic_npc_cast(ref, ev, form, pos);
+    else if (ev == OSK_ACTOR_CEV_POWER_ATTACK || ev == OSK_ACTOR_CEV_BASH) cb_shout(ref, ev == OSK_ACTOR_CEV_BASH ? OSK_FOURCC('B', 'A', 'S', 'H') : OSK_FOURCC('P', 'O', 'A', 'T'));
     else if (ev == OSK_ACTOR_CEV_WEAPON_FALLS) (void)weapon_falls(ref);
     else if (ev == OSK_ACTOR_CEV_PICKUP_WEAPON) { /* it has it back */
         OskCombatant *c = osk_combatant_get(ref);
@@ -6801,6 +6815,7 @@ static void cb_npc_strikes_player(OskCombatant *c, const f32 p[3]) {
         OSK_LOGI("combat: the player loses the brawl with %08x", (unsigned)c->ref_id);
     }
     cb_npc_perk_spell(&blow, &h, &r);
+    cry_struck(&r);
     if (r.killed) dc_struck(p, r.damage, CB.by_arrow, h.power);
     else (void)cb_npc_edge(c, 0x14u, &r); /* (his death: osk_pcombat_step sees it) */
     if (r.reflected && r.reflect_damage > 0.f && !(c->flags & OSK_CBT_F_DEAD)) {
@@ -7181,7 +7196,7 @@ static int cb_player_strikes(u32 i, OskHit h, int power) {
         }
         quest_on_kill(c->ref_id, 0x14u); /* Q3: dead flag, OnDeath, story manager KILL event */
     } else {
-        cb_shout(c->ref_id, OSK_FOURCC('H', 'I', 'T', '_'));
+        if (!r.dodged) cry_of(c->ref_id, r.block_hit, 0.f);
         if (r.stagger) osk_actors_command(c->ref_id, OSK_ACTOR_CMD_STAGGER);
     }
     if (power && !CB.by_arrow) osk_camera_shake_add(&A.camera, 0.35f, 0.3f); /* his own arm's jolt */
@@ -8209,7 +8224,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                               cb_object_damage(osk_pcombat_make_bash_hit(&CB.pc, CB.pc.bash_event >= 2, &CB.gmst), CB.pc.bash_event >= 2, 0));
         CB.pc.bash_event = 0;
     }
-    if (!frozen && !free_cam) cb_player_sounds();
+    if (!frozen && !free_cam) cb_player_sounds(), cry_frame(dt);
     osk_combatants_update(dt, &CB.gmst);
     cb_gather();
     if (!frozen && !free_cam) cb_voices(dt, cb_quiet());
@@ -9406,7 +9421,10 @@ static void quest_on_effect(u32 ref, u32 spell, u32 mgef) {
     if (qs) osk_quest_magic_effect_applied(qs, ref, 0x14u, mgef);
 }
 static void quest_on_effect_ex(u32 ref, u32 spell, u32 mgef, u32 caster, f32 duration, f32 magnitude) {
-    if (ref == 0x14u && app_magic_hurts(spell, mgef)) flash_pain();
+    if (app_magic_hurts(spell, mgef)) {
+        if (ref == 0x14u) flash_pain(1);
+        else cry_of(ref, 0, CRY_PAIN_S);
+    }
     OskQuestSys *qs = osk_quest_app_sys();
     if (qs && !app_magic_channelled(spell)) osk_quest_magic_effect_anew(qs, ref, mgef);
     if (qs) osk_quest_magic_effect_applied_ex(qs, ref, caster, mgef, duration, magnitude);
@@ -14811,7 +14829,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     f32 d[3] = {0.f, 0.f, 0.f};
     osk_inv_effects_tick(dt, d);
     for (int k = 0; k < 3; k++) if (d[k] != 0.f) (void)live_av_set(0x14u, OSK_AV_IDX_HEALTH + k, OSK_QAV_MOD, d[k]); /* (nightshade eaten raw: he can die of it) */
-    if (d[0] < 0.f && CB.ok) flash_pain();
+    if (d[0] < 0.f && CB.ok) flash_pain(1);
     if (osk_witems_revision() != IT.witems_rev) {
         IT.witems_rev = osk_witems_revision();
         osk_world_ref_state_changed(); /* taken refs vanish on the next world update */
@@ -19348,6 +19366,7 @@ static void cbt_clock(OskCombatant *c, f32 by) { /* its times count from now in 
     if (c->hello_at != 0.f) c->hello_at += by;
     if (c->chat_at != 0.f) c->chat_at += by;
     if (c->shout_at != 0.f) c->shout_at += by;
+    if (c->pain_at != 0.f) c->pain_at += by;
     if (c->fight_at != 0.f) c->fight_at += by;
 }
 static void combat_save(OskSaveWriter *w) {
