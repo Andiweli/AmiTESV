@@ -2276,6 +2276,10 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   tells of. A quest that wants another first stands in AFTER or STARTS there, what the player must be able to do in SETUP.
 - Before a push run the sources through gcc (`gcc-16 -w -fsyntax-only` with the flags of build/host/compile_commands.json): the Linux build is stricter.
 
+- **Goals of which one will do** (QOBJ FNAM 0x1, 11 quests): the journal and the messages put "OR" (setting `sOr`, in the player's language)
+  before the second one (`osk_quest_objective_line`, TESV.exe 0x862790). The journal lists up to 32 goals of a quest; it was 16, the
+  oldest first, and Kolbjorn Barrow has 24.
+
 ### What hides what (2027-01-01)
 - Activators, containers and what a quest switches count as occluders while the cell draws them at rest; a model too big for a simple
   shape hides by its 600 (300, 150) largest triangles instead of not at all (7262 of 17792 models have a shape, 6264 before).

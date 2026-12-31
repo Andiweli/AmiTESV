@@ -1750,7 +1750,7 @@ int osk_quest_objective_state(const OskQuestSys *qs, u32 quest, u32 objective) {
 #define QUEST_MISC 6u /* it has no name in the HUD, only objectives */
 static void news_add(OskQuestSys *qs, u32 quest, u32 kind, u32 objective) {
     char t[sizeof qs->news[0].text] = "";
-    if (kind >= OSK_QNEWS_OBJECTIVE) osk_quest_objective_text(qs, quest, objective, t, sizeof t);
+    if (kind >= OSK_QNEWS_OBJECTIVE) osk_quest_objective_line(qs, quest, objective, t, sizeof t);
     else if (qrow(qs, quest, NULL)->name) osk_quest_fill_text(qs, quest, osk_quest_name(qs, quest), t, sizeof t);
     if (!t[0]) return;
     if (qs->nnews == OSK_QUEST_NEWS) memmove(qs->news, qs->news + 1, --qs->nnews * sizeof qs->news[0]);

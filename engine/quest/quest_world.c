@@ -3,6 +3,7 @@
 #include "quest/quest_internal.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -583,6 +584,17 @@ int osk_quest_objective_text(const OskQuestSys *qs, u32 quest, u32 index, char *
     if (!o) return 0;
     osk_q_subst_aliases(qs, quest, osk_q_str(qs, o->text), buf, cap);
     return 1;
+}
+int osk_quest_objective_line(const OskQuestSys *qs, u32 quest, u32 index, char *buf, u32 cap) { /* TESV.exe 0x862790, 0x8a543d */
+    const OskRecQust *q = qrow(qs, quest);
+    const OskRecQuestObjective *o = q ? objective(qs, q, index) : NULL;
+    if (!cap || !o || !(o->flags & 1u)) return osk_quest_objective_text(qs, quest, index, buf, cap);
+    f32 f = 0.f;
+    s32 i = 0;
+    const char *word = NULL;
+    if (qs->cb.game_setting) qs->cb.game_setting(qs->cb.user, "sOr", &f, &i, &word);
+    const int n = snprintf(buf, cap, "%s ", word && word[0] ? word : "OR");
+    return n < 0 || (u32)n >= cap ? 1 : osk_quest_objective_text(qs, quest, index, buf + n, cap - (u32)n);
 }
 
 /* Marker of a location (walking up the parents): its world location marker ref, placed in an exterior. */

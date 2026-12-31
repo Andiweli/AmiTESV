@@ -21,7 +21,8 @@
 #define SYSTEM J ".SystemFader.Page_mc"
 #define SAVES SYSTEM ".SaveLoadPanel"
 #define MAX_Q 160
-#define MAX_T 48
+#define MAX_T 96
+#define MAX_O 32 /* the longest quests have 24 */
 
 static struct {
     int tab;
@@ -97,12 +98,12 @@ static void quests_data(SwfVal id, SwfVal list) {
 
 static void add_objectives(SwfVal list, u32 quest, int misc) {
     OskQuestSys *qs = W.ctx->quests;
-    OskUiJournalObjective o[16];
+    static OskUiJournalObjective o[MAX_O];
     u32 n = osk_ui_journal_objectives(qs, quest, o, OSK_ARRAY_COUNT(o));
     for (u32 i = n; i-- > 0;) { /* the newest first */
         if (misc && (o[i].state & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED))) continue;
         char text[512];
-        osk_quest_objective_text(qs, quest, o[i].index, text, sizeof text);
+        osk_quest_objective_line(qs, quest, o[i].index, text, sizeof text);
         SwfVal e = swf_object(W.p);
         swfm_sets(e, "text", text);
         swfm_setn(e, "formID", quest);
@@ -126,7 +127,7 @@ static void objectives(void) {
     if (e.t != SWF_OBJ || !qs) return;
     const u32 quest = (u32)swf_tonum(W.p, swf_get(W.p, e, "formID"));
     SwfVal list = swf_array(W.p);
-    if (J_.ntarget > MAX_T - 16) J_.ntarget = 0;
+    if (J_.ntarget > MAX_T - MAX_O) J_.ntarget = 0;
     char text[3200] = " ";
     if (!quest) {
         for (u32 i = 0; i < J_.nmisc; i++) add_objectives(list, J_.misc[i], 1);

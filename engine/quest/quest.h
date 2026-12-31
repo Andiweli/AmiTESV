@@ -991,6 +991,8 @@ double osk_quest_game_days(const OskQuestSys *qs);
 
 /* Objectives with alias names substituted (<Alias=X> -> the filled NPC's / location's name, else the alias name). */
 int osk_quest_objective_text(const OskQuestSys *qs, u32 quest, u32 objective, char *buf, u32 cap);
+/* The same as the journal and the messages show it: "OR " before one that will do in place of the one before it. */
+int osk_quest_objective_line(const OskQuestSys *qs, u32 quest, u32 objective, char *buf, u32 cap);
 /* Quest marker targets. pos/world/cell = where the marker points: the live actor position (world fns), the moved or
  * placed position, or, when the target is not where the player can walk to without one, the first door of the way there
  * (approx = 1, `door`; quest_route.c). No doors lead there: the world location marker of its location (approx = 1).

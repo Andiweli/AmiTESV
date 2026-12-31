@@ -365,7 +365,8 @@ static Bytes make_plugin() {
              sub("INDX", cat({pod((u16)10), pod((u8)0), pod((u8)0)})), sub("QSDT", pod((u8)0)), sub("CNAM", zs("Journal ten")),
              sub("INDX", cat({pod((u16)20), pod((u8)0), pod((u8)0)})), sub("QSDT", pod((u8)OSK_QLOG_F_COMPLETE_QUEST)),
              sub("QOBJ", pod((u16)10)), sub("FNAM", pod((u32)0)), sub("NNAM", zs("Defeat <Alias=Boss> in <Alias=Loc>")),
-             sub("QSTA", cat({pod((s32)0), pod((u32)0)})), sub("ANAM", pod((u32)4)),
+             sub("QSTA", cat({pod((s32)0), pod((u32)0)})),
+             sub("QOBJ", pod((u16)12)), sub("FNAM", pod((u32)1)), sub("NNAM", zs("Leave <Alias=Loc>")), sub("ANAM", pod((u32)4)),
              sub("ALST", pod((u32)0)), sub("ALID", zs("Boss")), sub("FNAM", pod((u32)0)), sub("ALUA", pod((u32)NPC)), sub("ALED", {}),
              sub("ALST", pod((u32)1)), sub("ALID", zs("Chest")), sub("FNAM", pod((u32)0)), sub("ALFR", pod((u32)REF_CHEST)), sub("ALED", {}),
              sub("ALLS", pod((u32)2)), sub("ALID", zs("Loc")), sub("FNAM", pod((u32)0)), sub("ALFL", pod((u32)LOC)), sub("ALED", {}),
@@ -533,6 +534,9 @@ static void test_q3_objectives(Env &e) {
     char t[128];
     CHECK(osk_quest_objective_text(qs, QUEST, 10, t, sizeof t) && std::strcmp(t, "Defeat Bandit Chief in Test Dungeon") == 0);
     CHECK(!osk_quest_objective_text(qs, QUEST, 11, t, sizeof t) && t[0] == 0);
+    CHECK(osk_quest_objective_line(qs, QUEST, 10, t, sizeof t) && std::strcmp(t, "Defeat Bandit Chief in Test Dungeon") == 0);
+    CHECK(osk_quest_objective_line(qs, QUEST, 12, t, sizeof t) && std::strcmp(t, "OR Leave Test Dungeon") == 0); // (either will do)
+    CHECK(!osk_quest_objective_line(qs, QUEST, 11, t, sizeof t) && t[0] == 0);
     osk_quest_sys_set_player(qs, (const f32[3]){0, 0, 0}, 0x3C, 0);
     OskQuestTarget tg[4];
     CHECK(osk_quest_objective_targets(qs, QUEST, 10, tg, 4) == 1);
@@ -664,7 +668,7 @@ static void test_tables(Env &e) {
     const void *qt = table(e, "QUST");
     CHECK(qt != nullptr);
     const OskRecQust *q = (const OskRecQust *)osk_rec_find(qt, QUEST);
-    CHECK(q && q->stages.count == 3 && q->objectives.count == 1 && q->aliases.count == 4 && q->targets.count == 1);
+    CHECK(q && q->stages.count == 3 && q->objectives.count == 2 && q->aliases.count == 4 && q->targets.count == 1);
     CHECK(q && (q->flags & OSK_QUST_F_START_GAME_ENABLED) && q->priority == 50 && q->type == 6);
     if (!q) return;
     const OskRecQuestStage *sg = (const OskRecQuestStage *)osk_rec_list(qt, q->stages, 4);
