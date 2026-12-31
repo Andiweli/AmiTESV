@@ -163,7 +163,7 @@ if DLC:
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "raids": ("", "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
     STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
-              "homestead": "hold_falkreath/end", "raids": "homestead/BYOHHouseFalkreath", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
+              "homestead": "hold_falkreath/end", "raids": "homestead/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("DLC1HunterBaseStage2/DLC1HunterBaseStage2", "DLC1RH06 DLC1RH08"),  # (Florentius gives them, whom that quest brings in)
              ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
