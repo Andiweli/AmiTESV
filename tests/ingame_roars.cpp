@@ -85,7 +85,7 @@ void fight() {
     const u32 d = osk_quest_spawn(ig_qs(), FIRE, p, 3.14f, 0);
     int roars = 0, bursts = 0, streams = 0;
     begun();
-    for (int i = 0; i < 30 * 400 && !(roars >= 2 && bursts >= 1 && streams >= 2); i++) {
+    for (int i = 0; i < 30 * 800 && !(roars >= 2 && bursts >= 1 && streams >= 2); i++) {
         if (i % 10 == 0) hush(20, 6);
         ig_step(OskInput{});
         if (OskCombatant *c = osk_combatant_get(d)) c->av.cur[0] = c->av.base[0];

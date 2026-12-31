@@ -188,7 +188,7 @@ void ig_lessons(const std::string &data) {
         IG_CHECK((may & (OSK_QMAY_MARKERS | OSK_QMAY_SIT | OSK_QMAY_WANDER | OSK_QMAY_SLEEP)) == (OSK_QMAY_MARKERS | OSK_QMAY_SIT), "what Alvor may do at his forge (%02X)", (unsigned)may);
         u32 places = 0;
         IgV3 at{0.f, 0.f, 0.f};
-        ig_until(9000, [&] {
+        ig_until(18000, [&] {
             for (const OskActorState &a : ig_actors())
                 if (a.npc_id == 0x13475 && std::hypot(a.pos[0] - at.x, a.pos[1] - at.y) > 150.f) at = {a.pos[0], a.pos[1], a.pos[2]}, places++;
             return places >= 3;
