@@ -17173,6 +17173,24 @@ static void mq_frame(f32 dt) {
                     if (pass < 2 && (!now || osk_dialogue_topic_quest(v->choice_topic[i]) != now)) continue;
                     if ((pass & 1 || v->choice_script[i]) && v->choice_new[i] && n < 2 && (!v->choice_check[i].kind || v->choice_check[i].passes)) pick = (int)i;
                 }
+            /* what was offered under a question and not asked then is reached by that question once more (Paratus: "What's the crystal for?"
+             * was asked, "I happen to have found a focusing Crystal" beside it was not) */
+            static struct { u32 who, under, topic; } left[32];
+            static u32 nleft;
+            for (u32 i = 0; i < v->nchoices && pick < 0; i++)
+                for (u32 k = 0; k < OSK_ARRAY_COUNT(left) && pick < 0; k++)
+                    if (left[k].topic && left[k].who == v->speaker && left[k].under == v->choice_topic[i] && left[k].topic != left[k].under && (!v->choice_check[i].kind || v->choice_check[i].passes))
+                        pick = (int)i, left[k].topic = 0;
+            if (pick >= 0) {
+                const u32 under = MQ.nsaid ? MQ.said[(MQ.nsaid - 1u) % 16u] : 0u, now_said = v->choice_topic[pick];
+                for (u32 k = 0; k < OSK_ARRAY_COUNT(left); k++)
+                    if (left[k].who == v->speaker && left[k].topic == now_said) left[k].topic = 0;
+                for (u32 i = 0; i < v->nchoices && under; i++)
+                    if ((int)i != pick && v->choice_new[i] && (!now || osk_dialogue_topic_quest(v->choice_topic[i]) == now)) {
+                        const u32 k = nleft++ % OSK_ARRAY_COUNT(left);
+                        left[k].who = v->speaker, left[k].under = under, left[k].topic = v->choice_topic[i];
+                    }
+            }
             if (pick < 0) {
                 if (v->nchoices) OSK_LOGI("mq: nothing new to say to %08x (%u topics): goodbye", (unsigned)v->speaker, (unsigned)v->nchoices);
                 for (u32 i = 0; i < v->nchoices; i++) OSK_LOGI("mq:   left: %08x new %d \"%s\"", (unsigned)v->choice_topic[i], v->choice_new[i], v->choices[i] ? v->choices[i] : "");

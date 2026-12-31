@@ -209,6 +209,7 @@ static void breath(IgV3 at, f32 hd) {
             const f32 q[3] = {w0.x + 200.f, w0.y, w0.z + 40.f};
             out_of_the_way(b), b = osk_quest_spawn(ig_qs(), BANDIT, q, hd, 0), other = 1e9f;
         }
+        if (b && i % 1200 == 1199 && other <= 1990.f) out_of_the_way(b), b = 0; // (he has had his share: what is left is for the player)
         ig_step(OskInput{});
         const f32 dh = h0 - osk_app_combat_info()->av[0]; // (200 points over a second, less the player's resistance: a little every frame)
         if (dh > 1.f && dh < 8.f) cold += dh;
