@@ -798,6 +798,7 @@ const struct OskRecNpc *osk_q_npc_part(const OskQuestSys *qs, u32 base, u32 tpl_
  * player alone until a script sets him on.) */
 const struct OskRecNpc *osk_q_actor_npc_part_as(const OskQuestSys *qs, u32 actor, u32 npc, u32 tpl_flag);
 const struct OskRecNpc *osk_q_actor_npc_part(const OskQuestSys *qs, u32 actor, u32 tpl_flag);
+u32 osk_q_leveled_base(OskQuestSys *qs, u32 ref); /* what Actor.GetLeveledActorBase gives */
 u32 osk_q_entry(const OskQuestSys *qs, u32 actor, u32 base); /* the levelled list's entry it is, 0 = its base takes from none */
 u32 osk_q_npc_part_form(const OskQuestSys *qs, u32 base, u32 tpl_flag); /* the same, as a form id (base if none) */
 #define OSK_TPL_SCRIPT 0x200u

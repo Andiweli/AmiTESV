@@ -175,6 +175,8 @@ if DLC:
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
     CUT["DLC2MHMisc"] = "the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already"
     SAVE_AT["ravenrock"] = "DLC2RR03:30"  # (who leaves Bloodskal Barrow while its dragon priest lives is told to go back)
+    SAVE_AT["dragonborn"] = "DLC2MQ04:320"  # (Nchardak's workshop)
+    FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000"  # (two of his errands are for adepts; they come in the order of his story node)

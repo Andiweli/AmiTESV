@@ -74,7 +74,6 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 #define REFUGEE(id) (0xC0000000u | (id))       /* WEJS14's: the afflicted one on the road */
 #define KID(id) (0xD0000000u | (id))           /* WIChangeLocation08's: a child who wants to play */
 #define HUNTER(id) (0xB0000000u | (id))        /* whatever WE100's holds: the dead treasure hunter's encounter */
-#define ASHES(ref) (0xE0000000u | (ref))      /* what is left of that one: its pile of ash */
 #define SPARKS 0x2DD2Au
 #define LYDIA 0xA2C94u
 #define HIRE 0xB0EE6u      /* "Follow me. I need your help." */
@@ -83,7 +82,7 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 #define ESBERN 0x19DFDu
 #define FORCE 0x13E07u /* Unrelenting Force */
 #define UNBOUND 0x99F39u
-typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amount; } Step; /* amount: hours or, below 0, seconds; WAIT's item: until that hour of the day; USE: 1 = the next one at once, 2 = only when he is in that cell */
+typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amount; } Step; /* amount: hours or, below 0, seconds; WAIT's item: until that hour of the day; USE: 1 = the next one at once, 2 = only when he is in that cell, 16 = before he follows the quest's marker */
 #define MZINCHALEFT(q, st) {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4C8u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4C8u, 0, 2}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CBu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xC061Cu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 2}
@@ -105,9 +104,10 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 static const Step k_steps[] = {
     SKAAL("DLC2SV02Misc"), SKAAL("DLC2SkaalVillageFreeform1"), SKAAL("DLC2SkaalVillageFreeform2"),
     TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR4b"), TELVANNI("DLC2TTR7"),
-    /* (Neloth's extractor: an ash spawn's pile, by its perk; three of them walk about near Tel Mithryn) */
-    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403261Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, ASHES(0x0403261Fu), 0, 0},
-    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403261Eu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, ASHES(0x0403261Eu), 0, 0},
+    /* (Neloth's extractor: an ash spawn's pile, by its perk; one walks on the shore by Tel Mithryn, one in the ash land) */
+    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x0403C46Fu, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x0403C46Fu, 1, 0},
+    {"DLC2TTR3a", 100, 199, OSK_SIDE_KILL, 0x04020ED7u, 0, 0}, {"DLC2TTR3a", 100, 199, OSK_SIDE_USE, 0x04020ED7u, 1, 0},
+    {"DLC2TTR4a", 100, 199, OSK_SIDE_VISIT, 0x040337BFu, 40, 0}, /* (his spell's fault shows in the water: the sea north of Tel Mithryn) */
     {"DLC2RRFavor05", 20, 29, OSK_SIDE_LOOT, 0x04033D16u, 0x04024FA4u, 0}, /* (one of thirty strongboxes, in Crescius' house) */
     {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
@@ -123,6 +123,9 @@ static const Step k_steps[] = {
     {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011722u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011721u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011720u, 0, 0},
     {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
     {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x74429u, 1, 0}, {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x2C9A0u, 1, 0}, /* (a Briarheart warrior in the Reach, once he is dead: "Examine") */
+    /* (Nchardak's workshop: a cube lets the water down, the one switch puts out the bridge, the other the stairs) */
+    {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
+    {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
@@ -498,7 +501,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     const Step *s = k_steps;
     for (;; s++) if (step_for(qs, s, id, stage) && !k--) break;
     last = s;
-    const u32 of = s->ref & 0xF0000000u, ref = of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0) : of == 0xE0000000u ? osk_quest_ashes_of(qs, s->ref & 0x0FFFFFFFu) : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
+    const u32 of = s->ref & 0xF0000000u, ref = of == 0xA0000000u ? alias_ref(qs, quest == 0x20556u ? 0x1F7A3u : quest, s->ref & 0xFFFFu) : of == 0xD0000000u ? (osk_quest_is_running(qs, 0x4BCF1u) ? alias_ref(qs, 0x4BCF1u, s->ref & 0xFFFFu) : 0) : of == 0xB0000000u ? (osk_quest_is_running(qs, WE100) ? alias_ref(qs, WE100, s->ref & 0xFFFFu) : 0)  : of == 0xC0000000u ? (osk_quest_is_running(qs, WEJS14) ? alias_ref(qs, WEJS14, s->ref & 0xFFFFu) : 0) : s->ref;
     if (s->ref && !ref) return -1;
     if (quest == 0x25231u) { /* (only if he is in the mine) */
         f32 p[3];
@@ -566,6 +569,14 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
     if (ref >= 0x04017601u && ref <= 0x04017604u && st >= 500 && !strcmp(id, "DLC2MQ04")) return 1; /* (Nchardak's boilers run: a cube out of one again, and the reading room has no steam) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if (k_steps[i].ref == ref && k_steps[i].how == OSK_SIDE_USE && step_for(qs, &k_steps[i], id, st)) return 1;
+    return 0;
+}
+/* He knows better than the quest's marker what comes first here (a USE step with 16), and has not tried it yet. */
+int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {
+    const char *id = osk_q_index(qs, quest) < 0 ? "" : osk_quest_edid(qs, quest);
+    const s32 st = osk_quest_get_stage(qs, quest);
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
+        if (k_steps[i].how == OSK_SIDE_USE && k_steps[i].amount > 0.f && (int)k_steps[i].amount & 16 && step_for(qs, &k_steps[i], id, st)) return side_puzzle_step(qs, quest, 0);
     return 0;
 }
 static const u32 k_hunt[10] = {0xA17ADu, 0xA17B4u, 0xA17B5u, 0xA17B6u, 0xA17B7u, 0xA17B8u, 0xA17B9u, 0xA17BAu, 0xA17BBu, 0xA17BCu}; /* WE100ObjA..J */

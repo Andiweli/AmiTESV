@@ -9930,6 +9930,15 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
         *v = pc ? (f32)(A.player.swimming != 0) : osk_actors_get_loaded(ref, &as) ? (f32)as.swimming : 0.f;
         return 1;
     }
+    case 332: { /* IsInDangerousWater: water of a kind that hurts, as deep as his feet (Apocrypha's) */
+        OskActorState as;
+        const int have = pc || osk_actors_get_loaded(ref, &as);
+        const f32 *at = pc ? A.player.pos : as.pos;
+        f32 z;
+        const OskWaterType *t = have && A.col && osk_collision_water_height(A.col, at, &z) && z > at[2] + 1.f ? osk_world_water_type(at[0], at[1], z) : NULL;
+        *v = (f32)(t && (t->flags & OSK_WATERF_CAUSES_DAMAGE));
+        return 1;
+    }
     case 287: { /* IsRunning */
         OskActorHeard h;
         OskActorState as;

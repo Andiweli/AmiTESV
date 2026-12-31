@@ -1344,15 +1344,15 @@ const OskRecNpc *osk_q_actor_npc_part_as(const OskQuestSys *qs, u32 actor, u32 n
 }
 const OskRecNpc *osk_q_actor_npc_part(const OskQuestSys *qs, u32 actor, u32 tpl_flag) { return osk_q_actor_npc_part_as(qs, actor, 0, tpl_flag); }
 /* the person a levelled one turned out to be: scripts ask it for his race and sex (DA04's Falmer had none) */
-static int a_leveled_base(OskScriptCall *c, void *u) {
-    OskQuestSys *qs = QS(u);
-    const u32 ref = sref(qs, c), base = osk_q_ref_base(qs, ref);
+u32 osk_q_leveled_base(OskQuestSys *qs, u32 ref) {
+    const u32 base = osk_q_ref_base(qs, ref);
     u32 list = 0, l = 0;
     if (base && ref != OSK_PLAYER_REF) part_walk(qs, base, OSK_TPL_TRAITS, &list);
     if (list && qs->people) l = osk_q_entry(qs, ref, base);
     if (list && !l && qs->wf.actor_traits_npc) l = qs->wf.actor_traits_npc(qs->wf.user, ref);
-    return ret_o(c, l ? l : base);
+    return l ? l : base;
 }
+static int a_leveled_base(OskScriptCall *c, void *u) { return ret_o(c, osk_q_leveled_base(QS(u), sref(QS(u), c))); }
 void osk_q_faction_set(OskQuestSys *qs, u32 actor, u32 faction, s32 rank) {
     u32 *v = osk_q_kv(qs, KV_FACTION, actor, faction, 1);
     if (v) *v = (u32)(rank + 1000);

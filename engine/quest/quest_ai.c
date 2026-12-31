@@ -6978,6 +6978,11 @@ u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) {
                ((n->acbs_flags & 0x80000000u) ? OSK_QACT_INVULNERABLE : 0u) | ((n->acbs_flags & 0x20000000u) ? OSK_QACT_GHOST : 0u);
     const u32 *k = base ? osk_q_kv(qs, KV_BASEFLAG, base, 0, 0) : NULL;
     if (k) f = (f & ~(*k >> 8)) | (*k & (*k >> 8) & 0xFFu);
+    if (f & OSK_QACT_INVULNERABLE) { /* scripts take it off the base the level lists gave him (GetLeveledActorBase): the ash spawn that attack Raven Rock */
+        const u32 l = osk_q_leveled_base(qs, actor);
+        const u32 *kl = l && l != base ? osk_q_kv(qs, KV_BASEFLAG, l, 0, 0) : NULL;
+        if (kl && *kl & OSK_QACT_INVULNERABLE * OSK_Q_BF_SET && !(*kl & OSK_QACT_INVULNERABLE)) f &= ~OSK_QACT_INVULNERABLE;
+    }
     const RefState *gr = osk_q_ref(qs, actor, 0);
     if (gr && (gr->flags & RS_GHOST_SET)) f = (f & ~OSK_QACT_GHOST) | ((gr->flags & RS_GHOST) ? OSK_QACT_GHOST : 0u);
     /* a running quest's alias makes its actor essential (FNAM 0x40) or protected (0x400) while it holds it */
