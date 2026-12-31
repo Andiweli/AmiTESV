@@ -562,9 +562,11 @@ class Converter:
         self.log = None
         self.gate = a.get("gate") or Gate()
         self.rank = 0         # of its stage: the lower, the sooner a program of it gets a place
-        self.behind = False   # its programs leave the processor to those of the other stages
+        self.behind = 0       # its programs leave the processor to those of the stages with less of it (0, 5, 10: BEHIND)
         self.blocked = set()  # programs the system did not start
         self.paks_free = lambda: None  # waits until nobody reads the big paks (Run)
+        self.ready = lambda part: None      # a part of the stage is done (WAITS)
+        self.wait_stage = lambda stage: None  # waits for another stage
         self.textail_too = True
 
     # helpers -----------------------------------------------------------------------------------------------------
@@ -594,13 +596,13 @@ class Converter:
         name = os.path.basename(args[0])
         held = self.gate.enter(self.rank, PROGRAM_MB.get(name[:-len(EXE)] if EXE and name.endswith(EXE) else name, 300))
         try:
-            how = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS and self.behind else {}
+            how = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS and self.behind >= 10 else {}
             p = subprocess.Popen(args, stdout=stdout, stderr=self.log, **how)
             self.gate.started(p)
             try:
                 if self.behind and not WINDOWS:
                     try:
-                        os.setpriority(os.PRIO_PROCESS, p.pid, 10)
+                        os.setpriority(os.PRIO_PROCESS, p.pid, self.behind)
                     except OSError:
                         pass
                 got = reader(p.stdout) if reader else None
@@ -734,6 +736,7 @@ class Converter:
             c.publish("env.osk")
             c.run(c.t("osk-sky"), "--data", D, "--outdir", O, "--out", c.o("sky.osk.tmp"), "--env", c.o("env.osk"))
             c.publish("sky.osk")
+            c.ready("sky")
 
         def rooms(c):
             c.run(c.t("osk-env"), "--data", D, "--rooms", c.o("roomenv.osk.tmp"))
@@ -771,6 +774,7 @@ class Converter:
             def job(c):
                 c.run(c.t("osk-world"), "--lang", L, "--data", D, *args, c.o(name + ".tmp"))
                 c.publish(name)
+                c.ready(name)
             return job
 
         def outside(c):
@@ -779,7 +783,9 @@ class Converter:
                       "CWTestHold,CWSiegeTestWorld,FXLightWorldSpace,TestMeganWorld,Tamriel", "--exclude-pak",
                       c.o("world_tamriel.osk"), "--out", c.o("worlds.osk.tmp"))
             c.publish("worlds.osk")
+            c.ready("worlds.osk")
         self.run(self.t("osk-world"), "--lang", L, "--data", D, "--mesh-variants", self.o("mesh_variants.txt"))
+        self.ready("variants")
         # exit 3 = a requested cell not found (never with --all-interiors)
         self.par(outside, one("interiors.osk", "--all-interiors", "--out"), one("landhide.osk", "--land-hide"), one("lights.osk", "--lights"))
 
@@ -805,6 +811,7 @@ class Converter:
             def job(c):
                 c.run(c.t(tool), *args)
                 c.publish(name)
+                c.ready(name[:-4])
             return job
         # the built-in list: every humanoid, beast-race and creature set (the beast skeletons extend the human one from
         # the meshes archive)
@@ -865,10 +872,12 @@ class Converter:
                      "--out", c.o("actors.osk.tmp"), "--report", c.o("actors_report"), *c.th)
             c.publish("actors.osk")
             shutil.copyfile(S + "/actors_textures_referenced.txt", c.o("actors_textures_referenced.txt"))
+            c.ready("bodies")
 
         def people(c):
             # every skinned mesh the actor records use: people, the outfits they wear, creatures, people only scripts
             # create. osk-skin exits 1 for the few static NIFs in the list (they are drawn from actors_static.osk)
+            c.wait_stage("records")
             S = c.scratch("actors_npc")
             c.echo("+ osk-skin actors_meshes_needed.txt")
             rc = c.call([c.t("osk-skin"), "--outdir", S, "--data", D, "--list", c.o("actors_meshes_needed.txt"),
@@ -895,6 +904,7 @@ class Converter:
 
         def carried(c):
             # weapons and shields people carry
+            c.wait_stage("records")
             S = c.scratch("actors_static")
             c.run(c.t("osk-mesh"), "--outdir", S, "--data", D, "--list", c.o("actors_static_needed.txt"),
                      "--variants", c.o("actors_variants.txt"),
@@ -1015,6 +1025,7 @@ class Converter:
         self.run(self.t("osk-navmesh"), "--data", self.data, "--interiors-pak", self.o("interiors.osk"), *WA, "--out",
                  self.o("navmesh.osk.tmp"))
         self.publish("navmesh.osk")
+        self.ready("navmesh")
         self.run(self.t("osk-navroute"), self.o("navmesh.osk"), self.o("navroute.osk.tmp"))
         self.publish("navroute.osk")
 
@@ -1393,22 +1404,22 @@ class Converter:
 
 # What each stage waits for: the stages whose files it reads, those that make a file anew it would otherwise replace under
 # somebody's hands (world2 the first world's, relayout the big paks), and those Run.must_redo asks about. The others may
-# run at the same time.
+# run at the same time. "world:variants" is a part of a stage: Converter.ready says when it is there.
 WAITS = {s: set(w.split()) for s, w in {
     "records": "", "scripts": "", "questai": "", "env": "", "world": "", "anims": "", "horses": "", "killmoves": "", "audio": "",
     "film": "", "player": "",
-    "werewolf": "anims",
+    "werewolf": "anims:anims",
     "tails": "anims horses",
-    "actors": "records anims",
-    "chargen": "anims",
-    "doors": "world",
-    "meshes": "records env world actors player doors",
-    "world2": "world doors meshes",
+    "actors": "anims:anims",  # (and in it for the records)
+    "chargen": "anims:anims",
+    "doors": "world:variants",
+    "meshes": "records env:sky world actors:bodies player doors",
+    "world2": "world doors meshes lodblk",
     "waters": "world world2 meshes",
-    "lodblk": "records world2",
+    "lodblk": "records world",  # (the distant blocks are the same ones in both passes)
     "collision": "records world2",
     "physics": "world2",
-    "navmesh": "world2",
+    "navmesh": "world2:interiors.osk world2:worlds.osk",
     "wardrobe": "records anims actors player meshes chargen",
     "voices": "records audio",
     "effects": "records anims world2 meshes",
@@ -1417,7 +1428,7 @@ WAITS = {s: set(w.split()) for s, w in {
     "lodsnow": "world world2 meshes collision actors lodblk",
     "occmesh": "world2 meshes",
     "actorlod": "actors player wardrobe",
-    "pvs": "world2 meshes lodblk navmesh",
+    "pvs": "world2 meshes lodblk navmesh:navmesh",
     # (pvs still reads the big paks when this starts: stage_relayout)
     "relayout": "world world2 meshes collision actors lodblk waters navmesh wardrobe effects ui worldmap lodsnow occmesh",
     "textail": "relayout",
@@ -1427,15 +1438,24 @@ WAITS = {s: set(w.split()) for s, w in {
 
 def chain(s):
     """seconds from the start of stage s to the end of the longest row of stages behind it"""
-    return STAGE_TIME.get(s, 1) + max((chain(x) for x in STAGES if s in WAITS[x]), default=0)
+    return STAGE_TIME.get(s, 1) + max((chain(x) for x in STAGES if s in {w.split(":")[0] for w in WAITS[x]}), default=0)
 
 
 # How long the stages take, about (a new Mac, seconds; the others 1), to start the longest rows first.
 STAGE_TIME = {"records": 4, "env": 2, "world": 9, "anims": 2, "actors": 3, "doors": 4, "meshes": 6, "world2": 9, "navmesh": 2, "audio": 20,
               "voices": 70, "effects": 10, "ui": 6, "occmesh": 2, "actorlod": 5, "relayout": 9, "textail": 5, "atsolid": 7, "pvs": 100}
 RANK = {s: -chain(s) for s in STAGES}
-# Work for every core for minutes that hardly anything waits for: it takes what the other stages leave.
-BEHIND = {"audio", "voices", "film"}
+
+
+def before(s):
+    """the stages that have to be done before s"""
+    now = {w.split(":")[0] for w in WAITS[s]}
+    return now.union(*map(before, now))
+
+
+# Who leaves the processor to whom. First what leads to pvs, whose minutes on the graphics card can begin the sooner; last the
+# work for every core for minutes that hardly anything waits for.
+BEHIND = {s: 10 if s in ("audio", "voices", "film") else 0 if s in before("pvs") | {"pvs"} else 5 for s in STAGES}
 
 
 class Run:
@@ -1445,6 +1465,8 @@ class Run:
         self.conv, self.stages, self.redo, self.stages_dir = conv, stages, redo, stages_dir
         self.missing_programs, self.write_manifest, self.extra_voices, self.t0 = missing_programs, write_manifest, extra_voices, t0
         self.settled = set(STAGES) - set(stages)
+        self.parts = set()  # "stage:part", those of running stages that are done already
+        self.running = set()
         self.ran = set()
         self.started = 0
         self.failed = None  # the first stage that did: (name, log, blocked programs)
@@ -1490,13 +1512,15 @@ class Run:
                     os.remove(os.path.join(self.stages_dir, x + ".done"))
                 except OSError:
                     pass
+            self.running.add(s)
             t = time.time()
             say(f"== [{int(t - self.t0)}s] {i}/{n} {s}: {STAGE_DESC[s]}")
         log_path = os.path.join(out, "logs", s + ".log")
         rc = 0
         conv = copy.copy(self.conv)
-        conv.rank, conv.behind = RANK[s], s in BEHIND
-        if s == "pvs" and self.ran & {"world", "world2", "meshes", "lodblk", "navmesh"}:
+        conv.rank, conv.behind = RANK[s], BEHIND[s]
+        conv.ready, conv.wait_stage = lambda part: self.ready(s, part), lambda stage: self.wait(stage)
+        if s == "pvs" and (self.ran | self.running) & {"world", "world2", "meshes", "lodblk", "navmesh"}:
             conv.rmtree(conv.w + "/pvs")  # cities of an earlier run, seen in an older world
         conv.paks_free, conv.textail_too = self.paks_free, "textail" not in self.stages
         with open(log_path, "w", encoding="utf-8", errors="replace", newline="\n") as log:
@@ -1531,10 +1555,24 @@ class Run:
             say(f"@@ DONE {s} {int(time.time() - t)}")
         return True
 
+    def there(self, what):
+        return what.split(":")[0] in self.settled or what in self.parts
+
+    def ready(self, s, part):
+        with self.cond:
+            self.parts.add(s + ":" + part)
+            self.cond.notify_all()
+
+    def wait(self, s):
+        with self.cond:
+            self.cond.wait_for(lambda: self.failed or self.there(s))
+            if self.failed:
+                raise StageFail(130)
+
     def one(self, s):
         try:
             with self.cond:
-                self.cond.wait_for(lambda: self.failed or self.settled.issuperset(WAITS[s]))
+                self.cond.wait_for(lambda: self.failed or all(map(self.there, WAITS[s])))
                 if self.failed:
                     return
                 self.started += 1
