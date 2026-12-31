@@ -2983,7 +2983,7 @@ static int ref_state_here(const OskActorRefState *st) { /* moved into the curren
     return st->moved && (G.loc.cell ? st->cell == G.loc.cell : !st->cell && st->world == G.loc.world);
 }
 /* issue #10: package conditions / destinations through actor/schedule's hooks */
-static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; OskActorRoundFn round; void *round_user; OskActorPackMayFn may; void *may_user; } s_pack;
+static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; OskActorRefMovedFn moved; void *moved_user; OskActorRoundFn round; void *round_user; OskActorPackMayFn may; void *may_user; } s_pack;
 static int pack_cond_tramp(void *u, u32 pack, u32 ref) { (void)u; return s_pack.cond ? s_pack.cond(s_pack.cond_user, pack, ref) : -1; }
 static int pack_target_tramp(void *u, u32 pack, u32 ref, OskSchedLoc *loc, f32 pos[3]) {
     (void)u;
@@ -2993,9 +2993,13 @@ static int pack_target_tramp(void *u, u32 pack, u32 ref, OskSchedLoc *loc, f32 p
     loc->cell = w ? 0u : c;
     return 1;
 }
+static int ref_moved_tramp(void *u, u32 ref, OskSchedLoc *loc, f32 pos[3]) {
+    (void)u;
+    return s_pack.moved ? s_pack.moved(s_pack.moved_user, ref, &loc->world, &loc->cell, pos) : 0;
+}
 static void pack_hooks_apply(void) {
-    OskSchedHooks h = {s_pack.cond ? pack_cond_tramp : NULL, s_pack.target ? pack_target_tramp : NULL, NULL};
-    osk_sched_set_hooks(h.cond || h.target ? &h : NULL);
+    OskSchedHooks h = {s_pack.cond ? pack_cond_tramp : NULL, s_pack.target ? pack_target_tramp : NULL, s_pack.moved ? ref_moved_tramp : NULL, NULL};
+    osk_sched_set_hooks(h.cond || h.target || h.moved ? &h : NULL);
     G.last_eval_hour = -100.f; /* re-place everyone with the new rules */
 }
 void osk_actors_set_cond_fn(OskActorPackCondFn fn, void *user) {
@@ -3009,6 +3013,11 @@ void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user) {
     pack_hooks_apply();
 }
 
+void osk_actors_set_ref_moved_fn(OskActorRefMovedFn fn, void *user) {
+    s_pack.moved = fn;
+    s_pack.moved_user = user;
+    pack_hooks_apply();
+}
 void osk_actors_set_pack_may_fn(OskActorPackMayFn fn, void *user) { s_pack.may = fn, s_pack.may_user = user; }
 void osk_actors_set_round_fn(OskActorRoundFn fn, void *user) { s_pack.round = fn, s_pack.round_user = user; }
 void osk_actors_set_held_fn(int (*fn)(void *user, u32 ref), void *user) { G.held_fn = fn, G.held_user = user; }
@@ -4319,6 +4328,8 @@ static void apply_entry(Actor *a, int entry) {
     if (!osk_sched_loc_eq(dst, G.loc)) { /* leave: through a door if there is one, else vanish out of view */
         f32 ap[3];
         a->door_ref = osk_sched_route(&G.sched, G.loc, a->pos, dst, ap, &a->door_next, a->door_exit, &a->door_heading);
+        if (getenv("OSK_WALK_TRACE")) OSK_LOGI("actor: %08x leaves by its package %08x for %08x/%08x (%.0f %.0f %.0f), door %08x", (unsigned)a->ref_id,
+                                                  (unsigned)e->package, (unsigned)dst.world, (unsigned)dst.cell, (double)dpos[0], (double)dpos[1], (double)dpos[2], (unsigned)a->door_ref);
         a->travel = a->door_ref ? TRAVEL_DOOR : TRAVEL_VANISH;
         if (a->door_ref) { memcpy(a->home, ap, sizeof a->home); move_to(a, ap[0], ap[1], ap[2]); }
         a->mode = MODE_TRAVEL;

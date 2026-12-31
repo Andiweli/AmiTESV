@@ -229,6 +229,17 @@ int osk_quest_ref_editor_place(const OskQuestSys *qs, u32 ref, f32 pos[3], u32 *
     memcpy(pos, s.pos, 12), *world = s.world, *cell = s.cell;
     return 1;
 }
+int osk_quest_ref_gone_to(void *user, u32 ref, u32 *world, u32 *cell, f32 pos[3]) {
+    const OskQuestSys *qs = (const OskQuestSys *)user;
+    Spot now, was;
+    if (!qs || ref == OSK_PLAYER_REF || !editor_spot(qs, ref, &was) || !ref_spot(qs, ref, &now) || (!now.world && !now.cell)) return 0;
+    if (same_space(now.world, now.cell, was.world, was.cell)) {
+        const f32 dx = now.pos[0] - was.pos[0], dy = now.pos[1] - was.pos[1], dz = now.pos[2] - was.pos[2];
+        if (dx * dx + dy * dy + dz * dz < 64.f * 64.f) return 0;
+    }
+    memcpy(pos, now.pos, 12), *world = now.cell ? 0u : now.world, *cell = now.cell;
+    return 1;
+}
 static u32 linked_ref(const OskQuestSys *qs, u32 ref, u32 keyword) {
     const OskRecRefLoc *l = osk_q_refl(qs, ref);
     if (l && l->linked.count) {

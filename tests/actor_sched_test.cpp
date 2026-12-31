@@ -176,6 +176,19 @@ int main() {
     CHECK(osk_sched_entry_dest(&t, row, 3, ACTOR, &dl, dp) == 1 && dl.cell == HOUSE && dp[0] == -50.f);
     CHECK(osk_sched_entry_dest(&t, row, 2, 0x1234, &dl, dp) == 0);  // unknown actor: no destination
     g_alias_filled = 0;
+    // "near a person": where they are by now, not where the files put them down
+    const_cast<OskRecPackage *>(osk_sched_package(&t, P_QUEST))->loc_form = 0x700u;
+    CHECK(osk_sched_entry_dest(&t, row, 0, ACTOR, &dl, dp) == 1 && dl.cell == CELLAR && dp[0] == 50.f);  // nobody to ask: the files' place
+    hk.moved = [](void *, u32 ref, OskSchedLoc *loc, f32 pos[3]) {
+        if (ref != 0x700u) return 0;
+        *loc = OskSchedLoc{0, HOUSE}, pos[0] = 70.f, pos[1] = 0.f, pos[2] = 0.f;
+        return 1;
+    };
+    osk_sched_set_hooks(&hk);
+    CHECK(osk_sched_entry_dest(&t, row, 0, ACTOR, &dl, dp) == 1 && dl.cell == HOUSE && dl.world == 0 && dp[0] == 70.f);
+    CHECK(osk_sched_entry_dest(&t, row, 3, ACTOR, &dl, dp) == 1 && dl.cell == HOUSE && dp[0] == -50.f);  // a place in a cell: as ever
+    hk.moved = nullptr;
+    osk_sched_set_hooks(&hk);
 
     // ---- multi-hop door routing ----
     OskSchedLoc ext = {WRLD, 0}, house = {0, HOUSE}, cellar = {0, CELLAR};

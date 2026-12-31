@@ -4584,6 +4584,15 @@ OskResult osk_world_open(u64 world_key) {
         return OSK_ERR_NOT_FOUND;
     }
     u8 *mem = widx_get(pak, e, world_key);
+    if (!mem) { /* no room (or it could not be read): the other worlds' lists make some, and once more; without it everything is black */
+        for (u32 k = 0; k < W.widx_count; k++) {
+            WorldIdx *x = &W.widx[k];
+            if (x->sid) widx_drop_pending(x);
+            if (x->mem) oskshim_free(x->mem), memset(x, 0, sizeof *x);
+        }
+        mem = widx_get(pak, e, world_key);
+        OSK_LOGW("world: no room for the list of world %016llx, %s", (unsigned long long)world_key, mem ? "there is now" : "even without the others");
+    }
     if (!mem) return OSK_ERR_NOMEM;
     const OskWorldHeader *h = (const OskWorldHeader *)mem;
     if (e->size < sizeof *h || h->magic != OSK_WORLD_MAGIC || h->version != OSK_WORLD_VERSION ||
