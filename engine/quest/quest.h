@@ -1010,8 +1010,8 @@ u32 osk_quest_stage_trigger(OskQuestSys *qs, u32 quest, u32 stage, u32 world, u3
  * game does not report a live position for it (world fns ref_position), else the game walks it from the directive
  * (osk_quest_ai_directives). Travel / patrol / escort / follow-to / sit / sleep / use idle marker / activate / acquire
  * complete; hold / wait / guard / sandbox / wander / follow do not. A completed package sends OnPackageEnd, runs its
- * PF fragment (OnEnd), and completes the scene package action that runs it. UseWeapon/UseMagic on an actor kill it
- * after a few seconds (abstract combat, counted). Re-evaluated every 0.5 s (EvaluatePackage: at once), time-sliced:
+ * PF fragment (OnEnd), and completes the scene package action that runs it. What a UseWeapon or UseMagic does
+ * to its target is up to the game (osk_quest_ai_struck: one more blow). Re-evaluated every 0.5 s (EvaluatePackage: at once), time-sliced:
  * at most 16 actors per update. */
 enum {
     OSK_QAI_DIR_NONE = 0,   /* no quest package (the game's own schedule runs) */
@@ -1026,6 +1026,8 @@ enum { OSK_QAI_PERCH_NONE = 0, OSK_QAI_PERCH_TOP, OSK_QAI_PERCH_HOLE, OSK_QAI_PE
 /* a tower's top; the hole in its side; a wall or rock (DragonPerchRockL02); a word wall (DragonPerchWordwall); issue #18:
  * a marker on the ground where it comes down to shout (the rubble at Helgen) */
 enum { OSK_QAI_ACT_NONE = 0, OSK_QAI_ACT_SHOUT, OSK_QAI_ACT_BITE };
+/* A UseWeapon package's switches: "Always Hit?", "Do No Damage?", "Allow Combat Start on hit?", "Aim Only, Don't Fire?" */
+enum { OSK_QAI_FIRE_ALWAYS_HITS = 1, OSK_QAI_FIRE_NO_DAMAGE = 2, OSK_QAI_FIRE_FIGHT = 4, OSK_QAI_FIRE_AIM = 8 };
 typedef struct OskQuestAiDirective {
     u32 ref, package, target;
     u8 kind, proc, speed, done;   /* proc: OSK_AIPROC_*; speed: PKDT 0 walk 1 jog 2 run 3 fast walk; done: package complete */
@@ -1036,7 +1038,10 @@ typedef struct OskQuestAiDirective {
     u32 ignores;                  /* the package has him take no notice of fights */
     u32 fights;                   /* issue #18: a dragon in the air that leaves its flight to fight (dragon_behave) */
     u32 sneaks;                   /* he goes crouched: the package says so ("Always Sneak"), or a script (Actor.StartSneaking) */
-    u32 fires_at;                 /* whom a weapon is used on (0 nobody) */
+    u32 fires_at;                 /* whom or what a weapon is used on (0 nobody) */
+    u32 fires_how;                /* OSK_QAI_FIRE_* */
+    u32 fires_n[2];               /* ... how many blows or shots at a time (least, most; 0 0: no pause), */
+    f32 fires_rest[2];            /* and how long between those, s */
     u32 stays_down;               /* a dragon told to attack from where it stands: it does not take off */
     u32 tied;                     /* a prisoner: hands bound */
     u32 faces;                    /* there, he faces `heading` (a heading marker, an idle marker) */
@@ -1057,6 +1062,7 @@ u32 osk_quest_ai_directives(const OskQuestSys *qs, OskQuestAiDirective *out, u32
 /* Directives filtered to a single space (world/cell), always including OSK_PLAYER_REF: skips fill_dir for actors elsewhere. */
 u32 osk_quest_ai_directives_space(const OskQuestSys *qs, u32 world, u32 cell, OskQuestAiDirective *out, u32 cap);
 int osk_quest_ai_directive(const OskQuestSys *qs, u32 ref, OskQuestAiDirective *out); /* 0 = not tracked */
+void osk_quest_ai_struck(OskQuestSys *qs, u32 ref); /* a blow or a shot of its UseWeapon package */
 int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit); /* who does that keeps from it: bit 0 hello to the player, 7 idle chatter */
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref);                       /* 0 = none */
 void osk_quest_ai_evaluate(OskQuestSys *qs, u32 ref);                                  /* EvaluatePackage */
@@ -1183,6 +1189,7 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
 /* Issue #10: where a package sends `actor` when the schedule tables cannot say (an alias location, the destination of a
  * Travel / Patrol / Escort / Carry procedure in its tree): 1 and world (exterior; cell 0) or cell (interior; world 0) +
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
+int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out); /* what it has him use his weapon on where he is (fires_*); 0 nothing */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
 /* The round of a package that patrols: the marker after *node (0: where it begins, at the nearest if it says so), where it is and faces,
  * how long he stands there. 0: no patrol; 1: go on to it; 2: there is only this one, his post. After the last comes the first. */
@@ -1482,7 +1489,7 @@ typedef struct OskQuestAiStats {
     u32 trig_enter, trig_leave, trig_checks;
     u32 force_greets, hits;
     u32 anim_regs, anim_events_emulated, anim_evicted;
-    u32 abstract_kills, activations, mounts;
+    u32 activations, mounts;
     u32 update_us_max, update_us_last;
     u32 scene_pkg_blocking, scene_pkg_done;
     u32 load_events, unload_events;   /* OnLoad/OnCellLoad/OnCellAttach (and Unload/Detach) sent to scripted aliases */

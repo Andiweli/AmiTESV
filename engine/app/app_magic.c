@@ -2888,6 +2888,7 @@ f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, OskCombatSt
         const f32 hb = av->base[OSK_AV_HEALTH] > 0.f ? av->base[OSK_AV_HEALTH] : 1.f;
         osk_actors_set_combat_vitals(ref, av->cur[OSK_AV_HEALTH] / hb, av->cur[OSK_AV_MAGICKA], av->base[OSK_AV_MAGICKA], 0u);
     }
+    for (u32 i = 0; i < b->n; i++) stand->spell_best = fmaxf(stand->spell_best, b->sp[i].score);
     u32 kinds = 0;
     for (u32 i = 0; i < s_npc_active_n; i++)
         if (s_npc_active[i].ref == ref) kinds = s_npc_active[i].kinds;
