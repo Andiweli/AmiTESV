@@ -718,6 +718,9 @@ static int bot_answers(u32 form, u32 stack, const char *const *label, u32 n) {
             }
             if (is == pass) way[m++] = i;
         }
+    static const struct { u32 ref; const char *book; } shelf[] = {{0x0403A355u, "Prying"}, {0x0403A356u, "Boneless"}, {0x0403A357u, "Delving"}, {0x0403A358u, "Gnashing"}}; /* (Apocrypha's pedestals: the picture on each says which) */
+    for (u32 j = 0; j < OSK_ARRAY_COUNT(shelf); j++)
+        for (u32 i = 0; i < n && i < 10 && SIDE.have && SIDE.g.ref == shelf[j].ref; i++) if (strstr(label[i], shelf[j].book)) way[0] = i, m = 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_bot_box); i++) {
         if (s_bot_box[i].due) continue;
         s_bot_box[i].stack = stack, s_bot_box[i].button = (int)way[seen[k].times++ % m], s_bot_box[i].due = 1;

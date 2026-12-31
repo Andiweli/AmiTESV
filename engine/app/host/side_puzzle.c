@@ -91,6 +91,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
 #define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
     PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
+#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 0}
 #define CHIME(ref, far) {"DLC1LD_Arkngthamz", 88, 89, OSK_SIDE_CAST, ref, FIREBOLT, far}
 static const Step k_steps[] = {
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
@@ -103,6 +104,10 @@ static const Step k_steps[] = {
     {"DLC2MQ03B", 25, 25, OSK_SIDE_VISIT, 0x04033652u, 500, 0}, {"DLC2MQ03B", 25, 25, OSK_SIDE_SHOUT, 0x04033652u, BEND_WILL, 0}, /* (Beast) */
     {"DLC2MQ03B", 35, 35, OSK_SIDE_VISIT, 0x04033655u, 500, 0}, {"DLC2MQ03B", 35, 35, OSK_SIDE_SHOUT, 0x04033655u, BEND_WILL, 0}, /* (Sun) */
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
+    /* "Waking Dreams": each chapter's puzzle book opens the way to the next tome, the scryes unfold halls and gates; in the last one each book on its own pedestal (side_bot.inc.h answers their boxes) */
+    APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
+    APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
+    APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
     {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE3u, 0, 0}, {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE4u, 0, 0}, /* Soljund's Sinkhole: a lever on either wall for the one gate */

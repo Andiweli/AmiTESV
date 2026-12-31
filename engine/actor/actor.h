@@ -399,7 +399,7 @@ int osk_actors_attack_clip(u32 ref_id, u32 event, int held, f32 *advance);
 /* 1 while it strikes: the clip of its attack (NULL its set's plain one) and how far in. */
 int osk_actors_attack_now(u32 ref_id, const char **clip, f32 *t);
 /* Who hunts somebody has run up against the collision `owner`: 0 no door, 1 a door and it opens to them, 2 one shut to
- * everybody, 3 only to them (an animal). */
+ * everybody, 3 only to them (an animal), 4 something else that shuts a way (a barrier). */
 typedef int (*OskActorDoorFn)(void *user, u32 ref_id, u32 owner);
 void osk_actors_set_door_callback(OskActorDoorFn fn, void *user);
 /* T-CHARS4 dragon fight events (OSK_ASET_DRAGON sets; see dragon_behave in actor.c). pos: BREATH_TICK = mouth (breath

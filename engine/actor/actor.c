@@ -10204,11 +10204,13 @@ static int chase_walk(Actor *a, const AnimSet *S, const OskCollisionWorld *col, 
     static const f32 k_side[4] = {0.7f, -0.7f, 1.3f, -1.3f};
     a->chase_direct = 0;
     a->chase_stuck += dt;
+    int bars = 0; /* a magic barrier or a gate that is shut: no corner to graze past */
     if (s_chase_owner && G.door_fn && (s_chase_n[0] != 0.f || s_chase_n[1] != 0.f)) {
         const int door = G.door_fn(G.door_user, a->ref_id, s_chase_owner);
-        if (door) a->speed = 0.f, a->walk_w = approach(a->walk_w, 0.f, dt * 8.f);
+        if (door && door != 4) a->speed = 0.f, a->walk_w = approach(a->walk_w, 0.f, dt * 8.f);
         if (door == 1) { a->chase_stuck = 0.f; return 1; } /* it swings open */
-        if (door >= 2) { /* locked, or a lever's, or it has paws: another way round, else it stands before it */
+        bars = door == 4;
+        if (door == 2 || door == 3) { /* locked, or a lever's, or it has paws: another way round, else it stands before it */
             a->chase_no_doors = door == 3;
             osk_nav_shut_door(a->pos, s_chase_n, door == 2);
             if (a->cpath_n) a->cpath_n = 0, a->cpath_retry = 0.f;
@@ -10230,7 +10232,7 @@ static int chase_walk(Actor *a, const AnimSet *S, const OskCollisionWorld *col, 
             a->speed = v;
             return 1;
         }
-    if (way && a->chase_stuck > 1.f && a->chase_graze <= 0.f && chase_corner(a, col, way)) a->chase_graze = 0.8f; /* caught on a corner the way grazes: on past it, as who walks a way does */
+    if (way && a->chase_stuck > 1.f && a->chase_graze <= 0.f && (!bars || chase_corner(a, col, way))) a->chase_graze = 0.8f; /* caught on a corner the way grazes: on past it, as who walks a way does */
     if (a->chase_stuck > 1.5f) a->cpath_n = 0, a->chase_stuck = 0.f; /* the way itself is blocked: another, from here */
     a->speed = 0.f;
     return 1;

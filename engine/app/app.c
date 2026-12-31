@@ -1674,7 +1674,8 @@ static int cb_hunt_door(void *user, u32 actor, u32 owner) {
         if (((SW.d[i].cell << 16) | SW.d[i].idx) == owner) s = &SW.d[i];
     OskQuestSys *qs = osk_quest_app_sys();
     OskRecDoorAnim a;
-    if (!s || !qs || !osk_world_ref_enabled(s->cell, s->idx) || !ui_row("DRAN", s->base, &a, sizeof a) || (a.flags & OSK_DOORF_WALL)) return 0;
+    if (!s || !qs || !osk_world_ref_enabled(s->cell, s->idx) || !ui_row("DRAN", s->base, &a, sizeof a)) return 0;
+    if (a.flags & OSK_DOORF_WALL) return s->open ? 0 : 4;
     if (s->open) return s->t < 1.f; /* on its way; open, its leaf is a wall like any */
     if ((a.flags & OSK_DOORF_HIDDEN) || ref_lock(s->form)) return 2;
     if (!opens_doors(actor)) return 3;
