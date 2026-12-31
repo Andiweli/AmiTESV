@@ -106,7 +106,8 @@ u32 LoadOrder::resolve(u16 plugin_load_index, u32 local) const {
     const Plugin &p = *plugins_[plugin_load_index];
     u32 idx = local >> 24;
     u32 load = idx < p.master_load_index.size() ? p.master_load_index[idx] : p.load_index;
-    return (local & 0x00FFFFFFu) | (load << 24);
+    const u32 form = (local & 0x00FFFFFFu) | (load << 24);
+    return p.special_edition ? special_edition_old(form) : form;
 }
 
 bool LoadOrder::build(std::string *err) {
@@ -118,6 +119,7 @@ bool LoadOrder::build(std::string *err) {
         if (p.size < kHeaderSize || rd32(p.data) != tag("TES4")) { set_err(err, p.name + ": not a TES4 plugin"); return false; }
         u32 hsize = rd32(p.data + 4);
         p.header_flags = rd32(p.data + 8);
+        p.special_edition = special_edition_plugin(p.name, (u16)(p.data[20] | p.data[21] << 8));
         if (kHeaderSize + hsize > p.size) { set_err(err, p.name + ": truncated header"); return false; }
         std::vector<Subrecord> subs;
         if (!split_subrecords(p.data + kHeaderSize, hsize, subs)) { set_err(err, p.name + ": bad TES4 subrecords"); return false; }
@@ -184,6 +186,15 @@ bool LoadOrder::walk(Plugin &p, const u8 *beg, const u8 *end, u32 world, u32 cel
             continue;
         }
         if ((size_t)(end - q) < kHeaderSize + (size_t)size) { set_err(err, p.name + ": truncated record " + tag_str(type)); return false; }
+        if (p.special_edition) {
+            const u32 local = rd32(q + 12), m = local >> 24, id = local & 0xFFFFFFu;
+            const std::string &owner = plugins_[m < p.master_load_index.size() ? p.master_load_index[m] : p.load_index]->name;
+            const bool in_new_cell = cell && special_edition_id(plugins_[cell >> 24]->name, cell & 0xFFFFFFu);
+            if (in_new_cell || special_edition_extra(owner, id, type)) {
+                q += kHeaderSize + size;
+                continue;
+            }
+        }
         Record r;
         r.type = type;
         r.flags = rd32(q + 8);

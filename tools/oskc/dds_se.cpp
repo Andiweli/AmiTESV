@@ -136,6 +136,7 @@ static void bc1_encode_best(const u8 px[16][4], u8 out[8]) {
 }
 
 namespace {
+typedef std::vector<u8> Bytes;
 constexpr size_t HEAD = 128;  // "DDS " and its header
 u32 rd(const std::vector<u8> &d, size_t at) { u32 v; std::memcpy(&v, d.data() + at, 4); return v; }
 void wr(std::vector<u8> &d, size_t at, u32 v) { std::memcpy(d.data() + at, &v, 4); }
@@ -155,10 +156,42 @@ bool solid(const std::vector<u8> &blocks) {
     }
     return true;
 }
+// Snow and a few floors were darkened for the later edition's light, evenly; the pictures of the distant land were not, and in
+// the 2011 game's light the near ground would stand out from them. How much brighter 2011's are (osk-editions textures):
+struct Light { const char *path; f32 by[3]; };
+const Light kLight[] = {
+    {"textures/architecture/solitude/sstonefloor01.dds", {1.35f, 1.36f, 1.35f}},
+    {"textures/landscape/dirtpath01.dds", {1.35f, 1.34f, 1.44f}},
+    {"textures/landscape/dirtsnowpath01.dds", {1.15f, 1.15f, 1.15f}},
+    {"textures/landscape/roads/road01snow01.dds", {1.20f, 1.20f, 1.18f}},
+    {"textures/landscape/snow01.dds", {1.32f, 1.31f, 1.29f}},
+    {"textures/landscape/snow01alta.dds", {1.33f, 1.30f, 1.27f}},
+    {"textures/landscape/snow02.dds", {1.26f, 1.23f, 1.21f}},
+    {"textures/landscape/snowstone01.dds", {1.14f, 1.14f, 1.15f}},
+};
+// Every colour of these blocks times `by`: a DXT1 block (8 bytes), or a DXT5 one (16) behind its alpha.
+void brighten(std::vector<u8> &blocks, size_t size, const f32 by[3]) {
+    for (size_t i = size - 8; i + 8 <= blocks.size(); i += size) {
+        u16 c[2], d[2];
+        u32 k;
+        std::memcpy(c, &blocks[i], 4), std::memcpy(&k, &blocks[i + 4], 4);
+        for (int e = 0; e < 2; e++) {
+            const u32 r = std::min(31u, (u32)((f32)(c[e] >> 11) * by[0] + 0.5f)), g = std::min(63u, (u32)((f32)(c[e] >> 5 & 63) * by[1] + 0.5f)),
+                      b = std::min(31u, (u32)((f32)(c[e] & 31) * by[2] + 0.5f));
+            d[e] = (u16)(r << 11 | g << 5 | b);
+        }
+        if (size == 8 && c[0] > c[1] && d[0] <= d[1]) {  // the order says how the block is read
+            if (d[0] == d[1]) k = 0;
+            else std::swap(d[0], d[1]), k ^= 0x55555555u;
+        } else if (size == 8 && c[0] <= c[1] && d[0] > d[1]) d[0] = d[1];
+        std::memcpy(&blocks[i], d, 4), std::memcpy(&blocks[i + 4], &k, 4);
+    }
+}
 bool is_bc7(u32 dxgi) { return dxgi >= 97 && dxgi <= 99; }
 }  // namespace
 
 static u32 want_size(const std::string &path, u32 side);
+static bool even_shine(const std::string &path);
 
 bool dds_is_se(const u8 *d, size_t n, bool se_archive) {
     if (n < HEAD || std::memcmp(d, "DDS ", 4)) return false;
@@ -189,7 +222,35 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
         return block ? (lw + 3) / 4 * ((lh + 3) / 4) * block : lw * lh * pixel;
     };
     const u32 cap = want_size(path, std::max(w, h));
-    if (!block && pixel >= 3 && mips == 1 && !cube && !dx10 && cap && std::max(w, h) > cap && in.size() - HEAD >= bytes(0) && !(w & (w - 1)) && !(h & (h - 1))) {
+    const bool pow2 = !(w & (w - 1)) && !(h & (h - 1));
+    if (!block && pixel == 4 && mips == 1 && !cube && !dx10 && pow2 && std::max(w, h) > 256 && in.size() - HEAD >= bytes(0)) {
+        // a picture of many distant things, without smaller levels: they are made here, for the converter to choose from
+        Bytes full(in.begin(), in.begin() + (ptrdiff_t)(HEAD + bytes(0)));
+        size_t was = HEAD;
+        u32 n = 1;
+        for (u32 lw = w, lh = h; lw > 1 && lh > 1; n++) {
+            const u32 line = lw * 4, nw = lw / 2, nh = lh / 2;
+            const size_t to = full.size();
+            full.resize(to + (size_t)nw * nh * 4);
+            u8 *o = full.data() + to;
+            for (u32 y = 0; y < nh; y++)
+                for (u32 x = 0; x < nw; x++)
+                    for (u32 k = 0; k < 4; k++) {
+                        const u8 *q = &full[was + (size_t)y * 2 * line + x * 8 + k];
+                        *o++ = (u8)((q[0] + q[4] + q[line] + q[line + 4] + 2) / 4);
+                    }
+            was = to, lw = nw, lh = nh;
+        }
+        wr(full, 8, rd(full, 8) | 0x20000), wr(full, 28, n);
+        return dds_from_se(path, full, out, err);
+    }
+    if (starts_with(path, "textures/dlc01/interface/") && block && mips > 1 && !dx10) {
+        // the sky of the vampires' and werewolves' skills: the 2011 game's have one level, so no limit takes them down
+        out.assign(in.begin(), in.begin() + (ptrdiff_t)(HEAD + bytes(0)));
+        wr(out, 8, rd(out, 8) & ~0x20000u), wr(out, 28, 0);
+        return true;
+    }
+    if (!block && pixel >= 3 && mips == 1 && !cube && !dx10 && cap && std::max(w, h) > cap && in.size() - HEAD >= bytes(0) && pow2) {
         // no smaller level to take: the mean of every four pixels
         out = in;
         u32 nw = w, nh = h;
@@ -214,10 +275,14 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
     while (cap && drop + 1 < mips && std::max(w, h) >> drop > cap) drop++;
     const u32 kw = std::max(1u, w >> drop), kh = std::max(1u, h >> drop);
     const bool dxt5 = dx10 ? dxgi >= 76 && dxgi <= 78 : (pf & 4) && fourcc == OSK_FOURCC('D', 'X', 'T', '5');
+    const bool dxt1 = !dx10 && (pf & 4) && fourcc == OSK_FOURCC('D', 'X', 'T', '1');
     const bool raw = !block && pixel == 4 && (dx10 || (rd(in, 92) && rd(in, 96) && rd(in, 100)));
     const u32 red = !raw || dx10 ? 0 : (u32)__builtin_ctz(rd(in, 92)) / 8, blue = !raw || dx10 ? 2 : (u32)__builtin_ctz(rd(in, 100)) / 8;
-    const bool code = is_bc7(dxgi) || (raw && !cube && ends_with(path, "_msn.dds") && !(dx10 && dxgi >= 87));
-    if (!drop && !code && !dxt5) { out = in; return true; }
+    // Only one picture of 2011 is like that; the land seen from afar, cube maps and bodies' normals were all compressed.
+    const bool code = is_bc7(dxgi) || (raw && !(dx10 && dxgi >= 87) && path != "textures/effects/highfrequencynormals.dds");
+    // ... and only the pictures of distant things and the sun's have an alpha that means something
+    const bool see = path.find("/objects/") != std::string::npos || path.find("/trees/") != std::string::npos || starts_with(path, "textures/sky/");
+    if (!drop && !code && !dxt5 && !dxt1) { out = in; return true; }
     const size_t from = HEAD + (dx10 ? 20 : 0);
     const u32 faces = cube ? 6 : 1;
     size_t chain = 0;
@@ -229,8 +294,11 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
     for (u32 l = 0; l < drop; l++) skip += bytes(l);
     kept.reserve((chain - skip) * faces);
     for (u32 f = 0; f < faces; f++) kept.insert(kept.end(), in.begin() + (ptrdiff_t)(from + f * chain + skip), in.begin() + (ptrdiff_t)(from + (f + 1) * chain));
-    const bool opaque = dxt5 && solid(kept);
-    if (!drop && !code && !opaque) { out = in; return true; }
+    const bool opaque = dxt5 && (even_shine(path) || solid(kept));
+    const Light *light = nullptr;
+    for (const Light &l : kLight) if ((dxt5 || dxt1) && path == l.path) light = &l;
+    if (!drop && !code && !opaque && !light) { out = in; return true; }
+    if (light) brighten(kept, dxt5 ? 16 : 8, light->by);
     std::vector<u8> r(in.begin(), in.begin() + (ptrdiff_t)(code || opaque ? HEAD : from));
     wr(r, 12, kh), wr(r, 16, kw);
     wr(r, 28, mips - drop);
@@ -254,13 +322,16 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
         bool clear = false;
         if (raw) {
             size_t at = 0;
-            for (u32 l = drop; l < mips; l++) {
+            px.reserve(kept.size() + 1024);
+            for (u32 l0 = 0; l0 < faces * (mips - drop); l0++) {
+                const u32 l = drop + l0 % (mips - drop);
                 const u32 lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
                 for (u32 y = 0; y < lh; y += 4)
                     for (u32 x = 0; x < lw; x += 4)
                         for (u32 k = 0; k < 16; k++) {
                             const u8 *q = kept.data() + at + ((size_t)std::min(y + k / 4, lh - 1) * lw + std::min(x + k % 4, lw - 1)) * 4;
-                            const u8 o[4] = {q[red], q[1], q[blue], 255};  // (no picture of this kind uses its alpha)
+                            const u8 o[4] = {q[red], q[1], q[blue], (u8)(see ? q[3] : 255)};
+                            clear |= o[3] != 255;
                             px.insert(px.end(), o, o + 4);
                         }
                 at += (size_t)lw * lh * 4;
@@ -299,13 +370,30 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
 }
 
 // ---- size -----------------------------------------------------------------------------------------------------------------
+// Normals of ground and plants got a mask of what shines (their alpha) for the later edition's light. 2011's have none, but for
+// ice, rock, roads and some trees.
+static bool even_shine(const std::string &path) {
+    if (!ends_with(path, "_n.dds")) return false;
+    if (starts_with(path, "textures/terrain/")) return true;
+    if (path.find("/landscape/") == std::string::npos && path.find("/plants/") == std::string::npos) return false;
+    for (const char *s : {"/ice", "marshice", "glacier", "basalt", "crater", "/road01", "roaddetails", "bridge", "standingstone", "dirtcliffs", "mountainslab", "rockset", "cavebaseground",
+                          "creepcluster", "eggs", "reachtreebranch", "forestaddon", "forestcut", "stumpdirt", "driftwoodbranches", "glowplant", "caveworm", "groundcover", "coastbeachgrass"})
+        if (path.find(s) != std::string::npos) return false;
+    return true;
+}
+
 // The greatest side a picture has in the 2011 game, for the kinds that are smaller there than the converter's own limits
 // (tools/oskc/texture.cpp), which make most of the others the same again; 0 = as it is. (osk-editions textures)
 static u32 want_size(const std::string &path, u32 side) {
     if (starts_with(path, "textures/actors/character/facegendata/facetint/") || path.find("/tintmasks/") != std::string::npos) return 256;
     if (starts_with(path, "textures/actors/character/eyes/") || starts_with(path, "textures/actors/character/female/facedetails/") || path.find("brows/") != std::string::npos) return 128;
-    // what is worn and carried is just twice as large, from 1024 on
-    if ((starts_with(path, "textures/armor/") || starts_with(path, "textures/weapons/")) && side >= 1024) return side / 2;
+    // what is worn is just twice as large, from 1024 on; weapons are up to four times
+    if (starts_with(path, "textures/armor/") && side >= 1024) return side / 2;
+    if (starts_with(path, "textures/weapons/") && !ends_with(path, "_n.dds")) return side == 512 ? 256 : 512;
+    // the converter leaves the menus' pictures alone: the locks and the title's sign, the sky of the skills
+    if (starts_with(path, "textures/interface/objects/")) return side >= 1024 ? std::min(side / 2, 1024u) : 0;
+    for (const char *sky : {"intfullnebula", "inteyeconst", "intnebula", "intstarstile01", "intstarstile03", "constalations"})
+        if (starts_with(path, std::string("textures/interface/") + sky)) return side / 2;
     return 0;
 }
 

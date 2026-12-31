@@ -7,6 +7,7 @@
 #include "oskc/bsa.h"
 #include "oskc/dds.h"
 #include "oskc/dds_se.h"
+#include "oskc/esm_reader.h"
 #include "oskc/hkx.h"
 #include "oskc/lz4_frame.h"
 #include "oskc/nif.h"
@@ -271,7 +272,60 @@ static void havok() {
     CHECK(sk[0].name == "Skel" && sk[0].bones == (std::vector<std::string>{"Root", "Tail"}) && sk[0].parents[0] == -1 && sk[0].ref_pose[1].t[0] == 3.f);
 }
 
+static Bytes record(const char *type, u32 flags, u32 id, const Bytes &body, u16 form_version) {
+    W w;
+    w.raw(type, 4), w.u32_((u32)body.size()), w.u32_(flags), w.u32_(id), w.u32_(0);
+    w.u8_((u8)form_version), w.u8_(0), w.u8_(0), w.u8_(0);
+    w.raw(body.data(), body.size());
+    return w.b;
+}
+static Bytes sub(const char *type, const Bytes &d) {
+    W w;
+    w.raw(type, 4), w.u8_((u8)d.size()), w.u8_((u8)(d.size() >> 8));
+    w.raw(d.data(), d.size());
+    return w.b;
+}
+static Bytes group(u32 label, u32 kind, const Bytes &in) {
+    W w;
+    w.raw("GRUP", 4), w.u32_(24 + (u32)in.size()), w.u32_(label), w.u32_(kind), w.u32_(0), w.u32_(0);
+    w.raw(in.data(), in.size());
+    return w.b;
+}
+static Bytes operator+(Bytes a, const Bytes &b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+// The Special Edition's own plugins: what they add is passed over, by its numbers; nothing in a plugin of 2011 is.
+static void plugins() {
+    using namespace osk::esm;
+    const std::string sky = "Skyrim.esm";
+    const Bytes master = sub("MAST", Bytes(sky.c_str(), sky.c_str() + sky.size() + 1)), none;
+    const u32 own = 1u << 24, cell = 0x3C, room = own | 0x2fd0, new_plant = own | 0x1500;
+    for (const u16 v : {(u16)43, (u16)44})
+        for (const char *name : {"Update.esm", "Other.esm"}) {
+            const Bytes skyrim = record("TES4", 1, 0, none, 40) + record("CELL", 0, cell, none, 40) + record("WATR", 0, 0x18, none, 40) +
+                                 record("TXST", 0, 0x891, none, 40) + record("STAT", 0, 0x2ca0, none, 40);
+            const Bytes in_old = record("REFR", 0, new_plant, none, v) + record("REFR", 0, own | 0x327f, none, v) + record("NAVM", 0, own | 0x2f6e, none, v) +
+                                 record("REFR", 0, 0x1500, none, v) + record("REFR", 0, own | 0x9de, none, v);
+            const Bytes in_new = record("NAVM", 0, own | 0x2fe0, none, v);
+            const Bytes update = record("TES4", 1, 0, master, v) + record("CELL", 0, cell, none, v) + group(cell, 6, in_old) + record("CELL", 0, room, none, v) +
+                                 group(room, 6, in_new) + record("WATR", 0, own | 0x1234, none, v) + record("TXST", 0, own | 0x2ca0, none, v) +
+                                 record("TXST", 0, own | 0x2e33, none, v) + record("KYWD", 0, own | 0x2ed9, none, v) + record("QUST", 0, own | 0x2f1c, none, v);
+            LoadOrder lo;
+            std::string err;
+            CHECK(lo.add_bytes(sky, skyrim, &err) && lo.add_bytes(name, update, &err) && lo.build(&err));
+            const bool se = v == 44 && !std::strcmp(name, "Update.esm");
+            CHECK(lo.plugins()[1]->special_edition == se && !lo.plugins()[0]->special_edition);
+            for (const u32 gone : {new_plant, room, own | 0x2fe0, own | 0x1234, own | 0x2ca0, own | 0x2f1c}) CHECK((lo.winner(gone) != nullptr) == !se);
+            for (const u32 stays : {own | 0x327f, own | 0x2f6e, own | 0x9de, own | 0x2e33, own | 0x2ed9, 0x1500u, 0x2ca0u, 0x891u, cell}) CHECK(lo.winner(stays));
+            CHECK(lo.resolve(1, own | 0x2ca0) == (se ? 0x891 : own | 0x2ca0) && lo.resolve(1, own | 0x1234) == (se ? 0x18 : own | 0x1234));
+            CHECK(lo.resolve(1, 0x2ca0) == 0x2ca0 && lo.resolve(0, 0x2ca0) == 0x2ca0 && lo.winner(0x891)->plugin == 0);
+        }
+}
+
 int main() {
+    plugins();
     lz4();
     bc7();
     pictures();

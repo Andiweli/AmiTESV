@@ -217,6 +217,11 @@ const BsaFile *BsaArchive::find_key(u64 key) const {
 const BsaFile *BsaArchive::find(const std::string &path) const { return find_key(osk_path_key(norm_path(path).c_str())); }
 
 bool BsaArchive::extract(const BsaFile &f, std::vector<u8> &out, std::string *err, bool as_stored) const {
+    // The Special Edition's rock faces come once more with a map for its snow shader in the alpha: the plain picture serves.
+    static const std::string kLand = "textures/landscape/", kMask = "01mask.dds", kMask2 = "02mask.dds";
+    const auto ends = [&](const std::string &e) { return f.path.size() > e.size() && !f.path.compare(f.path.size() - e.size(), e.size(), e); };
+    if (version_ == 105 && !as_stored && !f.path.compare(0, kLand.size(), kLand) && (ends(kMask) || ends(kMask2)))
+        if (const BsaFile *plain = find_key(osk_path_key((f.path.substr(0, f.path.size() - 8) + ".dds").c_str()))) return extract(*plain, out, err);
     if (!unpack(f, out, err)) return false;
     if (as_stored) return true;
     std::string why;

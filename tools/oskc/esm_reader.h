@@ -60,6 +60,7 @@ struct Plugin {
     std::vector<std::string> masters;
     u16 load_index = 0;
     std::vector<u16> master_load_index;  // master i -> load index
+    bool special_edition = false;        // one of the game's own plugins, from the Special Edition
 
     bool localized() const { return (header_flags & REC_LOCALIZED) != 0; }
     ~Plugin();
@@ -184,6 +185,13 @@ private:
     mutable u64 inflated_bytes_ = 0;
     mutable std::unordered_map<u32, std::unordered_map<std::string, u32>> edid_cache_;
 };
+
+// The Special Edition's own plugins (esm_se.cpp): ids the 2011 ones don't have; which records the reader passes over; the
+// 2011 form for the few new ones that stand in for an old one.
+bool special_edition_plugin(const std::string &plugin, u16 form_version);
+bool special_edition_id(const std::string &plugin, u32 id);
+bool special_edition_extra(const std::string &plugin, u32 id, u32 type);
+u32 special_edition_old(u32 form_id);
 
 // Normalise a data-relative asset path: lowercase, '/' separators, strip leading "data/" and '/',
 // and prefix `root` ("meshes/" or "textures/") if not already present.
