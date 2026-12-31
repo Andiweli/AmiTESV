@@ -1,6 +1,7 @@
-/* The screen mode the game opens its screen in. At the first start a requester lists the P96 modes that will do; the choice is
- * kept in Saves/screen.txt. A Shift key held down at the start brings the requester back, "screen = 1" in Settings.txt every
- * time. Where there is nothing to ask (no asl.library, no such mode) the screen is one like the Workbench's. */
+/* The screen mode the game opens its screen in. At the first start a requester lists the P96 modes that will do; the choice goes
+ * into Settings.txt: "screen = 854x480 0x50011000". Only the size counts there if somebody changes it by hand, the number is for
+ * two modes of one size. A Shift key held down at the start brings the requester back, "screen = ask" every time. Where there is
+ * nothing to ask (no asl.library, no such mode) the screen is one like the Workbench's. */
 #include "amiga.h"
 #include <cybergraphx/cybergraphics.h>
 #include <devices/input.h>
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <utility/hooks.h>
 #include <utility/tagitem.h>
 #include <proto/asl.h>
@@ -40,37 +42,27 @@ static ULONG keep_mode(struct Hook *hook __asm("a0"), ULONG id __asm("a1"), stru
     s_passed++;
     return 1;
 }
-static void file_name(char *p, size_t cap) { snprintf(p, cap, "%sSaves/screen.txt", am_home()); }
+static int s_always; /* "screen = ask": at every start, with the last choice in front */
 /* The mode of the last time. P96 may have given its number to another one since: then one of that size. */
 static ULONG kept(void) {
-    char p[300];
+    char v[100];
     unsigned long id = 0, w = 0, h = 0;
     ULONG mw, mh;
-    file_name(p, sizeof p);
-    FILE *f = fopen(p, "r");
-    if (!f) return 0;
-    const int n = fscanf(f, "%lx %lux%lu", &id, &w, &h);
-    fclose(f);
-    if (n != 3) return 0;
-    if (will_do(id, &mw, &mh) && mw == w && mh == h) return id;
+    if (!am_setting_text("screen", v, sizeof v)) return 0;
+    s_always = !strncasecmp(v, "ask", 3);
+    if (sscanf(v + (s_always ? 3 : 0), " %lu %*[xX] %lu %lx", &w, &h, &id) < 2) return 0;
+    if (id && will_do(id, &mw, &mh) && mw == w && mh == h) return id;
     for (ULONG m = INVALID_ID; (m = NextDisplayInfo(m)) != (ULONG)INVALID_ID;)
         if (will_do(m, &mw, &mh) && mw == w && mh == h) return m;
+    am_say("Screen mode: there is none with %lux%lu and 32 bits\n", w, h);
     return 0;
 }
 static void keep(ULONG id, ULONG w, ULONG h) {
-    char p[300];
-    file_name(p, sizeof p);
-    FILE *f = fopen(p, "w");
-    if (!f) return;
-    fprintf(f, "0x%08lx %lux%lu\nThe screen mode of the game. Without this file, or with a Shift key held down, the game asks at the start.\n", (unsigned long)id, (unsigned long)w,
-            (unsigned long)h);
-    fclose(f);
+    char v[100];
+    snprintf(v, sizeof v, "%s%lux%lu 0x%08lx", s_always ? "ask " : "", (unsigned long)w, (unsigned long)h, (unsigned long)id);
+    if (!am_setting_write("screen", v)) am_say("Settings.txt cannot be written: the screen mode is not kept\n");
 }
-void am_mode_forget(void) {
-    char p[300];
-    file_name(p, sizeof p);
-    remove(p);
-}
+void am_mode_forget(void) { am_setting_write("screen", s_always ? "ask" : "0"); }
 static int shift_down(void) {
     struct IOStdReq io;
     memset(&io, 0, sizeof io);
@@ -93,7 +85,9 @@ static int ask(ULONG *id) {
         struct Hook hook;
         memset(&hook, 0, sizeof hook);
         hook.h_Entry = (ULONG (*)())keep_mode;
-        const LONG rw = wb->Width < 420 ? wb->Width : 420, rh = wb->Height < 400 ? wb->Height * 3 / 4 : 300;
+        /* as high as its list needs, but no more than 220 */
+        const LONG rw = wb->Width < 420 ? wb->Width : 420, line = (wb->Font ? wb->Font->ta_YSize : 8) + 1, most = wb->Height * 3 / 4 < 220 ? wb->Height * 3 / 4 : 220,
+                   want = 80 + line * (n < 6 ? 6 : n), rh = want < most ? want : most;
         if (!*id) *id = GetVPModeID(&wb->ViewPort);
         struct ScreenModeRequester *q = (struct ScreenModeRequester *)AllocAslRequestTags(ASL_ScreenModeRequest, ASLSM_Screen, (ULONG)wb, ASLSM_TitleText,
             (ULONG)"AmiTESV: screen mode", ASLSM_PositiveText, (ULONG)"Play", ASLSM_NegativeText, (ULONG)"Cancel", ASLSM_InitialLeftEdge, (wb->Width - rw) / 2,
@@ -128,7 +122,7 @@ int am_mode_choose(unsigned long *mode) {
     CyberGfxBase = OpenLibrary((CONST_STRPTR)"cybergraphics.library", 40);
     if (IntuitionBase && GfxBase && CyberGfxBase) {
         id = kept();
-        if (!id || am_setting("screen", 0) == 1 || shift_down()) {
+        if (!id || s_always || shift_down()) {
             r = ask(&id);
             if (r > 0) will_do(id, &w, &h), keep(id, w, h);
             else id = 0;

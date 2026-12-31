@@ -692,10 +692,8 @@ OskResult osk_savefs_mkdir(const char *path) {
     t[strlen(t) - 2] = 0;
     return exists(t) ? OSK_OK : OSK_ERR_IO;
 }
-OskResult osk_savefs_replace(const char *tmp, const char *dst) { /* AmigaDOS does not rename over a file */
-    char a[600], b[600], old[610];
-    const char *s = osk_path_map(tmp, 1, a, sizeof a), *d = osk_path_map(dst, 1, b, sizeof b);
-    const u64 t0 = osk_os_time_us();
+static OskResult replace_file(const char *s, const char *d) { /* AmigaDOS does not rename over a file; mapped paths */
+    char old[610];
     snprintf(old, sizeof old, "%s.old", d);
     const int had = exists(d);
     if (had) { DeleteFile((STRPTR)old); if (!Rename((STRPTR)d, (STRPTR)old)) return OSK_ERR_IO; }
@@ -704,8 +702,15 @@ OskResult osk_savefs_replace(const char *tmp, const char *dst) { /* AmigaDOS doe
         return OSK_ERR_IO;
     }
     if (had) DeleteFile((STRPTR)old);
-    drive_did("rename", d, t0, 0, 0);
     return OSK_OK;
+}
+OskResult osk_savefs_replace(const char *tmp, const char *dst) {
+    char a[600], b[600];
+    const char *s = osk_path_map(tmp, 1, a, sizeof a), *d = osk_path_map(dst, 1, b, sizeof b);
+    const u64 t0 = osk_os_time_us();
+    const OskResult r = replace_file(s, d);
+    if (r == OSK_OK) drive_did("rename", d, t0, 0, 0);
+    return r;
 }
 OskResult osk_savefs_remove(const char *path) {
     char b[600];
@@ -872,6 +877,45 @@ int am_setting(const char *name, int otherwise) {
     return r;
 }
 
+static int is_setting(const char *line, const char *name) { /* where its value begins, 0: another line */
+    char k[40];
+    int at = 0;
+    return sscanf(line, "%39[^= \t] = %n", k, &at) == 1 && at && !strcmp(k, name) ? at : 0;
+}
+int am_setting_text(const char *name, char *out, size_t cap) {
+    char p[300], l[512];
+    int at, there = 0;
+    snprintf(p, sizeof p, "%sSettings.txt", s_home);
+    FILE *f = fopen(p, "r");
+    while (f && fgets(l, sizeof l, f))
+        if ((at = is_setting(l, name))) l[strcspn(l, "\r\n")] = 0, snprintf(out, cap, "%s", l + at), there = 1;
+    if (f) fclose(f);
+    return there;
+}
+/* Its line in Settings.txt gets this value, or a line of that name is added; all the others stay as they are. */
+int am_setting_write(const char *name, const char *value) {
+    char p[300], t[310], l[512];
+    int written = 0, open = 0; /* open: the last line has no end */
+    snprintf(p, sizeof p, "%sSettings.txt", s_home);
+    snprintf(t, sizeof t, "%s.new", p);
+    FILE *o = fopen(t, "w"), *f = o ? fopen(p, "r") : NULL;
+    if (!o) return 0;
+    while (f && fgets(l, sizeof l, f)) {
+        const int is = !open && is_setting(l, name);
+        if (is && !written++) fprintf(o, "%s = %s\n", name, value);
+        if (is) continue;
+        fputs(l, o);
+        open = !strchr(l, '\n');
+    }
+    if (!written) fprintf(o, "%s%s = %s\n", open ? "\n" : "", name, value);
+    int ok = !ferror(o) && !(f && ferror(f));
+    if (f) fclose(f);
+    if (fclose(o)) ok = 0;
+    if (ok && replace_file(t, p) == OSK_OK) return 1;
+    DeleteFile((STRPTR)t);
+    return 0;
+}
+
 extern struct WBStartup *__WBenchMsg; /* clib2: how the Workbench started the program */
 int am_tooltype(const char *name) { /* a start from a shell looks into the icon as well */
     char prog[108], p[400];
@@ -961,13 +1005,13 @@ int am_crash_elsewhere(void) { return s_quit == 2; }
 
 /* A picture every now and then, or something waits for ever: then Hang.txt says where each task stands. The stack words that
  * point into the program are given relative to main(). */
-/* How many pictures a second the monitor shows: the Pi 4's display counts them (HVS, SCALER_DISPSTAT1, bits 17:12; ogles3 waits
- * for V-Sync with the same counter). Only read, once a picture of ours. 0: not known (yet). */
+/* How many pictures a second the monitor shows: the Pi 4's display counts them (HVS, SCALER_DISPSTAT1, bits 19:14 on this chip; from
+ * bit 12 on, as on the older ones, it counts four for each). Only read, once a picture of ours. 0: not known (yet). */
 float osk_am_refresh_hz;
 static void refresh_look(void) {
     static u32 t_from, t_last, f_last, n;
     if (!s_pi) return;
-    const u32 f = __builtin_bswap32(*(volatile u32 *)0xF2400058u) >> 12 & 63u, t = PI_CLOCK;
+    const u32 f = __builtin_bswap32(*(volatile u32 *)0xF2400058u) >> 14 & 63u, t = PI_CLOCK;
     if (!t_last || t - t_last > 250000u) t_from = t, n = 0; /* it may have gone round since */
     else n += (f - f_last) & 63u;
     f_last = f, t_last = t;
