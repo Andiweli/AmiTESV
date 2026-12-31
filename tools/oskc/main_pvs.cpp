@@ -11,6 +11,7 @@
 //   osk-pvs --data DIR --world 0x1A26F [--world ...] --out pvs.osk
 //           [--view 256] [--view-z 128] [--res 320] [--samples 2] [--threads N] [--cpu] [--only X Y Z]
 //   osk-pvs --merge A.osk [--merge B.osk ...] --out pvs.osk
+#include "util.h"
 #include "pak_read.h"
 #include "pvs_vk_abi.h"
 #include "pvs_vk_spv.h"
@@ -1875,7 +1876,7 @@ bool build(World &w, const Params &pa, pvs_vk::Context *vk, std::vector<u8> &pay
     std::printf("osk-pvs: %zu view cells to try\n", jobs.size());
     std::fflush(stdout);
 
-    const unsigned nt = pa.threads ? pa.threads : std::max(1u, std::thread::hardware_concurrency());
+    const unsigned nt = pa.threads ? pa.threads : oska::default_threads();
     {
         std::atomic<size_t> next{0};
         std::vector<std::thread> th;

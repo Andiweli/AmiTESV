@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
     std::string out, report;
     std::vector<std::string> bsas, lists, prefixes;
     bool all = false, default_set = false;
-    unsigned threads = std::thread::hardware_concurrency();
+    unsigned threads = oska::default_threads();
     ColOptions opt;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];

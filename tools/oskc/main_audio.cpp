@@ -3,6 +3,7 @@
 // --slice-location: only the people around a place), minus the files already in voices.osk, same codec/rate as voices.osk.
 // --quest-pak voices_quests.osk: the quests' lines go to a pak of their own, so that neither passes 2 GB; the DLCs'
 // lines to a third, voices_dlc.osk.
+#include "util.h"
 #include "plugin_list.h"
 #include "audio_encode.h"
 #include "bsa.h"
@@ -185,7 +186,7 @@ bool convert_pack(const Options &o, const oska::BsaSet &bsa, const std::vector<s
         return false;
     }
     if (bank) pak.add(OSK_SOUND_BANK_KEY, OSK_ASSET_RECORDS, bank->data(), bank->size(), "sound-descriptor-bank");
-    const unsigned jobs = o.jobs ? o.jobs : std::max(1u, std::thread::hardware_concurrency());
+    const unsigned jobs = o.jobs ? o.jobs : oska::default_threads();
     // groups of up to 64 lines of speech, two minutes at most (or one piece of music), in the order of the files
     struct Group { size_t first, count; std::vector<Result> results; bool done = false; };
     std::vector<Group> groups;

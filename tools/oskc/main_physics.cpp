@@ -259,7 +259,7 @@ bool havok_fixed_ref(const HavokScript &base, const HavokScript &ref) {
 int main(int argc, char **argv) {
     std::string data = default_skyrim_data_dir(), out;
     std::vector<std::string> lists, prefixes;
-    unsigned threads = std::thread::hardware_concurrency();
+    unsigned threads = oska::default_threads();
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
