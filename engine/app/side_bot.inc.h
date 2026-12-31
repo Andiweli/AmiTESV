@@ -254,7 +254,10 @@ static int side_dives(const f32 to[3]) {
     OskRayHit h;
     return l > 1.f && SIDE.have && (!osk_collision_raycast(A.col, o, n, l, &h) || l - h.distance < 60.f);
 }
-static int side_left_there(u32 ref) { return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT); }
+static int side_left_there(u32 ref) {
+    if (ref && SIDE.have && SIDE.g.how == OSK_SIDE_USE && SIDE.g.item && ref == SIDE.g.ref && osk_quest_ref_is_actor(osk_quest_app_sys(), ref)) return 1; /* (what a perk does with a body may need what is on it) */
+    return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT);
+}
 static int side_loot(u32 ref, u32 item) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (side_left_there(ref)) return 0;

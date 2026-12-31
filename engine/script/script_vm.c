@@ -1253,6 +1253,22 @@ static inline OskScriptValue rd(OskScriptVM *vm, Stack *st, Frame *fr, u32 w) {
     }
 }
 
+#ifndef __vita__
+/* OSK_VM_TRACE=40298cb,4038b7d: what the scripts on these run, and which state they go to */
+static int traced(const Instance *in) {
+    static u32 f[16], n = 99;
+    if (n == 99) {
+        const char *e = getenv("OSK_VM_TRACE");
+        for (n = 0; e && *e && n < 16;) {
+            char *end;
+            f[n++] = (u32)strtoul(e, &end, 16);
+            e = *end ? end + 1 : end;
+        }
+    }
+    for (u32 i = 0; in && i < n; i++) if (f[i] == in->form) return 1;
+    return 0;
+}
+#endif
 static inline void wr(OskScriptVM *vm, Stack *st, Frame *fr, u32 w, OskScriptValue v) {
     u32 i = OSK_SCR_OPERAND_INDEX(w);
     switch (OSK_SCR_OPERAND_KIND(w)) {
@@ -1270,6 +1286,9 @@ static inline void wr(OskScriptVM *vm, Stack *st, Frame *fr, u32 w, OskScriptVal
         u32 id = s[0] ? name_lookup(vm, s, (u32)strlen(s)) : 0;
         in->state = id == OSK_SCR_NONE ? 0xFFFFFFF0u /* unknown state: no state functions */ : id;
         if (v.type == OSK_SCR_T_STRING && v.aux == 1) in->state = v.v.u;
+#ifndef __vita__
+        if (traced(in)) OSK_LOGI("VM %08x %s: state \"%s\"", (unsigned)in->form, osk_script_name_str(vm, in->cls->name), s);
+#endif
         return;
     }
     default: return; /* NONE / constants: discard */
@@ -1328,6 +1347,9 @@ static int push_frame(OskScriptVM *vm, Stack *st, ClassRT *c, const OskScrFunc *
     fr->inst = inst;
     fr->self = self;
     vm->st.script_calls++;
+#ifndef __vita__
+    if (traced(inst_get(vm, inst))) OSK_LOGI("VM %08x %s.%s, depth %u", (unsigned)inst_get(vm, inst)->form, osk_script_name_str(vm, c->name), osk_script_name_str(vm, fn->name), (unsigned)st->nframes);
+#endif
     if (vm->trace) vm->trace(vm->trace_user, c->name, fn->name, st->nframes);
     return 0;
 }
@@ -1415,6 +1437,12 @@ static int call_native(OskScriptVM *vm, Stack *st, u32 sid, Frame *fr, u32 id, O
     c.native_id = id;
     c.stack = sid;
     c.caller = caller;
+#ifndef __vita__
+    if (traced(inst_get(vm, fr->inst))) {
+        char t[96];
+        OSK_LOGI("VM %08x   calls %s on %08x, first argument %08x", (unsigned)inst_get(vm, fr->inst)->form, osk_script_native_label(vm, id, t, sizeof t), (unsigned)self.v.u, argc ? (unsigned)args[0].v.u : 0u);
+    }
+#endif
     n->calls++;
     vm->st.native_calls++;
     int r;

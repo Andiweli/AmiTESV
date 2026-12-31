@@ -277,11 +277,20 @@ static int owning_quest(OskScriptCall *c, void *u) {
 
 /* ---------------------------------------------------------------- aliases */
 static int ra_get_ref(OskScriptCall *c, void *u) { return ret_o(c, sref(QS(u), c)); }
+/* Nothing is no reference to force into an alias: it keeps what it has (TESV.exe 0x8ec100 and 0x8e9840 only complain; the
+ * Bloodskal Blade's script does so whenever the sword changes hands, and lost sight of it). */
 static int ra_force(OskScriptCall *c, void *u) {
-    osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), aref(QS(u), c, 0));
+    const u32 ref = aref(QS(u), c, 0);
+    if (ref) osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), ref);
     return done(c);
 }
+/* ... and one that is not optional is not emptied (0x8ec140, 0x8e9880). */
 static int ra_clear(OskScriptCall *c, void *u) {
+    const OskQuestSys *qs = QS(u);
+    const int qi = osk_q_index(qs, self_form(c));
+    const OskRecQuestAlias *a = qi >= 0 ? (const OskRecQuestAlias *)osk_q_list(qs->t.qust, qs->qrows[qi].aliases, 16) : NULL;
+    for (u32 i = 0; a && i < qs->qrows[qi].aliases.count; i++)
+        if (a[i].id + 1u == c->self.aux && !(a[i].flags & OSK_QALIAS_F_OPTIONAL)) return done(c);
     osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), 0);
     return done(c);
 }
@@ -605,7 +614,10 @@ static int r_linked_ref(OskScriptCall *c, void *u) {
     else ret_o(c, 0);
     return OSK_SCRIPT_DONE;
 }
-static int r_base_object(OskScriptCall *c, void *u) { return ret_o(c, osk_q_ref_base(QS(u), sref(QS(u), c))); }
+static int r_base_object(OskScriptCall *c, void *u) {
+    const u32 ref = sref(QS(u), c), b = osk_q_ref_base(QS(u), ref);
+    return ret_o(c, b || osk_q_form_type(QS(u), ref) != OSK_FOURCC('P', 'R', 'O', 'J') ? b : ref); /* (a shot: osk_quest_shot_passes) */
+}
 /* Outdoors: the exterior CELL there. Its form when that cell is loaded, else a stand-in unique to the world's grid square
  * (0xFE......): ObjectReference.IsNearPlayer compares the guest's GetParentCell with the player's, and with None for
  * every exterior a guest in Solitude was "near" a player outside High Hrothgar (MQ302 never moved the council in). */

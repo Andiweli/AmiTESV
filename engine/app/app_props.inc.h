@@ -15,8 +15,9 @@
 static struct { struct { u32 base, size; void *mem; } e[PROP_CLIP_SLOTS]; u32 n; u8 *rows, *pool, *dmdl, *parts, *nodes, *graphs; ptrdiff_t tracked; } s_clips;
 static u32 prop_base_type(u32 base) { /* record type of a base, 0 = not known */
     const OskQuestSys *qs = osk_quest_app_sys();
-    const void *t = qs && base ? osk_quest_tables(qs)->fdir : NULL;
-    const u32 *v = t ? (const u32 *)osk_rec_find(t, base) : NULL;
+    const OskQuestTables *q = qs && base ? osk_quest_tables(qs) : NULL;
+    const u32 *v = q && q->fdir ? (const u32 *)osk_rec_find(q->fdir, base) : NULL;
+    if (!v && q && q->btyp) v = (const u32 *)osk_rec_find(q->btyp, base); /* (doors, activators, furniture, movable statics) */
     return v ? *v : 0;
 }
 /* 'PCLP' and its names, whole (1.3 MB in all): game/rec_lookup.h takes 'PCLS' for a table with keys, and no file is to be

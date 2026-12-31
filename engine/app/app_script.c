@@ -582,7 +582,9 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
         } else if (!strcmp(cmd, "equip")) { /* FORM [hand: 0 right, 1 left] */
             int hand = 0;
             sscanf(a, "%x %d", &q, &hand);
-            printf("script: equip %08x into hand %d: %d\n", q, hand, osk_inv_equip_hand(q, hand, 1));
+            const int on = osk_inv_equip_hand(q, hand, 1);
+            if (on == OSK_OK) osk_app_test_equipped(q); /* (as the inventory menu: its scripts hear of it) */
+            printf("script: equip %08x into hand %d: %d\n", q, hand, on);
         } else if (!strcmp(cmd, "spell")) { /* SPEL [hand: 0 left, 1 right]: into that hand; he learns it first */
             int hand = 0;
             char t[48];

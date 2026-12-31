@@ -4044,10 +4044,14 @@ static void trig_visit(OskQuestSys *qs, u32 ref, const Spot *s, const f32 *prev_
     }
 }
 
-/* Things in flight set off one kind of volume only: the beam that holds up the ramp behind Mercer's house (TG07RampTrigger,
- * collision layer 12). Its script takes whatever is not an actor and not in its list, so "nothing" stands for the shot. */
+/* Things in flight set off two kinds of volume only (collision layer 12, of the scripts that ask for more than an actor): the
+ * beam that holds up the ramp behind Mercer's house (TG07RampTrigger; its script takes whatever is not an actor and not in its
+ * list, so "nothing" stands for the shot), and the glowing lines on the stone door of Bloodskal Barrow
+ * (DLC2BloodskalHitTrigger; its script asks what the thing is made from: the wave of the blade's upright blow or that of a
+ * sidelong one. The wave's own record stands for it, r_base_object gives that back). */
 #define SHOT_TRIG_BASE 0x00075923u
-u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3]) {
+#define SHOT_TRIG_WAVE 0x04033CCAu
+u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3], u32 spell) {
     Spot ps;
     if (!qs || !qs->ntrig_grid || !ref_spot(qs, OSK_PLAYER_REF, &ps)) return 0;
     const f32 d[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]}, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -4060,8 +4064,9 @@ u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3]) {
         for (u32 j = first; j < first + k; j++) {
             u32 form;
             const OskRecTrig *t = trig_at(qs, qs->trig_grid[j].row, &form);
-            if (t->base != SHOT_TRIG_BASE || trig_inside(t, p0) || !trig_inside_seg(t, p0, p1) || trig_disabled(qs, form, t)) continue;
-            trig_event(qs, form, 0, qs->n_ontriggerenter);
+            if ((t->base != SHOT_TRIG_BASE && t->base != SHOT_TRIG_WAVE) || trig_inside(t, p0) || !trig_inside_seg(t, p0, p1) || trig_disabled(qs, form, t)) continue;
+            const OskQuestSpellRow *sr = t->base == SHOT_TRIG_WAVE && spell ? spell_row(qs, spell) : NULL;
+            trig_event(qs, form, sr ? sr->projectile : 0, qs->n_ontriggerenter);
             return form;
         }
     }
