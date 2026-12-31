@@ -17,6 +17,7 @@
 #include <osk/pak.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -1213,6 +1214,9 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
     std::map<std::string, std::string> rows;             // set -> markdown table rows
     std::vector<AdProject> projects;
     std::map<std::string, std::map<std::string, AnimBehaviorData>> behav;  // skeleton -> anim path -> data
+    std::map<std::string, std::map<std::string, AnimBehaviorData>> behav_patched;  // the same from the patched graphs, for the DLCs' clips
+    std::unique_ptr<HkxBsa> patched_bsa;
+    std::vector<std::array<std::string, 3>> asked_projects;  // skeleton, project, its folder
     std::string behav_report;
     u32 n_root = 0, n_behav_events = 0, n_behav_clips = 0;
     rep << "# osk-anim conversion report\n\n## Skeletons\n";
@@ -1353,6 +1357,7 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
                 words(true) << "project " << proj << ": " << err << "\n";
                 n_fail++;
             }
+            asked_projects.push_back({skp, proj, dir});
             continue;
         }
         // "paired <name prefix>|<skeleton .hkx>|<clip .hkx>|<out .hkx>": one of the two in a clip that has both (getting on a
@@ -1414,6 +1419,18 @@ int anim_convert(const HkxBsa &bsa, const char *out_pak, const char *report_path
                 }
                 if (paired && !prefix.empty()) { const auto two = bi->second.find(prefix + path); if (two != bi->second.end()) ai = two; }
                 if (ai != bi->second.end()) j.data = ai->second, j.has_data = true;
+                else if (path.find("/animations/dlc0") != std::string::npos) {
+                    // The base game's own graphs do not know the DLCs' clips for people: their movement and events are named in
+                    // the patched ones (Update.bsa). Its own clips keep what they had.
+                    if (!patched_bsa) {
+                        patched_bsa.reset(new HkxBsa);
+                        std::string err;
+                        if (!patched_bsa->open(bsa.source(), &err, true)) words(true) << "patched graphs: " << err << "\n";
+                        else for (const auto &q : asked_projects) ad_resolve_project(*patched_bsa, projects, q[1], q[2], behav_patched[q[0]], &behav_report, &err);
+                    }
+                    const auto &more = behav_patched[skp];
+                    if (const auto it = more.find(path); it != more.end()) j.data = it->second, j.has_data = true;
+                }
             }
         }
     }

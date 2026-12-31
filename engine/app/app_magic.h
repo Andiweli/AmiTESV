@@ -184,6 +184,10 @@ void app_magic_set_perks(const struct OskPerkOwner *o);
 void app_magic_set_people(const struct OskPerkOwner *(*perks)(u32 ref), int (*cond)(const OskRecCond *c, u32 n, u32 subject, u32 target));
 /* The worn armour or the perks changed: which of the player's abilities count now. */
 void app_magic_abilities_refresh(void);
+/* Once a second: do the conditions of his abilities' effects still hold (in the water, under the rain, in a place)? told
+ * hears each effect that has some; 1 = something changed. _hurt: health, magicka and stamina they eat a second, or NULL. */
+int app_magic_abilities_tick(void (*told)(u32 mgef, int on));
+const f32 *app_magic_abilities_hurt(void);
 /* The perks that effects at work on somebody bring (MGEF DATA perk: Berserker Rage, Dragonhide, the Blades' blessing). */
 u32 app_magic_effect_perks(u32 ref, u32 *out, u32 cap);
 f32 app_magic_ward_absorb(f32 incoming_damage, int *ward_broke, f32 *magicka_restored);

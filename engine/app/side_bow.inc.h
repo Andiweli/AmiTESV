@@ -7,7 +7,7 @@ static int feel_start(const f32 goal[3]); /* app_feel.inc.h */
 #define feel_start(goal) 0
 #endif
 #define BOT_BOW_FAR 1700.f /* cb_player_aim looks for a mark up to 1800 off */
-static struct { u32 ref, tried, aside, vain; /* aside: not the one he is after, only one who stands out of his reach */ int spot_ok; f32 spot[3], draw, unseen_t, t, there_t; } s_bot_bow;
+static struct { u32 ref, tried, aside, vain; /* aside: not the one he is after, only one who stands out of his reach */ int spot_ok, thing; f32 spot[3], draw, unseen_t, t, there_t, mark[3]; u32 shots; } s_bot_bow; /* thing: no actor but what stands at `mark` (a statue an arrow is to hit) */
 static void bot_bow_stop(void) { memset(&s_bot_bow, 0, sizeof s_bot_bow); }
 static u32 s_bow_vain, s_bow_vain_new; /* his arrows did nothing to this one (Hevnoraak on his dais): to him on foot */
 static int bot_bow_mark(u32 ref, OskActorState *as) { /* whom he shoots at, or a thing: the shield round Harkon's shrine */
@@ -39,6 +39,11 @@ static int bot_bow_start_with(u32 ref, u32 with) {
     return 1;
 }
 static int bot_bow_start(u32 ref) { return bot_bow_start_with(ref, 0); }
+static int bot_bow_thing(u32 ref, const f32 mark[3]) {
+    if (!bot_bow_start(ref)) return 0;
+    s_bot_bow.thing = 1, memcpy(s_bot_bow.mark, mark, 12), s_bot_bow.mark[2] -= 116.f; /* (it aims at a head over a parapet) */
+    return 1;
+}
 /* Harkon behind the shield of his shrine: Auriel's Bow breaks it, as Serana tells him (else he waits for the last of the helpers) */
 static void bot_bow_harkon(void) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -62,6 +67,7 @@ static int bot_bow_clear(const f32 from[3], const f32 feet[3]) {
     return cb_sees(from, feet) ? 1 : cb_sees(from, head) ? 2 : 0;
 }
 static int bot_bow_sees(OskActorState *as) {
+    if (s_bot_bow.thing) { memset(as, 0, sizeof *as), memcpy(as->pos, s_bot_bow.mark, 12); return 2; }
     if (!s_bot_bow.ref || !bot_bow_mark(s_bot_bow.ref, as) || as->dead) return 0;
     return hypotf(as->pos[0] - A.player.pos[0], as->pos[1] - A.player.pos[1]) < BOT_BOW_FAR ? bot_bow_clear(A.player.pos, as->pos) : 0;
 }
@@ -144,7 +150,7 @@ static int bot_bow(OskInput *in, f32 dt) {
     }
     if (!CB.pc.weapon_drawn) { if (CB.pc.action == OSK_BODY_ACT_NONE) in->buttons = in->pressed = A.settings.btn_ready; return 1; }
     s_bot_bow.draw += dt;
-    if (s_bot_bow.draw > 3.6f) s_bot_bow.draw = 0.f;
+    if (s_bot_bow.draw > 3.6f) s_bot_bow.draw = 0.f, s_bot_bow.shots++;
     if (s_bot_bow.draw < 2.4f) {
         in->buttons = A.settings.btn_attack;
         if (s_bot_bow.draw <= dt * 1.5f) in->pressed = A.settings.btn_attack;

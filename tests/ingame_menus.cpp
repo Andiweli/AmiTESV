@@ -106,6 +106,7 @@ static void saves() {
 
     // the map's fast travel: the file is from where one left
     n = ig_written().size();
+    ig_until(900, [] { return !osk_app_no_travel(); }); // (a wolf may be about)
     const char *no = osk_app_no_travel();
     IG_CHECK(!no, "outside, nobody near: it is possible (%s)", no ? no : "");
     const f32 to[3] = {21000.f, -9000.f, 0.f};

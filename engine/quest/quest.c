@@ -919,6 +919,7 @@ u64 osk_quest_sys_update(OskQuestSys *qs, f32 dt, u32 budget_us) {
     }
     if (qs->kv_used * 8 >= qs->kv_cap * 5 && !walked) kv_make_room(qs, qs->kv_used);
     if (qs->nstop_clear) stop_clear_step(qs, dt);
+    if (qs->nfading) osk_q_fading_step(qs, dt);
     if (qs->sleep_stop && !--qs->sleep_stop) osk_quest_sleep_event(qs, 0, 0.f, 0.f);
     osk_quest_scenes_update(qs, dt);
     u64 t1 = osk_time_us();
@@ -2214,12 +2215,30 @@ u32 osk_quest_sys_start_game(OskQuestSys *qs, u32 new_game_quest) {
     return n;
 }
 
+static u32 base_of_scripts(void *user, u32 form) {
+    OskQuestSys *qs = (OskQuestSys *)user;
+    return osk_q_index(qs, form) >= 0 ? 0 : osk_q_scripts_base(qs, form);
+}
 /* A DLC that came after the save was made: none of its quests are in it, and those that run from the start of a game begin now,
  * as they do in the original. */
 u32 osk_quest_start_new_plugins(OskQuestSys *qs) {
-    u32 n = 0;
+    u32 n = 0, made = 0, new_ones = 0;
     const u32 seen = qs->save_plugins;
     qs->save_plugins = ~0u;
+    for (u32 i = 0; i < qs->nquest && seen != ~0u; i++) if (qs->qkeys[i] >> 24 < 32u) new_ones |= ~seen & 1u << (qs->qkeys[i] >> 24);
+    if (new_ones && qs->bind) { /* what they hang on quests and references the save has already */
+        for (u32 i = 0; i < qs->nquest; i++)
+            if (qs->qstate[i].flags & QS_ATTACHED)
+                made += osk_script_attach_missing(qs->vm, qs->bind, qs->qkeys[i], qs->qkeys[i], qs->qstate[i].flags & QS_RUNNING ? qs->n_oninit : OSK_SCR_NONE);
+        for (u32 i = 0; i < qs->ref_cap; i++) {
+            const u32 ref = qs->refs[i].form, base = ref && qs->refs[i].flags & 1u << 31 ? base_of_scripts(qs, ref) : 0;
+            if (!ref || !(qs->refs[i].flags & 1u << 31)) continue;
+            if (base && base != ref) made += osk_script_attach_missing(qs->vm, qs->bind, base, ref, qs->n_oninit);
+            made += osk_script_attach_missing(qs->vm, qs->bind, ref, ref, qs->n_oninit);
+        }
+        osk_script_run(qs->vm, 0.f, 0, 20000);
+    }
+    if (made) OSK_LOGI("quest: %u scripts of DLCs this save has not seen yet attached", (unsigned)made);
     for (u32 i = 0; i < qs->nquest && seen != ~0u; i++) {
         const u32 plugin = qs->qkeys[i] >> 24;
         const OskRecQust *q = &qs->qrows[i];
@@ -2622,6 +2641,7 @@ static void qw_ref(QW *w, const RefState *s) {
 }
 
 u32 osk_quest_save(OskQuestSys *qs, void *out, u32 cap) {
+    osk_q_fading_step(qs, -1.f);
     osk_q_start_complete_all(qs); /* T-QSPIKE: no half-started quests in a save (saving blocks anyway) */
     QW w = {(u8 *)out, 0, cap, 0};
     qw32(&w, QSAVE_MAGIC);
@@ -2734,28 +2754,6 @@ OskResult osk_quest_save_check(const void *data, u32 size) {
     return osk_script_save_check(r.p + r.pos, vm_bytes);
 }
 
-/* The scripts and properties the data has given to forms since the save was made. Hearthfire adds a script to the quest of the
- * town houses and properties to others that run from the start of a game: with a save of the game without it, no children's
- * room could be bought and no child knew of the house. The original keeps what is saved, attaches the rest and lets it begin
- * (a save of TESV.exe without DLCs, loaded with them). */
-static void scripts_since(OskQuestSys *qs) {
-    u32 n = 0, now = 0;
-    if (!qs->bind) return;
-    for (u32 i = 0; i < qs->nquest; i++) {
-        now |= qs->qkeys[i] >> 24 < 32u ? 1u << (qs->qkeys[i] >> 24) : 0;
-        if (qs->qstate[i].flags & QS_ATTACHED) n += osk_script_attach_missing(qs->vm, qs->bind, qs->qkeys[i], qs->qkeys[i], qs->n_oninit);
-    }
-    const u32 grown = osk_script_unsaved(qs->vm);
-    for (u32 i = 0; i < qs->ref_cap && (grown || now & ~qs->save_plugins); i++) {
-        const u32 ref = qs->refs[i].form;
-        if (!ref || !(qs->refs[i].flags & (1u << 31))) continue; /* (the others get theirs when something first touches them) */
-        const u32 base = osk_q_scripts_base(qs, ref);
-        if (base) n += osk_script_attach_missing(qs->vm, qs->bind, base, ref, qs->n_oninit);
-        n += osk_script_attach_missing(qs->vm, qs->bind, ref, ref, qs->n_oninit);
-    }
-    if (n || grown) OSK_LOGI("quest: scripts this save did not have: %u, variables: %u", (unsigned)n, (unsigned)grown);
-}
-
 OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     const OskResult whole = osk_quest_save_check(data, size); /* before anything of the running game is dropped */
     if (whole != OSK_OK) return whole;
@@ -2773,7 +2771,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     memset(qs->stats_memo, 0, sizeof qs->stats_memo);
     memset(qs->entry_memo, 0, sizeof qs->entry_memo);
     qs->once_at = 0;
-    qs->nstop_clear = 0;
+    qs->nstop_clear = 0, qs->nfading = 0;
     qs->nscene_stop = 0;
     memset(qs->scene_upset, 0, sizeof qs->scene_upset);
     qs->walk_seq = 0;
@@ -2797,6 +2795,9 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     memset(qs->stage_done, 0, lists_entries(qs->t.qust, 4) / 8 + 1);
     memset(qs->obj_state, 0, lists_entries(qs->t.qust, 8));
     memset(qs->alias_fill, 0, (size_t)lists_entries(qs->t.qust, 16) * 4);
+    for (u32 i = 0; i < qs->ngifts; i++) qs->qgift[i].has = 0;
+    qs->gift_gen = 0;
+    memset(&qs->pmount, 0, sizeof qs->pmount);
     qs->alias_gen++;
     qs->run_gen++;
     memset(qs->refs, 0, (size_t)qs->ref_cap * sizeof(RefState));
@@ -2899,9 +2900,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     /* script instances of running quests come back from the VM blob */
     for (u32 i = 0; i < qs->nquest; i++) if (qs->qstate[i].flags & QS_STARTED) qs->qstate[i].flags |= QS_ATTACHED;
     osk_script_set_game_hours(qs->vm, qs->game_days * 24.0); /* T-QUEST2: game-time timers restore against the saved clock */
-    const OskResult read = osk_script_load(qs->vm, r.p + r.pos, vm_bytes);
-    if (read == OSK_OK) scripts_since(qs);
-    return read;
+    return osk_script_load_bound(qs->vm, r.p + r.pos, vm_bytes, qs->bind, base_of_scripts, qs);
 }
 
 const char *osk_quest_location_name(const OskQuestSys *qs, u32 location) {

@@ -178,15 +178,18 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   with the ring they come out of).
 #   records v29, v30 (what bars doors; what is not for the player by the record's own flag) and killmoves v7 (the moves of the 1.5 patch: shields, two
 #   blades, bare hands, from behind; those of Dawnguard's and Dragonborn's creatures).
-#   records v31 (lines that an expansion moves to another topic: buying the children's bedroom of the town houses, a spouse who is to
-#   move to one of Hearthfire's homes).
+#   records v31 (dialogue lines stand where their plugin puts them, INFO PNAM: the courier hands over the DLCs' letters).
 #   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
 #   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
+#   anims v15 (the DLCs' clips for people have their movement and events: the shaft of Tel Mithryn, every step with a crossbow).
+#   wardrobe v2 (what fades in once it is put on, Dragon Aspect's armour, is seen).
+#   records v32 (lines that an expansion moves to another topic: the children's bedroom of the town houses, a spouse who is to move to
+#   one of Hearthfire's homes).
 #   ui v12 (a map that is one sheet lies open as notes do: the one of the Skaal's smith showed its back).
-STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 12, "audio": 5, "voices": 4,
-                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
+STAGE_FORMAT = {"env": 4, "records": 32, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 15, "collision": 5, "effects": 22, "ui": 12, "audio": 5, "voices": 4,
+                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7, "wardrobe": 2}
 
 
 def merge_paks(out, paks):

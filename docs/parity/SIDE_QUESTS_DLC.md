@@ -14,26 +14,26 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**30 of 112 are played to the end**, 8 more with a hand, 74 are not; 1 are cut.
+**31 of 112 are played to the end**, 10 more with a hand, 71 are not; 1 are cut.
 
-## Dawnguard: 11 of 14
+## Dawnguard: 9 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC1VQ00 | yes | 200 |  |
 | DLC1VQ01MiscObjective | yes | 250 |  |
-| DLC1VQ01 | yes | 200 |  |
+| DLC1VQ01 | helped | 200 | helped in a fight: fight with 0201a5a2 over 300 s, beaten down to 10% health |
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
 | DLC1VQElder | yes | 200 |  |
 | DLC1VQElderHandler | yes | 200 |  |
-| DLC1VQ04 | yes | 200 | set on along his way 3 times |
+| DLC1VQ04 | yes | 200 | set on along his way 2 times |
 | DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
 | DLC1VQ05SoulGemHandler | no |  | not played yet |
 | DLC1VQ06 | yes | 200 |  |
-| DLC1VQ07 | helped | 200 | set down behind the door 1169 units on: no way there on foot |
-| DLC1VQ08 | yes | 200 |  |
+| DLC1VQ07 | no | 120 | the run's time was up at stage 120 |
+| DLC1VQ08 | no |  | did not begin |
 
 ## Dawnguard, the vampires' side: 2 of 3
 
@@ -43,7 +43,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VampireTutorial | yes | 200 |  |
 | DLC1VQ03Vampire | no | 67 | the run's time was up at stage 67 |
 
-## Dawnguard, the hunters' work: 7 of 9
+## Dawnguard, the hunters' work: 9 of 9
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -53,11 +53,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RH03 | yes | 255 |  |
 | DLC1RH04 | yes | 255 |  |
 | DLC1RH05 | yes | 100 |  |
-| DLC1RH06 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
+| DLC1RH06 | yes | 255 |  |
 | DLC1RH07 | yes | 255 |  |
-| DLC1RH08 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
+| DLC1RH08 | yes | 255 |  |
 
-## Dawnguard, the vampires' work: 5 of 10
+## Dawnguard, the vampires' work: 6 of 10
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -65,11 +65,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RV01 | yes | 255 |  |
 | DLC1RV02 | yes | 255 |  |
 | DLC1RV03 | helped | 200 | set down behind the door 1897 units on: no way there on foot |
-| DLC1RV04 | no | 10 | stage 10, running: 2400 s without a new stage, at (138196 37640 -12650) cell 00000000 world 0001691d; open objective: 10 "Kill the Vampire at Bloodskal Barrow" |
+| DLC1RV04 | yes | 100 |  |
 | DLC1RV05 | yes | 100 |  |
 | DLC1RV06 | no | 10 | stage 10, running: 2400 s without a new stage, at (-723 2200 -16) cell 000165a3 world 0001a26f; open objective: 10 "Mesmerize and turn Lydia into a vampire." |
 | DLC1RV07 | no | 10 | stage 10, running: no way on, at (1770 2544 172) cell 0009ccdd world 00016bb4; open objective: 10 "Turn Valindor into a vampire" |
-| DLC1RV08 | no | 10 | stage 10, running: 2400 s without a new stage, at (137104 36850 -12592) cell 00000000 world 0001691d; open objective: 110 "Retrieve the Ring of The Beast from Gloomreach"; 120 "Retrieve the Ring of the Erudite from Bloodskal Barrow" |
+| DLC1RV08 | helped | 255 | set down behind the door 3121 units on: no way there on foot |
 | DLC1RV09 | yes | 255 |  |
 | DLC1RV10 | yes | 255 |  |
 
@@ -79,7 +79,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC01SoulCairnHorseQuest2 | yes | 255 |  |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | no | 221 | stage 221, running: 2400 s without a new stage, at (13626 4404 627) cell 02005734 world 0000003c; open objective: 225 "Use the Aetherium Forge" |
+| DLC1LD | helped | 255 | taken to the spot 0200cfe0, 86 away: no way there on foot |
 | DLC1Surgery | yes | 50 |  |
 | DLC1VQDragon | yes | 60 |  |
 | DLC1VQDragonMisc | no |  | not played yet |

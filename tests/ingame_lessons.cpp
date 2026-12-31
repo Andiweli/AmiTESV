@@ -183,6 +183,18 @@ void ig_lessons(const std::string &data) {
     ig_hurry(true);
     ig_console("tgm"), ig_idle(60);
     const std::vector<u8> first = ig_save();
+    { // his work: he may sit, talk and go to the idle markers there, not wander about; and he does not stand in one spot
+        const u32 may = osk_quest_package_may(ig_qs(), 0x1CB07);
+        IG_CHECK((may & (OSK_QMAY_MARKERS | OSK_QMAY_SIT | OSK_QMAY_WANDER | OSK_QMAY_SLEEP)) == (OSK_QMAY_MARKERS | OSK_QMAY_SIT), "what Alvor may do at his forge (%02X)", (unsigned)may);
+        u32 places = 0;
+        IgV3 at{0.f, 0.f, 0.f};
+        ig_until(9000, [&] {
+            for (const OskActorState &a : ig_actors())
+                if (a.npc_id == 0x13475 && std::hypot(a.pos[0] - at.x, a.pos[1] - at.y) > 150.f) at = {a.pos[0], a.pos[1], a.pos[2]}, places++;
+            return places >= 3;
+        });
+        IG_CHECK(places >= 3, "Alvor goes about his work (%u places)", (unsigned)places);
+    }
     const char *ways[] = {"step by step", "things made beforehand", "saved and loaded at every step", "the leather cut up", "walked out on"};
     const char *only = std::getenv("IG_ONLY");
     for (const Smith &s : SMITHS)

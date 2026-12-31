@@ -372,7 +372,7 @@ enum {
     CF_EP_TEMPERING_ITEM_IS_ENCHANTED = 659, CF_EP_TEMPERING_ITEM_HAS_KEYWORD = 660, CF_IS_ATTACKING = 672, CF_IS_POWER_ATTACKING = 673,
     CF_EP_MAGIC_SPELL_HAS_KEYWORD = 693, CF_EP_MAGIC_SPELL_HAS_SKILL = 696, CF_IS_STAGGERED = 701, CF_IS_RECOILING = 702, CF_IS_PATHING = 704,
     CF_GET_COMBAT_GROUP_MEMBER_COUNT = 709, CF_SPELL_HAS_CASTING_PERK = 713, CF_IS_BEING_RIDDEN = 714,
-    CF_GET_KNOCK_STATE_ENUM = 725, CF_IS_ON_FLYING_MOUNT = 730,
+    CF_GET_KNOCK_STATE_ENUM = 725, CF_IS_ON_FLYING_MOUNT = 730, CF_CAN_FLY_HERE = 731, CF_IS_FLYING_MOUNT_PATROL_QUEUED = 732, CF_IS_FLYING_MOUNT_FAST_TRAVELLING = 733,
     CF_GET_ALARMED = 61, CF_GET_WALK_SPEED = 142, CF_GET_TRESPASS_WARNING_LEVEL = 144, CF_GET_VAMPIRE_FEED = 226, CF_GET_CANNIBAL = 227,
     CF_GET_PAIRED_ANIMATION = 313, CF_IS_PLAYER_MOVING_INTO_NEW_SPACE = 358, CF_IS_PC_1ST_PERSON = 391, CF_GET_VELOCITY = 446,
     CF_GET_DAYS_IN_JAIL = 499, CF_EP_MAKING_POISON = 500, CF_EP_EFFECT_HAS_KEYWORD = 501, CF_GET_MOVEMENT_DIRECTION = 589,
@@ -1046,11 +1046,17 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     case OSK_CF_GET_ARRESTING_ACTOR: RET(osk_q_live(qs, subj, OSK_QLIVE_ARRESTING) != NULL);
     case CF_IS_PATHING: { const AiActor *a = ai_of(qs, subj); RET(a && (a->moving || a->walking)); }
     case CF_IS_BEING_RIDDEN: {
-        u32 n = 0;
+        u32 n = subj && subj == qs->pmount.ref;
         for (u32 i = 0; subj && i < OSK_Q_AI_MAX; i++) n += qs->ai_ref[i] && qs->ai[i].mount == subj;
         RET(n != 0);
     }
+    case CF_CAN_FLY_HERE: {
+        u32 w = 0, cl = 0;
+        RET(subj && osk_q_ref_loc(qs, subj, NULL, NULL, &w, &cl) && !cl && osk_quest_can_fly_here(qs, w));
+    }
+    case CF_IS_FLYING_MOUNT_PATROL_QUEUED: case CF_IS_FLYING_MOUNT_FAST_TRAVELLING: RET(0);
     case CF_IS_ON_FLYING_MOUNT: {
+        if (subj == OSK_PLAYER_REF) RET(qs->pmount.flies);
         const AiActor *a = ai_of(qs, subj), *m = a && a->mount ? ai_of(qs, a->mount) : NULL;
         RET(m && m->fly != 0);
     }
@@ -1184,7 +1190,7 @@ static int more_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     case OSK_CF_IS_PLAYERS_LAST_RIDDEN_MOUNT: *v = (f32)(subj && osk_q_x(qs, 0, OSK_QX_LAST_HORSE) == subj); return 1;
     case OSK_CF_IS_RIDING_MOUNT: {
         const AiActor *a = ai_of(qs, subj);
-        *v = (f32)(a && a->mount != 0);
+        *v = (f32)((a && a->mount != 0) || (subj == OSK_PLAYER_REF && qs->pmount.ref));
         return 1;
     }
     case OSK_CF_IS_COMMANDED_ACTOR: {

@@ -71,6 +71,10 @@ typedef int (*OskActorPackCondFn)(void *user, u32 pack_form, u32 actor_ref);
 typedef int (*OskActorPackTargetFn)(void *user, u32 pack_form, u32 actor_ref, u32 *world, u32 *cell, f32 pos[3]);
 void osk_actors_set_cond_fn(OskActorPackCondFn fn, void *user);
 void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user);
+/* What a package lets its people do about the place it has them in, OSK_AMAY_* (as OSK_QMAY_* of engine/quest). */
+enum { OSK_AMAY_EAT = 1, OSK_AMAY_SLEEP = 2, OSK_AMAY_TALK = 4, OSK_AMAY_MARKERS = 8, OSK_AMAY_SIT = 16, OSK_AMAY_WANDER = 32, OSK_AMAY_SPECIAL = 64, OSK_AMAY_ALL = 127 };
+typedef u32 (*OskActorPackMayFn)(void *user, u32 pack_form);
+void osk_actors_set_pack_may_fn(OskActorPackMayFn fn, void *user);
 /* The next marker of a patrol (osk_quest_package_round). */
 typedef int (*OskActorRoundFn)(void *user, u32 pack_form, u32 actor_ref, u32 *node, u32 *world, u32 *cell, f32 pos[4], f32 *stay);
 void osk_actors_set_round_fn(OskActorRoundFn fn, void *user);
@@ -368,6 +372,9 @@ void osk_actors_blow(u32 ref_id, const f32 at[3], const f32 J[3]);
 /* The player holds a dead body where `at` is and wants that point at `to` (game/pull.h); once a frame, `at` NULL after the first. It
  * goes limp again for it. to NULL: lets go. now (may be NULL): where the held point is. Returns the body's weight (kg), 0: cannot be held. */
 f32 osk_actors_hold(u32 ref_id, const f32 at[3], const f32 to[3], f32 now[3]);
+/* Something solid went (its sphere): the dead at rest within it with nothing under them any more fall. How many. */
+u32 osk_actors_floor_gone(const f32 c[3], f32 radius);
+u32 osk_actors_limp(u32 *refs, u32 cap); /* the dead that move now: they fall, or are held (not those a cell came in with) */
 /* The push should that blow be its death: `dir` (unit) and the damage it did, by a missile or a blade (osk_death_speed). */
 void osk_actors_blow_kills(u32 ref_id, const f32 dir[3], f32 damage, int ranged, f32 mass);
 /* How fast a killing blow sends the whole body off (units/s), TESV.exe 0x0059A320 and 0x006E0E90: fDeathForceForceMin..Max
@@ -1010,6 +1017,7 @@ typedef struct OskActorDirective {
     f32 heading;            /* kind 2; kind 1 with `faces`: which way he turns once there */
     u8 faces, exact;        /* exact: all the way to the goal, not somewhere round it */
     u32 seat;               /* kind 1: the chair or bed the package names; once there he uses that one (0: none of his own) */
+    u8 may;                 /* kind 1, about a place: OSK_AMAY_* (0: nothing said) */
     u8 rests;               /* kind 1, no `seat`: the package has him sleep, sit or eat (OSK_ACTOR_REST_*) in whatever bed or seat is free */
     /* T-INTROVIS, kind 2: an idle clip authored relative to the vehicle (cart idles: the root is the cart's origin, the
      * clip puts the body on its bench). While the clip is loaded the actor stands at `anchor` turned by `anchor_rot`

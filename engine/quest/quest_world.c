@@ -462,6 +462,10 @@ u32 osk_q_kill_source(u32 victim) {
 u32 osk_quest_actor_killed(OskQuestSys *qs, u32 victim, u32 killer) {
     if (!victim) return 0;
     if (osk_q_ref_dead(qs, victim)) return 0;
+    if (!killer && osk_quest_actor_state(qs, victim) & OSK_QAS_DEFERRED_KILL) { /* whose blow it was, for EndDeferredKill */
+        const QLive *hit = osk_q_live(qs, victim, OSK_QLIVE_HIT);
+        killer = hit && !osk_quest_ref_killer(victim) ? hit->a : 0u;
+    }
     if (killer) {
         s_kills[s_kill_n % OSK_ARRAY_COUNT(s_kills)].victim = victim;
         s_kills[s_kill_n % OSK_ARRAY_COUNT(s_kills)].killer = killer;

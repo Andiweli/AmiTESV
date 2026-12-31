@@ -134,7 +134,7 @@ enum { FU_SIT_FRONT = 0, FU_SIT_LEFT, FU_SIT_RIGHT, FU_BED_LEFT, FU_BED_RIGHT, F
        /* furniture whose keyword picks a state of its own in the character graph (kFurnBase) */
        FU_TABLE, FU_STOOL, FU_JARL, FU_WRITE_CHAIR, FU_HAMMER, FU_HAMMER_WALL, FU_SMELT, FU_MILL, FU_SPIT, FU_COUNTER, FU_BAR, FU_ORE_FLOOR,
        FU_ORE_TABLE, FU_ORE_WALL, FU_LEDGE, FU_CROSS, FU_LAY, FU_SOLDIER, FU_KNEEL, FU_PRAY, FU_BLESS, FU_MEDITATE, FU_HIDE, FU_PEEK,
-       FU_SEARCH_CHEST, FU_SEARCH_TABLE, FU_WRITE, FU_SHACKLED, FU_WOUND1, FU_WOUND2, FU_WOUND3,
+       FU_SEARCH_CHEST, FU_SEARCH_TABLE, FU_WRITE, FU_SHACKLED, FU_WOUND1, FU_WOUND2, FU_WOUND3, FU_CHISEL, FU_CHISEL_KNEEL, FU_SORROW, FU_STONES,
        /* what animals do at the idle markers put down for them (kBeastSpots): clips below meshes/actors */
        FU_BEAR_LIES, FU_CAT_LIES, FU_DOG_LIES, FU_COW_GRAZES, FU_FALMER_SQUATS, FU_COUNT };
 /* The loops follow one another (the graph's "00NextClip"): LOOP, LOOP2 ..., and from the last one LOOP again. */
@@ -197,6 +197,10 @@ static const char *const kFurnClips[FU_COUNT][FC_COUNT] = {
     [FU_WOUND1] = {NULL, "mt_wounded_01", NULL},
     [FU_WOUND2] = {NULL, "mt_wounded_02", "mt_wounded_02exit"},
     [FU_WOUND3] = {NULL, "mt_wounded_03", NULL},
+    [FU_CHISEL] = {NULL, "dlc02/idlechiselstanding", NULL, "dlc02/idlechiselstandingwiggle", "dlc02/idlechiselstanding", "dlc02/idlechiselstandingwipebrow"},
+    [FU_CHISEL_KNEEL] = {"dlc02/idlechiselkneeling_enter", "dlc02/idlechiselkneeling", "dlc02/idlechiselkneeling_exit", "dlc02/idlechiselkneelingwiggle"},
+    [FU_SORROW] = {"dlc02/dlc2_fsorrow_enter", "dlc02/dlc2_fsorrow_loop", "dlc02/dlc2_fsorrow_exit"},
+    [FU_STONES] = {NULL, "dlc02/idlestonepickup_cart", NULL},
     [FU_BEAR_LIES] = {"bear/animations/laydown", "bear/animations/layloop", "bear/animations/layexit"},
     [FU_CAT_LIES] = {"sabrecat/animations/_sabrecat_idle_getdown", "sabrecat/animations/_sabrecat_idle_laydown", "sabrecat/animations/_sabrecat_idle_getup",
                      "sabrecat/animations/_sabrecat_idle_sleep", "sabrecat/animations/_sabrecat_idle_laydownlookleft", "sabrecat/animations/_sabrecat_idle_sleep",
@@ -211,7 +215,7 @@ static const char *const kFurnClips[FU_COUNT][FC_COUNT] = {
 static const struct { u32 base; u8 use; const char *who; } kBeastSpots[] = {
     {0x0010DE3Au, FU_BEAR_LIES, "/bear/"}, {0x000B70F5u, FU_CAT_LIES, "/sabrecat/"}, {0x000263B2u, FU_CAT_LIES, "/sabrecat/"},
     {0x0010F801u, FU_DOG_LIES, "/canine/"}, {0x00068451u, FU_COW_GRAZES, "/cow/"}, {0x000D6F07u, FU_FALMER_SQUATS, "/falmer/"}};
-/* the furniture of Skyrim.esm with those keywords (isPickaxeFloor, IsTable, isJarlChair ...) */
+/* the furniture with those keywords (isPickaxeFloor, IsTable, isJarlChair ...) */
 static const struct { u32 base; u8 use; } kFurnBase[] = {
     {0x000F11F1u, FU_BLESS}, {0x000F9AA1u, FU_BLESS}, {0x000B0105u, FU_TABLE}, {0x000B0104u, FU_TABLE}, {0x000A4ABBu, FU_TABLE},
     {0x000A4ABAu, FU_TABLE}, {0x000C0C2Cu, FU_TABLE}, {0x000C07F2u, FU_TABLE}, {0x000C07F3u, FU_TABLE}, {0x000C84D6u, FU_TABLE},
@@ -228,11 +232,15 @@ static const struct { u32 base; u8 use; } kFurnBase[] = {
     {0x00108D3Cu, FU_CROSS}, {0x000C4827u, FU_LEDGE}, {0x000BFB04u, FU_SOLDIER}, {0x000F9AFFu, FU_SOLDIER}, {0x00105291u, FU_PEEK},
     {0x00105299u, FU_PEEK}, {0x00074EC6u, FU_STOOL}, {0x000D8738u, FU_WOUND1}, {0x000D873Du, FU_WOUND2}, {0x00107EFAu, FU_WOUND2},
     {0x000D873Eu, FU_WOUND3}, {0x000EA33Bu, FU_WRITE},
+    /* the DLCs' */
+    {0x0300402Au, FU_LAY}, {0x02016862u, FU_LEDGE}, {0x0403A491u, FU_ORE_FLOOR}, {0x0403A492u, FU_ORE_TABLE}, {0x0403C71Au, FU_ORE_TABLE}, {0x0403A493u, FU_ORE_WALL},
+    {0x04029EC4u, FU_CHISEL}, {0x0402A6D3u, FU_CHISEL_KNEEL}, {0x0403D2BCu, FU_SORROW}, {0x04034EF5u, FU_STONES}, {0x0403D5DCu, FU_MEDITATE},
     {0x0001A2ADu, FU_ANVIL}, /* the converter takes the anvil for a forge: its keywords name the forge's recipes */
 };
 /* Marked high up like a seat, or named like a workbench, and neither: pull chains, webs, the altar of Molag Bal, Boethiah's
  * pillar, Dragonsreach's trap, a bare shelf, the Underforge's fountain, the headsman's block. Nobody idles there by himself. */
-static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu};
+static const u32 kFurnNotIdle[] = {0x00109A7Du, 0x00045D99u, 0x000EC970u, 0x00083040u, 0x0001A315u, 0x000D7AFAu, 0x00102010u, 0x0002E8EBu,
+                                    0x04039CB9u, 0x0403A641u}; /* (and what floats in the shaft of Tel Mithryn) */
 static int furn_not_idle(u32 base) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kFurnNotIdle); i++)
         if (kFurnNotIdle[i] == base) return 1;
@@ -538,6 +546,8 @@ typedef struct Actor {
     u8 q_tries; /* T-QUEST2: walks started towards the same goal without getting there */
     s8 qi_slot;               /* T-INTROVIS: S->qidle index playing (riding a cart), -1 none */
     u32 q_seat; f32 q_seat_t; /* the furniture his package names, and until he tries it again */
+    u8 q_may;     /* the directive has him about a place */
+    u8 may;       /* OSK_AMAY_*: what his package lets him do about the place */
     u8 q_still, q_unarmed, q_faces, q_exact, q_tied, q_halt, q_sat, q_rests; /* q_halt: told to stop on the way: where he came to a stand will do */
     s8 tied_slot;          /* the bound hands' clip, -1 */
     f32 turn_v;            /* how fast he is turning (rad/s, + = to his right) */
@@ -625,6 +635,7 @@ typedef struct Actor {
     f32 block_t, block_cool, tac_t, tac_cool, strafe_dir, heal_cool, cast_cool, cast_t, search_t;
     f32 search_pos[3];
     u32 cast_form;
+    u32 attack_form;               /* the attack spell it cast last */
     f32 mc_t, mc_rel, mc_end;      /* casting: seconds into it, when the charge (or the pre clip) ends, when it is over */
     u8 mc_on, mc_self;             /* the clips play (human sets); a self spell (MRh_Self*) rather than an aimed one */
     OskActorSpell spell[OSK_ACTOR_SPELLS];
@@ -1543,6 +1554,7 @@ static void cast_begin(Actor *a, const OskActorSpell *sp, f32 ready, f32 hold) {
     const u8 st = (sp->flags & OSK_ASPELL_F_WARD) ? MCS_WARD : staff ? (conc ? MCS_STAFFCON : MCS_STAFF)
                   : (sp->flags & OSK_ASPELL_F_SELF) ? (conc ? MCS_SELFCON : MCS_SELF) : conc ? MCS_CON : MCS_AIMED;
     a->cast_form = sp->form;
+    if (sp->kind == OSK_ASPELL_ATTACK) a->attack_form = sp->form;
     a->mc_style = st, a->mc_kind = sp->kind, a->mc_flags = sp->flags, a->mc_fired = 0;
     const AnimSet *S = &G.sets[a->set];
     a->mc_hand = (u8)mag_hand(S, st, (sp->flags & OSK_ASPELL_F_LEFT) != 0);
@@ -2971,7 +2983,7 @@ static int ref_state_here(const OskActorRefState *st) { /* moved into the curren
     return st->moved && (G.loc.cell ? st->cell == G.loc.cell : !st->cell && st->world == G.loc.world);
 }
 /* issue #10: package conditions / destinations through actor/schedule's hooks */
-static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; OskActorRoundFn round; void *round_user; } s_pack;
+static struct { OskActorPackCondFn cond; void *cond_user; OskActorPackTargetFn target; void *target_user; OskActorRoundFn round; void *round_user; OskActorPackMayFn may; void *may_user; } s_pack;
 static int pack_cond_tramp(void *u, u32 pack, u32 ref) { (void)u; return s_pack.cond ? s_pack.cond(s_pack.cond_user, pack, ref) : -1; }
 static int pack_target_tramp(void *u, u32 pack, u32 ref, OskSchedLoc *loc, f32 pos[3]) {
     (void)u;
@@ -2997,6 +3009,7 @@ void osk_actors_set_pack_target_fn(OskActorPackTargetFn fn, void *user) {
     pack_hooks_apply();
 }
 
+void osk_actors_set_pack_may_fn(OskActorPackMayFn fn, void *user) { s_pack.may = fn, s_pack.may_user = user; }
 void osk_actors_set_round_fn(OskActorRoundFn fn, void *user) { s_pack.round = fn, s_pack.round_user = user; }
 void osk_actors_set_held_fn(int (*fn)(void *user, u32 ref), void *user) { G.held_fn = fn, G.held_user = user; }
 void osk_actors_set_went_on_fn(void (*fn)(void *user, u32 ref), void *user) { G.went_on_fn = fn, G.went_on_user = user; }
@@ -3899,6 +3912,11 @@ void osk_actors_furn_vacate(u32 ref) {
 }
 const void *osk_actors_anim_props(void) { return G.aobj; }
 
+/* (TESV.exe 0x5d0800: a bed needs the one switch, whatever one works or leans at another, a seat the third or eating) */
+static u32 furn_may(u8 may) {
+    const u32 bed = (1u << OSK_FURN_BED) | (1u << OSK_FURN_BEDROLL), seat = (1u << OSK_FURN_CHAIR) | (1u << OSK_FURN_BENCH);
+    return (may & OSK_AMAY_SLEEP ? bed : 0u) | (may & (OSK_AMAY_SIT | OSK_AMAY_EAT) ? seat : 0u) | (may & OSK_AMAY_SPECIAL ? ~(bed | seat) : 0u);
+}
 static u32 furn_kinds_for(u8 proc) {
     switch (proc) {
     case OSK_PROC_SLEEP: return (1u << OSK_FURN_BED) | (1u << OSK_FURN_BEDROLL);
@@ -4199,6 +4217,7 @@ static int furn_update(Actor *a, f32 dt) {
             a->furn_clip = FC_ENTER;
             a->furn_t = 0.f;
             G.stats.furn_entered++;
+            a->furn_timer = 20.f + 40.f * rng_f(&a->rng); /* (nothing to step onto: he works at once, and as long as at the others) */
             if (!furn_clip(a, FC_ENTER)) { a->furn_state = FS_LOOP; a->furn_clip = FC_LOOP; }
         }
         return 1;
@@ -4276,6 +4295,7 @@ static void apply_entry(Actor *a, int entry) {
     a->speed_class = p ? p->speed : 0;
     a->pk_sneak = p && (p->pkdt_flags & PKDT_ALWAYS_SNEAK);
     a->proc = proc;
+    a->may = p && proc == OSK_PROC_SANDBOX && s_pack.may ? (u8)s_pack.may(s_pack.may_user, e->package) : OSK_AMAY_ALL;
     f32 rad = e->radius;
     switch (proc) {
     case OSK_PROC_SLEEP: case OSK_PROC_SIT: case OSK_PROC_EAT:
@@ -4294,6 +4314,7 @@ static void apply_entry(Actor *a, int entry) {
         a->home_radius = stands ? 0.f : rad < 384.f ? rad : 384.f;
         return;
     }
+    if (proc == OSK_PROC_SANDBOX && !(a->may & OSK_AMAY_WANDER) && rad > 256.f) rad = 256.f; /* (as near as the idle markers he may go to) */
     a->home_radius = stands ? 0.f : rad;
     if (!osk_sched_loc_eq(dst, G.loc)) { /* leave: through a door if there is one, else vanish out of view */
         f32 ap[3];
@@ -6211,6 +6232,8 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
                 (G.loc.cell && furn_pick(a, a->pos, 1e5f, furn_kinds_for(proc), 0, col))) far = 0;
         } else if (!a->q_seat && !a->q_rests && a->q_sat && a->furn_state >= FS_ENTER && a->furn_state < FS_EXIT) furn_start_exit(a), a->q_sat = 0;
         if (in_seat && a->furn_state >= FS_ENTER) a->q_sat = 1;
+        /* at a chair or a piece of work of the place he is about: he is done there first, then he strolls on */
+        if (a->q_may && a->furn_state != FS_NONE && a->furn_state != FS_EXIT && gx * gx + gy * gy < 1024.f * 1024.f) far = 0;
         if (!far) a->q_tries = 0;
         if (far && moved) a->q_tries = 0;
         if (far && a->q_tries >= 2 && !moved && !traveling && a->furn_state == FS_NONE) {
@@ -6311,7 +6334,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
             { /* F5: furniture: sleep / sit / eat packages always look for it, sandboxing actors half of the time */
                 /* an animal has no packages here: what is put down near it is for it. The bear's says nothing but to lie there */
                 const int beast = S->beast_use >= 0, marker = S->beast_use == FU_BEAR_LIES;
-                u32 mask = beast ? 1u << OSK_FURN_OTHER : furn_kinds_for(a->proc);
+                u32 mask = beast ? 1u << OSK_FURN_OTHER : furn_kinds_for(a->proc) & (a->proc == OSK_PROC_SANDBOX ? furn_may(a->may) : ~0u);
                 int need = marker || (!beast && a->proc != OSK_PROC_SANDBOX && a->proc != OSK_PROC_IDLE_MARKER);
                 int want = mask && (need ? 1 : rng_f(&a->rng) < 0.6f);
                 /* sleep / sit / eat inside: any free bed / seat of the cell (package locations "in cell" resolve to the
@@ -6336,6 +6359,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
                 if (want && furn_pick(a, need && G.loc.cell && !marker ? a->pos : a->home, r, mask, 0, col)) break;
                 if (marker) { a->timer = 1.f; if (G.furn_waits || a->furn_state) break; }
             }
+            if (a->proc == OSK_PROC_SANDBOX && !(a->may & (OSK_AMAY_WANDER | OSK_AMAY_MARKERS))) { a->timer = 4.f + 8.f * rng_f(&a->rng); break; }
             if (!pick_wander(a, col)) { a->timer = 0.5f + rng_f(&a->rng); break; } /* blocked or steep: retry soon */
             a->mode = MODE_WALK;
         }
@@ -9763,13 +9787,19 @@ static int chase_trace(void) { /* OSK_CHASE_TRACE=1: how chases and attacks go (
 }
 #include "actor/actor_attack.inc.h"
 static const OskActorSpell *cs_spell(const Actor *a, u8 kind, f32 d) {
+    const OskActorSpell *best = NULL;
     for (u32 i = 0; i < a->nspell; i++) {
         const OskActorSpell *sp = &a->spell[i];
         const f32 range = sp->range > 0.f ? sp->range : 2048.f;
         if (sp->kind != kind || (kind == OSK_ASPELL_ATTACK && d > range)) continue;
-        if (a->mp + 0.01f >= osk_actors_npc_spell_cost(sp->base_cost, sp->skill)) return sp;
+        if (a->mp + 0.01f < osk_actors_npc_spell_cost(sp->base_cost, sp->skill)) continue;
+        /* Each hand has a caster of its own: attack spells made for different hands take turns (a seeker's Knowledge
+         * Drain and the drain of its mouths). */
+        if (!best) best = sp;
+        else if ((sp->flags ^ best->flags) & OSK_ASPELL_F_LEFT) return sp;
+        if (kind != OSK_ASPELL_ATTACK || best->form != a->attack_form) return best;
     }
-    return NULL;
+    return best;
 }
 static void block_end(Actor *a) {
     if (!a->blocking) return;
@@ -10760,16 +10790,38 @@ int osk_actors_dragon_allow_flying(u32 ref, int allow) {
     if (!allow) a->d_rend_req = 1; /* airborne: comes down where it is */
     return 1;
 }
+static int rag_again(Actor *a) { /* one at rest goes limp once more, from how it lies */
+    if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) return 0;
+    const u8 placed = a->rag_placed, was = a->rag;
+    if (a->rag_slot) rag_drop(a);
+    a->rag_placed = 0;
+    if (rag_begin_ex(a, 1)) return 1;
+    a->rag_placed = placed, a->rag = was == RAG_LANDED ? RAG_LIES : was;
+    return 0;
+}
+u32 osk_actors_floor_gone(const f32 c[3], f32 radius) {
+    u32 n = 0;
+    for (u32 i = 0; G.col && i < G.cfg.max_actors; i++) {
+        Actor *a = &G.actors[i];
+        if (!a->active || !a->combat_dead || (a->rag != RAG_LIES && a->rag != RAG_LANDED)) continue;
+        const f32 d[3] = {a->pos[0] - c[0], a->pos[1] - c[1], a->pos[2] - c[2]}, l = radius + 40.f, o[3] = {a->pos[0], a->pos[1], a->pos[2] + 10.f}, down[3] = {0.f, 0.f, -1.f};
+        OskRayHit h;
+        if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < l * l && !osk_collision_raycast(G.col, o, down, 60.f, &h)) n += (u32)rag_again(a);
+    }
+    return n;
+}
+u32 osk_actors_limp(u32 *refs, u32 cap) {
+    u32 n = 0;
+    for (u32 i = 0; i < G.cfg.max_actors && n < cap; i++)
+        if (G.actors[i].active && G.actors[i].combat_dead && G.actors[i].rag == RAG_FALLS && !G.actors[i].rag_placed) refs[n++] = G.actors[i].ref_id;
+    return n;
+}
 f32 osk_actors_hold(u32 ref, const f32 at[3], const f32 to[3], f32 now[3]) {
     Actor *a = find_actor(ref);
     if (!a || !a->combat_dead) return 0.f;
     if (at && to && (a->rag == RAG_LIES || a->rag == RAG_LANDED)) {
         const OskRagdollDef *df = G.rag_data ? rag_def_of(&G.sets[a->set]) : NULL;
-        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON || !df || rag_bodies(df)[0].mass > OSK_PULL_MOST) return 0.f; /* (a mammoth stays where it fell) */
-        const u8 placed = a->rag_placed, was = a->rag;
-        if (a->rag_slot) rag_drop(a);
-        a->rag_placed = 0;
-        if (!rag_begin_ex(a, 1)) { a->rag_placed = placed, a->rag = was == RAG_LANDED ? RAG_LIES : was; return 0.f; }
+        if (!df || rag_bodies(df)[0].mass > OSK_PULL_MOST || !rag_again(a)) return 0.f; /* (a mammoth stays where it fell) */
     }
     if (a->rag != RAG_FALLS || !a->rag_slot) return 0.f;
     OskRagdoll *r = &G.rags[a->rag_slot - 1];
@@ -12242,6 +12294,8 @@ void osk_actors_set_directive(u32 ref, const OskActorDirective *d) {
         if (a->mode == MODE_FACE) a->mode = MODE_IDLE;
     }
     a->q_still = d->still;
+    a->q_may = d->may;
+    if (d->may) a->may = d->may, a->proc = OSK_PROC_SANDBOX;
     if (d->kind == 4 && d->ride) s_ride.ref = ref, s_ride.pose = *d->ride;
     if (d->kind == 5 && d->beast && s_beast.ref == ref) s_beast.pose = *d->beast;
     a->q_seat = d->kind == 1 ? d->seat : 0;

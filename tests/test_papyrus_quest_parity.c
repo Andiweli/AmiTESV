@@ -1076,7 +1076,8 @@ static void test_natives(void) {
     CHECK(near(CALL("actor", "getactorvalue", ANNA, S("Health")).v.f, 200.f)); /* never over the maximum */
     /* a killed actor under StartDeferredKill dies at its end */
     CALL0("actor", "startdeferredkill", BORIS);
-    CHECK(!osk_quest_actor_killed(W.qs, BORIS, PLAYER) && !osk_quest_ref_dead(W.qs, BORIS) && (osk_quest_actor_state(W.qs, BORIS) & OSK_QAS_DEFERRED_DEAD));
+    osk_quest_actor_hit(W.qs, BORIS, PLAYER, 0); /* (who struck last did it, when nobody says) */
+    CHECK(!osk_quest_actor_killed(W.qs, BORIS, 0) && !osk_quest_ref_dead(W.qs, BORIS) && (osk_quest_actor_state(W.qs, BORIS) & OSK_QAS_DEFERRED_DEAD));
     CALL0("actor", "enddeferredkill", BORIS);
     CHECK(osk_quest_ref_dead(W.qs, BORIS) && CALL0("actor", "getkiller", BORIS).v.u == PLAYER);
     /* references */
@@ -1578,11 +1579,13 @@ static void make_town(void) {
     memset(&da, 0, sizeof da), da.open_s = 1.f, da.close_s = 2.f;
     const u32 one = 1;
     s_t.dran = table("DRAN", sizeof da, 1, dk, &da, NULL, 0), s_t.drop = table("DROP", 4, 1, dok, &one, NULL, 0);
-    static const u32 brk[] = {BASE_CRATE}; /* 100 points; stage 1 at half, stage 2 broken */
-    OskRecDest ds;
+    static const u32 brk[] = {BASE_CRATE, B_CHEST}; /* 100 points; stage 1 at half, stage 2 broken; an ore vein's: half gone, by no blow */
+    OskRecDest dst[2], ds;
     memset(&ds, 0, sizeof ds);
+    dst[1] = ds, dst[1].health = 100, dst[1].n = 1, dst[1].stage[0].pct = 50, dst[1].stage[0].flags = OSK_DESTF_CAP | OSK_DESTF_NO_EXTERNAL;
     ds.health = 100, ds.n = 3, ds.stage[0].pct = 100, ds.stage[1].pct = 50, ds.stage[1].index = 1, ds.stage[2].pct = 0, ds.stage[2].index = 2, ds.stage[2].flags = OSK_DESTF_DESTROY;
-    s_t.dest = table("DEST", sizeof ds, 1, brk, &ds, NULL, 0);
+    dst[0] = ds;
+    s_t.dest = table("DEST", sizeof ds, 2, brk, dst, NULL, 0);
     /* the quest, its scene */
     memset(&l, 0, sizeof l);
     static const u32 qk[] = {Q_LIFE, Q_OTHER};
@@ -2058,6 +2061,14 @@ static void town_things(void) {
     EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 3 && is(203, 0, 0, CRATE, 1.f));
     CALL0("objectreference", "cleardestruction", CRATE);
     EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == -1 && is(203, 0, 0, CRATE, 0.f));
+    for (int i = 0; i < 9; i++) osk_quest_damage_object(W.qs, CHEST, 40.f, 1); /* blows do nothing to a vein, its script's own damage does */
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CHEST) == 0);
+    N("objectreference", "damageobject", CHEST, F(50.f));
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CHEST) == 1);
+    CALL0("objectreference", "cleardestruction", CHEST);
+    osk_quest_damage_object(W.qs, CRATE, 60.f, 1); /* (a crate gives way to them) */
+    EXPECT(N0i("objectreference", "getcurrentdestructionstage", CRATE) == 2);
+    CALL0("objectreference", "cleardestruction", CRATE);
     /* the map, a place to sit, a trap */
     N("objectreference", "addtomap", EXT, B(0));
     EXPECT(H.marker == 1 && H.a == EXT);

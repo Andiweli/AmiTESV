@@ -71,6 +71,7 @@ typedef struct OskBodyRide {
     const OskRidePose *pose;
     f32 pos[3], heading;
     f32 saddle[12];
+    int clip;   /* osk_body_clip: he sits in this one instead of a horse's (a dragon), 0 = none */
     u8 at_once; /* he is put there (a loaded game), he did not get on */
 } OskBodyRide;
 

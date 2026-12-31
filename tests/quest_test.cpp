@@ -90,7 +90,7 @@ static std::vector<Obj> make_scripts() {
                                   native_fn("RegisterForAnimationEvent", "Bool", {{"ObjectReference", "akSender"}, {"String", "asEventName"}})}));
     v.push_back(base("Keyword", "Form", {}));
     v.push_back(base("ObjectReference", "Form",
-                     {native_fn("PlayAnimation", "Bool", {{"String", "asAnimation"}}), native_fn("Disable", "None", {{"Bool", "abFadeOut"}}), native_fn("Enable", "None", {{"Bool", "abFadeIn"}}), native_fn("IsDisabled", "Bool", {}),
+                     {native_fn("PlayAnimation", "Bool", {{"String", "asAnimation"}}), native_fn("Disable", "None", {{"Bool", "abFadeOut"}}), native_fn("DisableNoWait", "None", {{"Bool", "abFadeOut"}}), native_fn("Enable", "None", {{"Bool", "abFadeIn"}}), native_fn("IsDisabled", "Bool", {}),
                       native_fn("GetLinkedRef", "ObjectReference", {{"Keyword", "apKeyword"}}),
                       native_fn("Activate", "Bool", {{"ObjectReference", "akActivator"}, {"Bool", "abDefault"}}),
                       native_fn("Is3DLoaded", "Bool", {})}));
@@ -271,6 +271,13 @@ static std::vector<Obj> make_scripts() {
         pl.locals = {{"Bool", "::b"}};
         pl.code = {call(CALLMETHOD, {I("PlayAnimation"), I("self"), I("::b")}, {I("n")})};
         ts.fns.push_back(pl);
+        Fn va;
+        va.name = "Vanish";
+        va.params = {{"Actor", "a"}, {"Actor", "b"}};
+        va.locals = {{"None", "::NoneVar"}};
+        va.code = {call(CALLMETHOD, {I("DisableNoWait"), I("a"), I("::NoneVar")}, {B(true)}),
+                   call(CALLMETHOD, {I("Disable"), I("b"), I("::NoneVar")}, {B(true)}), op(0x01, {I("heard"), I("heard"), N(1)})};
+        ts.fns.push_back(va);
         ts.fns.push_back(count("OnAnimationEvent", {{"ObjectReference", "a"}, {"String", "n"}}, "heard"));
         t.states.push_back(ts);
         v.push_back(t);
@@ -1559,6 +1566,31 @@ static void test_q8(Env &e) {
         CHECK(t8(e, T8FN, 0, "heard") == 3);
         run(e, 60);
         CHECK(t8(e, T8FN, 0, "heard") == 4);
+        // Disable with a fade: there, and enabled, for the two seconds that takes, and Disable waits for it (DisableNoWait
+        // does not); enabled again meanwhile it stays; a save made meanwhile has it gone
+        const u32 fades[2] = {ACHR_BOSS, REF_MARKER};
+        const RefState were[2] = {*osk_q_ref(qs, ACHR_BOSS, 1), *osk_q_ref(qs, REF_MARKER, 1)};
+        for (const u32 f : fades) osk_quest_ref_set_disabled(qs, f, 0);
+        const OskScriptValue gone[2] = {osk_script_obj(ACHR_BOSS, 0), osk_script_obj(REF_MARKER, 0)};
+        u32 left[OSK_QUEST_FADING_MAX];
+        osk_script_call(e.vm, fn, osk_script_name(e.vm, "Vanish"), gone, 2);
+        run(e, 110);
+        CHECK(osk_quest_refs_fading(qs, left) == 2);
+        for (const u32 f : fades) CHECK(!osk_quest_ref_disabled(qs, f));
+        CHECK(t8(e, T8FN, 0, "heard") == 4);
+        run(e, 20);
+        for (const u32 f : fades) CHECK(osk_quest_ref_disabled(qs, f));
+        CHECK(t8(e, T8FN, 0, "heard") == 5 && !osk_quest_refs_fading(qs, left));
+        for (const u32 f : fades) osk_quest_ref_set_disabled(qs, f, 0);
+        osk_script_call(e.vm, fn, osk_script_name(e.vm, "Vanish"), gone, 2);
+        run(e, 30);
+        osk_quest_ref_set_disabled(qs, ACHR_BOSS, 0);
+        osk_quest_save(qs, nullptr, 0);
+        CHECK(!osk_quest_ref_disabled(qs, ACHR_BOSS) && osk_quest_ref_disabled(qs, REF_MARKER));
+        run(e, 150);
+        CHECK(!osk_quest_ref_disabled(qs, ACHR_BOSS) && t8(e, T8FN, 0, "heard") == 6);
+        for (int i = 0; i < 2; i++) *osk_q_ref(qs, fades[i], 1) = were[i];
+        osk_q_bump_enable_gen(qs);
     }
     // a race's keywords (RAKW: one race, one keyword)
     OskRecList one{0, 1};
@@ -1592,7 +1624,7 @@ static void test_mq101_triggers_and_scenes() {
         TRIG_192 = 0x1140, TRIG_158 = 0x1141, TRIG_ONLOAD = 0x1142, TRIG_KW = 0x1143, TRIG_ALL = 0x1144, KW_ONLY = 0x1158, ACTI_TRIG_KW = 0x1159,
         ACTI_TRIG = 0x1150, ACTI_TRIG_LOAD = 0x1152, STAT_M = 0x1151, WCELL_M = 0x1160,
         PK_ESCORT = 0x1170, PK_HADVAR_F = 0x1171, PK_RALOF_F = 0x1172, PK_FGRAB = 0x1173,
-        SC_DKEEP = 0x1180, SC_FGRAB = 0x1181, SC_AWAIT = 0x1182, SC_EITHER = 0x1183,
+        SC_DKEEP = 0x1180, SC_FGRAB = 0x1181, SC_AWAIT = 0x1182, SC_EITHER = 0x1183, SC_SEAL = 0x1184,
         D_H4 = 0x1190, D_R5 = 0x1191, D_H6 = 0x1192, D_HLOOP = 0x1193, D_RLOOP = 0x1194,
         I_H4 = 0x11A0, I_R5 = 0x11A1, I_H6 = 0x11A2,
         I_HL1 = 0x11A3, I_HL2 = 0x11A4, I_RL1 = 0x11A5, I_RL2 = 0x11A6
@@ -1844,7 +1876,14 @@ static void test_mq101_triggers_and_scenes() {
         sub("ALID", pod((u32)0)), sub("LNAM", pod((u32)0)),
         sub("PNAM", pod((u32)Q_DA))
     }));
-    Bytes sgroup = group(label_tag("SCEN"), 0, cat({sc_dkeep, sc_fgrab, sc_await, sc_either}));
+    // waits for what a thing's script says of it (Nchardak's sealed door): that is the player's doing too
+    Bytes sc_seal = record("SCEN", 0, SC_SEAL, cat({
+        sub("EDID", zs("TestSceneSealedDoor")), sub("FNAM", pod((u32)0)),
+        phase("P0", {}, cat({ctda(OSK_COND_EQ, 0, 0.f, OSK_CF_GET_VM_SCRIPT_VARIABLE, TRIG_ONLOAD, 0), sub("CIS2", zs("loaded"))})),
+        sub("ALID", pod((u32)0)), sub("LNAM", pod((u32)0)),
+        sub("PNAM", pod((u32)Q_DA))
+    }));
+    Bytes sgroup = group(label_tag("SCEN"), 0, cat({sc_dkeep, sc_fgrab, sc_await, sc_either, sc_seal}));
 
     // World: exact Helgen coordinates for Hadvar failsafe, Stage 192 rotated box, Escort goal, MarkerF, Ralof!
     Bytes pcell = record("CELL", esm::REC_PERSISTENT, WCELL_M, cat({sub("DATA", pod((u16)0))}));
@@ -2048,6 +2087,17 @@ static void test_mq101_triggers_and_scenes() {
         CHECK(inside(TRIG_KW, conj) && inside(TRIG_ALL, conj));
         osk_quest_conjured(qs, conj, 0);
         CHECK(!inside(TRIG_KW, conj) && !inside(TRIG_ALL, conj));
+        // a dead body that falls or is dragged into one sets it off (the trap door of Vahlok's tomb), and leaves it again
+        const u32 body = 0xFF800003u;
+        place_ref(body, out, 0x3C, 0);
+        osk_q_ref(qs, body, 1)->flags |= RS_DEAD;
+        CHECK(osk_quest_ref_dead(qs, body) && !inside(TRIG_ALL, body));
+        place_ref(body, in, 0x3C, 0);
+        osk_quest_body_moves(qs, body);
+        CHECK(inside(TRIG_ALL, body));
+        place_ref(body, out, 0x3C, 0);
+        osk_quest_body_moves(qs, body);
+        CHECK(!inside(TRIG_ALL, body));
     }
 
     // Subtest B: Escort waiting when player is behind vs running when player is PAST goal in Keep courtyard!
@@ -2143,6 +2193,10 @@ static void test_mq101_triggers_and_scenes() {
         osk_quest_sys_set_player(qs, back, 0x3C, 0);
         step(30);
         CHECK(!osk_quest_scene_playing(qs, SC_AWAIT));
+        CHECK(osk_quest_scene_start(qs, SC_SEAL) == 1);
+        step(60 * 90);
+        CHECK(osk_quest_scene_playing(qs, SC_SEAL));
+        osk_quest_scene_stop(qs, SC_SEAL);
     }
 
     // Subtest E: Zero VM errors across the entire MQ101 sequence!
