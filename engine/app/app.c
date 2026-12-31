@@ -9419,7 +9419,9 @@ static int q3_ref_position(void *user, u32 ref, f32 pos[3], u32 *world, u32 *cel
         const OskQuestSys *qs = osk_quest_app_sys();
         f32 mp[3];
         u32 mw = 0, mc = 0;
-        if (qs && osk_quest_ref_moved(qs, ref, mp, NULL, &mw, &mc) && (mc ? mc != as.cell : (as.cell || mw != as.world))) return 0;
+        /* (nor is somebody the quest has at home by Falkreath still at the sawmill of Ivarstead: a cell's length is too far for a few steps) */
+        if (qs && osk_quest_ref_moved(qs, ref, mp, NULL, &mw, &mc) &&
+            (mc ? mc != as.cell : (as.cell || mw != as.world || fabsf(mp[0] - as.pos[0]) + fabsf(mp[1] - as.pos[1]) > 4096.f))) return 0;
     }
     memcpy(pos, as.pos, sizeof as.pos);
     *world = as.cell ? 0 : as.world;

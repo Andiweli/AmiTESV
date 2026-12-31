@@ -630,6 +630,7 @@ struct OskQuestSys {
     u8 invfilt_flst_dirty, invfilt_flst_full;
     u8 sm_quest_start;      /* the story tree has an event node for quest starts ('QSTR') */
     f32 skipped_t; /* hours have just passed: who is on the way arrives (osk_quest_hour_passes) */
+    u32 put_i;     /* the references still to be looked through this hour (put_step) */
     u8 turns_due;  /* ... and who has no AI slot is asked where it is now (turns_step) */
     u32 ai_arrived[OSK_Q_AI_MAX]; /* who of them has */
     struct { u32 ref; f32 t; } beside[8]; /* came with the player and waits for a place beside him (osk_q_ai_player_left) */

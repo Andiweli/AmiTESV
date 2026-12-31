@@ -1600,6 +1600,7 @@ void osk_quest_hour_passes(OskQuestSys *qs, f32 seconds) {
     qs->skipped_t = SKIP_SETTLES_S;
     memset(qs->ai_arrived, 0, sizeof qs->ai_arrived);
     qs->turns_due = 1;
+    qs->put_i = qs->ref_cap;
 }
 static int arrives_now(OskQuestSys *qs, AiActor *a) {
     f32 at[3], p[3], pts[8][3];
@@ -1624,6 +1625,26 @@ static int arrives_now(OskQuestSys *qs, AiActor *a) {
     a->moving = 0;
     qs->ai_arrived[slot] = a->ref;
     return 1;
+}
+
+/* ... and who was on the way to a day's work, a meal or a bed out of his sight is there, too: a woman of Ivarstead, wed in Riften, was
+ * still on the road the next evening. */
+static int near_spot(const OskQuestSys *qs, const f32 pos[3], u32 world, u32 cell);
+static void arrives_unseen(OskQuestSys *qs, AiActor *a) {
+    f32 at[3];
+    Spot cur;
+    switch (a->proc) {
+    case OSK_AIPROC_SANDBOX: case OSK_AIPROC_WANDER: case OSK_AIPROC_SIT: case OSK_AIPROC_SLEEP: case OSK_AIPROC_EAT: case OSK_AIPROC_ACTIVATE:
+    case OSK_AIPROC_USE_IDLE_MARKER: case OSK_AIPROC_WAIT: case OSK_AIPROC_HOLD_POSITION: case OSK_AIPROC_GUARD: case OSK_AIPROC_PATROL: break;
+    default: return;
+    }
+    if (a->here || a->src == AI_SRC_SCENE || a->ref == OSK_PLAYER_REF || a->target == OSK_PLAYER_REF || a->mount || a->perch || ai_flies(qs, a) || !ref_spot(qs, a->ref, &cur) ||
+        (qs->wf.walker && qs->wf.walker(qs->wf.user, a->ref, at)) || (!a->goal_world && !a->goal_cell)) return;
+    if (same_space(cur.world, cur.cell, a->goal_world, a->goal_cell) && dist2d(cur.pos, a->goal) <= a->radius + 512.f) return;
+    if (near_spot(qs, cur.pos, cur.world, cur.cell) || near_spot(qs, a->goal, a->goal_world, a->goal_cell) || osk_quest_actor_restrained(qs, a->ref)) return;
+    for (u32 i = 0; i < qs->ntethers; i++) if (qs->tethers[i].horse == a->ref) return;
+    set_logical(qs, a->ref, a->goal, a->goal_world, a->goal_cell);
+    a->moving = 0;
 }
 
 /* Flee: (from whom: a reference or the list the Find before it made, to where, "Flee From?", goal radius, avoid radius,
@@ -2302,6 +2323,7 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
     }
     if (a->with && a->fly == OSK_QAI_FLY_FREE && (a->t > 3.f || fly_past_faces(qs, a))) fly_past_shout(qs, a);
     int fin = 0;
+    if (qs->skipped_t > 0.f) arrives_unseen(qs, a);
     switch (a->proc) {
     case OSK_AIPROC_TRAVEL: case OSK_AIPROC_FOLLOW_TO: case OSK_AIPROC_FIND:
         if (qs->skipped_t > 0.f && a->proc == OSK_AIPROC_TRAVEL && arrives_now(qs, a)) { fin = 1; break; }
@@ -3520,10 +3542,20 @@ static void scan_begin(OskQuestSys *qs) {
 /* Its scene is over with nobody looking: it goes about its day from where it is (Urag, on his way to the college's roof as
  * MG04 ended, hung over the courtyard for the rest of the game, and nobody was in the Arcanaeum). */
 static int is_rider(const OskQuestSys *qs, u32 ref);
-static void let_go(OskQuestSys *qs, RefState *r) {
+static int own_day(OskQuestSys *qs, u32 ref) { /* no quest has a package for him now */
+    AiActor a;
+    u32 quest, scene;
+    s16 act;
+    u8 src;
+    memset(&a, 0, sizeof a);
+    a.ref = ref;
+    (void)pick(qs, &a, &quest, &scene, &act, &src);
+    return src == AI_SRC_NPC || src == AI_SRC_NONE;
+}
+static void let_go(OskQuestSys *qs, RefState *r, int by_day) {
     if (!r || r->form == OSK_PLAYER_REF || !(r->flags & RS_MOVED) || (r->flags & (RS_DYNAMIC | RS_DELETED)) || !qs->wf.let_go || is_rider(qs, r->form) || ref_dead(qs, r->form)) return;
     for (u32 i = 0; i < qs->ntethers; i++) if (qs->tethers[i].horse == r->form) return; /* (its cart leads it) */
-    for (u32 i = 0; i < qs->nqapk; i++) /* (out of a slot, but with something to do yet: Erandur on his way out of the inn) */
+    for (u32 i = 0; i < qs->nqapk && !(by_day && own_day(qs, r->form)); i++) /* (out of a slot, but with something to do yet: Erandur on his way out of the inn) */
         if (qs->alias_fill[qs->qapk[i].slot] == r->form && (qs->qstate[qs->qapk[i].qi].flags & QS_RUNNING)) return;
     if (qs->wf.let_go(qs->wf.user, r->form, r->pos, r->world, r->cell)) r->flags &= ~(u32)RS_MOVED;
 }
@@ -3624,6 +3656,21 @@ static void turns_step(OskQuestSys *qs, f32 dt) {
         break;
     }
 }
+/* A script puts somebody down once, and from there his day goes on. Whom the player sees has walked off by himself (went_on in actor.c);
+ * who was left behind there, or on his way home, goes on when an hour has passed: the bride stood on the road from the temple, or in
+ * it, until the player came back. Nobody who has something to do in a running quest, or is held there. */
+static void put_step(OskQuestSys *qs) {
+    for (u32 n = 0; qs->put_i && n < 256u; n++) {
+        if (--qs->put_i >= qs->ref_cap) continue;
+        RefState *r = &qs->refs[qs->put_i];
+        const u32 f = r->form;
+        if (!f || !(r->flags & RS_MOVED) || !RS_PLACE(r->flags) || osk_q_ref_loaded(qs, f) || near_spot(qs, r->pos, r->world, r->cell) || !is_actor(qs, f) ||
+            ai_find(qs, f) || osk_quest_ref_disabled(qs, f) || osk_quest_actor_restrained(qs, f) || osk_quest_actor_in_scene(qs, f)) continue;
+        let_go(qs, r, 1);
+        if (quest_trace_on() && !(r->flags & RS_MOVED)) OSK_LOGI("TRACE put %08X goes on with its day from (%.0f %.0f) world %08X cell %08X", (unsigned)f,
+                                                                 (double)r->pos[0], (double)r->pos[1], (unsigned)r->world, (unsigned)r->cell);
+    }
+}
 static void scan_step(OskQuestSys *qs) {
     if (!s_scan.active || s_scan.qs != qs || s_scan.nquest != qs->nquest || s_scan.nqapk != qs->nqapk ||
         s_scan.nqnpk != qs->nqnpk) {
@@ -3701,8 +3748,10 @@ static void scan_step(OskQuestSys *qs) {
         if (a->pkg && !a->done) send_pkg_event(qs, a, qs->n_onpackageend, a->pkg);
         dismount(qs, a);
         on_with_his_day(qs, a);
-        if (a->src == AI_SRC_NPC || a->src == AI_SRC_NONE) back_to_schedule(qs, a->ref);
-        else if (!ai_flies(qs, a)) let_go(qs, osk_q_ref(qs, a->ref, 0));
+        RefState *was = osk_q_ref(qs, a->ref, 0);
+        if (a->src == AI_SRC_NPC && was && RS_PLACE(was->flags) && !osk_q_ref_loaded(qs, a->ref)) let_go(qs, was, 1); /* (on from where a script had put it) */
+        else if (a->src == AI_SRC_NPC || a->src == AI_SRC_NONE) back_to_schedule(qs, a->ref);
+        else if (!ai_flies(qs, a)) let_go(qs, osk_q_ref(qs, a->ref, 0), 0);
         memset(a, 0, sizeof *a);
         qs->ai_ref[i] = 0;
         qs->ai_st.tracked--;
@@ -3717,7 +3766,7 @@ static void scan_step(OskQuestSys *qs) {
         qs->let_go_due = 0;
         for (u32 i = 0; i < qs->ref_cap; i++) {
             RefState *r = &qs->refs[i];
-            if (r->form && (r->flags & RS_MOVED) && !RS_PLACE(r->flags) && is_actor(qs, r->form) && !ai_find(qs, r->form)) let_go(qs, r);
+            if (r->form && (r->flags & RS_MOVED) && !RS_PLACE(r->flags) && is_actor(qs, r->form) && !ai_find(qs, r->form)) let_go(qs, r, 0);
         }
     }
     for (u32 i = 0; i < OSK_Q_AI_MAX; i++) qs->ai[i].mounted = 0;
@@ -6366,6 +6415,7 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
         }
         qs->ai_rr = (qs->ai_rr + 7u) % OSK_Q_AI_MAX;
         turns_step(qs, dt);
+        if (qs->put_i && qs->skipped_t < 2.f) put_step(qs);
     }
     if (qs->ntethers || qs->nriders) vehicles_update(qs, dt);
     if (qs->ntrig_grid) {
