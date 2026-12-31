@@ -1602,15 +1602,41 @@ static void menu_room(void) { osk_res_drop_cached(); } /* the world's things nob
  * at the start (48 to 128 MB) the things that have been out of use for longest go, a few in every picture. */
 u32 osk_am_free_mb(void);
 u32 osk_am_largest_mb(void);
+static u32 s_let_go;
 static void memory_tick(void) {
     static u32 keep, gone, t_said;
     const u32 mb = osk_am_free_mb();
     if (!keep) keep = mb < 288u ? 48u : mb > 768u ? 128u : mb / 6u;
-    if (mb < keep) gone += osk_res_free_oldest(mb < keep / 4u ? 256u : mb < keep / 2u ? 32u : 8u);
+    s_let_go = mb < keep ? osk_res_free_oldest(mb < keep / 4u ? 256u : mb < keep / 2u ? 32u : 8u) : 0u;
+    gone += s_let_go;
     const u32 t = (u32)(osk_time_us() / 1000000u);
     if (t - t_said < 30u) return;
     t_said = t;
     OSK_LOGI("memory: %u MB free, the largest block %u, at least %u wanted, %u things let go for it", (unsigned)mb, (unsigned)osk_am_largest_mb(), (unsigned)keep, (unsigned)gone);
+}
+#endif
+#ifdef OSK_AMIGA
+/* After every picture. In the game nothing is written that can wait (core/log.c); and a picture that took far too long says what
+ * the drives, the screen and the memory had to do with it. */
+void osk_gfx_programs_note(void);
+int am_setting(const char *name, int otherwise);
+static void still_tick(int playing) {
+    static u64 t_last;
+    static int always = -1;
+    const u64 now = osk_time_us();
+    const u32 us = t_last ? (u32)(now - t_last) : 0u;
+    if (always < 0) always = am_setting("log", 0) > 0; /* who looks for a crash wants every line on the drive at once */
+    osk_log_hold(playing && !always);
+    if (!playing) osk_gfx_programs_note();
+    osk_am_drive_frame();
+    if (us >= 400000u) {
+        const OskGfxExtraStats *x = osk_gfx_extra_stats();
+        char d[256];
+        osk_am_drive_says(d, sizeof d);
+        OSK_LOGI("still: %u ms for one picture, %s; %s; waited for the screen %u ms; %u MB free, %u things let go", (unsigned)(us / 1000u), playing ? "in the game" : "menu or loading", d,
+                 (unsigned)((x ? x->wait_end_us : 0u) / 1000u), (unsigned)osk_am_free_mb(), (unsigned)s_let_go);
+    }
+    t_last = osk_time_us();
 }
 #endif
 static int swf_image_up(const SwfImage *im) {
@@ -2608,6 +2634,9 @@ int osk_android_main(void) {
         else osk_gfx_end_frame();
         OSK_ZONE_END();
         osk_prof_frame_end();
+#ifdef OSK_AMIGA
+        still_tick(frame > 300 && F && F->transition == OSK_APP_TRANSITION_NONE && !osk_ui_active() && !osk_app_is_paused() && !gm);
+#endif
         if (intro_test && AUTO.intro_load_ready && !AUTO.intro_done)
             ip_record(frame, raw_us, F, ip_in_play, ip_mq101, ip_mq101da, ip_mq102);
         if (RM.shots) { /* T-CHARGEN tour screenshot of the frame just drawn */

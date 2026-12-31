@@ -230,7 +230,11 @@ void osk_prof_frame_end(void)
     g_prof.last_hitch = hitch;
     g_prof.last_frame_ms = (f32)frame * 0.001f;
     g_prof.last_cpu_ms = (f32)cpu * 0.001f;
+#ifdef OSK_AMIGA /* (the long ones for ever: they are what players report after hours) */
+    if (frame >= OSK_PROF_FREEZE_US && g_prof.total_frames > OSK_PROF_HITCH_WARMUP && (g_prof.freezes++ < 200 || frame >= 400000u)) {
+#else
     if (frame >= OSK_PROF_FREEZE_US && g_prof.total_frames > OSK_PROF_HITCH_WARMUP && g_prof.freezes++ < 200) {
+#endif
         char line[192]; /* which part of a frozen frame took the time */
         int n = 0;
         line[0] = 0;

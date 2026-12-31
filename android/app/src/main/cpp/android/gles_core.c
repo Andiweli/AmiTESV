@@ -472,10 +472,24 @@ static void warm(void *a) {
     OSK_LOGI("gles: %u programs ready in %u ms", (unsigned)s_nprog, (unsigned)((now_us() - t0) / 1000u));
 }
 void osk_gfx_sunverts_prewarm(void) { gl_call(warm, NULL); } /* the Vita's hook for the same thing */
+#ifdef OSK_AMIGA
+static u32 s_note[64], s_note_n; /* kept until a menu or a loading screen: see core/log.c */
+void osk_gfx_programs_note(void) {
+    FILE *f = s_note_n ? fopen(WARM_FILE, "a") : NULL;
+    if (!f) return;
+    for (u32 i = 0; i < s_note_n; i++) fprintf(f, "%x\n", (unsigned)s_note[i]);
+    fclose(f);
+    s_note_n = 0;
+}
+static void warm_note(u32 key) {
+    if (s_note_n < OSK_ARRAY_COUNT(s_note)) s_note[s_note_n++] = key;
+}
+#else
 static void warm_note(u32 key) {
     FILE *f = fopen(WARM_FILE, "a");
     if (f) fprintf(f, "%x\n", (unsigned)key), fclose(f);
 }
+#endif
 
 #ifdef OSK_AMIGA
 /* shaders/keys.txt has the programs that come precompiled. For another one ogles3 starts a compiler of 19 MB in the middle of

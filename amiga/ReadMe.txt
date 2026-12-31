@@ -1,4 +1,4 @@
-AmiTESV 1.4.0c for AmigaOS 3.x
+AmiTESV 1.4.0d for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,18 @@ This is the real game. What is in it depends on the folder "Data":
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.4.0d
+  - Coming from any 1.4.0 version, replace the program (and
+    AmiTESV.info if you come from before 1.4.0c).
+  - During the game nothing is written to the drive any more unless you
+    save. The log was written every second. While the microSD card in the
+    PiStorm is busy, the whole Amiga waits for it, and that may be why
+    the picture sometimes stopped for a moment. The log now waits for a
+    menu or a loading screen.
+  - When a picture takes longer than 0.4 seconds, Saves/log.txt says
+    what the drive, the screen and the memory had to do with it: look
+    for lines with "still:".
 
 New in 1.4.0c
   - Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and
@@ -409,7 +421,8 @@ Settings.txt (change it with a text editor)
   intro = 1      0 leaves out the film before the title menu
   bars = 0       1 brings back the black bars on screens that are not
                  16:9, the picture is then 16:9 as before 1.4.0b
-  log = 0        1 shows the log in the shell
+  log = 0        1 shows the log in the shell and writes it to
+                 Saves/log.txt every second, during the game too
   profile = 0    1 measures where the time goes and writes the file
                  Profile.bin (about 4 MB, no game data in it) when you
                  quit. A virus checker may then report "Level_3
@@ -452,6 +465,15 @@ the Amiga.
 
 Saves/log.txt helps even if all goes well: every five seconds it notes how
 many pictures per second your Amiga managed.
+During the game it waits in memory. Open a menu before you switch the Amiga
+off, or the last minutes are missing. If the Amiga stops dead again and
+again, set log = 1 in Settings.txt.
+
+If the picture stops for a moment now and then: copy Saves/log.txt before
+you start the game again, because each start begins a new one.
+With Emu68 26.0 on a CM4 or Pi 4 you can also let the card work in the
+background: dtoverlay=emmc,dma in config.txt. We have not tested that, so
+make a copy of the card first.
 
 To save space: the game also runs without Data/voices_generic.osk and
 Data/voices_quests.osk (2.8 GB together). Many voices are missing then,

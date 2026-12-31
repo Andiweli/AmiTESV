@@ -24,6 +24,8 @@ FILE *osk_android_fopen(const char *path, const char *mode);
 int osk_android_remove(const char *path);
 void osk_android_exit(int code);
 char *osk_am_getenv(const char *name);
+void osk_am_drive_frame(void); /* once a picture: what the drives did since the last one is kept for osk_am_drive_says */
+void osk_am_drive_says(char *out, unsigned long cap);
 int osk_am_setenv(const char *name, const char *value, int over);
 void osk_am_abort(void) __attribute__((noreturn));
 #ifndef CLOCK_MONOTONIC
