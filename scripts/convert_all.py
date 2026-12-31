@@ -497,8 +497,9 @@ class Gate:
     longest-chain-first gets the next place."""
 
     def __init__(self, cores=None, mb=None):
-        self.free = max(2, cores or os.cpu_count() or 4)
-        self.mb = self.all_mb = mb or max(3000, ram_mb() // 2)
+        # (OSKC_JOBS, OSKC_MB: to try a smaller computer)
+        self.free = max(2, cores or int(os.environ.get("OSKC_JOBS") or os.cpu_count() or 4))
+        self.mb = self.all_mb = mb or int(os.environ.get("OSKC_MB") or max(3000, ram_mb() // 2))
         self.busy = 0
         self.queue = []
         self.n = 0
