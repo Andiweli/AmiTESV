@@ -1298,6 +1298,10 @@ static int sp_overseas(OskQuestSys *qs, u32 q) { /* all its markers are on the o
     OskQuestTarget t[8];
     const u32 n = osk_q_index(qs, q) >= 0 ? bot_targets(qs, q, t, 8) : 0;
     u32 over = 0;
+    static u32 shore;
+    static double since; /* (just ashore: his location, and with it the marker, follows a moment after him) */
+    if (shore != qs->player_world) shore = qs->player_world, since = qs->fx_clock;
+    if (qs->fx_clock >= since && qs->fx_clock - since < 5.0) return 0;
     for (u32 i = 0; i < n; i++) over += (u32)sp_lies_over_sea(qs, &t[i]);
     return n && over == n;
 }
