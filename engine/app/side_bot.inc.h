@@ -370,6 +370,28 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         else if (!SIDE.hit || !bot_casting()) side_done(SIDE.hit ? "on himself" : "cannot cast it");
         return;
     }
+    if (g->how == OSK_SIDE_SLABS) {
+        static u32 cur, n;
+        static f32 floor_z;
+        f32 at[3], q[3];
+        const f32 *p = A.player.pos;
+        if (!SIDE.hit) cur = g->ref, n = 0, SIDE.hit = 1, SIDE.wait_t = 12.f, floor_z = g->pos[2], memcpy(g->pos, p, 12); /* (he waits where he is until the first is lit) */
+        if ((SIDE.wait_t -= dt) <= 0.f || !osk_quest_ref_position(qs, cur, at, NULL, NULL)) { SIDE.ok = 0, feel_end(), side_done("no light"); return; }
+        if (cur == g->item) at[2] = floor_z; /* (a trigger's middle is in the air) */
+        if (p[2] < floor_z - 150.f) { SIDE.ok = 0, feel_end(), side_done("fell"); return; }
+        const int lit = cur == g->item || !osk_quest_ref_disabled(qs, cur);
+        if (hypotf(at[0] - p[0], at[1] - p[1]) < (cur == g->item ? 200.f : 100.f)) {
+            if (cur == g->item) { feel_end(), side_done("across"); return; }
+            const u32 next = osk_side_brain->slab(qs, cur), to = next ? next : g->item;
+            if ((!next || !osk_quest_ref_disabled(qs, next)) && osk_quest_ref_position(qs, to, q, NULL, NULL)) {
+                cur = to, SIDE.wait_t = 8.f, memcpy(at, q, 12), at[2] = floor_z, feel_straight(at);
+                OSK_LOGI("side: slab %u, %08x", (unsigned)++n, (unsigned)cur);
+            }
+        } else if (lit && !feel_on()) feel_straight(at);
+        if (n || lit) memcpy(g->pos, at, 12), memcpy(BOT.t.pos, at, 12); /* (and on a slab he waits in its middle) */
+        BOT.stuck_t = 0.f;
+        return;
+    }
     if (g->how == OSK_SIDE_SHOUT) {
         OskRecShou row;
         for (int i = 0; !SIDE.hit && i < 3 && ui_row("SHOU", g->item, &row, sizeof row) && row.words[i]; i++)

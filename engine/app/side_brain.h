@@ -17,7 +17,8 @@ enum { OSK_SIDE_NOTHING = 0, OSK_SIDE_TRIGGER = 1, OSK_SIDE_USE = 2, OSK_SIDE_TA
        OSK_SIDE_SHOUT = 19 /* item: a shout, where he stands; ref: towards that */,
        OSK_SIDE_BUY = 20 /* ref: a merchant; item: a keyword: the first of their goods that has it */,
        OSK_SIDE_DROP = 21 /* item: a base he has: laid down and picked up again */,
-       OSK_SIDE_PRACTISE = 22 /* his skills, until his next level */ }; /* (TAKE with an item: crouched, it is somebody's) */
+       OSK_SIDE_PRACTISE = 22 /* his skills, until his next level */,
+       OSK_SIDE_SLABS = 23 /* ref: the first slab of a path of light, each lit after the one before; item: what lies behind the last */ }; /* (TAKE with an item: crouched, it is somebody's) */
 typedef struct OskSideGoal {
     u32 how, ref, item; /* item: what to loot (LOOT, a base) or to give (GIVE, a reference) */
     f32 hours;          /* WAIT; sleeping: in a bed */
@@ -52,6 +53,7 @@ typedef struct OskSideBrain {
     int (*spares)(u32 ref);                                                   /* he does not lift a hand against them */
     int (*first)(OskQuestSys *qs, u32 cell, OskSideGoal *out);                /* what he does on coming into this cell, before what he came for */
     int (*overseas)(OskQuestSys *qs, u32 quest);                              /* only a ship goes where its markers are */
+    u32 (*slab)(OskQuestSys *qs, u32 ref);                                    /* SLABS: the slab after this one, 0: that was the last */
 } OskSideBrain;
 extern const OskSideBrain *osk_side_brain;
 #endif

@@ -66,6 +66,28 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
     done = 1;
     return 0;
 }
+/* Vahlok's tomb: a handle lights a path of slabs over a pit, one after another, and each goes out again soon after. */
+static const struct { u32 handle, slab, behind; u16 from, done; } k_light[4] = {{0x0401ADD0u, 0x0401ADD1u, 0x0401ADD2u, 402, 335},
+    {0x04024BE3u, 0x04024BE4u, 0x04026608u, 600, 610}, {0x04024BF0u, 0x04024BEEu, 0x04026607u, 610, 620}, {0x04024BF6u, 0x04024BF4u, 0x04026604u, 620, 630}};
+static int vahlok_at(const OskQuestSys *qs) { /* the path he is to cross, -1 none */
+    for (int i = 0; i < 4; i++) if (osk_quest_stage_done(qs, 0x04019B4Au, k_light[i].from) && !osk_quest_stage_done(qs, 0x04019B4Au, k_light[i].done)) return i;
+    return -1;
+}
+static int vahlok(OskQuestSys *qs, OskSideGoal *g) {
+    static u32 turn;
+    const int i = vahlok_at(qs);
+    if (i < 0) return 0;
+    if (turn++ & 1u) return put(qs, g, OSK_SIDE_SLABS, k_light[i].slab, k_light[i].behind);
+    const int r = put(qs, g, OSK_SIDE_USE, k_light[i].handle, 0);
+    g->more = 1;
+    return r;
+}
+u32 side_puzzle_slab(OskQuestSys *qs, u32 ref) { /* (its linked reference without a keyword) */
+    const OskRecRefLoc *l = osk_q_refl(qs, ref);
+    const u32 *e = l && l->linked.count ? osk_q_list(qs->t.refl, l->linked, 2) : NULL;
+    for (u32 i = 0; e && i < l->linked.count; i++) if (!e[2 * i]) return e[2 * i + 1];
+    return 0;
+}
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
 #define AL(id) (0xA0000000u | (id))            /* whatever the quest's alias `id` holds */
@@ -91,7 +113,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
 #define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
     PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
-#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 0}
+#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 16}
 #define CHIME(ref, far) {"DLC1LD_Arkngthamz", 88, 89, OSK_SIDE_CAST, ref, FIREBOLT, far}
 /* The Bloodskal Blade's door: the blade's waves, lying and upright, at its seven lines (a power attack with the blade sends them) */
 #define WAVE(ref, spell) {"DLC2RR03", 30, 49, OSK_SIDE_CAST, ref, spell, 600}, {"DLC2RR03", 30, 49, OSK_SIDE_WAIT, 0, 0, -4}
@@ -150,10 +172,12 @@ static const Step k_steps[] = {
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
+    {"DLC2MQ06", 100, 100, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ06", 100, 100, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Waking Dreams") */
     /* (the word wall wakes Miraak's dragon: tamed as it flies about him, ridden once it stands) */
     {"DLC2MQ06", 240, 249, OSK_SIDE_VISIT, 0x040339B9u, 110, 16}, {"DLC2MQ06", 240, 249, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ06", 250, 299, OSK_SIDE_SHOUT, 0x04019ACCu, BEND_WILL, 16}, {"DLC2MQ06", 300, 329, OSK_SIDE_USE, 0x04019ACCu, 0, 16},
     /* "Waking Dreams": each chapter's puzzle book opens the way to the next tome, the scryes unfold halls and gates; in the last one each book on its own pedestal (side_bot.inc.h answers their boxes) */
-    APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
+    APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
+    {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B207u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B208u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_WAIT, 0, 0, -20}, /* (into both side halls: then the great one swings round to the book) */
     APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
     APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
@@ -596,8 +620,9 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
 int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {
     const char *id = osk_q_index(qs, quest) < 0 ? "" : osk_quest_edid(qs, quest);
     const s32 st = osk_quest_get_stage(qs, quest);
+    if (!strcmp(id, "DLC2SV01") && vahlok_at(qs) >= 0) return 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
-        if ((k_steps[i].how == OSK_SIDE_USE || k_steps[i].how == OSK_SIDE_VISIT || k_steps[i].how == OSK_SIDE_SHOUT) && k_steps[i].amount > 0.f && (int)k_steps[i].amount & 16 && step_for(qs, &k_steps[i], id, st)) return side_puzzle_step(qs, quest, 0);
+        if ((k_steps[i].how == OSK_SIDE_USE || k_steps[i].how == OSK_SIDE_VISIT || k_steps[i].how == OSK_SIDE_SHOUT || k_steps[i].how == OSK_SIDE_LEAVE) && k_steps[i].amount > 0.f && (int)k_steps[i].amount & 16 && step_for(qs, &k_steps[i], id, st)) return side_puzzle_step(qs, quest, 0);
     return 0;
 }
 static const u32 k_hunt[10] = {0xA17ADu, 0xA17B4u, 0xA17B5u, 0xA17B6u, 0xA17B7u, 0xA17B8u, 0xA17B9u, 0xA17BAu, 0xA17BBu, 0xA17BCu}; /* WE100ObjA..J */
@@ -644,6 +669,7 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     if (hunt) stage = 0;
     if (!strcmp(id, "mg06") && stage == 50) return oculory(qs, g);
     if (!strcmp(id, "DLC1VQ01") && stage == 19) return tomb(qs, g);
+    if (!strcmp(id, "DLC2SV01") && vahlok(qs, g)) return 1;
     if (!strcmp(id, "DA15") && stage == 100) return pelagius(qs, g);
     for (u32 i = 0; i < 40; i++) {
         const int r = steps(qs, quest, id, stage, s_at, g);

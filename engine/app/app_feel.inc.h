@@ -110,7 +110,9 @@ static int feel_aside(const f32 p[3], const f32 to[3], f32 *yaw) {
 static int feel_walks(const f32 from[3], f32 pts[][3], u32 n) {
     const f32 *p = from;
     f32 nz;
-    if (osk_nav_locate(from, &nz) && fabsf(nz - from[2]) > 80.f) return 0; /* (the floor under the one he stands on: Forelhost's shaft) */
+    const int on_map = osk_nav_locate(from, &nz);
+    if (on_map && fabsf(nz - from[2]) > 80.f) return 0; /* (the floor under the one he stands on: Forelhost's shaft) */
+    if (!on_map && n && pts[0][2] - from[2] > 60.f) return 0; /* (beside the map and below it: in the water round Apocrypha's halls) */
     for (u32 i = 0; i < n; i++) { /* (its first leg is on his side of the wall: a corner beside the doorway belongs to the next room's floor, Windhelm's palace) */
         const f32 e[3] = {pts[i][0] - from[0], pts[i][1] - from[1], pts[i][2] - from[2]}, l = sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
         if (l < 60.f) continue;

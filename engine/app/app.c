@@ -17726,6 +17726,7 @@ static void bot_frame(f32 dt) {
             while (k < nread && read[k] != inv->s[i].form) k++;
             if (k < nread) continue;
             read[nread++] = inv->s[i].form;
+            if (osk_items_get(inv->s[i].form, &it) && !strncmp(it.name, "Black Book", 10)) continue; /* (it takes him to Apocrypha, and home from there: when a quest wants it) */
             book_read(inv->s[i].form, 0); /* a spell tome is learnt and gone: the list moved */
             i = (u32)-1;
         }
