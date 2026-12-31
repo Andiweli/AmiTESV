@@ -96,7 +96,7 @@ int main(void) {
         drawn = osk_occ_draw_best(g_b.obj, 1, back, 16.f, 1000, &tris);
         CHECK(drawn >= SIDES / 2u && drawn <= SIDES * 2u / 3u); /* but the inside of its far part, over the near one: 219 degrees of it from there */
         osk_occ_neon_begin(vp, cam, 16.f);
-        CHECK(osk_occ_draw_best(g_b.obj, 1, cam, 16.f, 12, &tris) == 8 && tris == 16); /* never fewer than eight */
+        CHECK(osk_occ_draw_best(g_b.obj, 1, cam, 16.f, 12, &tris) == 6 && tris == 12); /* no more than there is time for */
         osk_occ_neon_shutdown();
     }
     { /* triangles four at a time or one by one: the same picture */

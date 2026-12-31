@@ -2716,8 +2716,9 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   drew lay outside the picture, and 12 to 17 shapes used up what there is time for while 400 more waited. A shape now comes in parts of
   at most 40 triangles (`OskMeshOccluderPart`: ball, sum of normals), each picked by how much of the picture it takes for its triangles;
   what the last picture had behind something is passed over; what hides others is itself tested. The shapes are no longer copied (room for
-  some 34 of them): `osk_res_keep_shapes` keeps them while the job runs. Hidden draws with the oracle (`/tmp/sc/oc*`): Darkfall 39 -> 60 %,
-  Karthspire 24 -> 32 %, Tribune 46 -> 100 things a frame on the Vita.
+  some 34 of them): `osk_res_keep_shapes` keeps them while the job runs. Hidden draws with the oracle (`/tmp/sc/oc*`): Darkfall 39 -> 57 %,
+  Karthspire 24 -> 30 %, Forebears' Holdout 34 -> 38 %, the EEC's warehouse 4 -> 8 %, Frostmere 0.2 -> 0.3 of 29 %. (The Vita's run had a limit
+  of 14,336 triangles, and the answers came late too often: 9,216 since, not run there again.)
 - **What it is worth**: 0.15 ms of 18 a frame on the Vita (56 places in 35 small worlds). Hidden walls cost only their vertices there. What
   puts these places at 40 to 57 fps is what is seen through: Sovngarde's fog 12.9 ms (49 sheets of cloud), Apocrypha's `fxslowdustmist`
   9.2 ms (8), the mists of Frostmere and Volkihar's courtyard. Those shaders are 17 and 21 instructions; fewer pixels would show.
