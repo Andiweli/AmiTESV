@@ -85,7 +85,12 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
     {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CBu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xC061Cu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 2}
 #define BEND_WILL 0x040179D8u
+/* Hearthfire: the plan at the drafting table, then the first house at the workbench, part by part in its own order. */
+#define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
+#define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
+    PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
 static const Step k_steps[] = {
+    HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */

@@ -1578,7 +1578,9 @@ static void test_crossbow(void) {
     pc_hold(&pc, &pl, S.btn_attack, 0.1f);
     CHECK(pc.xbow_state == OSK_XBOW_AIMING && !pc.shot);
     pc_step(&pc, &pl, 0, 0);
-    CHECK(pc.shot && pc.shot_bolt); /* no draw: at once, at full power */
+    CHECK(!pc.shot);
+    pc_idle(&pc, &pl, 0.15f);
+    CHECK(pc.shot && pc.shot_bolt); /* no draw: at arrowRelease, at full power */
     NEAR(pc.shot_power, 1.f, 1e-6f);
     pc.shot = 0;
     pc_hold(&pc, &pl, S.btn_attack, 0.1f); /* empty: nothing to fire */
@@ -1586,19 +1588,19 @@ static void test_crossbow(void) {
     CHECK(!pc.shot && osk_pcombat_reload_progress(&pc) < 1.f);
     f32 t = 0.f;
     while (osk_pcombat_reload_progress(&pc) < 1.f && t < 5.f) pc_step(&pc, &pl, 0, 0), t += DT;
-    CHECK(t > 1.f && t < 2.5f);
+    CHECK(t > 2.4f && t < 2.85f);
     pc_idle(&pc, &pl, 0.1f);
     CHECK(pc.xbow_state == OSK_XBOW_READY);
     /* by hand: it waits for the button */
     pc.xbow_manual_reload = 1;
     pc_hold(&pc, &pl, S.btn_attack, 0.1f);
-    pc_step(&pc, &pl, 0, 0);
+    pc_idle(&pc, &pl, 0.15f);
     CHECK(pc.shot);
     pc.shot = 0;
     pc_idle(&pc, &pl, 4.f);
     CHECK(pc.xbow_state == OSK_XBOW_FIRED);
     pc_hold(&pc, &pl, S.btn_attack, 0.1f);
-    pc_idle(&pc, &pl, 2.5f);
+    pc_idle(&pc, &pl, 2.7f);
     CHECK(pc.xbow_state == OSK_XBOW_READY && !pc.shot);
 
     OskHit h;

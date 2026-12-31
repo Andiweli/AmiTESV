@@ -731,6 +731,9 @@ static const char *kDefaultList[] = {
     "project meshes/actors/dragon/character assets/skeleton.hkx DragonProject.txt meshes/actors/dragon",
     "anim meshes/actors/character/character assets/skeleton.hkx meshes/actors/character/animations/male/*",
     "anim meshes/actors/character/character assets/skeleton.hkx meshes/actors/character/animations/*",
+    "anim meshes/actors/character/character assets/skeleton.hkx meshes/actors/character/animations/dlc01/*",  // (the DLCs' people: Serana's
+    "anim meshes/actors/character/character assets/skeleton.hkx meshes/actors/character/animations/byoh/*",   // own ways, crossbows,
+    "anim meshes/actors/character/character assets/skeleton.hkx meshes/actors/character/animations/dlc02/*",  // children at play)
     "anim meshes/actors/character/character assets female/skeleton_female.hkx meshes/actors/character/animations/female/*",
     "anim meshes/actors/canine/character assets wolf/skeleton.hkx meshes/actors/canine/animations/*",
     "anim meshes/actors/draugr/character assets/skeleton.hkx meshes/actors/draugr/animations/*",

@@ -741,25 +741,42 @@ class Converter:
         for d in ("actors", "actors_npc", "actors_static"):
             self.rmtree(self.w + "/" + d)
 
+    def list_of(self, name, folder):
+        """a list of lists/, with those lines of lists/dlc/ whose plugin is converted too ("[Dawnguard.esm]" over them)"""
+        base, more = os.path.join(self.lists, name), os.path.join(self.lists, "dlc", name)
+        have = {p.lower() for p in os.environ.get("OSKC_PLUGINS", "").split(",")}
+        if not os.path.isfile(more) or len(have) < 2:
+            return base
+        lines, on = self.read_lines(base), False
+        for line in self.read_lines(more):
+            if line.startswith("["):
+                on = line.strip("[] \n").lower() in have
+            elif on and line.strip() and not line.startswith("#"):
+                lines.append(line)
+        out = os.path.join(folder, "with_dlc_" + name)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("".join(x.rstrip("\n") + "\n" for x in lines))
+        return out
+
     def stage_player(self):
         D, A = self.data, self.data + "/Skyrim - Animations.bsa"
         S = self.scratch("player")
         self.run(self.t("osk-anim"), "convert", A, self.o("player_anims.osk.tmp"), self.o("player_anims_report.md"),
                  self.lists + "/player_anims_1st.txt")
         self.run(self.t("osk-anim"), "convert", A, self.o("player_moves.osk.tmp"), S + "/moves_report.md",
-                 self.lists + "/player_moves_1st.txt")
+                 self.list_of("player_moves_1st.txt", S))
         self.run(self.t("osk-skin"), "--outdir", S, "--data", D, "--list", self.lists + "/player_meshes.txt", "--out",
                  self.o("player_skin.osk.tmp"), "--report", self.o("player_skin_report"))
         shutil.copyfile(S + "/actors_textures_referenced.txt", self.o("player_textures_referenced.txt"))
-        self.run(self.t("osk-mesh"), "--outdir", S, "--data", D, "--list", self.lists + "/player_arrows.txt", "--out",
+        self.run(self.t("osk-mesh"), "--outdir", S, "--data", D, "--list", self.list_of("player_arrows.txt", S), "--out",
                  S + "/arrows.osk")
         # quivers whose arrows run out (the same models as in meshes.osk, their arrows apart)
-        self.run(self.t("osk-mesh"), "--outdir", S + "/quivers", "--data", D, "--list", self.lists + "/player_quivers.txt",
+        self.run(self.t("osk-mesh"), "--outdir", S + "/quivers", "--data", D, "--list", self.list_of("player_quivers.txt", S),
                  "--quivers", "--out", S + "/quivers.osk")
         merge_paks(self.o("arrows.osk.tmp"), [S + "/arrows.osk", S + "/quivers.osk"])
         # bows that bend: their skeletons and clips, and the bows skinned (textures: those of the rigid ones)
-        self.run(self.t("osk-anim"), "convert", A, S + "/bow_anims.osk", S + "/bows_report.md", self.lists + "/player_bows_anims.txt")
-        self.run(self.t("osk-skin"), "--outdir", S + "/bows", "--data", D, "--list", self.lists + "/player_bows.txt", "--bows", "--out",
+        self.run(self.t("osk-anim"), "convert", A, S + "/bow_anims.osk", S + "/bows_report.md", self.list_of("player_bows_anims.txt", S))
+        self.run(self.t("osk-skin"), "--outdir", S + "/bows", "--data", D, "--list", self.list_of("player_bows.txt", S), "--bows", "--out",
                  S + "/bow_skins.osk")
         merge_paks(self.o("bows.osk.tmp"), [S + "/bow_anims.osk", S + "/bow_skins.osk"])
         try:

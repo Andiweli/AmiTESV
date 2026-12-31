@@ -46,6 +46,9 @@ u64 osk_bow_skin_mesh(const OskBowSkin *s);
 const f32 *osk_bow_palette(const OskBowSkin *s, OskBowState st, f32 t, f32 ease);
 /* The bones of submesh sm within that palette. */
 const f32 *osk_bow_submesh_bones(const OskBowSkin *s, const f32 *palette, u32 sm);
+/* 0 a bow, 1 the bound bow, 2 a crossbow, 3 a dwarven crossbow (each has clips of its own). A crossbow at REST or HOLD is
+ * spanned; RELEASE lets the bolt go and leaves it slack; DRAW spans it. */
+int osk_bow_kind(const OskBowSkin *s);
 /* How far the string is from its rest, in units along the bow's own axes (tests). */
 f32 osk_bow_string_pull(const OskBowSkin *s, OskBowState st, f32 t);
 

@@ -8190,6 +8190,11 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (CB.pc.zoom_spent && !spent) CB.stamina_flash = 1;
         spent = CB.pc.zoom_spent;
     }
+    {   /* the crossbow's crank */
+        static u8 was;
+        if (CB.pc.xbow_state == OSK_XBOW_RELOADING && was != OSK_XBOW_RELOADING) osk_app_ui_sound(CB.pc.perk_quick_shot ? "WPNCrossbowReloadQuickShotPerk" : "WPNCrossbowReload");
+        was = CB.pc.xbow_state;
+    }
     A.camera.fov_mult = osk_pcombat_zoom_fov(&CB.pc, CB.pc.first_person && A.settings.fov_1st_4_3 > 0.f ? A.settings.fov_1st_4_3 : A.settings.fov_4_3);
     if (CB.pc.bash_event) {
         int landed = 0;
@@ -8301,6 +8306,12 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     bf.pitch = A.camera.pitch;
     bf.action = CB.pc.action;
     bf.action_t = CB.pc.action_t * (CB.pc.rate > 0.f ? CB.pc.rate : 1.f);
+    if (CB.pc.crossbow) { /* aimed as long as the button is held, then let go, then spanned in the clip's time */
+        bf.spanned = CB.pc.xbow_state == OSK_XBOW_READY || CB.pc.xbow_state == OSK_XBOW_AIMING;
+        if (CB.pc.xbow_state == OSK_XBOW_AIMING && bf.action == OSK_BODY_ACT_NONE) bf.action = OSK_BODY_ACT_BOW_HOLD, bf.action_t = CB.pc.xbow_t;
+        else if (CB.pc.xbow_state == OSK_XBOW_RELOADING && bf.action == OSK_BODY_ACT_NONE)
+            bf.action = OSK_BODY_ACT_RELOAD, bf.action_t = OSK_XBOW_LOOSE_S + osk_pcombat_reload_progress(&CB.pc) * OSK_XBOW_RELOAD_S;
+    }
     bf.actor_fade_out = 1.0f - A.camera.actor_fade;
     sit_body(&bf);
     km_body(&bf);
@@ -13812,7 +13823,7 @@ static void items_body_equipment(const OskInvEquipStats *es) {
         if (es->offhand_anim != 8) CB.weapon_shader[1] = app_magic_enchant_shader(w.enchantment);
     }
     be.offhand_anim = es->offhand_weapon ? es->offhand_anim : 0;
-    if (es->weapon_anim == 7 && es->ammo) {
+    if ((es->weapon_anim == 7 || es->weapon_anim == 9) && es->ammo) {
         OskItemInfo am;
         if (osk_items_get(es->ammo, &am) && items_mesh_exists(am.model_key)) be.quiver_key = am.model_key;
         be.arrow_key = CB.arrow_mesh;
@@ -13840,9 +13851,18 @@ void osk_app_refresh_body(void) {
     items_body_equipment(&es);
 }
 
-/* With a bow in hand and no arrows chosen, the best there are. */
+/* What a crossbow shoots. AMMO's "non-bolt" (4) is missing on some arrows of the base game (Forsworn, Nord hero); a bolt's
+ * projectile has 0x80 besides. */
+static int ammo_is_bolt(u32 form) {
+    OskRecAmmo a;
+    OskRecProj p;
+    return osk_rec_lookup_row(&CB.ammo, osk_item_base(form), &a, sizeof a) && !(a.flags & 4u) && ui_row("PROJ", a.projectile, &p, sizeof p) && (p.flags & 0x80u);
+}
+/* With a bow in hand and no arrows chosen, the best there are; bolts for a crossbow, and neither for the other. */
 static void items_pick_ammo(OskInvEquipStats *es) {
-    if (es->weapon_anim != 7 || !es->weapon || es->ammo) return;
+    if ((es->weapon_anim != 7 && es->weapon_anim != 9) || !es->weapon) return;
+    const int bolts = es->weapon_anim == 9;
+    if (es->ammo && ammo_is_bolt(es->ammo) == bolts) return;
     const OskInventory *inv = osk_inv_player();
     u32 best = 0;
     f32 dmg = 0.f;
@@ -13850,9 +13870,10 @@ static void items_pick_ammo(OskInvEquipStats *es) {
         if (inv->s[i].kind != OSK_ITEM_AMMO || inv->s[i].count <= 0) continue;
         OskItemInfo it;
         osk_items_get(inv->s[i].form, &it);
-        if (!(it.flags & 2u) && it.name[0] && (!best || it.damage > dmg)) best = inv->s[i].form, dmg = it.damage;
+        if (!(it.flags & 2u) && it.name[0] && ammo_is_bolt(inv->s[i].form) == bolts && (!best || it.damage > dmg)) best = inv->s[i].form, dmg = it.damage;
     }
-    if (!best || osk_inv_equip(best, 1) != OSK_OK) return;
+    if (best ? osk_inv_equip(best, 1) != OSK_OK : es->ammo == 0) return;
+    if (!best) osk_inv_equip(es->ammo, 0);
     osk_inv_equip_stats(es);
 }
 static void items_next_ammo(void) { items_apply_equipment(); }
@@ -14040,7 +14061,7 @@ static void items_apply_equipment(void) {
         pc->offhand_reach = 0.f;
         pc->offhand_speed = 1.f;
     }
-    pc->ranged = CB.weapon_anim == 7;
+    pc->ranged = CB.weapon_anim == 7 || CB.weapon_anim == 9;
     pc->two_handed = CB.weapon_anim == 5 || CB.weapon_anim == 6;
     pc->speed = !es.weapon || es.weapon_speed <= 0.f ? 1.f : es.weapon_speed * (CB.weapon_anim == 5 || CB.weapon_anim == 6 ? 1.5f : 1.f); /* fWeaponTwoHandedAnimationSpeedMult */
     if (!pc->ranged && osk_pcombat_drawing(pc)) pc->action = OSK_BODY_ACT_NONE;
@@ -17424,7 +17445,7 @@ static void bot_frame(f32 dt) {
         OskInvEquipStats es0;
         osk_inv_equip_stats(&es0);
         OskItemInfo bow;
-        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && bow.anim_type == 7); /* (nor the bow he shot with) */
+        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && (bow.anim_type == 7 || bow.anim_type == 9)); /* (nor the bow he shot with) */
     }
     if (inv && !brawl && !s_bot_bow.ref && (inv->n != wore || unarmed)) { /* puts on what he has found */
         wore = inv->n;

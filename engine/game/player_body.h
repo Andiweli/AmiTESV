@@ -45,6 +45,7 @@ typedef enum OskBodyAction {
     OSK_BODY_ACT_BASH_POWER,
     OSK_BODY_ACT_FALL,       /* knocked off his feet, whole body; lies until ... */
     OSK_BODY_ACT_GET_UP,
+    OSK_BODY_ACT_RELOAD,     /* a crossbow is spanned anew */
     OSK_BODY_ACT_COUNT
 } OskBodyAction;
 #define osk_body_act_down(a) ((a) == OSK_BODY_ACT_FALL || (a) == OSK_BODY_ACT_GET_UP) /* he lies, or gets up */
@@ -83,6 +84,7 @@ typedef struct OskBodyFrame {
     f32 yaw, pitch;          /* camera angles (first person arms) */
     u32 action;              /* OskBodyAction */
     f32 action_t;            /* seconds since the action started (3rd-person clip time) */
+    u8 spanned;              /* a crossbow: a bolt lies in it */
     f32 move_dir;            /* the way it goes, from the way it faces: radians, clockwise */
     f32 actor_fade_out;      /* additive: 0.0 = opaque (default), 1.0 = fully faded (1.0 - OskCamera.actor_fade) */
     int clip;                /* osk_body_clip: the whole body plays this clip (he uses furniture), 0 = none */

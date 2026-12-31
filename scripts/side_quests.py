@@ -157,9 +157,10 @@ if DLC:
         "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TT2"), "neloth": ("", "DLC2TTR1 DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR5 DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"),
         "thirsk": ("", "DLC2MHMisc DLC2MH01 DLC2MH02"), "skaal": ("", "DLC2SV01 DLC2SV02Misc DLC2SV02"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
-        "homestead": ("", "BYOHHouseFalkreath BYOHHouseBuilding"),
+        "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
-    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201"}  # (the cultists come once the Greybeards have spoken)
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201",
+              "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}  # (land for who has helped the jarl)  # (the cultists come once the Greybeards have spoken)
     AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
              ("dragonborn/DLC2MQ02", "DLC2")]
@@ -168,6 +169,8 @@ if DLC:
         for _q in _l.split():
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
+    for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
+        SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 200), ("300306c", 200), ("3003043", 200), ("300300f", 500), ("3003011", 50), ("3003012", 50), ("3003035", 100), ("300303f", 20)))
 
 NO_END = set()  # quests that no stage completes: they just stop
 

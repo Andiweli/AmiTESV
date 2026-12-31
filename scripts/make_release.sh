@@ -98,7 +98,7 @@ for f in "$STAGE"/bin/*; do
   codesign --force -s - "$f" 2>/dev/null
 done
 echo "$SHA" > "$STAGE/bin/BUILD_ID"
-cp "$ROOT"/tools/oskc/lists/*.txt "$STAGE/lists/"
+cp -R "$ROOT"/tools/oskc/lists/ "$STAGE/lists/"
 cp "$ROOT/scripts/convert_all.py" "$ROOT/scripts/convert_all.sh" "$ROOT/scripts/opensk_install.py" \
   "$ROOT/scripts/pak_missing.py" "$STAGE/scripts/"
 cp "$VPK" "$STAGE/OpenSKVita.vpk"
@@ -174,7 +174,7 @@ if [ "$WINDOWS" = 1 ]; then
     fi
   done
   echo "$SHA" > "$WSTAGE/bin/BUILD_ID"
-  cp "$ROOT"/tools/oskc/lists/*.txt "$WSTAGE/lists/"
+  cp -R "$ROOT"/tools/oskc/lists/ "$WSTAGE/lists/"
   cp "$ROOT/scripts/convert_all.py" "$ROOT/scripts/opensk_install.py" "$ROOT/scripts/pak_missing.py" "$WSTAGE/scripts/"
   (cd "$WSTAGE/python" && unzip -q "$CACHE/python-$PY_WIN_VER-embed-amd64.zip" && unzip -q "$CACHE/$CURSES_WHL" '_curses*.pyd')
   cp "$WSTAGE/python/LICENSE.txt" "$WSTAGE/licenses/python.txt"
