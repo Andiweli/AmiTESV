@@ -864,7 +864,7 @@ static WProp *wprop_get(u32 ref, int add) {
 }
 static void prop_late_clear(void);
 static void wprops_reset(void) {
-    clip_sounds_end();
+    clip_sounds_end(), cb_dragon_streams_end(1);
     osk_world_prop_clear_all();
     memset(&s_prop_scan, 0, sizeof s_prop_scan);
     s_breaks.n = s_breaks.at = 0;
@@ -1526,7 +1526,7 @@ static void app_props_frame(f32 dt) { /* after osk_world_update */
     s_play_t += dt;
     prop_rests_frame();
     wprops_restore();
-    clip_sounds_frame();
+    clip_sounds_frame(), cb_dragon_streams_end(0);
     prop_breaks_frame();
     prop_pads_frame();
     prop_wake_frame();

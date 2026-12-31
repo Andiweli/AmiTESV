@@ -2868,6 +2868,21 @@ static void test_live_events(void) {
     osk_dialogue_bark(ANNA, FCC("BUMP"), 1); /* what they say when they are bumped into */
     CHECK(is(274, 0, 0, ANNA, 1.f) && is(274, 0, 0, BORIS, 0.f));
     for (int i = 0; i < 200; i++) osk_dialogue_update(0.05f, &none);
+    CHECK(!osk_dialogue_view()->subtitle);
+    for (int i = 0; i < 3; i++) { /* a remark has its subtitle too: the nearest speaker's, and none from too far away */
+        f32 at[3], other[3];
+        u32 w = 0, c = 0;
+        CHECK(osk_quest_ref_position(W.qs, i == 1 ? BORIS : ANNA, at, &w, &c) && osk_quest_ref_position(W.qs, i == 1 ? ANNA : BORIS, other, &w, &c));
+        at[0] += (at[0] > other[0] ? 1.f : -1.f) * (i == 2 ? 1300.f : 20.f);
+        osk_dialogue_set_listener(at, w, c);
+        CHECK(osk_dialogue_bark(ANNA, FCC("HELO"), 1) && osk_dialogue_bark(BORIS, FCC("HELO"), 1));
+        for (int k = 0; k < 6; k++) osk_dialogue_update(0.05f, &none);
+        const OskDialogueView *v = osk_dialogue_view();
+        CHECK(osk_dialogue_speaking(ANNA) && osk_dialogue_speaking(BORIS));
+        CHECK(i == 2 ? !v->subtitle : v->subtitle && !strcmp(v->subtitle_speaker, osk_quest_ref_name(W.qs, i ? BORIS : ANNA)));
+        for (int k = 0; k < 200; k++) osk_dialogue_update(0.05f, &none);
+        CHECK(!v->subtitle || (osk_dialogue_view(), !v->subtitle));
+    }
     CHECK(osk_dialogue_begin(ANNA) && heard("AFAV"));
     osk_dialogue_end(), osk_dialogue_shutdown();
     world_close(&W);

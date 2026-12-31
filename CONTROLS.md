@@ -6,6 +6,7 @@
 |---|---|
 | Left stick / right stick | Move / look |
 | CROSS | Use: talk, open, take, read, pick a lock, pick a plant |
+| CROSS (held) | Pick up a loose thing or drag a body: it stays in your hand and follows where you look. CROSS again lets go |
 | TRIANGLE | Jump |
 | CIRCLE (held) | Sprint |
 | SQUARE | Draw or put away (held: shout) |
@@ -60,6 +61,8 @@ In the menus they stay as they are.
 
 - **Followers:** tap CROSS to talk, hold it to tell them what to do: point at the ground, a thing, a door, a seat or a person and
   press CROSS. CIRCLE ends it.
+- **Carrying:** very heavy things stay where they are, and with a heavy body you walk. What belongs to somebody may be carried about;
+  only taking it is a theft. Nobody sees through a bucket over the head: hold it by its bottom and it hangs upside down.
 - **Weapons without charge:** in the inventory SELECT shows the filled soul gems that can recharge the weapon.
 - **Lockpicking:** left stick turns the pick; hold the right stick, R or CROSS to turn the lock; CIRCLE gives up.
 - **Books:** left / right or L / R turn the pages, CROSS takes a book that lies in the world, CIRCLE closes it.

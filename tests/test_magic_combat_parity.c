@@ -931,7 +931,7 @@ static f32 rune_flies(const OskPerkOwner *o, u32 form, f32 floor_at) { /* a targ
     g_floor = floor_at;
     OskMagicSpell s = spell(effect(OSK_MGEF_ARCH_SUMMON, -1, 1.f, 10.f, 0), OSK_CAST_FIRE_AND_FORGET, OSK_DELIVERY_TARGET_LOCATION);
     s.form_id = form, s.effects[0].assoc = 0xABCu;
-    s.proj.form = 1, s.proj.type = OSK_PROJ_LOBBER, s.proj.speed = 2000.f, s.proj.range = 400.f;
+    s.proj.form = 1, s.proj.type = OSK_PROJ_LOBBER, s.proj.speed = 2000.f, s.proj.range = 4096.f, s.range = 400.f / OSK_MAGIC_FOOT;
     osk_magic_equip(&M, OSK_MAGIC_HAND_RIGHT, &s);
     F.aim_dir[0] = 0.f, F.aim_dir[1] = F.aim_dir[2] = -0.70710678f, F.aim_dir[1] = 0.70710678f;
     F.held[OSK_MAGIC_HAND_RIGHT] = 1;

@@ -240,6 +240,7 @@ void build(const esm::LoadOrder &lo, const esm::StringTables *st, oska::BsaSet &
     auto conds = [&](Table &t, const Record &r, const RecordData &d) {
         std::vector<u32> v;
         for (const Subrecord &s : d.subs()) {
+            if (s.type == tag("CIS2") && v.size() >= 8) v[v.size() - 4] = str(std::string((const char *)s.data, strnlen((const char *)s.data, s.size))); /* (a script variable's name) */
             if (s.type != tag("CTDA") || s.size < 32) continue;
             u32 w[8];
             std::memcpy(w, s.data, 32);
@@ -437,11 +438,13 @@ void build(const esm::LoadOrder &lo, const esm::StringTables *st, oska::BsaSet &
             if (const Subrecord *s = d.find(tag("WBDT")); s && s->size >= 2) f.bench = s->data[0], f.skill = s->data[1];
             for (const Subrecord &s : d.subs())
                 if (s.type == tag("FNPR") && s.size >= 2 && s.data[0] == 2) f.sleep = 1; // people lie in it
+            std::vector<u32> all;
             if (const Subrecord *s = d.find(tag("KWDA")))
                 for (u32 k = 0; k + 4 <= s->size; k += 4) {
                     u32 kw = form(r, rd32(s->data + k));
-                    if (benches.count(kw)) f.keyword = kw;
+                    if (benches.count(kw)) all.push_back(kw);
                 }
+            if (!all.empty()) f.keyword = all[0], f.keywords = furn.list(all, 1); /* (the Skyforge is a forge first) */
             if (f.bench || f.sleep || f.keyword) furn.add(r.form_id, f);
         } else if (t == tag("FLOR") || t == tag("TREE")) {
             const Subrecord *s = d.find(tag("PFIG"));

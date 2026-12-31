@@ -1031,17 +1031,27 @@ static void pickpocket_menu() {
     step();
     ask("ItemTransfer", {2147483647});
     EXPECT(s_pocket.n == 1 && s_pocket.form == LILY && s_pocket.count == 2 && s_pocket.value == 8);
-    // what is in the hand takes Misdirection, and the list says so
+    // what is in the hand is only shown to who has Misdirection
     for (int perk = 0; perk < 2; perk++) {
         if (perk) osk_skills_add_perk(&s_sk, OSK_PERK_MISDIRECTION);
         open(SWORD, 1, 0);
         his->s[0].flags |= OSK_INVF_EQUIPPED, his->revision++;
         step();
         const std::string LIST = "Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList";
-        EXPECT((shown((LIST + ".0.pickpocketChance").c_str()) == "0") == !perk);
+        EXPECT((shown((LIST + ".length").c_str()) == "0") == !perk);
+        EXPECT(!perk || shown((LIST + ".0.pickpocketChance").c_str()) != "0");
         if (!perk) ask("ItemTransfer", {1});
         EXPECT(!s_pocket.ok && osk_inv_count(his, SWORD) == 1);
     }
+    // nor what the game says is on them; a second one is
+    s_sk = keep;
+    osk_ui_set_worn_fn([](u32, u32 form) { return (int)(form == SWORD); });
+    for (s32 n : {1, 2}) {
+        open(SWORD, n, 0), his->revision++, step();
+        EXPECT(shown("Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList.length") == (n == 1 ? "0" : "1"));
+        if (n == 2) EXPECT(shown("Menu_mc.InventoryLists_mc.ItemsListHolder.List_mc.entryList.0.count") == "1");
+    }
+    osk_ui_set_worn_fn(nullptr);
     // all at once is no way to do it
     open(ROSE, 1, 0);
     ask("TakeAllItems");
@@ -1849,6 +1859,32 @@ int main(int argc, char **argv) {
         CHECK(osk_ui_map_take_found() == nullptr);
         osk_ui_map_update(near_it, 0x3c, 0); osk_ui_map_update(at_it, 0x3c, 0); CHECK(m[0].discovered);
         CHECK(osk_ui_map_take_found() == &m[0]); CHECK(osk_ui_map_take_found() == nullptr); // told of once
+        {   // a second map (Solstheim's), a world half its size on the first map, one on no map
+            const u32 isle = 0x04000800, vale = 0x02000bb5, book = 0x0401c0b2;
+            const OskMapTail tail = {OSK_MAP_TAIL_MAGIC, 2, 3, 1};
+            const OskMapWorld maps[2] = {{0x3c, 2, {-100.f, -100.f, 100.f, 100.f}, {50000.f, 80000.f}, 50.f}, {isle, 1, {0.f, 0.f, 10.f, 10.f}, {31000.f, 48000.f}, 70.f}};
+            const OskMapChild kids[3] = {{child, 1.f, {0.f, 0.f, 0.f}}, {vale, .5f, {-1000.f, 500.f, 0.f}}, {book, 0.f, {0.f, 0.f, 0.f}}};
+            OskMapMarker there = {};
+            there.ref = 0x04000300; there.world = isle;
+            const f32 radius = 0.f;
+            const auto add = [&](const void *d, size_t n) { map.insert(map.end(), (const u8 *)d, (const u8 *)d + n); };
+            add(&tail, sizeof tail); add(maps, sizeof maps); add(kids, sizeof kids); add(&there, sizeof there); add(&radius, 4);
+            CHECK(osk_ui_set_map(map.data(), (u32)map.size() - 1) == 0 && osk_ui_map_markers(&m) == 2); // cut short: the first map alone
+            CHECK(osk_ui_set_map(map.data(), (u32)map.size()) == 0);
+            CHECK(osk_ui_map_markers(&m) == 3 && m[2].at.ref == 0x04000300);
+            const f32 p[3] = {200.f, 100.f, 8.f};
+            f32 on[3] = {};
+            ui_map_enter(0x3c);
+            CHECK(ui_map_camera()->height[1] == 80000.f && ui_map_covers(child) && ui_map_covers(vale) && !ui_map_covers(isle));
+            CHECK(ui_map_put(vale, p, on) && on[0] == -900.f && on[1] == 550.f && on[2] == 4.f);
+            CHECK(ui_map_put(child, p, on) && on[0] == 200.f);
+            ui_map_enter(isle);
+            CHECK(ui_map_camera()->pitch == 70.f && ui_map_put(isle, p, on) && !ui_map_covers(0x3c) && !ui_map_covers(vale));
+            ui_map_enter(book); // Solstheim's map, and he is not on it
+            CHECK(ui_map_camera()->pitch == 70.f && !ui_map_put(book, p, on));
+            ui_map_enter(vale);
+            CHECK(ui_map_camera()->pitch == 50.f);
+        }
         CHECK(osk_ui_set_map(nullptr, 0) == 0); CHECK(osk_ui_map_markers(&m) == 0);
         osk_ui_map_reset_discovered();
     }

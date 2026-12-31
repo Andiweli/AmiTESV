@@ -156,6 +156,12 @@ const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref) {
     return "";
 }
 
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref) {
+    const OskRecNpc *n = osk_quest_display_name(qs, ref)[0] ? NULL : npc_of(qs, ref);
+    const char *s = n && n->short_name ? osk_q_str(qs, n->short_name) : "";
+    return s[0] ? s : osk_quest_ref_name(qs, ref);
+}
+
 static int is_lctn(const OskQuestSys *qs, u32 f);
 /* Where a reference is; a location (a location alias's) is where it is itself. */
 static u32 ref_location(const OskQuestSys *qs, u32 ref) {
@@ -332,7 +338,7 @@ static int is_child(OskQuestSys *qs, u32 ref) { /* the race says so (DATA 0x4); 
 enum {
     CF_GET_POS = 6, CF_GET_ANGLE = 8, CF_GET_STARTING_POS = 10, CF_GET_STARTING_ANGLE = 11, CF_GET_SECONDS_PASSED = 12,
     CF_GET_SCALE = 24, CF_IS_TURNING = 26, CF_GET_LINE_OF_SIGHT = 27, CF_GET_CLOTHING_VALUE = 41, CF_SAME_FACTION = 42, CF_SAME_RACE = 43,
-    CF_SAME_SEX = 44, CF_FACTION_RANK_DIFFERENCE = 60, CF_GET_ATTACKED = 63, CF_GET_LOCK_LEVEL = 65, CF_GET_IS_ALERTED = 91,
+    CF_SAME_SEX = 44, CF_FACTION_RANK_DIFFERENCE = 60, CF_GET_ATTACKED = 63, CF_GET_LOCK_LEVEL = 65, CF_GET_QUEST_VARIABLE = 79, CF_GET_IS_ALERTED = 91,
     CF_PLAYER_CONTROLS_DISABLED = 98, CF_GET_HEADING_ANGLE = 99, CF_IS_TORCH_OUT = 102, CF_IS_SHIELD_OUT = 103,
     CF_GET_WEAPON_ANIM_TYPE = 108, CF_IS_WEAPON_SKILL_TYPE = 109, CF_GET_CURRENT_AI_PACKAGE = 110, CF_IS_INTIMIDATED = 116,
     CF_IS_GREETING_PLAYER = 123, CF_HAS_BEEN_EATEN = 127, CF_GET_STAMINA_PERCENT = 128, CF_SAME_FACTION_PC = 133, CF_SAME_RACE_PC = 134,
@@ -853,6 +859,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_EQUIPPED_ITEM_TYPE: RET(is_actor(qs, subj) ? osk_q_equipped_type(qs, subj, (int)p1) : 0);
     case CF_IS_WARD_STATE: RET((subj && osk_quest_ward_up(qs, subj) ? 1u : 0u) == p1); /* 0 none, 1 absorbing, 2 broken */
+    case CF_GET_QUEST_VARIABLE: RET(0); /* TESV.exe 0x504620: 0 whatever it is asked (Winterhold's children at play, two lines of Jorleif's) */
     case CF_GET_KEYWORD_DATA_FOR_ALIAS: {
         const u32 l = alias_of(qs, quest, p1), *k = l ? osk_q_kv(qs, KV_LOCKW, is_lctn(qs, l) ? l : ref_location(qs, l), p2, 0) : NULL;
         RET(k ? *(const f32 *)k : 0.f);
@@ -1014,13 +1021,8 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
             if (osk_q_form_keywords_magic(qs, fx[e], &k, &n)) for (u32 i = 0; i < n; i++) has |= k[i] == p1;
         RET(has);
     }
-    case CF_EP_MAGIC_SPELL_HAS_SKILL: { /* actor value p1 (Destruction ...) */
-        u32 fx[16], has = 0;
-        const u32 n = subj ? osk_q_magic_effects(qs, subj, fx, 16) : 0;
-        OskRecMgef m;
-        for (u32 i = 0; i < n; i++) has |= qs->cb.form_row(qs->cb.user, OSK_FOURCC('M', 'G', 'E', 'F'), fx[i], &m, sizeof m) && (u32)m.skill == p1;
-        RET(has);
-    }
+    case CF_EP_MAGIC_SPELL_HAS_SKILL: /* actor value p1 (Destruction ...): its costliest effect's (TESV.exe 0x5057f0) */
+        RET((ctx->entry && ctx->entry->has_school ? ctx->entry->school : osk_q_magic_school(qs, subj)) == p1);
     case CF_EP_TEMPERING_ITEM_IS_ENCHANTED: { /* the item on the bench: what its record says */
         const u32 b = osk_q_ref_base(qs, subj), f = b ? b : subj, t = osk_q_fdir(qs, f);
         OskRecWeap w;
@@ -1216,6 +1218,7 @@ static int more_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
 }
 
 /* Returns 1 and sets *v when the function is known. */
+static const char *s_vm_name; /* osk_quest_cond_ctda's */
 static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskCondCtx *ctx, f32 *v) {
     u32 quest = ctx ? ctx->quest : 0;
     u32 p1 = c->param1, p2 = c->param2;
@@ -1279,7 +1282,7 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     case OSK_CF_GET_DISABLED: *v = (f32)(subj && osk_quest_ref_disabled(qs, subj)); return 1;
     case OSK_CF_GET_DEAD_COUNT: { u32 *k = osk_q_kv(qs, KV_ITEM, 0xDEADu, p1, 0); *v = k ? (f32)*k : 0.f; return 1; }
     case OSK_CF_GET_IN_CELL: { u32 cell = 0; osk_q_ref_loc(qs, subj, NULL, NULL, NULL, &cell); *v = (f32)(cell && cell == p1); return 1; }
-    case OSK_CF_GET_IN_WORLDSPACE: { u32 w = 0; osk_q_ref_loc(qs, subj, NULL, NULL, &w, NULL); *v = (f32)(w && w == p1); return 1; }
+    case OSK_CF_GET_IN_WORLDSPACE: { u32 w = 0; osk_q_ref_loc(qs, subj, NULL, NULL, &w, NULL); *v = (f32)(w && (w == p1 || (is_flst(qs, p1) && osk_q_form_in_list(qs, p1, w)))); return 1; } /* (or a list of them) */
     case OSK_CF_IS_IN_INTERIOR: { u32 cell = 0; osk_q_ref_loc(qs, subj, NULL, NULL, NULL, &cell); *v = (f32)(cell != 0); return 1; }
     case OSK_CF_GET_IN_CURRENT_LOC: *v = (f32)loc_is_or_child(qs, ref_location(qs, subj), p1); return 1;
     case OSK_CF_GET_IN_CURRENT_LOC_ALIAS: {
@@ -1475,8 +1478,9 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     case OSK_CF_GET_VM_SCRIPT_VARIABLE: /* T-QUEST7: a variable of a script on reference p1 (the Blackreach lock's isOpen_var) */
     case OSK_CF_GET_VM_QUEST_VARIABLE: {
         const u32 obj = c->func == OSK_CF_GET_VM_SCRIPT_VARIABLE ? RP(p1) : p1;
-        const char *name = NULL;
-        if (c->str & OSK_AI_STR) { /* a package condition (quest_ai.osk) */
+        const char *name = s_vm_name;
+        if (name) {
+        } else if (c->str & OSK_AI_STR) { /* a package condition (quest_ai.osk) */
             const u32 o = c->str & ~OSK_AI_STR;
             if (qs->t.aist && o < hdr(qs->t.aist)->count) name = (const char *)qs->t.aist + hdr(qs->t.aist)->rows_offset + o;
         } else if (c->str && qs->t.strd) name = (const char *)qs->t.strd + hdr(qs->t.strd)->rows_offset + c->str;
@@ -1487,7 +1491,10 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
         const void *tab = (c->str & OSK_AI_STR) ? qs->t.aist : qs->t.strd;
         const u32 slot = (c->str * 2654435761u) >> 26;
         u32 id1, id2;
-        if (s_vmvar[slot].vm == qs->vm && s_vmvar[slot].tab == tab && s_vmvar[slot].str == c->str) {
+        if (s_vm_name) {
+            id1 = osk_script_name(qs->vm, name);
+            id2 = name[0] == ':' && name[1] == ':' ? osk_script_name(qs->vm, name + 2) : OSK_SCR_NONE;
+        } else if (s_vmvar[slot].vm == qs->vm && s_vmvar[slot].tab == tab && s_vmvar[slot].str == c->str) {
             id1 = s_vmvar[slot].id1;
             id2 = s_vmvar[slot].id2;
         } else {
@@ -1590,6 +1597,17 @@ static void cond_trace(OskQuestSys *qs, const OskRecCond *c, u32 at, const OskCo
              (unsigned)c->func, (unsigned)c->param1, (unsigned)c->param2, (unsigned)c->run_on, (int)c->param3, (double)v, known ? "" : " (unknown)", (unsigned)c->op, (double)c->value.f);
 }
 #endif
+int osk_quest_cond_ctda(OskQuestSys *qs, const u32 c[8], const char *name) {
+    const OskCondCtx ctx = {.subject = OSK_PLAYER_REF, .strict = 1};
+    OskRecCond r;
+    memset(&r, 0, sizeof r);
+    r.op = (u8)(c[0] >> 5 & 7u), r.flags = (u8)(c[0] & 0x1Fu), r.func = (u16)c[2];
+    r.value.glob = c[1], r.param1 = c[3], r.param2 = c[4], r.run_on = (u8)c[5], r.reference = c[6], r.param3 = (s32)c[7];
+    s_vm_name = name;
+    const int ok = eval_one(qs, &r, &ctx);
+    s_vm_name = NULL;
+    return ok;
+}
 int osk_quest_cond_eval(OskQuestSys *qs, OskRecCondRef ref, const OskCondCtx *ctx) {
     if (!ref.count || !qs->conds) return 1;
     if (ref.first + ref.count > qs->ncond) return 1;

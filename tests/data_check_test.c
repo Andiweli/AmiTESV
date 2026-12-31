@@ -30,7 +30,7 @@ int main(void) {
     CHECK(!osk_data_check(root, msg, sizeof msg) && strstr(msg, "older version"));
     manifest("", 0, 5, 1);
     CHECK(osk_data_check(root, msg, sizeof msg) && !msg[0]);
-    manifest("ui", -1, 5, 1);
+    manifest("ui", -2, 5, 1);
     CHECK(!osk_data_check(root, msg, sizeof msg) && strstr(msg, "older version"));
     manifest("ui", -99, 5, 1); /* 1.0's list has no formats */
     CHECK(!osk_data_check(root, msg, sizeof msg) && strstr(msg, "older version"));

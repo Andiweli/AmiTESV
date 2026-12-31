@@ -753,6 +753,18 @@ static u32 find_thing(const OskQuestSys *qs, const OskRecPkaiInput *in, u32 n, c
     }
     return 0;
 }
+/* A package may send somebody on his feet to one that flies (MQ206HeroAttackAlduin: within 425 of Alduin, who is over the
+ * abyss by then). He goes as near as the ground leads: the heroes of the Elder Scroll's vision walked over the edge, and their
+ * scene waited for them for ever, the player's controls gone. */
+#define HANGS 300.f
+static void on_foot_to(OskQuestSys *qs, AiActor *a) {
+    Spot me;
+    f32 gz;
+    if (a->kind != OSK_QAI_DIR_GOTO || !qs->wf.under || a->perch || ai_flies(qs, a) || !ref_spot(qs, a->ref, &me) ||
+        !same_space(me.world, me.cell, a->goal_world, a->goal_cell) || !qs->wf.ground ||
+        !qs->wf.ground(qs->wf.user, a->goal[0], a->goal[1], a->goal[2], me.world, me.cell, &gz) || a->goal[2] - gz < HANGS) return;
+    if (!qs->wf.under(qs->wf.user, me.pos, a->goal, me.world, me.cell)) memcpy(a->goal, me.pos, 12); /* (he stays) */
+}
 static void leaf_begin(OskQuestSys *qs, AiActor *a) {
     const OskRecPkai *p = pkai_of(qs, a->pkg);
     a->with = 0;
@@ -1018,6 +1030,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
         a->radius = rad > 128.f ? rad : 128.f;
         break;
     }
+    on_foot_to(qs, a);
 }
 
 /* T-QUEST2: next point of a logical walk inside one space: the navmesh waypoints from the game's path function when it
@@ -2882,9 +2895,14 @@ static void acting_list(OskQuestSys *qs) {
     }
 }
 
+#include "quest_fight.inc.h"
 static u32 pick(OskQuestSys *qs, AiActor *a, u32 *quest, u32 *scene, s16 *act, u8 *src) {
     qs->ai_st.evals++;
     *quest = 0; *scene = 0; *act = -1; *src = AI_SRC_NONE;
+    { /* 0. in a fight, what it is to do instead */
+        const u32 o = order_package(qs, a->ref, quest, src);
+        if (o) return o;
+    }
     /* 1. scene package actions running on this actor */
     if (qs->t.scap && qs->t.scen) {
         if (!s_acting.valid || s_acting.qs != qs || s_acting.scene_gen != qs->scene_gen || s_acting.alias_gen != qs->alias_gen)
@@ -3348,6 +3366,7 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
     tmp.ref = actor;
     tmp.quest = p->quest;
     tmp.pkg = pack;
+    const int greets = pkg_greets(qs, pack);
     const OskRecPkaiLeaf *l = leaves_of(qs, p);
     const OskRecPkaiInput *in0 = inputs_of(qs, p);
     for (u32 i = 0; i < p->leaves.count; i++) {
@@ -3374,7 +3393,10 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
                     in[j].sub != 6 && in[j].sub != 8)
                     continue; /* near self / current location: no destination */
                 if (!input_spot(qs, &tmp, &in[j], &sp, &r, &rad)) continue;
-                if (r == actor) continue;
+                /* who is to speak to the player goes about at the place he waits at until the player comes by; the way over to
+                 * the player is greeters_want's (the guard of Markarth's museum came after him into Bleak Falls Barrow, #250).
+                 * Nor does who keeps an eye on him in the house go where he is (Alva and Hroggar) */
+                if (r == actor || (r == OSK_PLAYER_REF && (greets || pass))) continue;
                 if (world) *world = sp.cell ? 0u : sp.world;
                 if (cell) *cell = sp.cell;
                 if (pos) memcpy(pos, sp.pos, 12);
@@ -3560,6 +3582,8 @@ static void scan_begin(OskQuestSys *qs) {
             !osk_quest_ref_disabled(qs, a->ref)) scan_want_add(a->ref);
     }
     if (qs->player_ai_driven) scan_want_add(OSK_PLAYER_REF);
+    for (u32 i = 0; s_orders_qs == qs && i < ORDERS_MAX; i++)
+        if (s_orders[i].ref && s_orders[i].o.kind == OSK_QFO_INSTEAD && !ref_dead(qs, s_orders[i].ref)) scan_want_add(s_orders[i].ref);
     if (qs->nqapk) {
         u32 order[512], rank[512], n = 0;
         for (u32 i = 0; i < qs->nqapk; ) {
@@ -5749,6 +5773,37 @@ static void trap_right_step(OskQuestSys *qs, f32 dt) {
     OSK_LOGI("quest: the bars of Saarthal were left up: down with them");
     osk_quest_activate(qs, LEVER, LEVER);
 }
+/* The vision of Saarthal begins as he and Tolfdir come to its place, and only if neither fights then: with the fight over nobody
+ * steps into the triggers again (Tolfdir walks through the player's flames as the wall gives way, and takes it ill), and the quest
+ * stood still for good. Begun again when it should run and does not; so do games saved like that. */
+static s32 quest_var(OskQuestSys *qs, u32 quest, const char *name) {
+    OskScriptValue v;
+    const u32 id = osk_script_name(qs->vm, name);
+    return id != OSK_SCR_NONE && osk_script_form_get_var(qs->vm, quest, 0, id, &v) == OSK_OK ? v.v.i : 0;
+}
+static void vision_right_step(OskQuestSys *qs, f32 dt) {
+    enum { MG02 = 0x1F252, CELL = 0x15220, MONKS = 0xFBFDD, VISION = 0x25147, TOLFDIR = 0x1C1A1 };
+    static const f32 place[3] = {-1143.f, 6269.f, -240.f};
+    f32 p[3], *t = &qs->vision_t;
+    u32 w, c;
+    int due = qs->player_cell == CELL && !qs->cl_active && !qs->talking && osk_quest_is_running(qs, MG02) && osk_quest_stage_done(qs, MG02, 40) &&
+              !osk_quest_stage_done(qs, MG02, 50) && !osk_quest_scene_playing(qs, VISION);
+    if (due) { /* 1: Tolfdir is on his way, 2: he is there, 3: the vision has begun */
+        const s32 at = quest_var(qs, MG02, "::TolfdirUpdate_var");
+        due = (at == 3 || (at == 2 && quest_var(qs, MG02, "::PlayerVisionReady_var") == 1)) && !osk_quest_combat_target(qs, TOLFDIR) &&
+              osk_q_cond_value(qs, OSK_CF_IS_IN_COMBAT, OSK_PLAYER_REF, 0, 0) == 0.f;
+    }
+    for (u32 i = 0; due && i < 2; i++) { /* both at the place */
+        due = osk_quest_ref_position(qs, i ? TOLFDIR : OSK_PLAYER_REF, p, &w, &c) && c == CELL;
+        const f32 dx = p[0] - place[0], dy = p[1] - place[1];
+        due = due && dx * dx + dy * dy < 700.f * 700.f;
+    }
+    if (!due) { *t = 0.f; return; }
+    if ((*t += dt) < 12.f) return; /* (longer than all that comes before its scene) */
+    *t = 0.f;
+    OSK_LOGI("quest: the vision of Saarthal did not begin: now");
+    osk_script_send_event(qs->vm, osk_script_obj(MG02, 0), osk_script_name(qs->vm, "TriggerVision"), NULL, 0);
+}
 static void cell_pass_step(OskQuestSys *qs) {
     if (qs->player_cell != qs->cl_cell) {
         if (qs->place_unknown) qs->unload_due = 1;
@@ -5869,19 +5924,26 @@ static const char *const kLoadAhead[] = {
      * were gone) */
     "dunmossmotherquestmanager", "dunvaltheimsetstageonunload", "dunwhiteriverwatchsetstageonunload", "dunrobbersgorgereset",
     "da06largashburhostileresetscript", "defaultdisableonresetiflocwascleared", "dunposthelgenfxdisablescript", "dunpoitundramarshdogscript",
-    /* the same of the three DLCs: all of theirs that is placed out of doors, no actor, and acts on such an event (Apocrypha's
-     * tentacles and Hermaeus Mora's faces, the hours of Solstheim's traders, what begins the Skaal's wishes once the player has left
-     * them; the Soul Cairn's lightning, waygates, poison blooms; the carriage, hatchery and gardens of the Hearthfire houses) */
-    "dlc2startsvquests", "dlc2trapapotentacle", "dlc2apofontactscript", "dlc2audiorepeateractivator01script",
-    "dlc2dunhaknirpoirieklingscript", "dlc2dunkarstaagthronescript", "dlc2dunnchardakdoorseal", "dlc2dunnchardakpedestalscript",
-    "dlc2dunstandingstonetreefx", "dlc2standingstonefx", "dlc2hermaeusmorafacefxscript", "dlc2mq05hermaeusmorafxscript",
-    "dlc2miraakaltarscript", "dlc2merchmerchantschedule", "dlc2wordwalltriggerbendwillscript", "audiorepeateractivator01script",
-    "dlc01soulcairntargetscript", "dlc01soulhorseencounter", "dlc1_2stateactivatorwithglobal", "dlc1_bf_fallingdebriscontrollerscript",
-    "dlc1arkngthamzrumbletrigscript", "dlc1aurielsbowactivatetrigscript", "dlc1dunwaygatedoorscript", "dlc1ld_aetheriumpedestalref",
-    "dlc1ld_towerrumbleshakemanager", "dlc1randomlightningstriketrigscript", "dlc1trappoisonbloom", "dlc1vcembertogglescript",
-    "dlc1vcmoondialscript", "dlc1vcmoondialtilescript", "dlc1vq03barrierpylonscript", "dlc1vyrthurrefbossfightfxscript",
-    "dlc1weatherchangetrigger", "dlc1wordwalltrigger02script", "dlcweatherswapzonescript", "byohhousecarriagescript",
-    "byohhousefishhatcheryscript", "byohhouseinteriorswaptrigger", "byohplantersoilscript", "dlchouseexteriorfinishroomscript"};
+    "defaultnofavoronload",
+    /* the same of the three expansions: what a house's yard puts there once it is paid for or built (its animals switch
+     * themselves on), the Forgotten Vale's statues and falling rocks, moon dial and pylons, the Soul Cairn's lightning, the
+     * switched-off people of the All-Maker stones, Nchardak's water works, Miraak's altars */
+    "byohhousechickenscript", "byohhousecowscript", "byohhousehorsescript", "byohhousecarriagescript", "byohhousehorkerscript",
+    "byohhousemudcrabscript", "byohhousefishhatcheryscript", "byohhouseinteriorswaptrigger", "byohplantersoilscript",
+    "dlchouseexteriorfinishroomscript", "dlc01soulhorseencounter", "dlc1_bf_fallingdebriscontrollerscript",
+    "dlc1_bf_falmerstatuescript", "dlc1arkngthamzrumbletrigscript", "dlc1aurielsbowactivatetrigscript", "dlc1dunlevelcheck",
+    "dlc1gargoyleambushscript", "dlc1ld_aetheriumpedestalref", "dlc1ld_towerrumbleshakemanager",
+    "dlc1randomlightningstriketrigscript", "dlc1vcmoondialscript", "dlc1vcmoondialtilescript", "dlc1vq03barrierpylonscript",
+    "norportcullisscript", "dlc2dunhaknirpoirieklingscript", "dlc2dunkarstaagthronescript", "dlc2dunnchardakdoorseal",
+    "dlc2dunnchardakpedestalscript", "dlc2explodingspidereggscript", "dlc2hermaeusmorafacefxscript", "dlc2miraakaltarscript",
+    "dlc2mq05hermaeusmorafxscript", "dlc2mq06dragonscript", "dlc2pillaractordisablerscript", "dlc2pillarmonsterscript",
+    "dlc2rieklingbarrelambushscript", "dlc2startsvquests",
+    "dlc1dunwaygatedoorscript", "dlc01soulcairntargetscript", "dlc1_2stateactivatorwithglobal", "dlc1vcembertogglescript",
+    "dlc2standingstonefx", "dlc2dunstandingstonetreefx", "dlc2apofontactscript",
+    /* Apocrypha's tentacles, the hours of Solstheim's traders, what is only heard */
+    "dlc2trapapotentacle", "dlc2audiorepeateractivator01script", "dlc2merchmerchantschedule",
+    "dlc2wordwalltriggerbendwillscript", "audiorepeateractivator01script", "dlc1trappoisonbloom",
+    "dlc1vyrthurrefbossfightfxscript", "dlc1weatherchangetrigger", "dlc1wordwalltrigger02script", "dlcweatherswapzonescript"};
 #define CARRIAGE_ONLOAD_MAX 1536u
 #define CARRIAGE_ONLOAD_BUDGET 2u
 static struct {
@@ -5892,7 +5954,7 @@ static struct {
     u8 valid_cell;
     u32 ref[CARRIAGE_ONLOAD_MAX], world[CARRIAGE_ONLOAD_MAX];
     s16 rx[CARRIAGE_ONLOAD_MAX], ry[CARRIAGE_ONLOAD_MAX];
-    u8 loaded[CARRIAGE_ONLOAD_MAX];
+    u8 loaded[CARRIAGE_ONLOAD_MAX], who[CARRIAGE_ONLOAD_MAX];
 } g_carriage;
 static int cx_in(s32 gx, s32 gy, u32 w, u32 cw, s32 cgx, s32 cgy);
 static int load_ahead(const OskQuestSys *qs, const OskScrBindForm *f, const u32 *cls, u32 n) { /* has it one of these scripts? */
@@ -5906,6 +5968,7 @@ static void load_ahead_add(u32 ref, const OskRecRefLoc *l) {
     if (g_carriage.n >= CARRIAGE_ONLOAD_MAX) { OSK_LOGW("quest: no room for %08x among what loads ahead (%u)", (unsigned)ref, CARRIAGE_ONLOAD_MAX); return; }
     const u32 ci = g_carriage.n++;
     g_carriage.loaded[ci] = 0;
+    g_carriage.who[ci] = (l->flags & OSK_REFL_ACTOR) != 0;
     g_carriage.ref[ci] = ref;
     g_carriage.world[ci] = l->world;
     g_carriage.rx[ci] = (s16)floorf(l->pos[0] / 4096.f);
@@ -5926,7 +5989,7 @@ static void carriage_onload_step(OskQuestSys *qs) {
             u32 base[96], nbase = 0; /* things all of whose kind have it */
             for (u32 i = 0; i < h->form_count; i++) {
                 if (!load_ahead(qs, &f[i], cls, OSK_ARRAY_COUNT(cls))) continue;
-                if (f[i].kind != OSK_SCR_BK_REFR) { if (nbase < OSK_ARRAY_COUNT(base)) base[nbase++] = f[i].form_id; continue; }
+                if (f[i].kind != OSK_SCR_BK_REFR && f[i].kind != OSK_SCR_BK_ACHR) { if (nbase < OSK_ARRAY_COUNT(base)) base[nbase++] = f[i].form_id; continue; }
                 const OskRecRefLoc *l = osk_q_refl(qs, f[i].form_id);
                 if (l && !l->cell) load_ahead_add(f[i].form_id, l);
             }
@@ -5952,7 +6015,8 @@ static void carriage_onload_step(OskQuestSys *qs) {
             if (rx < gx - 3 || rx > gx + 3 || ry < gy - 3 || ry > gy + 3) g_carriage.loaded[i] = 0;
             continue;
         }
-        if (!cx_in(rx, ry, g_carriage.world[i], qs->player_world, gx, gy) || osk_quest_ref_disabled(qs, ref)) continue;
+        if (g_carriage.who[i] && !osk_quest_ref_disabled(qs, ref)) continue; /* (somebody who is there hears it as his AI begins) */
+        if (!cx_in(rx, ry, g_carriage.world[i], qs->player_world, gx, gy)) continue; /* (what is switched off hears of its cell too: it may switch itself on then) */
         if (sent >= CARRIAGE_ONLOAD_BUDGET) { more = 1; continue; }
         g_carriage.loaded[i] = 1;
         if (osk_q_ref_load(qs, ref)) {
@@ -6236,10 +6300,12 @@ void osk_quest_ai_update(OskQuestSys *qs, f32 dt) {
     if (qs->nbreak_self) break_step(qs, dt);
     carriage_onload_step(qs);
     fights_apart(qs, dt);
+    orders_step(qs, dt);
     if (!qs->t.pkai && !qs->t.trig && !qs->t.actv && !qs->ai_st.anim_regs && !qs->nriders && !qs->ntethers) return;
     u64 t0 = osk_time_us();
     if (qs->nload_late) load_late_step(qs);
     trap_right_step(qs, dt);
+    vision_right_step(qs, dt);
     cell_pass_step(qs);
     fx_onload_step(qs);
     if (qs->place_unknown) qs->unknown_t += dt;
@@ -6499,7 +6565,7 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
     const OskRecPkai *pk = a->pkg ? (const OskRecPkai *)osk_rec_find(qs->t.pkai, a->pkg) : NULL;
     d->unarmed = pk && (pk->pkdt_flags & 0x200000u);
     d->drawn = (pk && (pk->pkdt_flags & 0x800000u)) || (osk_quest_actor_state(qs, a->ref) & OSK_QAS_ALERT); /* (0x6dc790: Actor.SetAlert has him keep it in hand like the package's flag) */
-    d->ignores = pk && (pk->pkdt_flags & 0x100000u);
+    d->ignores = pk && (pk->pkdt_flags & 0x100000u) && !order_runs(qs, a->ref, a->pkg);
     /* issue #18: Alduin over Helgen fights from the air and never lands or perches for it (his packages there have a
      * combat style of their own, csDragonCharGenNoLandNoPerch): he keeps to the flight his package gives him. */
     d->fights = !d->ignores && a->ref != 0x00032DB7u;
@@ -7083,7 +7149,52 @@ u32 osk_quest_spell_objects(OskQuestSys *qs, u32 caster, u32 spell, const f32 po
     else if (best) osk_q_spell_lands(qs, caster, spell, best);
     return best;
 }
-u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) {
+/* Cached open-addressing set of all filled alias refs across running quests (rebuilt only on alias/running change):
+ * turns use_matters()'s O(1815 quests * aliases) scan per nearby activator into an O(1) L1 hash probe! */
+#define RUN_ALIAS_HASH 4096u
+static struct {
+    const OskQuestSys *qs;
+    u32 gen, rgen, overflow;
+    u32 tab[RUN_ALIAS_HASH];
+    u8 keeps[RUN_ALIAS_HASH]; /* what an alias makes of its person: OSK_QACT_ESSENTIAL, OSK_QACT_PROTECTED */
+} s_run_alias;
+/* Where the set has it: its place + 1, 0: no running quest's alias holds it, ~0: the set is too small to say. */
+static u32 run_alias_at(const OskQuestSys *qs, u32 ref) {
+    if (s_run_alias.qs != qs || s_run_alias.gen != qs->alias_gen + 1u || s_run_alias.rgen != qs->run_gen + 1u) {
+        s_run_alias.qs = qs;
+        s_run_alias.gen = qs->alias_gen + 1u;
+        s_run_alias.rgen = qs->run_gen + 1u;
+        s_run_alias.overflow = 0;
+        memset(s_run_alias.tab, 0, sizeof s_run_alias.tab);
+        memset(s_run_alias.keeps, 0, sizeof s_run_alias.keeps);
+        u32 count = 0;
+        for (u32 qi = 0; qi < qs->nquest; qi++) {
+            if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
+            const OskRecList al = qs->qrows[qi].aliases;
+            const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, al, 16);
+            for (u32 i = 0; i < al.count; i++) {
+                const u32 f = qs->alias_fill[al.first + i];
+                if (!f) continue;
+                if (count >= RUN_ALIAS_HASH * 3u / 4u) { s_run_alias.overflow = 1; break; }
+                u32 slot = (f * 2654435761u) & (RUN_ALIAS_HASH - 1u);
+                while (s_run_alias.tab[slot] && s_run_alias.tab[slot] != f) slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
+                if (!s_run_alias.tab[slot]) { s_run_alias.tab[slot] = f; count++; }
+                if (a[i].kind != OSK_QALIAS_REF) continue;
+                if (a[i].flags & OSK_QALIAS_F_ESSENTIAL) s_run_alias.keeps[slot] |= OSK_QACT_ESSENTIAL;
+                if (a[i].flags & OSK_QALIAS_F_PROTECTED_RT) s_run_alias.keeps[slot] |= OSK_QACT_PROTECTED;
+            }
+            if (s_run_alias.overflow) break;
+        }
+    }
+    if (s_run_alias.overflow) return ~0u;
+    u32 slot = (ref * 2654435761u) & (RUN_ALIAS_HASH - 1u);
+    while (s_run_alias.tab[slot]) {
+        if (s_run_alias.tab[slot] == ref) return slot + 1u;
+        slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
+    }
+    return 0;
+}
+u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) { /* (of everybody in sight, four times a second) */
     OskQuestSys *qs = (OskQuestSys *)cqs;
     if (!qs || !actor || actor == OSK_PLAYER_REF) return 0;
     u32 base = osk_q_ref_base(qs, actor), f = 0;
@@ -7101,7 +7212,9 @@ u32 osk_quest_actor_protection(const OskQuestSys *cqs, u32 actor) {
     const RefState *gr = osk_q_ref(qs, actor, 0);
     if (gr && (gr->flags & RS_GHOST_SET)) f = (f & ~OSK_QACT_GHOST) | ((gr->flags & RS_GHOST) ? OSK_QACT_GHOST : 0u);
     /* a running quest's alias makes its actor essential (FNAM 0x40) or protected (0x400) while it holds it */
-    if (!(f & OSK_QACT_ESSENTIAL) && ref_in_running_alias(qs, actor))
+    const u32 at = f & OSK_QACT_ESSENTIAL ? 0u : run_alias_at(qs, actor);
+    if (at && at != ~0u) f |= s_run_alias.keeps[at - 1u];
+    else if (at)
         for (u32 qi = 0; qi < qs->nquest && !(f & OSK_QACT_ESSENTIAL); qi++) {
             if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
             const OskRecQust *q = &qs->qrows[qi];
@@ -7609,45 +7722,10 @@ int osk_quest_is_furniture(const OskQuestSys *qs, u32 ref) {
     const u32 base = qs->t.furn && ref ? osk_q_ref_base(qs, ref) : 0;
     return base && osk_rec_find(qs->t.furn, base) != NULL;
 }
-/* Cached open-addressing set of all filled alias refs across running quests (rebuilt only on alias/running change):
- * turns use_matters()'s O(1815 quests * aliases) scan per nearby activator into an O(1) L1 hash probe! */
-#define RUN_ALIAS_HASH 4096u
-static struct {
-    const OskQuestSys *qs;
-    u32 gen, rgen, overflow;
-    u32 tab[RUN_ALIAS_HASH];
-} s_run_alias;
 static int ref_in_running_alias(const OskQuestSys *qs, u32 ref) {
     if (!ref) return 0;
-    if (s_run_alias.qs != qs || s_run_alias.gen != qs->alias_gen + 1u || s_run_alias.rgen != qs->run_gen + 1u) {
-        s_run_alias.qs = qs;
-        s_run_alias.gen = qs->alias_gen + 1u;
-        s_run_alias.rgen = qs->run_gen + 1u;
-        s_run_alias.overflow = 0;
-        memset(s_run_alias.tab, 0, sizeof s_run_alias.tab);
-        u32 count = 0;
-        for (u32 qi = 0; qi < qs->nquest; qi++) {
-            if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
-            const OskRecList al = qs->qrows[qi].aliases;
-            for (u32 i = 0; i < al.count; i++) {
-                const u32 f = qs->alias_fill[al.first + i];
-                if (!f) continue;
-                if (count >= RUN_ALIAS_HASH * 3u / 4u) { s_run_alias.overflow = 1; break; }
-                u32 slot = (f * 2654435761u) & (RUN_ALIAS_HASH - 1u);
-                while (s_run_alias.tab[slot] && s_run_alias.tab[slot] != f) slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
-                if (!s_run_alias.tab[slot]) { s_run_alias.tab[slot] = f; count++; }
-            }
-            if (s_run_alias.overflow) break;
-        }
-    }
-    if (!s_run_alias.overflow) {
-        u32 slot = (ref * 2654435761u) & (RUN_ALIAS_HASH - 1u);
-        while (s_run_alias.tab[slot]) {
-            if (s_run_alias.tab[slot] == ref) return 1;
-            slot = (slot + 1u) & (RUN_ALIAS_HASH - 1u);
-        }
-        return 0;
-    }
+    const u32 at = run_alias_at(qs, ref);
+    if (at != ~0u) return at != 0;
     for (u32 qi = 0; qi < qs->nquest; qi++) {
         if (!(qs->qstate[qi].flags & QS_RUNNING)) continue;
         const OskRecList al = qs->qrows[qi].aliases;
@@ -8088,7 +8166,7 @@ int osk_quest_ignores_combat(OskQuestSys *qs, u32 actor) {
     if (osk_quest_actor_restrained(qs, actor)) return 1;
     const AiActor *ai = qs ? ai_find(qs, actor) : NULL;
     const OskRecPkai *pk = ai && ai->pkg ? pkai_of(qs, ai->pkg) : NULL;
-    return pk && pk->pkdt_flags & 0x100000u;
+    return pk && pk->pkdt_flags & 0x100000u && !order_runs(qs, actor, ai->pkg); /* (what it does in a fight does not end it) */
 }
 int osk_quest_actor_hostile(OskQuestSys *qs, u32 actor) { return osk_quest_actor_hostile_as(qs, actor, 0); }
 /* T-CHARS4: `npc` = the NPC_ the actor actually is (a levelled creature's pick; 0 = not known). Who attacks the player:
@@ -8677,6 +8755,8 @@ void osk_q_ai_init(OskQuestSys *qs) {
     if (t->smhr && !tab_ok(t->smhr, OSK_FOURCC('S', 'M', 'H', 'R'), sizeof(f32))) t->smhr = NULL;
     if (t->rakw && !tab_ok(t->rakw, OSK_FOURCC('R', 'A', 'K', 'W'), sizeof(OskRecList))) t->rakw = NULL;
     if (t->qafi && !tab_ok(t->qafi, OSK_FOURCC('Q', 'A', 'F', 'I'), sizeof(OskRecList))) t->qafi = NULL;
+    if (t->npec && !tab_ok(t->npec, OSK_FOURCC('N', 'P', 'E', 'C'), sizeof(OskRecList))) t->npec = NULL;
+    if (t->qaec && !tab_ok(t->qaec, OSK_FOURCC('Q', 'A', 'E', 'C'), sizeof(OskRecList))) t->qaec = NULL;
     if (t->ncut && !tab_ok(t->ncut, OSK_FOURCC('N', 'C', 'U', 'T'), sizeof(OskRecTrig))) t->ncut = NULL;
     if (t->trkw && !tab_ok(t->trkw, OSK_FOURCC('T', 'R', 'K', 'W'), 4)) t->trkw = NULL;
     if (t->dest && !tab_ok(t->dest, OSK_FOURCC('D', 'E', 'S', 'T'), sizeof(OskRecDest))) t->dest = NULL;
@@ -8792,7 +8872,7 @@ void osk_q_ai_reset(OskQuestSys *qs) {
     /* the place the save is in loads with its scripts, as after a start of the game: an autosave made at the door comes
      * before the pass is through, and dying in the same place left the rest of its gates and levers without it */
     qs->cl_cell = 0;
-    qs->nload_late = 0, qs->trap_t = 0.f;
+    qs->nload_late = 0, qs->trap_t = qs->vision_t = 0.f;
     memset(g_fx.loaded, 0, sizeof g_fx.loaded);
     memset(g_carriage.loaded, 0, sizeof g_carriage.loaded), g_carriage.valid_cell = 0;
     qs->sleep_stop = 0;

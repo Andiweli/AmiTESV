@@ -4,6 +4,7 @@
 #include "core/letters.h"
 #include "game/skills.h"
 #include "inventory/inventory.h"
+#include "quest/quest.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -146,6 +147,12 @@ static void str_in(const char *pool, OskRecStr s, char *out, u32 cap) {
 void ui_strp(OskRecStr s, char *out, u32 cap) { str_in("STRP", s, out, cap); }
 void ui_stru(OskRecStr s, char *out, u32 cap) { str_in("STRU", s, out, cap); }
 
+int ui_cond_player(const struct OskQuestSys *qs, const u32 c[8]) {
+    char name[96] = "";
+    if (!qs) return 0;
+    if ((c[2] & 0xffffu) == 629u) ui_stru((OskRecStr)c[4], name, sizeof name); /* GetVMQuestVariable */
+    return osk_quest_cond_ctda((struct OskQuestSys *)qs, c, name[0] ? name : NULL);
+}
 static u32 forms_in(const OskRecLookup *t, OskRecList l, u32 *out, u32 cap) { return t ? osk_rec_lookup_list(t, l, 1, out, cap) : 0; }
 int ui_item_in_list(u32 item, const char type[5], u32 flst) {
     OskRecItem it;

@@ -1017,6 +1017,28 @@ OskResult osk_script_form_get_var(const OskScriptVM *vm, u32 form_id, u16 alias,
     return OSK_ERR_NOT_FOUND;
 }
 
+/* The console's SetPQV: a number or a truth value of a property or variable, by its name. */
+OskResult osk_script_form_set_number(OskScriptVM *vm, u32 form_id, const char *name, f32 x) {
+    char auto_var[128];
+    snprintf(auto_var, sizeof auto_var, "::%s_var", name);
+    const u32 id[2] = { osk_script_name(vm, auto_var), osk_script_name(vm, name) };
+    u32 *head = objmap_slot(vm, form_id, 0, 0);
+    for (u32 h = head ? *head : 0; h; h = vm->inst[h - 1].next) {
+        Instance *in = &vm->inst[h - 1];
+        for (u32 k = 0; k < 2 && in->cls; k++) {
+            const int s = id[k] != OSK_SCR_NONE ? var_slot_by_name(in->cls, id[k]) : -1;
+            if (s < 0) continue;
+            OskScriptValue *v = &in->vars[s];
+            if (v->type == OSK_SCR_T_INT) v->v.i = (s32)x;
+            else if (v->type == OSK_SCR_T_FLOAT) v->v.f = x;
+            else if (v->type == OSK_SCR_T_BOOL) v->v.i = x != 0.f;
+            else return OSK_ERR_UNSUPPORTED;
+            return OSK_OK;
+        }
+    }
+    return OSK_ERR_NOT_FOUND;
+}
+
 u32 osk_script_instance_state(const OskScriptVM *vm, OskScriptInst h) {
     Instance *in = inst_get(vm, h);
     return in ? in->state : 0;

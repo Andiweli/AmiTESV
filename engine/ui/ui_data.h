@@ -32,6 +32,7 @@ int ui_item_in_list(u32 item, const char type[5], u32 flst);
 u32 ui_item_keywords(u32 item, u32 *out, u32 cap);
 void ui_strp(OskRecStr s, char *out, u32 cap); /* records.osk strings */
 void ui_stru(OskRecStr s, char *out, u32 cap); /* ui_records.osk strings */
+int ui_cond_player(const struct OskQuestSys *qs, const u32 c[8]); /* a menu's condition, asked of the player by the quests' own evaluator */
 
 /* One sentence per effect as the item cards show them (html). Returns the number shown. */
 void ui_desc_text(OskRecStr s, const UiEffect *e, char *out, u32 cap); /* a record's DESC with its numbers */

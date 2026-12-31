@@ -220,6 +220,7 @@ static struct {
     int strikes;        /* then: the other one's clip once more, for its way (osk_body_clip) */
     f32 from[3], turned; /* ... and where the player was */
     f32 wait;           /* until it is looked at again */
+    u8 again, missed;   /* the one chosen is not in the data (1.4's has fewer): another is; how many were not */
     f32 t, len, at[3], h, place[4]; /* the clip's own place, and the other's in it */
     f32 path_t, shot_t; /* real seconds */
 } KM;
@@ -284,7 +285,7 @@ static int km_case(u32 i, KmCase *k) {
     const OskCombatant *c = osk_combatant_get(ref);
     OskActorHeard o;
     memset(k, 0, sizeof *k);
-    if (!qs || !c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_ESSENTIAL)) || cb_rides(ref) || osk_combat_brawl_with(&s_brawl, ref) || !osk_actors_heard(ref, &o)) return 0;
+    if (!qs || !c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_ESSENTIAL | OSK_CBT_F_HELD)) || cb_rides(ref) || osk_combat_brawl_with(&s_brawl, ref) || !osk_actors_heard(ref, &o)) return 0;
     const int can = osk_actors_can_pair(ref);
     const int right = CB.weapon_anim;
     if (!can || right < 0 || right > 6 || (!right && !CB.pc.fists)) return 0;
@@ -331,9 +332,11 @@ static void km_look(f32 dt) {
         if (KM.ref) km_drop();
         return;
     }
-    if (KM.ref != c->ref_id || memcmp(&k, &KM.as, sizeof k)) {
+    const int other = KM.ref != c->ref_id || memcmp(&k, &KM.as, sizeof k);
+    if (other || KM.again) {
+        const u8 missed = other ? 0u : KM.missed;
         km_drop();
-        KM.ref = c->ref_id, KM.as = k, KM.name = s_km_test.name[0] ? s_km_test.name : km_pick(&k);
+        KM.ref = c->ref_id, KM.as = k, KM.missed = missed, KM.name = s_km_test.name[0] ? s_km_test.name : km_pick(&k);
         if (KM.name) {
             char p[160];
             snprintf(p, sizeof p, "meshes/actors/%s/animations/killmoves/2_%s.hkx", kKmKind[k.kind].folder, KM.name);
@@ -346,7 +349,11 @@ static void km_look(f32 dt) {
         const int mine = osk_body_clip_ask(p), his = osk_actors_clip_ready(KM.ref, KM.clip_v, KM.place);
         KM.clip = mine > 0 && his > 0 ? mine : 0;
         if (mine > 0) KM.clip1 = km_first(KM.name);
-        if (mine < 0 || his < 0) { OSK_LOGI("combat: finishing move %s is not in the data (%d %d)", KM.name, mine, his); KM.name = NULL; } /* (data converted before, or a skeleton of another kind) */
+        if (mine < 0 || his < 0) {
+            OSK_LOGI("combat: finishing move %s is not in the data (%d %d)", KM.name, mine, his);
+            KM.name = NULL; /* (data converted before, or a skeleton of another kind) */
+            if (!s_km_test.name[0] && KM.missed < 12) KM.missed++, KM.again = 1, KM.wait = 0.f; /* another one, then */
+        }
     }
 }
 /* 1stPRandom, the first of the paths after the dragons', and 1stPFailsafeCam: through his own eyes a third of them stay there. */
@@ -638,7 +645,8 @@ static void kf_my_event(void *user, const OskAnimEvent *ev, const char *e) {
     if (!e) return;
     e += !strncmp(e, "2_", 2) ? 2 : !strncmp(e, "NPC", 3) ? 3 : 0;
     if (!strcmp(e, "KillActor")) { if (!KM.dead) kf_kill(); }
-    else if (strcmp(e, "DeathEmote") && strcmp(e, "Decapitate")) cb_player_event(user, ev, e);
+    else if (!strcmp(e, "DeathEmote")) cry_death();
+    else if (strcmp(e, "Decapitate")) cb_player_event(user, ev, e);
 }
 static void kf_his_event(void *user, const OskAnimEvent *ev, const char *e) {
     (void)user, (void)ev;

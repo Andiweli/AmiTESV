@@ -258,7 +258,10 @@ static void at_their_posts() {
         {0xD77A6, 0, 0x15276, {-333.f, -226.f, -512.f}, "one stands guard indoors"},
         {0xD77B7, 0, 0x563E2, {-781.f, -145.f, -513.f}, "one in the prison"},
     };
-    for (const auto &w : k) IG_CHECK(near(w.ref, w.world, w.cell, w.post, w.ref == 0xD5C52 ? 1800.f : 600.f), "%s", w.what);
+    for (const auto &w : k) { // (the bowman walks up and down the wall)
+        const bool walks = w.ref == 0xD5C52;
+        IG_CHECK(walks ? ig_until(900, [&] { OskActorSimInfo i{}; return osk_actors_sim_info(w.ref, &i) && ig_dist({i.pos[0], i.pos[1], i.pos[2]}, w.post) < 600.f; }) : near(w.ref, w.world, w.cell, w.post, 600.f), "%s", w.what);
+    }
     constexpr u32 NECRO = 0xD5C66u;
     f32 cross = 0.f;
     osk_quest_actor_value(ig_qs(), NECRO, OSK_AV_AGGRESSION, 0, &cross);

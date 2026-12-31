@@ -179,9 +179,13 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   records v29, v30 (what bars doors; what is not for the player by the record's own flag) and killmoves v7 (the moves of the 1.5 patch: shields, two
 #   blades, bare hands, from behind; those of Dawnguard's and Dragonborn's creatures).
 #   records v31 (dialogue lines stand where their plugin puts them, INFO PNAM: the courier hands over the DLCs' letters).
-STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
-                "world2": 4, "lodblk": 4, "anims": 13, "collision": 5, "effects": 22, "ui": 9, "audio": 5, "voices": 4,
-                "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
+#   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
+#   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
+#   physics v7 (buckets, baskets and kettles are hollow: made of more than eight pieces they were solid, and could not go over a head).
+#   anims v15 (the DLCs' clips for people have their movement and events: the shaft of Tel Mithryn, every step with a crossbow).
+STAGE_FORMAT = {"env": 4, "records": 31, "scripts": 3, "doors": 16, "questai": 15, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+                "world2": 4, "lodblk": 4, "anims": 15, "collision": 5, "effects": 22, "ui": 11, "audio": 5, "voices": 4,
+                "occmesh": 3, "physics": 7, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 7}
 
 
 def merge_paks(out, paks):
@@ -266,7 +270,7 @@ STAGE_DESC = {
     "wardrobe": "Clothes and armour to put on",
     "audio": "Sounds, music, the first quests' voices (needs ffmpeg)",
     "voices": "Everyone else's voices (needs ffmpeg)",
-    "doors": "Doors that swing",
+    "doors": "Doors that swing, picked plants",
     "effects": "Snow, particles, glow, effect colours",
     "ui": "HUD and menus from the game's interface files",
     "worldmap": "World map",
@@ -331,7 +335,7 @@ def stage_outs(s, extra_voices=True):
         "chargen": "chargen.osk chargen_tex.osk",
         "wardrobe": "wardrobe.osk wardrobe_tex.osk",
         "audio": "sounds.osk music.osk voices.osk soundscape.osk",
-        "doors": "doors.osk doors_textures_needed.txt",
+        "doors": "doors.osk picked.osk doors_textures_needed.txt",
         "effects": "emittance.osk snow.osk snow_tex.osk effpal.osk particles.osk particles_tex.osk magicfx.osk magicfx_tex.osk",
         "worldmap": "worldmap.osk",
         "lodsnow": "lodsnow.osk",
@@ -1137,6 +1141,10 @@ class Converter:
         self.run(self.t("osk-doors"), "--data", self.data, "--variants", self.o("mesh_variants.txt"), "--out",
                  self.o("doors.osk.tmp"), "--textures-needed", self.o("doors_textures_needed.txt"))
         self.publish("doors.osk")
+        # plants and nests once they are picked: the same models as in meshes.osk, without their blossoms or eggs
+        self.run(self.t("osk-mesh"), "--outdir", self.scratch("picked"), "--data", self.data, "--variants", self.o("mesh_variants.txt"),
+                 "--picked", "--out", self.o("picked.osk.tmp"))
+        self.publish("picked.osk")
 
     def stage_effects(self):
         S, D = self.scratch("effects"), self.data

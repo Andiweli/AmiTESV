@@ -6,6 +6,7 @@
 #include "actor/body_clips.h"
 #include "actor/schedule.h"
 #include "actor/nav.h"
+#include "game/pull.h"
 #include "game/ragdoll.h"
 #include "anim/anim_props.h"
 
@@ -450,8 +451,9 @@ typedef struct Actor {
     u8 shod;                       /* something on the feet */
     u8 dressed;                    /* by the game: G.persons */
     u8 rearmed;                    /* what it holds now is in G.persons' held, dressed or not (osk_actors_rearm) */
-    u8 arm_next_n;                 /* what it takes up instead once its weapon is away (0 = nothing waits) */
+    u8 arm_next_n, arm_waits;      /* what it takes up instead (nothing, maybe) once its weapon is away, if that waits */
     u32 arm_next[OSK_ACTOR_HELD][4];
+    u32 hangs[OSK_ACTOR_HELD];     /* the forms of what it holds or has at its side, whatever it ought to (osk_actors_hangs) */
     u32 race, weapon;              /* RACE; the weapon carried (WEAP) */
     const OskAnimClip *ev_clip;    /* the clip whose events were last given out, and up to where */
     f32 ev_t, hit_at;              /* ... the moment in the attack at which it lands (the next of its blows) */
@@ -2622,8 +2624,8 @@ static int solid_here(f32 x, f32 y) {
     return s_solid_ready && !off && (G.loc.cell || (fabsf(x - s_solid_at[0]) < 3500.f && fabsf(y - s_solid_at[1]) < 3500.f));
 }
 static int ground_ray(const OskCollisionWorld *col, f32 x, f32 y, f32 top, f32 len, OskRayHit *out) {
-    f32 o[3] = {x, y, top}, d[3] = {0, 0, -1};
-    for (int k = 0; k < 3 && osk_collision_raycast(col, o, d, len, out); k++) { /* skip steep hits (rails, walls) */
+    f32 o[3] = {x, y, top};
+    for (int k = 0; k < 3 && osk_collision_floor(col, o, len, out); k++) { /* skip steep hits (rails, walls) */
         if (out->normal[2] >= ACTOR_WALK_COS) return 1;
         len -= o[2] - (out->point[2] - 1.f);
         o[2] = out->point[2] - 1.f;
@@ -2828,7 +2830,7 @@ static void dig_out(Actor *a, const OskCollisionWorld *col) {
 }
 static void fall_step(Actor *a, const OskCollisionWorld *col, f32 dt) {
     OskRayHit hit;
-    a->fall_v += 686.7f * dt; /* (gravity as the player's) */
+    a->fall_v += 1.35f * 686.7f * dt; /* (as the player falls, player.c air_move) */
     const f32 z = a->pos[2] - a->fall_v * dt;
     if (a->furn_state || a->combat_dead || a->q_dir >= 2 || !solid_here(a->pos[0], a->pos[1]) ||
         !ground_ray(col, a->pos[0], a->pos[1], a->pos[2] + GROUND_STEP, GROUND_STEP + 4096.f, &hit)) a->fall_v = 0.f;
@@ -3219,6 +3221,7 @@ static void worn_shield(Actor *a, const AnimSet *S, u64 key) {
 }
 /* What it holds (rows of 'ATTA') hung on it. */
 static void held_add(Actor *a, const AnimSet *S, const u32 *al, u32 held_n) {
+    for (u32 i = 0; i < OSK_ACTOR_HELD; i++) a->hangs[i] = i < held_n ? al[i * 4 + 3] : 0;
     const int hands = S->armed && !S->arm_built_in;
     for (u32 i = 0; i < held_n && a->attach_count < MAX_ATTACH; i++) {
         const int kind = arm_kind_of(al[i * 4 + 2]);
@@ -3302,7 +3305,7 @@ static void rearm(Actor *a, const AnimSet *S) {
     a->shield = a->shield_up = a->shield_att = 0;
     memcpy(p->held, a->arm_next, sizeof p->held);
     p->held_n = a->arm_next_n;
-    a->arm_next_n = 0, a->rearmed = 1;
+    a->arm_next_n = a->arm_waits = 0, a->rearmed = 1;
     if (!held_both(p->held[0], p->held_n)) {
         const OskRecActorRef *r = a->dressed ? NULL : achr_row(a->ref_id);
         const OskRecNpcLook *L = r ? look_or_body(r->npc) : NULL;
@@ -4451,7 +4454,7 @@ static void cev(const Actor *a, u32 ev, u32 form, const f32 pos[3]);
 #define DRAGON_LAND_SEARCH_DIST 3000.0f /* fDragonLandingForPlayerSearchDist:GENERAL */
 #define DRAGON_LAND_NAV_SIZE 250.0f     /* fDragonLandingForPlayerNavMeshSize:GENERAL */
 #define DRAGON_BREATH_RANGE 2000.f
-#define DRAGON_EVENT_R 12000.f /* issue #4: its clips' events (sounds) reach the app from this far */
+#define DRAGON_EVENT_R 40960.f /* (as far as its roar carries: SOMMono40960) */ /* issue #4: its clips' events (sounds) reach the app from this far */
 
 static void d_play(Actor *a, int clip, int loop) {
     static int trace = -1;
@@ -5300,6 +5303,7 @@ static void dragon_voice(Actor *a, const AnimSet *S, const OskAnimClip *c) {
     a->d_roar -= G.dt;
     if (a->d_roar <= 0.f) {
         a->d_roar = 8.f + 7.f * rng_f(&a->rng);
+        anim_event(a, NULL, "NPCDragonFlightRoarTag"); /* the roar itself, and what comes back from far (mtflight_roar's events) */
         anim_event(a, NULL, "SoundPlay.NPCDragonFlightRoarDistantBSD");
     }
 }
@@ -7889,7 +7893,8 @@ static f32 fight_half_len(const Actor *a, f32 radius, f32 half_len) {
     const f32 most = 0.8f * a->combat_reach - 24.f - radius;
     return a->combat_reach <= 0.f || half_len <= most ? half_len : most > 0.f ? most : 0.f;
 }
-static const Actor *s_sep_of[MAX_ACTORS];
+#define SEP_DRAGON 96u /* (three dragons about) */
+static const Actor *s_sep_of[MAX_ACTORS + SEP_DRAGON];
 static f32 chase_stop(const Actor *a);
 static int sep_ground(void *user, u32 i, f32 p[3]) { /* the walkers' ground rules */
     const Actor *a = s_sep_of[i];
@@ -7901,21 +7906,33 @@ static int sep_ground(void *user, u32 i, f32 p[3]) { /* the walkers' ground rule
     p[2] += dz;
     return 1;
 }
+/* A dragon on the ground gives way to nobody: they go round what its body has at their height. */
+static u32 sep_dragon(const Actor *a, u32 i, OskBody *b, const Actor **of, u32 cap) {
+    OskBodyRound c[40];
+    const u32 k = a->hover > 100.f ? 0u : osk_body_solid(body_of(a)->solid, a->scale, a->pos, a->heading, a->pos[2] + 22.f, a->pos[2] + 106.f, 22.f, c, cap < 40u ? cap : 40u);
+    for (u32 j = 0; j < k; j++) {
+        memset(&b[j], 0, sizeof b[j]);
+        b[j].pos[0] = c[j].x, b[j].pos[1] = c[j].y, b[j].pos[2] = a->pos[2];
+        b[j].radius = c[j].radius, b[j].height = 128.f * a->scale, b[j].group = 2u + i;
+        of[j] = a;
+    }
+    return k;
+}
 /* Pushes loaded actors whose bodies overlap apart (game/collision.h osk_bodies_separate). Those someone else places
  * (seats and beds, carts, scripted poses, harnessed and ridden horses, bleedout, staggering blows) hold their ground
  * and the others go round; who rides in a vehicle, flies, lies dead or falls takes no part, and neither do the two of a
  * killmove. The player is not one of them: he is stopped by the actors instead (player.h OskBlocker). */
 static u32 actors_separate(const OskCollisionWorld *col, f32 dt) {
-    static OskBody b[MAX_ACTORS]; /* (main thread) */
+    static OskBody b[MAX_ACTORS + SEP_DRAGON]; /* (main thread) */
     u32 n = 0;
     if (!(dt > 0.f)) return 0;
-    for (u32 i = 0; i < G.cfg.max_actors && n < MAX_ACTORS; i++) {
+    for (u32 i = 0; i < G.cfg.max_actors && n < OSK_ARRAY_COUNT(b); i++) {
         if (!G.actor_refs[i]) continue;
         Actor *a = &G.actors[i];
         if (a->sep_touch > 0.f) a->sep_touch -= dt;
         if (a->sep_ghost > 0.f) { a->sep_ghost -= dt; continue; }
-        if (!a->active || is_beast(a) || a->combat_dead || a->rag || a->knocked_down || a->km_on || (a->q_dir == 2 && !steps_in(a)) ||
-            (G.sets[a->set].set_flags & OSK_ASET_DRAGON)) continue;
+        if (!a->active || is_beast(a) || a->combat_dead || a->rag || a->knocked_down || a->km_on || (a->q_dir == 2 && !steps_in(a))) continue;
+        if (G.sets[a->set].set_flags & OSK_ASET_DRAGON) { n += sep_dragon(a, i, b + n, s_sep_of + n, SEP_DRAGON + i - n); continue; }
         const OskBodyShape *s = body_of(a);
         OskBody *o = &b[n];
         memset(o, 0, sizeof *o);
@@ -8149,6 +8166,8 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
              * into his house by Kolskeggr and walked out of it into the Forsworn he had fled from; the quest never went on */
             sm->entry = -1;
             sm->last_hour = -1.f;
+            /* (now, not when the simulation comes round to him in half a minute: the museum's guard was missing in Understone Keep) */
+            if (!sim_skip_cb(NULL, sm->ref)) osk_sched_sim_step(&G.sched, sm, G.hour, G.dow, sched_allow(), G.loc, sim_visible, NULL);
         }
     }
     new_body_update(col);
@@ -8683,6 +8702,33 @@ static int limb_ends(const Actor *a, const AnimSet *S, const OskRagdollBody *b, 
 }
 static f32 model_scale(const Actor *a) {
     return sqrtf(a->model_w[0] * a->model_w[0] + a->model_w[4] * a->model_w[4] + a->model_w[8] * a->model_w[8]);
+}
+u32 osk_actors_shoulders(u32 ref_id, f32 (*out)[4], u32 cap) {
+    static u32 up[5];
+    if (!up[0]) {
+        const char *const bones[5] = {"NPC Spine2 [Spn2]", "NPC Neck [Neck]", "NPC L UpperArm [LUar]", "NPC R UpperArm [RUar]", "NPC Head [Head]"};
+        for (int i = 0; i < 5; i++) up[i] = osk_anim_name_hash(bones[i]);
+    }
+    const Actor *a = find_actor(ref_id);
+    const AnimSet *S = a ? &G.sets[a->set] : NULL;
+    const OskRagdollDef *df = a && a->model_valid && S->head_bone >= 0 && G.rag_data ? rag_def_of(S) : NULL;
+    if (!df) return 0;
+    const OskRagdollBody *b = rag_bodies(df);
+    const f32 k = model_scale(a);
+    u32 n = 0;
+    for (int u = 4; u >= 0; u--) /* (the head first) */
+        for (u32 i = 0; i < df->body_count; i++) {
+            f32 e[2][3];
+            if (b[i].bone != up[u] || !limb_ends(a, S, &b[i], i, e)) continue;
+            const f32 d[3] = {e[1][0] - e[0][0], e[1][1] - e[0][1], e[1][2] - e[0][2]}, r = b[i].radius * k, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            const u32 m = r > 0.f ? l < r * 0.5f ? 0u : l < r * 2.f ? 1u : 2u : 0u;
+            for (u32 s = 0; s <= m && n < cap; s++, n++) {
+                const f32 t = m ? (f32)s / (f32)m : 0.5f;
+                for (int c = 0; c < 3; c++) out[n][c] = e[0][c] + d[c] * t;
+                out[n][3] = r;
+            }
+        }
+    return n;
 }
 /* How far along o + t*d (unit length) a body that lies there is met, `more` thicker than it is; < 0: not within range. Its
  * capsule stands upright on its feet wherever the fall left the rest: the air above the dead was theirs, their heads weren't. */
@@ -9340,7 +9386,7 @@ static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, on ? "weaponDraw" : "weaponSheathe", a->pos);
         return;
     }
-    const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
+    const int want = !a->arm_waits && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
     const f32 dur = S->have[ARM_CLIP(a->arm_kind, AC_EQUIP)] ? S->clip[ARM_CLIP(a->arm_kind, AC_EQUIP)].duration : 0.f;
     if (want) a->arm_rest = a->combat_reach > 0.f ? 0.f : fminf(a->arm_rest + dt, ARM_REST_S - 1.f); /* (out only because the player's is: it goes back as soon as that does) */
     else if (a->arm_rest < 100.f) a->arm_rest += dt;
@@ -9350,12 +9396,12 @@ static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "weaponDraw", a->pos);
     }
     if (a->arm_st == 1 && (a->arm_t += dt * 1.2f) >= dur) a->arm_st = 2, a->arm_t = dur;
-    else if (a->arm_st == 2 && (a->swimming || ((a->arm_next_n || a->arm_rest > ARM_REST_S) && a->combat != 3))) {
+    else if (a->arm_st == 2 && (a->swimming || ((a->arm_waits || a->arm_rest > ARM_REST_S) && a->combat != 3))) {
         a->arm_st = 3, a->arm_t = dur;
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "weaponSheathe", a->pos);
     }
     else if (a->arm_st == 3 && (a->arm_t -= dt * 1.2f) <= 0.f) a->arm_st = 0, a->arm_t = 0.f;
-    if (a->arm_next_n && a->arm_st == 0) { rearm(a, S); return; } /* (drawn from the next frame on) */
+    if (a->arm_waits && a->arm_st == 0) { rearm(a, S); return; } /* (drawn from the next frame on) */
     if (a->arm_st & 1) a->arm_out = a->arm_t > dur * 0.45f;
     else a->arm_out = a->arm_st == 2;
     /* what the outfit does not have is taken up for a fight and goes back with the weapon (Hadvar's shield) */
@@ -10075,7 +10121,7 @@ static const f32 *chase_way(Actor *a, const OskCollisionWorld *col, f32 d, int t
         a->chase_look = 0.35f + 0.1f * rng_f(&a->rng);
         a->chase_direct = (u8)(!there && chase_clear(a, col, d));
         a->chase_wall = 0;
-        if (there && col && !a->combat_soft && a->combat_reach <= 300.f) { /* near enough, but bars or a wall between them (the skeever bit through Bleak Falls' shut gate) */
+        if (there && col && !a->combat_soft && a->combat_reach <= OSK_ACTOR_REACH_FAR) { /* near enough, but bars or a wall between them (the skeever bit through Bleak Falls' shut gate) */
             a->chase_wall = 1;
             for (int up = 0; up < 2 && a->chase_wall; up++) { /* (a stone it can strike over is none) */
                 const f32 o[3] = {a->pos[0], a->pos[1], a->pos[2] - a->hover + fminf(0.7f * body_of(a)->height * a->scale, 100.f) + 30.f * (f32)up};
@@ -10426,7 +10472,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dx = a->combat_target[0] - a->pos[0], dy = a->combat_target[1] - a->pos[1], d = sqrtf(dx * dx + dy * dy);
     const int flees = a->flees && !a->combat_soft && a->keep_cornered <= 0.f && d > 1.f;
     const int level = fabsf(a->combat_target[2] - a->pos[2]) <= CHASE_LEVEL || a->hover > 0.f; /* a blow does not reach another floor */
-    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= 300.f && !(SHOOTS(a->arm_kind) && !a->by_hand); /* (else: shoots, or just swings) */
+    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= OSK_ACTOR_REACH_FAR && !(SHOOTS(a->arm_kind) && !a->by_hand); /* (else: shoots, or just swings) */
     const int casts = a->keep_max > 0.f && style_of(a)->magic > 0.5f; /* its hands are for its spells, as long as it has magicka for them */
     if (!flees) a->hides = 0;
     else if (flee_hides(a, (AnimSet *)S, col, d, dt)) return 1;
@@ -10492,7 +10538,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     }
     /* the way there: straight while nothing stands between, else over the navmesh */
     f32 ax = dx, ay = dy;
-    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > 300.f), dt);
+    const f32 *way = chase_way(a, col, d, d <= a->combat_reach && (level || (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > OSK_ACTOR_REACH_FAR), dt);
     { /* OSK_CHASE_TRACE: once a second how each chase goes */
         const int on = chase_trace();
         if (on && (G.frame % (on > 1 ? 1u : 30u)) == 0) /* (2: every frame) */
@@ -10505,7 +10551,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dh = wrap_pi(atan2f(ax, ay) - a->heading), turn = CHASE_TURN * dt;
     a->heading = wrap_pi(a->heading + (dh > turn ? turn : dh < -turn ? -turn : dh));
     a->mode = MODE_FACE;
-    const int bow = (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > 300.f;
+    const int bow = (a->combat_soft && a->combat_soft != SOFT_USE) || a->combat_reach > OSK_ACTOR_REACH_FAR;
     if (d <= a->combat_reach && (bow || (level && !a->chase_wall))) {
         a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
         a->run_w = approach(a->run_w, 0.f, dt * 4.f);
@@ -10711,7 +10757,8 @@ f32 osk_actors_hold(u32 ref, const f32 at[3], const f32 to[3], f32 now[3]) {
     Actor *a = find_actor(ref);
     if (!a || !a->combat_dead) return 0.f;
     if (at && to && (a->rag == RAG_LIES || a->rag == RAG_LANDED)) {
-        if (!rag_again(a)) return 0.f;
+        const OskRagdollDef *df = G.rag_data ? rag_def_of(&G.sets[a->set]) : NULL;
+        if (!df || rag_bodies(df)[0].mass > OSK_PULL_MOST || !rag_again(a)) return 0.f; /* (a mammoth stays where it fell) */
     }
     if (a->rag != RAG_FALLS || !a->rag_slot) return 0.f;
     OskRagdoll *r = &G.rags[a->rag_slot - 1];
@@ -10840,23 +10887,30 @@ int osk_actors_has_bow(u32 ref) {
 }
 int osk_actors_arm(u32 ref) {
     const Actor *a = find_actor(ref);
-    if (!a || !a->arm_kind || a->combat_dead || a->disarmed || a->arm_next_n || bare(a) || G.sets[a->set].arm_built_in) return 0;
+    if (!a || !a->arm_kind || a->combat_dead || a->disarmed || a->arm_waits || bare(a) || G.sets[a->set].arm_built_in) return 0;
     return SHOOTS(a->arm_kind) ? OSK_ACTOR_ARM_BOW : OSK_ACTOR_ARM_BLADE;
 }
 int osk_actors_rearm(u32 ref, const u32 (*held)[4], u32 n) {
     Actor *a = find_actor(ref);
     const AnimSet *S = a ? &G.sets[a->set] : NULL;
-    const int none = a && !a->arm_kind && !a->combat_dead && !a->disarmed && !a->arm_next_n && !bare(a) && S->armed && !S->arm_built_in; /* it had no weapon */
-    if ((!none && !osk_actors_arm(ref)) || !G.persons || !n || n > OSK_ACTOR_HELD || a->swimming || a->km_on) return 0;
+    if (!a || !G.persons || n > OSK_ACTOR_HELD || a->combat_dead || !S->armed || S->arm_built_in) return -1;
     int kind = 0;
     for (u32 i = 0; i < n && !kind; i++)
-        if ((kind = arm_kind_of(held[i][2])) != 0 && (!S->have[ARM_CLIP(kind, AC_IDLE)] || !osk_assets_find((u64)held[i][0] | ((u64)held[i][1] << 32), NULL))) return 0;
-    if (!kind) return 0;
+        if ((kind = arm_kind_of(held[i][2])) != 0 && (!S->have[ARM_CLIP(kind, AC_IDLE)] || !osk_assets_find((u64)held[i][0] | ((u64)held[i][1] << 32), NULL))) return -1;
+    if (a->disarmed || a->arm_waits || bare(a) || a->swimming || a->km_on) return 0;
     memset(a->arm_next, 0, sizeof a->arm_next);
-    memcpy(a->arm_next, held, n * sizeof held[0]);
-    a->arm_next_n = (u8)n;
-    if (none) rearm(a, S);
+    if (n) memcpy(a->arm_next, held, n * sizeof held[0]);
+    a->arm_next_n = (u8)n, a->arm_waits = 1;
+    if (!a->arm_kind) rearm(a, S); /* (it had no weapon) */
     return 1;
+}
+int osk_actors_rearming(u32 ref) {
+    const Actor *a = find_actor(ref);
+    return a && a->arm_waits;
+}
+const u32 *osk_actors_hangs(u32 ref) {
+    const Actor *a = find_actor(ref);
+    return a ? a->hangs : NULL;
 }
 void osk_actors_fists(u32 ref, int on) {
     Actor *a = find_actor(ref);
@@ -11896,6 +11950,7 @@ u32 osk_actors_pick(const f32 o[3], const f32 dir[3], f32 range, u32 flags, OskA
         out->ref_id = best->ref_id;
         out->npc_id = best->npc_id;
         out->dist = best_t;
+        out->bare = (best->combat_dead || best->knocked_down) && best->model_valid ? lying_met(best, o, d, range, 0.f) : best_t;
         memcpy(out->pos, best->pos, sizeof out->pos);
         out->heading = best->heading;
     }
@@ -11906,6 +11961,7 @@ static void actor_body(const Actor *a, OskActorState *o) {
     const OskBodyShape *b = body_of(a);
     o->body_class = b->cls;
     o->body_radius = b->radius * a->scale, o->body_height = b->height * a->scale;
+    o->body_solid = b->solid, o->body_scale = a->scale;
     o->body_half_len = fight_half_len(a, o->body_radius, b->half_len * a->scale);
 }
 static void fill_loaded_actor_state(const Actor *a, u32 ref, OskActorState *o) {

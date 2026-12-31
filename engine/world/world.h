@@ -474,6 +474,12 @@ typedef void (*OskWorldStandInBoundsFn)(void *user, u32 cell_id, u32 ref_index, 
 /* A cell's payload is in, nothing of it is made yet: whoever keeps things about its references may put them right first. */
 typedef void (*OskWorldCellComesFn)(void *user, const OskCellHeader *cell, const OskCellRef *refs);
 void osk_world_set_stand_in_fns(OskWorldCellComesFn comes, OskWorldStandInFn what, OskWorldStandInBoundsFn bounds, void *user);
+/* Plants that were picked, and look it (osk/mesh.h OSK_PICKED_KEY). picked: this reference was; gen: changes whenever one
+ * was or has grown again, asked every frame. */
+typedef int (*OskWorldPickedFn)(void *user, u32 ref);
+typedef u32 (*OskWorldPickedGenFn)(void *user);
+void osk_world_set_picked_fns(OskWorldPickedFn picked, OskWorldPickedGenFn gen, void *user);
+int osk_world_ref_looks_picked(u32 ref); /* it is drawn so */
 /* I1: extra refs for which the state callback is consulted besides persistent / enable-parent refs (pickable
  * items: taken refs report disabled). Evaluated once per ref when its cell becomes ready (and for loaded cells when
  * either callback is installed). Returns 0 or OSK_WORLD_CAND_*. */

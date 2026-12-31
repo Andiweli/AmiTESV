@@ -51,6 +51,7 @@ typedef struct OskQuestTables {
     const void *rakw; /* T-QUEST8: keywords of a race (OskRecList of keyword forms; optional) */
     const void *qafi; /* T-QUEST8: aliases whose fill goes into another alias too (OskRecList of id pairs; optional) */
     const void *aist; /* T-QUEST8: strings of the package conditions (optional) */
+    const void *npec, *qaec; /* what a person / an alias does while in a fight (OskRecList of packages / of alias, package; optional) */
     const void *idlc; /* T-INTROVIS: IDLE -> clip key (optional) */
     /* T-QUEST3: form lists (records.osk 'FLST', optional: without it list tests fail and lists filter nothing) */
     const void *flst;
@@ -275,6 +276,7 @@ typedef struct OskCondEntry {
     u32 effect;         /* EPAlchemyEffectHasKeyword: the MGEF of the potion being mixed */
     u32 attack_type;    /* EPModSkillUsage / IsAttackType: the KYWD of the attack (RACE ATKD) */
     u8 poison, has_action; /* EPAlchemyGetMakingPoison; skill_action is set */
+    u8 has_school, school; /* EPMagic_SpellHasSkill: the actor value of its school when no record tells (a potion of the player's own) */
 } OskCondEntry;
 typedef struct OskCondCtx {
     u32 quest;          /* owning quest (aliases, "use aliases" parameters) */
@@ -288,6 +290,8 @@ typedef struct OskCondCtx {
 /* Evaluates a condition run with Skyrim semantics (OR binds to the next condition, groups AND-ed). Empty = true. */
 int osk_quest_cond_eval(OskQuestSys *qs, OskRecCondRef ref, const OskCondCtx *ctx);
 int osk_quest_cond_eval_list(OskQuestSys *qs, const OskRecCond *c, u32 n, const OskCondCtx *ctx);
+/* One condition as the plugin has it (8 u32, records_ui.h), asked of the player; name: the script variable of GetVMQuestVariable. */
+int osk_quest_cond_ctda(OskQuestSys *qs, const u32 c[8], const char *name);
 const OskRecCond *osk_quest_cond_at(const OskQuestSys *qs, u32 index);
 /* The player's current location (LCTN) from the world layer (GetInCurrentLoc on the player, CLOC events). */
 void osk_quest_sys_set_player_location(OskQuestSys *qs, u32 location);
@@ -299,6 +303,8 @@ const char *osk_quest_location_name(const OskQuestSys *qs, u32 location);
 u32 osk_quest_voice_type(const OskQuestSys *qs, u32 ref);
 /* Name of a reference's base (NPC_ FULL), "" if unknown. */
 const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref);
+/* What subtitles call it: the name a quest gives it, else the short name (NPC_ SHRT: "Ulfric"), else the name. */
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref);
 /* The name a running quest gives it (ALDN: "Halldir", "Jarl ...", the player's horse), "" = its own. Good until the 4th call after it. */
 const char *osk_quest_display_name(const OskQuestSys *qs, u32 ref);
 
@@ -347,6 +353,11 @@ void osk_quest_set_crime_gold(OskQuestSys *qs, u32 faction, int violent, s32 gol
 /* IsGuard / Actor.IsGuard: the actor is a member (rank >= 0) of the Guard Faction default object ('DOBJ' GFAC, vanilla
  * 0x86EEE) - the faction TESV.exe tests (Actor::IsGuard). Faction data only, never the name; 0 for 0 / no such actor. */
 int osk_quest_is_guard(const OskQuestSys *qs, u32 actor_ref);
+/* The crime faction `witness` tells of a crime against `victim`, whose own is `wronged` (0 = a crime against nobody in particular);
+ * 0 = he says nothing. `ignore` = OSK_FACT_F_IGNORE_* of that kind of crime. */
+u32 osk_quest_crime_told(OskQuestSys *qs, u32 witness, u32 victim, u32 wronged, u32 ignore);
+u32 osk_quest_crime_faction(OskQuestSys *qs, u32 actor); /* Actor.GetCrimeFaction */
+int osk_quest_owner_outlaw(const OskQuestSys *qs, u32 owner); /* the NPC_ something belongs to has no crime faction: taking it is no crime (TESV.exe 0x6cc0d0) */
 /* Marks an actor as alarmed about `criminal` (GetAlarmed condition, used during guard arrest force-greet). */
 void osk_quest_set_alarmed(OskQuestSys *qs, u32 actor, u32 criminal);
 u32 osk_quest_story_bribe(OskQuestSys *qs, u32 actor, s32 gold);                                           /* 'BRIB' */
@@ -398,6 +409,7 @@ typedef struct OskSceneLook { u32 actor, target; u8 face, speaking, pad[2]; } Os
 u32 osk_quest_scene_looks(const OskQuestSys *qs, OskSceneLook *out, u32 cap);
 int osk_quest_scene_action_done(const OskQuestSys *qs, u32 scene, u32 action_index);
 int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref);
+int osk_quest_scene_no_activation(const OskQuestSys *qs, u32 ref); /* its scene keeps the player's hands off it: no talk, no prompt */
 /* Advances scenes by dt (called from osk_quest_sys_update). */
 void osk_quest_scenes_update(OskQuestSys *qs, f32 dt);
 /* Records that `actor` talked to the player (GetTalkedToPC) and the say-once state of `info`. */
@@ -601,6 +613,9 @@ typedef struct OskQuestWorldFns {
     /* Under pos: dry level ground, `room` units each way. 1: there, and pos[2] is on it. Optional (a dragon with a rider finds no
      * place to land but its marker). */
     int (*land_room)(void *user, f32 pos[3], f32 room, u32 world, u32 cell);
+    /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
+     * nowhere near it, -1 = the game does not know that place. Optional. */
+    int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 
@@ -1454,6 +1469,7 @@ void osk_quest_conjured(OskQuestSys *qs, u32 ref, u32 base);
 u32 osk_quest_commander(const OskQuestSys *qs, u32 actor);
 int osk_quest_is_teammate(const OskQuestSys *qs, u32 actor); /* SetPlayerTeammate */
 void osk_quest_set_teammate(OskQuestSys *qs, u32 actor, int on, int favors);
+void osk_quest_set_faction_rank(OskQuestSys *qs, u32 actor, u32 faction, s32 rank); /* AddToFaction, SetFactionRank; -1: out of it */
 int osk_quest_takes_orders(const OskQuestSys *qs, u32 actor); /* ... of one who does favours (its second argument) */
 int osk_quest_player_rank(OskQuestSys *qs, u32 actor);        /* relationship rank with the player, -4 archnemesis .. 4 lover */
 int osk_quest_reaction(OskQuestSys *qs, u32 a, u32 b);        /* of their factions: 0 neutral 1 enemy 2 ally 3 friend */
@@ -1463,6 +1479,11 @@ u32 osk_quest_make_ashes(OskQuestSys *qs, u32 actor, u32 base, const f32 pos[3],
 u32 osk_quest_ashes_of(const OskQuestSys *qs, u32 actor); /* the pile (its base is an ACTI), 0: none */
 const char *osk_quest_use_verb(const OskQuestSys *qs, u32 ref); /* an activator's own word for using it ("Search"), or "" */
 u32 osk_quest_raised(const OskQuestSys *qs, u32 *ref, u32 cap); /* the dead that a spell of the player's has up again (OSK_QAS_RAISED) */
+/* What somebody who fights `target` is told to do meanwhile (combat override packages): NULL fight as ever. Asked every frame of the
+ * fight; it is looked at anew four times a second. */
+enum { OSK_QFO_NONE, OSK_QFO_HOLDS /* fights, but only within `radius` of `pos` */, OSK_QFO_INSTEAD /* does its package and does not fight */ };
+typedef struct OskQuestFightOrder { u8 kind, back /* the game's: on its way back there */, pad[2]; u32 package; f32 pos[3], radius; } OskQuestFightOrder;
+OskQuestFightOrder *osk_quest_fight_order(OskQuestSys *qs, u32 ref, u32 target);
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
 /* One of those who fight the player just now, 0 nobody: he is in combat as long as anybody is with him (every frame). */

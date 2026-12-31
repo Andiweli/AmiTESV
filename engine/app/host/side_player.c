@@ -54,6 +54,7 @@ static SpBook sp_book(OskQuestSys *qs, u32 q) {
 }
 /* over: completed, or it ran and stopped (many have no stage that completes them) */
 static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written nowhere: 1 over, 0 not yet, -1 not one of them */
+    if (side_house_built(q) >= 0) return osk_quest_get_stage(qs, q) >= 1010 && side_house_built(q); /* (Hearthfire: built on to the last chair) */
     if (q == 0xD1444u) return osk_quest_get_stage(qs, q) >= 400; /* (the end of the war has no objectives of its own: the speech) */
     if (q == 0x46EF3u) return osk_quest_get_stage(qs, q) >= 100; /* (MQ306: the talk with the dragons) */
     if (q == 0xB882Du || q == 0xB882Fu || q == 0xB8831u) return osk_quest_get_stage(qs, q) >= 10 && !osk_quest_is_running(qs, q); /* (TG00ArrestMonitor, TG01/TG04 kill monitors: they tell Brynjolf and stop) */
@@ -63,12 +64,20 @@ static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written no
     if (q == 0xAB3FAu || q == 0x167D3u || q == 0x4B869u || q == 0x040331C0u) return osk_quest_get_stage(qs, q) >= 255 && !osk_quest_is_running(qs, q); /* (the cultists on Solstheim's roads; WICastMagic02/03: words from who stood by; hide-and-seek: found or not; then it stops, and nothing says so) */
     return -1;
 }
+/* it never has an objective, and stands at the stage that shuts it down (what comes over a house) */
+static int sp_shut_down(OskQuestSys *qs, u32 q) {
+    const OskRecQust *r = &qs->qrows[osk_q_index(qs, q)];
+    const OskRecQuestStage *sg = (const OskRecQuestStage *)osk_q_list(qs->t.qust, r->stages, 4);
+    if (r->objectives.count) return 0;
+    for (u32 k = 0; sg && k < r->stages.count; k++) if (sg[k].index && (s32)sg[k].index == osk_quest_get_stage(qs, q)) return (sg[k].flags & OSK_QSTAGE_F_SHUT_DOWN) != 0;
+    return 0;
+}
 static int sp_over(OskQuestSys *qs, u32 q) {
     const int special = sp_special(qs, q);
     if (special >= 0) return special;
     if (osk_quest_is_completed(qs, q)) return 1;
     if (!osk_quest_is_running(qs, q)) /* (offered, never taken, and gone when he left the place: a favour. It comes again) */
-        return osk_q_quest_ran(qs, q) && ((qs->qrows[osk_q_index(qs, q)].flags & OSK_QUST_F_RUN_ONCE) || sp_book(qs, q).shown);
+        return osk_q_quest_ran(qs, q) && ((qs->qrows[osk_q_index(qs, q)].flags & OSK_QUST_F_RUN_ONCE) || sp_book(qs, q).shown || sp_shut_down(qs, q));
     if (osk_quest_get_stage(qs, q) <= 0) return 0;
     const SpBook k = sp_book(qs, q);
     return !k.open && !k.completes && k.last;
@@ -602,10 +611,13 @@ static int sp_craft(OskQuestSys *qs, u32 q, OskSideGoal *g) {
             const f32 *p = cells[c]->refs[i].pos;
             if (!ui_row("UFRN", base, &f, sizeof f) || f.sleep || (kw && !osk_q_form_has_keyword(qs, base, kw)) || osk_quest_ref_disabled(qs, ref)) continue;
             int makes = !item && (f.bench == OSK_BENCH_ALCHEMY || f.bench == OSK_BENCH_ALCHEMY2);
+            u32 all[64];
+            const u32 nall = osk_rec_lookup_list(ui_tab("UFRN"), f.keywords, 1, all, 64);
             const OskRecLookup *t = ui_tab("COBJ");
             for (u32 k = 0; item && t && k < t->hdr.count && !makes; k++) {
                 OskRecCobj r;
-                makes = osk_rec_lookup_row_at(t, k, &r, sizeof r) && r.created == item && r.bench == f.keyword;
+                if (!osk_rec_lookup_row_at(t, k, &r, sizeof r) || r.created != item) continue;
+                for (u32 b = 0; b < nall; b++) makes |= r.bench == all[b];
             }
             if (!makes || bot_d2(p, g_bot.pos) >= best) continue;
             best = bot_d2(p, g_bot.pos);
@@ -1099,6 +1111,10 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     const s32 st = osk_quest_get_stage(qs, q);
     g_want_stage = SP.wq != SP.tq && osk_quest_is_running(qs, q) ? SP.want : 0;
     replay_dialogue_targets(qs, q, st, 1);
+    if (osk_quest_player_race(qs) == 0x0200283Au && q != 0x0201909Fu) { /* a Vampire Lord uses no levers and springs: himself again (Revert Form) */
+        static f32 since = -100.f;
+        if (qs->fx_clock - since > 30.f || qs->fx_clock < since) { since = qs->fx_clock, g->how = OSK_SIDE_SHOUT, g->item = 0x0200CD5Cu; return; }
+    }
     if (g_letter && sp_courier(qs, g_letter, g)) return;
     if (sp_hour(qs, q, g) || sp_message(qs, q, g) || sp_key(qs, g) || sp_gate(qs, g) || sp_tale(qs, q, g) || sp_beaten(qs, g) || sp_job_taken(qs, q, g) || sp_small(qs, q, g) || side_puzzle(qs, q, st, g) || side_steal(qs, q, st, g) || sp_job_draw(qs, q, g) || sp_war(qs, q, g)) return;
     const u32 foe = sp_kill(qs, q);
@@ -1372,6 +1388,16 @@ static int sp_in_line(u32 q) {
     for (u32 i = 0; i < SP.nline; i++) if (SP.line[i] == q) return 1;
     return 0;
 }
+static int sp_leads_to(OskQuestSys *qs, u32 topic, u32 to) { /* one of its lines offers that topic next */
+    const OskRecDial *d = (const OskRecDial *)osk_rec_find(qs->t.dial, topic);
+    const u32 *in = d ? (const u32 *)osk_rec_list(qs->t.dial, d->infos, 1) : NULL;
+    for (u32 k = 0; in && k < d->infos.count; k++) {
+        const OskRecInfo *l = (const OskRecInfo *)osk_rec_find(qs->t.info, in[k]);
+        const u32 *next = l && l->choices.count ? (const u32 *)osk_rec_list(qs->t.info, l->choices, 1) : NULL;
+        for (u32 c = 0; next && c < l->choices.count; c++) if (next[c] == to) return 1;
+    }
+    return 0;
+}
 static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     replay_dialogue_targets(qs, q, osk_quest_get_stage(qs, q), 1);
     g_talk_actor = v->speaker;
@@ -1379,6 +1405,8 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     if (fare >= 0) return fare;
     if (g_sp_goal && g_sp_goal->how == OSK_SIDE_TALK && g_sp_goal->ref == v->speaker && g_sp_goal->item >= 0x100u) /* (this very topic) */
         for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == g_sp_goal->item && g_sp_goal->hours <= 0.f) return g_sp_goal->hours = 1.f, (int)i; /* (once) */
+    if (g_sp_goal && g_sp_goal->how == OSK_SIDE_TALK && g_sp_goal->ref == v->speaker && g_sp_goal->item >= 0x100u && g_sp_goal->hours <= 0.f) /* (or what leads to it: "I'd like you to make some improvements to the house.") */
+        for (u32 i = 0; i < v->nchoices; i++) if (sp_leads_to(qs, v->choice_topic[i], g_sp_goal->item)) return (int)i;
     for (u32 i = 0; g_sp_goal && (g_sp_goal->item == 0x4BB57u || g_sp_goal->item == 0x4BB56u) && i < v->nchoices; i++) if (v->choice_topic[i] == 0x4BC38u) return (int)i; /* a game? "Sure." */
     static u32 extra_n, extra;
     if (extra_n != g_small.n) extra_n = g_small.n, extra = 0;
@@ -1393,6 +1421,8 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
         if ((v->choice_topic[i] == 0x02003B9Bu && sp_in_line(0x02004C3Du)) || (v->choice_topic[i] == 0x02003B9Au && !sp_in_line(0x02004C3Du))) return (int)i;
     if (sp_in_line(0x04027E15u)) /* Ancarion's offers: he is to be a customer, so nobody sends him off (DLC2SV02AncarionMerchant) */
         for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x0402455Au || v->choice_topic[i] == 0x04024559u || v->choice_topic[i] == 0x04024558u) return (int)i;
+    for (u32 i = 0; i < v->nchoices; i++) /* into the Soul Cairn with a part of his soul in a gem: Isran shuts the door on a vampire (DLC1VQ08) */
+        if (v->choice_topic[i] == 0x0200E870u || v->choice_topic[i] == 0x0200E86Au) return (int)i;
     int c = replay_choice(qs, q, v);
     const OskRecInfo *line = c < 0 && v->info ? (const OskRecInfo *)osk_rec_find(qs->t.info, v->info) : NULL;
     const u32 *links = line && line->choices.count ? (const u32 *)osk_rec_list(qs->t.info, line->choices, 1) : NULL;

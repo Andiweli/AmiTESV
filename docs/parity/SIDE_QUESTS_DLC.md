@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**47 of 110 are played to the end**, 22 more with a hand, 41 are not; 3 are cut.
+**52 of 110 are played to the end**, 26 more with a hand, 32 are not; 3 are cut.
 
 ## Dawnguard: 5 of 14
 
@@ -105,9 +105,9 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2MQ02 | helped | 200 | set down 3560 units on: no way there on foot |
 | DLC2MQ03 | helped | 200 | set down 93713 units on: no way there on foot |
 | DLC2MQ03B | helped | 200 | helped in a fight: 04033654 out of his reach 25 s, killed |
-| DLC2MQ04 | helped | 600 | set down behind the door 698 units on: no way there on foot |
-| DLC2MQ05 | no | 10 | stage 10, running: no way on, at (87978 39365 528) cell 00000000 world 04000800; open objective: 10 "Read the Black Book" |
-| DLC2MQ06 | no |  | did not begin |
+| DLC2MQ04 | helped | 600 | set down behind the door 700 units on: no way there on foot |
+| DLC2MQ05 | helped | 1100 | set down 16595 units on: no way there on foot |
+| DLC2MQ06 | helped | 550 | set down behind the door 2840 units on: no way there on foot |
 
 ## Raven Rock: 10 of 12
 
@@ -127,26 +127,26 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2RRFavor07 | yes | 200 |  |
 | DLC2TGQuest | yes | 200 |  |
 
-## Tel Mithryn: 8 of 14
+## Tel Mithryn: 7 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2TT1 | helped | 500 | set down behind the door 445 units on: no way there on foot |
+| DLC2TT1 | yes | 500 |  |
 | DLC2TT1b | yes | 300 |  |
-| DLC2TT2 | helped | 600 | set down behind the door 222 units on: no way there on foot |
+| DLC2TT2 | yes | 600 |  |
 | DLC2TTF1 | yes | 310 |  |
-| DLC2TTF2 | helped | 500 | set down behind the door 604 units on: no way there on foot |
-| DLC2TTR1 | no |  | did not begin |
-| DLC2TTR2 | helped | 300 | set down behind the door 274 units on: no way there on foot |
-| DLC2TTR3a | yes | 300 |  |
-| DLC2TTR3b | yes | 300 |  |
-| DLC2TTR4a | yes | 300 |  |
-| DLC2TTR4b | yes | 200 |  |
+| DLC2TTF2 | yes | 500 |  |
+| DLC2TTR1 | helped | 300 | set down 16041 units on: no way there on foot |
+| DLC2TTR2 | helped | 300 | set down behind the door 503 units on: no way there on foot |
+| DLC2TTR3a | helped | 300 | set down behind the door 699 units on: no way there on foot |
+| DLC2TTR3b | helped | 300 | set down behind the door 490 units on: no way there on foot |
+| DLC2TTR4a | helped | 300 | set down behind the door 568 units on: no way there on foot |
+| DLC2TTR4b | no | 300 | failed at stage 300 |
 | DLC2TTR5 | yes | 300 |  |
-| DLC2TTR7 | yes | 300 |  |
-| DLC2TTR8 | no | 110 | stage 110, not running: 2400 s without a new stage, at (18 -227 12) cell 04017729 world 04000800 |
+| DLC2TTR7 | helped | 300 | set down behind the door 520 units on: no way there on foot |
+| DLC2TTR8 | yes | 100 |  |
 
-## Thirsk and the Skaal: 8 of 13
+## Thirsk and the Skaal: 12 of 13
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -160,12 +160,12 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2SV01 | yes | 703 |  |
 | DLC2SV02 | yes | 200 |  |
 | DLC2SV02Misc | helped | 200 | set down 101254 units on: no way there on foot |
-| DLC2SV02AncarionMerchant | no |  | not played yet |
-| DLC2SkaalVillageFreeform1 | no | 10 | stage 10, running: 2400 s without a new stage, at (141346 34004 -13992) cell 00000000 world 0000003c; open objective: 10 "Take Bera's Necklace to Runil in Falkreath" |
-| DLC2SkaalVillageFreeform2 | no |  | did not begin |
-| DLC2WB01 | no |  | did not begin |
+| DLC2SV02AncarionMerchant | yes | 10 |  |
+| DLC2SkaalVillageFreeform1 | yes | 200 |  |
+| DLC2SkaalVillageFreeform2 | yes | 200 |  |
+| DLC2WB01 | yes | 200 |  |
 
-## Solstheim's dungeons and books: 3 of 14
+## Solstheim's dungeons and books: 5 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -176,10 +176,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2BlackBook07Quest | helped | 20 | set down behind the door 1450 units on: no way there on foot |
 | DLC2KagrumezQST | helped | 250 | set down behind the door 463 units on: no way there on foot |
 | DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
-| DLC2dunHaknirTreasureQST | helped | 200 | set down 76572 units on: no way there on foot |
+| DLC2dunHaknirTreasureQST | helped | 200 | fifty blows and 04037fea still stands: he strikes harder |
 | DLC2dunFrostmoonQSTMisc | yes | 20 |  |
 | DLC2dunKolbjornMiscQST | yes | 30 |  |
 | DLC2dunKolbjornQST | helped | 500 | helped in a fight: 04020e2e out of his reach 25 s, killed |
 | DLC2EbonyWarriorQuest | helped | 200 | fifty blows and 04030cc9 still stands: he strikes harder |
-| DLC2WE06 | no |  | not played yet |
-| DLC2WE09 | no |  | not played yet |
+| DLC2WE06 | yes | 255 |  |
+| DLC2WE09 | yes | 255 |  |

@@ -202,7 +202,7 @@ static void dragons_die() {
         cb->av.cur[0] = 1.f;
         const f32 from = d.pos[2];
         if (k.way == SPELL) ig_console("player.setav magicka 5000"), ig_console("player.restoreav magicka 5000"), ig_arm(IG_SPELL, 0x2B96C); // (Ice Spike: it breathes fire)
-        for (int t = 0; t < 4 && k.way <= SPELL && !osk_actors_is_dead(ref); t++) {
+        for (int t = 0; t < 10 && k.way <= SPELL && !osk_actors_is_dead(ref); t++) {
             cb->av.cur[0] = 1.f; // (it mends)
             ig_fight(ref, k.way == BOW ? IG_BOW : k.way == SWORD ? IG_SWORD : IG_SPELL, k.way == SWORD ? 260.f : 400.f, 9, true);
         }
@@ -333,9 +333,15 @@ static void magic() {
     f32 left = 0.f;
     IG_CHECK(active(OAKFLESH, &left) == 1 && left > 40.f && left <= 60.f, "Oakflesh is an active effect (%.0f s left)", (double)left);
     IG_CHECK(app_magic_av_bonus(0, 39) > armor + 30.f, "and armours by 40 (%.0f -> %.0f)", (double)armor, (double)app_magic_av_bonus(0, 39));
-    // a familiar
+    // a familiar: 24 feet far at most, so not across the hall, but on the floor before him
     ig_arm(IG_SPELL, FAMILIAR);
     const size_t before = ig_actors().size();
+    ig_hold(OSK_BTN_R, 75);
+    ig_idle(30);
+    IG_CHECK(!active(FAMILIAR), "Conjure Familiar: nothing within its reach, nobody comes");
+    const IgV3 me = ig_player();
+    const f32 h = std::atan2(-ig_frame()->view.view[8], -ig_frame()->view.view[9]);
+    ig_aim({me.x + 250.f * std::sin(h), me.y + 250.f * std::cos(h), me.z});
     ig_hold(OSK_BTN_R, 75);
     ig_idle(90);
     u32 npc = 0, wolf = 0;

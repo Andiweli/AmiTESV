@@ -19,6 +19,7 @@
 #include <fstream>
 #include <map>
 #include <queue>
+#include <set>
 #include <sstream>
 #include <unistd.h>
 
@@ -709,6 +710,7 @@ static void put(IgV3 at, f32 heading) { // there, with nobody talking to him (a 
     ig_stand(at, heading);
     if (osk_dialogue_active()) quiet();
 }
+static std::set<u32> s_instead; // what the crosshair offered in its place
 static bool approach(u32 ref) { // from where one can stand: the navmesh round it, else any floor
     IgV3 at;
     const OskWorldCell *cell;
@@ -740,7 +742,8 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
                 if (!picked_from(from, a, ref)) continue;
                 found++;
                 put({from.x, from.y, from.z + 4.f}, h);
-                if (ig_aim(a, 30) == ref) return true;
+                if (const u32 got = ig_aim(a, 30); got == ref) return true;
+                else if (got) s_instead.insert(got);
                 break;
             }
         }
@@ -763,6 +766,7 @@ static bool approach(u32 ref) { // from where one can stand: the navmesh round i
                     put({from.x, from.y, from.z + 4.f}, h);
                     const u32 got = ig_aim(a, 20);
                     if (got == ref) return true;
+                    if (got) s_instead.insert(got);
                     if (getenv("OSK_SWEEP_TRACE")) {
                         const IgV3 p = ig_player(), eye = {from.x, from.y, from.z + 112.f};
                         const f32 l = ig_dist(eye, a), o[3] = {eye.x, eye.y, eye.z}, dir[3] = {(a.x - eye.x) / l, (a.y - eye.y) / l, (a.z - eye.z) / l};
@@ -874,7 +878,27 @@ static void check_take() {
         if (!osk_item_shown(cell->refs[i].base_form_id)) continue; // (without a name, as the plain knife and fork: not for the player)
         if (!here() && !back_in()) break;
         items++;
-        if (!approach(t.ref)) { problem("take", t.ref, at, "the crosshair never offers this thing"); continue; }
+        s_instead.clear();
+        bool near = approach(t.ref);
+        for (int round = 0; round < 12 && !near; round++) { // what lies on it or before it is taken first, as anybody would
+            bool any = false;
+            for (const u32 o : std::set<u32>(s_instead)) {
+                const OskWorldCell *oc;
+                IgV3 op;
+                u32 oi;
+                if (ig_ref(o, &op, &oc, &oi) && osk_items_kind(oc->refs[oi].base_form_id) != OSK_ITEM_NONE && !osk_witems_is_taken(o)) osk_witems_set_taken(o, 1), any = true;
+            }
+            s_instead.clear();
+            if (!any) break;
+            ig_idle(20);
+            near = approach(t.ref);
+        }
+        if (!near) {
+            std::string o;
+            for (const u32 r : s_instead) { char b[16]; std::snprintf(b, sizeof b, " %08X", r); if (o.size() < 60) o += b; }
+            problem("take", t.ref, at, "the crosshair never offers this thing%s%s", o.empty() ? "" : ", but", o.c_str());
+            continue;
+        }
         const bool tome = ig_prompt().find("Spell Tome") != std::string::npos; // (taken, never read where it lies)
         const u32 base = cell->refs[i].base_form_id;
         const s32 had = osk_inv_count(osk_inv_player(), base);

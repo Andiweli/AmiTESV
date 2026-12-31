@@ -325,6 +325,7 @@ int osk_actors_command(u32 ref_id, u32 cmd);
 /* Hostile behaviour: run towards target (feet position, refreshed every frame by the caller) and attack within reach.
  * target NULL or reach <= 0 stops it. */
 void osk_actors_set_combat_target(u32 ref_id, const f32 target[3], f32 reach);
+#define OSK_ACTOR_REACH_FAR 600.f /* no blade goes farther (a dragon's side is 380 from its middle): more is an archer's */
 /* After the above: the weapon is out and the target is faced (arrows are shot at it), but walking somewhere comes first. */
 void osk_actors_combat_soft(u32 ref_id);
 void osk_actors_combat_use(u32 ref_id); /* it strikes at what it is given without a fight: a guard at the dummy */
@@ -339,8 +340,12 @@ int osk_actors_has_bow(u32 ref_id);
 enum { OSK_ACTOR_ARM_BLADE = 1, OSK_ACTOR_ARM_BOW };
 int osk_actors_arm(u32 ref_id);
 /* It puts its weapon away and takes up another of its own with what goes with that (rows as OskActorPerson.held, which
- * osk_actors_held has from then on). 0 = not now, or not with its animations. */
+ * osk_actors_held has from then on), or nothing (n 0: fists). 0 = not now, ask again; -1 = never: not with its animations. */
 int osk_actors_rearm(u32 ref_id, const u32 (*held)[4], u32 n);
+int osk_actors_rearming(u32 ref_id); /* it is still at that */
+/* The forms of what it has in its hands and at its side this moment (OSK_ACTOR_HELD of them, 0 = none), which is behind what it
+ * ought to have (osk_actors_held) from the time something is taken from it until it has changed. NULL: not loaded. */
+const u32 *osk_actors_hangs(u32 ref_id);
 /* Its target is near (on) or not any more: who has the thing it shoots with built in (a dwarven sphere) strikes instead, and
  * has no bow for osk_actors_has_bow meanwhile. Returns whether it strikes: never for someone with a bow in hand. */
 int osk_actors_by_hand(u32 ref_id, int on);
@@ -876,6 +881,7 @@ enum { OSK_ACTOR_PICK_CONE = 1u << 0, OSK_ACTOR_PICK_DEAD = 1u << 1 };
 typedef struct OskActorPick {
     u32 ref_id, npc_id;
     f32 dist;                /* along the ray (cone matches: horizontal distance) */
+    f32 bare;                /* somebody who lies: to the limbs themselves (dist: to a little more), -1 = past them */
     f32 pos[3];              /* feet */
     f32 heading;
 } OskActorPick;
@@ -903,6 +909,8 @@ typedef struct OskActorState {
     /* the room its body takes, scaled (game/collision.h OskBody): half-width, half the length of its back along the
      * heading (0: people), height. cap_radius of a creature is the round average of these. Loaded actors only. */
     f32 body_radius, body_half_len, body_height;
+    f32 body_scale;          /* ... and `body_solid` (OskBodyShape.solid): what people run into where that is no simple shape */
+    u8 body_solid;
 } OskActorState;
 int osk_actors_get(u32 ref_id, OskActorState *out);
 /* A quest has let go of it at that place: 1 = its schedule has something for it to do and takes it from there. */
@@ -953,6 +961,8 @@ void osk_actors_set_layers(OskActorLayersFn fn);
 int osk_actors_emit_point(u32 ref_id, u32 *rng, f32 pos[3], f32 out[3]);
 /* Where a bone (osk_anim_name_hash; 0 the whole body) of somebody who is here is and how it is turned (3x4). 0 = not here, or it has none. */
 int osk_actors_node_xform(u32 ref_id, u32 node, f32 out[12]);
+/* The head and shoulders of somebody who is here, as he holds them now: balls {x, y, z, radius} along the ragdoll's capsules. How many. */
+u32 osk_actors_shoulders(u32 ref_id, f32 (*out)[4], u32 cap);
 /* What flies through `at` along dir (unit length) goes into its body: `at` becomes the place on its skin; returns the limb's bone (its name's
  * hash), 0 = nothing is known of its limbs. */
 u32 osk_actors_limb_at(u32 ref_id, f32 at[3], const f32 dir[3]);

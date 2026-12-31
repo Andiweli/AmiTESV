@@ -260,7 +260,7 @@ void app_phys_save(OskSaveWriter *w) {
     for (u32 i = 0; i < M.nmv; i++) {
         const Moved *m = &M.mv[i];
         if (!m->off) continue;
-        PhysMoved o = {m->ref_form, m->cell_form, m->wake || (m->body && m->was_awake) ? PHYS_F_AWAKE : 0u, {0}};
+        PhysMoved o = {m->ref_form, m->cell_form, m->wake || (m->body && (m->was_awake || osk_phys_on(m->body))) ? PHYS_F_AWAKE : 0u, {0}};
         memcpy(o.world, m->world, sizeof o.world);
         memcpy(p, &o, sizeof o), p += sizeof o;
     }
@@ -329,7 +329,7 @@ static u32 body_of(u32 ci, int wake) {
             for (u32 i = 0; i < M.nmv && drop == MOVED_MAX; i++)
                 if (!M.mv[i].cand) drop = i;
             for (u32 i = 0; i < M.nmv && drop == MOVED_MAX; i++)
-                if (!M.mv[i].body || !osk_phys_awake(M.mv[i].body)) drop = i;
+                if (!M.mv[i].body || !(osk_phys_awake(M.mv[i].body) || osk_phys_on(M.mv[i].body))) drop = i;
             if (drop == MOVED_MAX) return 0;
             moved_drop(drop);
         }
@@ -405,11 +405,12 @@ void app_phys_set_motion_type(u32 ref_form, s32 mode) {
     if (ci >= 0) body_of((u32)ci, 1);
 }
 
-void app_phys_char(const f32 feet[3], f32 radius, f32 height, const f32 vel[3]) {
+void app_phys_char(const f32 feet[3], f32 radius, f32 height, const f32 vel[3], u32 who) {
     if (M.nch >= CHARS_MAX) return;
     OskPhysChar *c = &M.ch[M.nch++];
     memcpy(c->feet, feet, 12);
     c->radius = radius, c->height = height;
+    c->who = who;
     memcpy(c->vel, vel, 12);
 }
 
@@ -776,6 +777,32 @@ u32 app_phys_pick(const f32 eye[3], const f32 dir[3], f32 reach, f32 *dist) {
         *dist = along;
     }
     return best;
+}
+
+int app_phys_between(const f32 from[3], const f32 dir[3], f32 len, int (*gone)(u32 ref)) {
+    if (osk_phys_ray(from, dir, len)) return 1; /* (whatever has a body: touched, dropped, held) */
+    if (!M.ok || !M.nnear) return 0;
+    const f32 to = from[0] + dir[0] * len, x0 = fminf(from[0], to) - M.near_rmax, x1 = fmaxf(from[0], to) + M.near_rmax;
+    u32 lo = 0, hi = M.nnear;
+    while (lo < hi) { /* (they are sorted along x) */
+        const u32 mid = (lo + hi) / 2u;
+        if (M.near_x[mid] < x0) lo = mid + 1u;
+        else hi = mid;
+    }
+    for (; lo < M.nnear && M.near_x[lo] <= x1; lo++) {
+        const Cand *k = &M.cand[M.near[lo]];
+        const Moved *m = k->moved >= 0 ? &M.mv[k->moved] : NULL;
+        if (m && m->body) continue;
+        f32 c[3], w[12] = {0};
+        const f32 r = lies_at(k, c);
+        const f32 d[3] = {c[0] - from[0], c[1] - from[1], c[2] - from[2]}, a = d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], t = a < 0.f ? 0.f : a > len ? len : a;
+        const f32 e[3] = {d[0] - dir[0] * t, d[1] - dir[1] * t, d[2] - dir[2] * t};
+        if (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] > r * r) continue;
+        if (m && m->off) memcpy(w, m->world, sizeof w);
+        else ref_world(k, w);
+        if (osk_phys_ray_def(k->def, w, from, dir, len) && !osk_witems_is_taken(k->ref_form) && !(gone && gone(k->ref_form))) return 1;
+    }
+    return 0;
 }
 
 void app_phys_stats(AppPhysStats *out) { *out = M.st; }

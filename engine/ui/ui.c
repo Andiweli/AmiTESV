@@ -383,8 +383,9 @@ void osk_ui_init(void) {
     U.settings.look = 0.5f;
     U.settings.difficulty = 2;
     U.settings.floating_markers = U.settings.crosshair = 1;
-    /* Skyrim's defaults (Skyrim.ini bDialogueSubtitles=0, bGeneralSubtitles=0): no subtitles until turned on */
-    U.settings.subtitles_dialogue = U.settings.subtitles_general = 0;
+    /* general subtitles are off until turned on, as in the original (bGeneralSubtitles=0); a conversation shows its lines
+     * until turned off (bDialogueSubtitles=0 there): it always has here */
+    U.settings.subtitles_dialogue = 1, U.settings.subtitles_general = 0;
     U.settings.hud_opacity = U.settings.master_volume = U.settings.effects_volume = U.settings.voice_volume = 1.f;
     U.settings.hud_scale = U.settings.subtitle_scale = 1.f;
     U.settings.autosave_rest = U.settings.autosave_wait = U.settings.autosave_travel = U.settings.autosave_character = 1;
@@ -1140,7 +1141,7 @@ void osk_ui_settings_from_ini(const OskIniOverrides *ini) {
 u32 osk_ui_settings_image(void *buf, u32 cap) {
     OskSaveWriter w;
     osk_save_writer_init(&w, buf, cap);
-    osk_save_put(&w, CHUNK_SETTINGS, 1, &U.settings, sizeof U.settings);
+    osk_save_put(&w, CHUNK_SETTINGS, 2, &U.settings, sizeof U.settings);
     OskSaveMeta m;
     memset(&m, 0, sizeof m);
     m.label = "settings";
@@ -1150,11 +1151,12 @@ u32 osk_ui_settings_image(void *buf, u32 cap) {
 int osk_ui_settings_from_image(const void *data, u32 size) {
     OskSaveImage img;
     if (osk_save_parse(data, size, &img) != OSK_OK) return 0;
-    u32 n = 0;
-    const void *p = osk_save_find(&img, CHUNK_SETTINGS, &n, NULL);
+    u32 n = 0, version = 0;
+    const void *p = osk_save_find(&img, CHUNK_SETTINGS, &n, &version);
     if (!p || n < 16) return 0;
     OskUiSettings s = U.settings; /* a file from before the newer settings keeps their defaults */
     memcpy(&s, p, n < sizeof s ? n : sizeof s);
+    if (version < 2) s.subtitles_dialogue = 1; /* the switch did nothing then, and the lines were always there */
     if (!(s.timescale >= 0.f && s.timescale <= 10000.f) || !(s.music_volume >= 0.f && s.music_volume <= 1.f)) return 0;
     if (!(s.hud_scale >= 1.f && s.hud_scale <= 4.f)) s.hud_scale = 1.f; /* osk_hud_set_scale clamps the rest */
     if (!(s.subtitle_scale >= 1.f && s.subtitle_scale <= 4.f)) s.subtitle_scale = 1.f;

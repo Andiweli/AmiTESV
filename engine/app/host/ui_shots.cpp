@@ -8,11 +8,13 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <unistd.h>
 
 #include "oskview/png_io.h"
 #include "app/host/soft_draw.h"
 #include "oskview/swf_raster.h"
 extern "C" {
+#include "app/app.h"
 #include "app/app_magic.h"
 #include "app/host/ui_shots.h"
 #include "inventory/inventory.h"
@@ -22,6 +24,7 @@ extern "C" {
 #include "ui/ui_data.h"
 #include "app/app_skills.h"
 #include "ui/ui_swf.h"
+#include "world/world.h"
 }
 
 namespace {
@@ -176,13 +179,21 @@ extern "C" int ui_shots_frame(const OskUiContext *ctx, const OskFrameView *view,
     if (ev.action) printf("menus: event %d slot %d\n", (int)ev.action, ev.slot);
     osk_ui_swf_tick();
     osk_ui_model_tick(&in, view, dt);
+    OskUiMapView map;
+    const bool on_map = osk_ui_map_view(&map) && !map.local;
+    const OskAppFrame *land = on_map ? osk_app_map_frame(map.world, map.eye, map.yaw, map.pitch) : nullptr;
     if (g_t >= st.wait) {
+        for (int i = 0; on_map && !st.shot.empty() && i < 4000 && !(land && osk_world_map_whole()); i++) { // (its reads are not waited for)
+            usleep(1000);
+            land = osk_app_map_frame(map.world, map.eye, map.yaw, map.pitch);
+        }
         if (!st.shot.empty() && st.shot != "hold") {
             g_fb.assign(960 * 544 * 3, 0);
             for (size_t i = 0; i < 960 * 544; i++) g_fb[i * 3] = 0.30f, g_fb[i * 3 + 1] = 0.33f, g_fb[i * 3 + 2] = 0.36f;
             if (!osk_ui_over_world() || g_loading) g_fb.assign(960 * 544 * 3, 0);
             const OskFrameView *mv;
             OskDrawList *ml;
+            if (land) osk::soft_draw(g_fb, land->view, land->draws);
             if (osk_ui_model_draws(&mv, &ml)) osk::soft_draw(g_fb, *mv, *ml);
             const int shown = osk_ui_swf_draw();
             osk_ui_swf_draw_box();

@@ -577,6 +577,7 @@ struct OskQuestSys {
     u32 un_next;            /* next ref state unload_step looks at */
     u32 load_late[64], nload_late; /* loaded from a save in the middle of a move: they hear it when that is over */
     f32 trap_t;                    /* how long the bars of Saarthal are up for nothing (trap_right_step) */
+    f32 vision_t;                  /* how long Saarthal's vision should have begun (vision_right_step) */
     u32 cl_mnext;           /* T-QUEST8: ... then the next ref state (refs that were moved into the cell) */
     u8 cl_active, cx_active, cx_on, pad_cl[1];
     /* T-QUEST8: what the player can use around them (levers, altars, scripted furniture, talking activators): a list
@@ -950,6 +951,7 @@ void osk_q_live_door(OskQuestSys *qs, u32 ref, int open);                /* it s
 void osk_q_live_combat_over(OskQuestSys *qs, u32 actor);
 void osk_q_live_arrest_over(OskQuestSys *qs, u32 who);
 u32 osk_q_magic_effects(OskQuestSys *qs, u32 form, u32 *out, u32 cap); /* MGEF of a spell, enchantment, potion ... (quest_more.c) */
+u32 osk_q_magic_school(OskQuestSys *qs, u32 form);
 int osk_q_knock_state(OskQuestSys *qs, u32 actor);
 u32 osk_q_kill_source(u32 victim);                                      /* what the killer had in hand (osk_quest_ref_killer) */
 void osk_q_kills_forget(void);

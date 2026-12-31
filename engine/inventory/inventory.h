@@ -345,6 +345,7 @@ u32 osk_inv_equip_revision(void); /* changes whenever the equipped set changes *
 /* Consumables: drinks/eats one (potion, food, ingredient) or applies a poison to the equipped weapon.
  * Returns OSK_OK, OSK_ERR_NOT_FOUND, or OSK_ERR_UNSUPPORTED (not consumable / no weapon equipped for poison). */
 OskResult osk_inv_use(u32 form);
+void osk_inv_set_found_fn(void (*fn)(u32 form, u32 mgef)); /* eating an ingredient has shown the player this effect of it */
 void osk_inv_set_used_fn(void (*fn)(u32 form, const OskItemEffect *fx, u32 n)); /* eaten or drunk: the effects that began */
 /* Advances active restore/damage/buff effects; adds this frame's health/magicka/stamina delta to delta[3]. Instant
  * effects are returned on the first tick (dt may be 0, e.g. while the menu is open). Returns the active count. */
@@ -376,6 +377,7 @@ typedef struct OskInvEnchBonuses {
     u8 pad[2];
 } OskInvEnchBonuses;
 
+int osk_inv_effect_school(void); /* while perks are asked about a potion or a worn enchantment: the actor value of its school, 0 none; else -1 */
 void osk_inv_ench_bonuses(OskInvEnchBonuses *out);       /* worn armor enchantments only */
 void osk_inv_consumable_bonuses(OskInvEnchBonuses *out); /* active timed potion/food buffs only */
 void osk_inv_total_bonuses(OskInvEnchBonuses *out);      /* worn armor enchantments + active consumable buffs */
@@ -541,6 +543,8 @@ void osk_loot_give(u32 ref, u32 form, s32 n, int dead);
 u32 osk_loot_given(u32 ref, u32 *form, u32 cap);
 int osk_loot_laid(u32 ref, u32 form);
 /* Somebody was robbed of something worn or held: what is gone is not on the body any more, now and after a load. */
+/* The pieces of the outfit somebody whose things are open was given by its record (ExtraOutfitItem). Returns how many. */
+u32 osk_loot_outfit(u32 ref, u32 *form, u32 cap);
 void osk_loot_rob(u32 ref);
 int osk_loot_robbed(u32 ref);         /* 2 = that was said, 1 = it has not all it had perhaps (it was gone through), 0 no */
 int osk_loot_has(u32 ref, u32 form);  /* this thing, tempered or not, is there (or nobody has looked yet) */

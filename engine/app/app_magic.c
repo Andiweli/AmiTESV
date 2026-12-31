@@ -1732,7 +1732,7 @@ void app_magic_sync_afflictions(const OskBlessings *b) {
     M.bless_res[OSK_MAGIC_RES_FIRE] = bo.fire_resist_pct, M.bless_res[OSK_MAGIC_RES_SHOCK] = bo.shock_resist_pct;
     M.bless_res[OSK_MAGIC_RES_FROST] = bo.frost_resist_pct, M.bless_res[OSK_MAGIC_RES_MAGIC] = bo.magic_resist_pct;
     M.bless_known = 1;
-    if ((b->vampire_stage && !b->scripted) || b->lord_active) { /* (else the scripts give and take the powers) */
+    if ((b->vampire_stage || b->lord_active) && !b->scripted) { /* (else the scripts give and take the powers) */
         want[0] = bo.vampire_sight_form, want[1] = bo.vampire_servant_form, want[2] = bo.vampire_seduction_form;
         want[3] = bo.vampire_embrace_form, want[4] = bo.vampire_drain_form;
     }
@@ -3058,6 +3058,10 @@ int app_magic_breath(u32 ref, u32 shout, u32 target, f32 dt, const f32 at[3], co
     const OskMagicShout *sh = npc_shout(shout);
     const OskMagicSpell *s = sh ? npc_spell(sh->spells[0].form_id, 0) : NULL;
     return s && osk_magic_apply_spell_from(&M.m, s, ref, target, dt, at, dir, first) > 0;
+}
+const u32 *app_magic_shout_sounds(u32 shout) {
+    const OskMagicShout *sh = npc_shout(shout);
+    return sh ? sh->spells[0].sounds : NULL;
 }
 int app_magic_npc_shout(u32 ref, u32 shout, const f32 from[3], const f32 dir[3]) {
     const OskMagicShout *sh = npc_shout(shout);

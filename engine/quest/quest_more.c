@@ -1127,11 +1127,10 @@ int osk_q_item_has_keyword(const OskQuestSys *qs, u32 item, u32 kw) {
     return 0;
 }
 /* The magic effects of a spell, enchantment, potion, ingredient or scroll. */
-u32 osk_q_magic_effects(OskQuestSys *qs, u32 form, u32 *out, u32 cap) {
+static u32 magic_list(OskQuestSys *qs, u32 form, u32 e[4 * 16]) {
     union { OskRecSpel sp; OskRecEnch en; OskRecAlch al; OskRecIngr in; OskRecScrl sc; } r;
     const u32 t = osk_q_form_type(qs, form);
     OskRecList l = {0, 0};
-    u32 e[4 * 16];
     if (!form || !qs->cb.form_row || !qs->cb.form_list || !qs->cb.form_row(qs->cb.user, t, form, &r, sizeof r)) return 0;
     switch (t) {
     case FCC4('S', 'P', 'E', 'L'): l = r.sp.effects; break;
@@ -1141,10 +1140,29 @@ u32 osk_q_magic_effects(OskQuestSys *qs, u32 form, u32 *out, u32 cap) {
     case FCC4('S', 'C', 'R', 'L'): l = r.sc.effects; break;
     default: return 0;
     }
-    const u32 n = qs->cb.form_list(qs->cb.user, t, l, 4, e, 16);
-    u32 k = 0;
-    for (u32 i = 0; i < n && k < cap; i++) out[k++] = e[4 * i];
+    return qs->cb.form_list(qs->cb.user, t, l, 4, e, 16);
+}
+u32 osk_q_magic_effects(OskQuestSys *qs, u32 form, u32 *out, u32 cap) {
+    u32 e[4 * 16], k = 0;
+    const u32 n = magic_list(qs, form, e);
+    for (; k < n && k < cap; k++) out[k] = e[4 * k];
     return k;
+}
+u32 osk_q_magic_school(OskQuestSys *qs, u32 form) { /* the actor value of its costliest effect's school (the cost: 0x59bd10), 0 none */
+    u32 e[4 * 16], school = 0;
+    const u32 n = magic_list(qs, form, e);
+    f32 most = -1.f;
+    for (u32 i = 0; i < n; i++) {
+        OskRecMgef m;
+        f32 mag;
+        if (!qs->cb.form_row(qs->cb.user, FCC4('M', 'G', 'E', 'F'), e[4 * i], &m, sizeof m)) continue;
+        memcpy(&mag, &e[4 * i + 1], 4);
+        if (m.flags & OSK_MGEF_F_NO_MAGNITUDE || !(mag >= 1.f)) mag = 1.f;
+        if (e[4 * i + 3] && !(m.flags & OSK_MGEF_F_NO_DURATION) && m.cast_type != 2) mag *= (f32)e[4 * i + 3] * 0.1f;
+        const f32 c = m.base_cost * powf(mag, 1.1f);
+        if (c > most) most = c, school = m.skill > 0 ? (u32)m.skill : 0u;
+    }
+    return school;
 }
 f32 osk_quest_game_setting_f(const OskQuestSys *qs, const char *name, f32 def) {
     f32 f = def;

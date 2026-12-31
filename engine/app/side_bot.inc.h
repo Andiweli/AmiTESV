@@ -40,6 +40,7 @@ static int side_unseen(u32 ref) { /* here, and without a model: no crosshair fin
 static int side_beside(u32 ref) {
     static f32 t;
     if (!SIDE.have || SIDE.g.how != OSK_SIDE_USE || !ref || ref == SIDE.g.ref || SIDE.t < t) { t = SIDE.have ? SIDE.t : 0.f; return 0; }
+    if (SIDE.t - t < 20.f && !BOT.t.door && osk_quest_ref_kind(osk_quest_app_sys(), ref) == OSK_FOURCC('D', 'O', 'O', 'R')) return 1; /* (nor through a portal beside a basin) */
     return SIDE.t - t < 20.f && osk_quest_ref_kind(osk_quest_app_sys(), ref) == OSK_FOURCC('A', 'C', 'T', 'I') && !strcmp(osk_quest_ref_name(osk_quest_app_sys(), ref), osk_quest_ref_name(osk_quest_app_sys(), SIDE.g.ref));
 }
 static int side_yields(void) { return side_on() && SIDE.have && SIDE.g.how == OSK_SIDE_ARREST; } /* no hand against the law */
@@ -126,7 +127,7 @@ static u32 side_targets(OskQuestSys *qs, OskQuestTarget *t, u32 cap) {
     }
     if (SIDE.g.how == OSK_SIDE_USE && !SIDE.place && t->in_player_space && !t->door) { /* drawn far from where it is placed (the lid of the meadery's vat, 312 above the vat's foot): there */
         const OskCellRef *drawn = bot_drawn_ref(SIDE.g.ref);
-        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && fabsf(drawn->sphere[2] - t->pos[2]) > 150.f)
+        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && (fabsf(drawn->sphere[2] - t->pos[2]) > 150.f || (drawn->sphere[3] < 60.f && hypotf(drawn->sphere[0] - t->pos[0], drawn->sphere[1] - t->pos[1]) > 120.f))) /* (or out on the moondial's ring, DLC1VQ04) */
             SIDE.place = 1, memcpy(SIDE.g.pos, drawn->sphere, 12), memcpy(t->pos, drawn->sphere, 12), SIDE.g.world = DR.interior ? 0 : DR.cur_world, SIDE.g.cell = DR.interior ? DR.interior_cell : 0;
     }
     if (SIDE.g.how == OSK_SIDE_LEAVE && t->in_player_space && !t->door) t->door = SIDE.g.ref;
@@ -330,8 +331,17 @@ static void side_arm(void) {
     done = 1;
     if (osk_inv_equip(0x139B7u, 1) == OSK_OK) quest_on_equip_item(0x139B7u), OSK_LOGI("side: takes the better sword");
 }
+/* Ill with what makes a vampire of him in three days: he drinks the cure, as people shut the door on who is not himself
+ * (Isran, for one). */
+static void side_cured(void) {
+    static u32 nth;
+    if (nth++ % 900u || (!app_magic_knows(0xB8780u) && !app_magic_knows(0x020037E9u))) return;
+    osk_inv_add(osk_inv_player(), 0xAE723u, 1, 0);
+    OSK_LOGI("side: is ill, drinks the cure: %d", osk_inv_use(0xAE723u) == OSK_OK);
+}
 static void side_act(OskQuestSys *qs, f32 dt) {
     OskSideGoal *g = &SIDE.g;
+    side_cured();
     OskQuestTarget t;
     SIDE.t += dt;
     static f32 used_t;
@@ -365,7 +375,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         side_done("dropped and taken");
         return;
     }
-    s_pc.wanted = g->how == OSK_SIDE_USE ? (int)g->item : 0; /* (the choice a perk offers on a body) */
+    s_pc.wanted = g->how == OSK_SIDE_USE ? (int)(g->item & 0xFFu) : 0; /* (the choice a perk offers on a body; 0x100: on one who lives) */
     if (g->how == OSK_SIDE_CAST && !g->ref) {
         if (!SIDE.hit && bot_cast_start(g->item, NULL)) SIDE.hit = 1;
         else if (!SIDE.hit || !bot_casting()) side_done(SIDE.hit ? "on himself" : "cannot cast it");
@@ -443,6 +453,9 @@ static void side_act(OskQuestSys *qs, f32 dt) {
             SIDE.hit = 1, SIDE.wait_t = many ? 20.f : 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f;
             if (!aims) MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = 0.f;
             OSK_LOGI("side: shouts %08x at (%.0f %.0f %.0f) from (%.0f %.0f %.0f)", (unsigned)g->item, (double)at[0], (double)at[1], (double)at[2], (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2]);
+        } else if (SIDE.hit && g->item == 0xC4DE2u && SIDE.wait_t < 3.f && g->ref && osk_quest_ref_is_actor(qs, g->ref)) { /* (charmed for half a minute: bitten at once) */
+            SIDE.wait_t -= dt, s_pc.wanted = 1;
+            if (perk_choice_offer(g->ref, PC_PERSON) || SIDE.wait_t <= 0.f) side_done(SIDE.wait_t > 0.f ? "charmed and bitten" : "not charmed");
         } else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > (many ? 90.f : 10.f)) {
             if (SIDE.hit && many && --g->tries) SIDE.hit = 0;
             else side_done(SIDE.hit ? "done" : "does not know it");
@@ -497,7 +510,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         if (g->how == OSK_SIDE_TALK && osk_quest_ref_dead(qs, g->ref)) { side_done("is dead"); return; }
         if (g->how == OSK_SIDE_LOOT) SIDE.kill = osk_quest_ref_dead(qs, g->ref) ? 0 : g->ref;
     }
-    const int choice = g->how == OSK_SIDE_USE && g->item && osk_quest_ref_is_actor(qs, g->ref); /* (his blood, once he is dead) */
+    const int choice = g->how == OSK_SIDE_USE && g->item && !(g->item & 0x100u) && osk_quest_ref_is_actor(qs, g->ref); /* (his blood, once he is dead) */
     if (SIDE.t <= dt) s_pc.did = 0;
     if (choice) SIDE.kill = osk_quest_ref_dead(qs, g->ref) ? 0 : g->ref;
     if (g->how == OSK_SIDE_KILL) SIDE.kill = g->ref;
@@ -774,6 +787,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     default:;  /* C before C23 wants a statement after a label, not a declaration (the VitaSDK's GCC 10) */
         if (g->how == OSK_SIDE_USE && s_pc.wanted && osk_quest_ref_is_actor(qs, g->ref) && osk_quest_ref_dead(qs, g->ref)) { /* what a perk does with a body, as he loots one */
             if (SIDE.at_t > 1.5f) side_done(perk_choice_offer(g->ref, PC_BODY) ? "done" : "no such choice");
+            break;
+        }
+        if (g->how == OSK_SIDE_USE && (g->item & 0x100u) && osk_quest_ref_is_actor(qs, g->ref)) { /* (or with who is charmed, or lies asleep: a vampire feeds) */
+            if (SIDE.at_t > 0.5f) side_done(perk_choice_offer(g->ref, PC_PERSON) ? "done" : "no such choice");
             break;
         }
         const u32 kind = osk_quest_ref_kind(qs, g->ref); /* (0: no script knows it, a gate that a lever moves) */

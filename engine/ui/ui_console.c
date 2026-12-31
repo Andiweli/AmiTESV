@@ -86,6 +86,8 @@ static const ConCmd k_cmds[] = {
     {"pms", {"PlayMagicShaderVisuals"}, "<effect shader> [seconds] - Put a magic effect's look on the reference", c_app_form, 1},
     {"sms", {"StopMagicShaderVisuals"}, "<effect shader> - Take it off", c_app_form, 1},
     {"addspell", {"AddSpellToActor"}, "<form> - Teach a spell", c_spell, 1},
+    {"addfac", {"AddToFaction"}, "<faction> [rank] - Put the actor in a faction", c_app_form, 1},
+    {"removefac", {"RemoveFromFaction", "RemoveFac"}, "<faction> - Take the actor out of a faction", c_app_form, 1},
     {"removespell", {"RemoveSpellFromActor"}, "<form> - Take a spell away", c_app_form, 1},
     {"addshout", {"AddShoutToActor"}, "<form> - Teach a shout", c_app_form, 1},
     {"addperk", {"AddPerkToActor"}, "<form> - Add a perk", c_perk, 1},
@@ -109,6 +111,7 @@ static const ConCmd k_cmds[] = {
     {"completequest", {"CompleteQuest"}, "<quest> - Complete a quest", c_complete, 1},
     {"sqt", {"ShowQuestTargets"}, "- The active quest's targets", c_sqt, 0},
     {"sqv", {"ShowQuestVars"}, "<quest> - A quest's state", c_app, 1},
+    {"setpqv", {"SetPapyrusQuestVar"}, "<quest> <variable> <value> - Set a variable of a quest's script", c_app, 3},
     {"sqs", {"ShowQuestStages"}, "<quest> - A quest's stages", c_app, 1},
     {"movetoqt", {"MoveToQuestTarget"}, "[quest] - Go to the quest's target", c_app, 0},
     /* world */
