@@ -202,6 +202,15 @@ static std::vector<Obj> make_scripts() {
             d.fns.push_back(f);
         }
         {
+            Fn f;  // six natives that each take a frame in the original, between two waits and before what it does
+            f.name = "Paced";
+            f.locals = {{"ObjectReference", "::p"}};
+            const auto who = call(CALLSTATIC, {I("Game"), I("GetPlayer"), I("::p")}, {});
+            const auto wait = call(CALLSTATIC, {I("utility"), I("Wait"), I("::NoneVar")}, {F(1.0f)});
+            f.code = {who, who, who, who, who, who, report(N(1)), wait, report(N(2)), who, who, who, who, who, who, report(N(3)), who, who, who, who, who, who, wait, report(N(4))};
+            d.fns.push_back(f);
+        }
+        {
             Fn f;  // strings
             f.name = "Strs";
             f.locals = {{"String", "::s"}, {"Bool", "::b"}};
@@ -614,6 +623,24 @@ static void test_vm(Env &e) {
     osk_script_run(e.vm, 0.6f, 0, 0);
     CHECK(var_i(e, in, "total") == 2);
     CHECK(!osk_script_stack_alive(e.vm, sid));
+
+    // natives take a frame each once the thread counts time: 0.1 s for six, before what it does next or on top of a wait
+    e.reports.clear();
+    osk_script_call(e.vm, in, nm(e, "Paced"), nullptr, 0);
+    osk_script_run(e.vm, 0, 0, 0);
+    CHECK(e.reports.size() == 1); // (nothing is held up before it has waited)
+    osk_script_run(e.vm, 1.05f, 0, 0);
+    CHECK(e.reports.size() == 1);
+    osk_script_run(e.vm, 0.08f, 0, 0);
+    CHECK(e.reports.size() == 2);
+    osk_script_run(e.vm, 0.08f, 0, 0);
+    CHECK(e.reports.size() == 2);
+    osk_script_run(e.vm, 0.05f, 0, 0);
+    CHECK(e.reports.size() == 3);
+    osk_script_run(e.vm, 1.05f, 0, 0);
+    CHECK(e.reports.size() == 3);
+    osk_script_run(e.vm, 0.08f, 0, 0);
+    CHECK(e.reports.size() == 4 && e.reports[3] == 4);
 
     // RegisterForSingleUpdate -> OnUpdate once
     osk_script_call(e.vm, in, nm(e, "StartTimer"), nullptr, 0);
