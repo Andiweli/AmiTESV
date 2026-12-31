@@ -1467,6 +1467,7 @@ static void mount_looks(OskQuestSys *qs, const AiActor *a) {
         return;
     }
 }
+void osk_quest_set_loading(OskQuestSys *qs, int on) { if (qs) qs->loading = on != 0; }
 void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies) {
     if (!qs || (qs->pmount.ref == mount && qs->pmount.flies == (u8)(flies != 0))) return;
     memset(&qs->pmount, 0, sizeof qs->pmount);
@@ -1621,6 +1622,7 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
     if (!here && a->goal_cell && ai_flies(qs, a)) { a->moving = 0; return 0; }
     if (!here && !cur.cell && !a->live && ai_airborne(qs, a)) return fly_away_step(qs, a, &cur, walk_r, dt);
     if (a->live && here) { qs->ai_st.moves_live++; return 0; } /* the game walks it (directive) */
+    if (qs->loading) return 0;
     if (air) return fly_step(qs, a, &cur, walk_r, dt);
     /* logical movement: straight line (or navmesh waypoints, T-QUEST2) at package speed, doors between spaces */
     f32 tgt[3];
@@ -3700,6 +3702,7 @@ static void let_go(OskQuestSys *qs, RefState *r, int by_day) {
 static void back_to_schedule(OskQuestSys *qs, u32 ref) {
     RefState *r = osk_q_ref(qs, ref, 0);
     if (!r || (r->flags & (RS_MOVED | RS_DYNAMIC)) != RS_MOVED || RS_PLACE(r->flags) || osk_q_ref_loaded(qs, ref) || !osk_q_refl(qs, ref)) return;
+    if (qs->wf.let_go) (void)qs->wf.let_go(qs->wf.user, ref, r->pos, r->world, r->cell); /* (from where he is: he had just gone through a door, #263) */
     r->flags &= ~(u32)RS_MOVED;
     osk_q_bump_enable_gen(qs);
 }

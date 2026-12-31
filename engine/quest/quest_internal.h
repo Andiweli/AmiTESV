@@ -410,6 +410,7 @@ struct OskQuestSys {
     u32 nstart_jobs, start_seq;
     u32 walk_seq;           /* a resumed story event starts quests: their jobs count as its first one's (waiters) */
     int repeatable;         /* osk_quest_sys_set_repeatable */
+    u8 loading;             /* osk_quest_set_loading */
     s32 start_left_us;      /* start work left in this update period */
     u8 start_busy, pad_start[3];
     struct { u32 stack, seq, quest; u8 ok; } start_waiters[OSK_Q_START_WAITERS]; /* SendStoryEventAndWait / Quest.Start threads */

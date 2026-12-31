@@ -866,6 +866,8 @@ u32 osk_quest_encounter_level(OskQuestSys *qs, u32 ref);
 u32 osk_quest_leveled_added(const OskQuestSys *qs, u32 list, u32 i, u32 *form, s32 *level, s32 *count);
 u32 osk_quest_ingredient_known(const OskQuestSys *qs, u32 ingr); /* Ingredient.Learn*: bit i = effect i */
 /* What the player rides, told every frame (0: nothing). flies: a dragon, whose packages go on leading it. */
+/* The player looks at a loading screen: nobody a package sends gets any farther meanwhile. */
+void osk_quest_set_loading(OskQuestSys *qs, int on);
 void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies);
 /* The rider wants the dragon to land (on), or no longer. 0: not here (Game.SetAllowFlyingMountLandingRequests, the places the game
  * keeps dragons off the ground). It looks for level ground; once it stands there GetFlyingState is 0. */

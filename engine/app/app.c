@@ -13697,6 +13697,7 @@ static void quest_step(f32 dt, const OskInput *in) {
     if (s_save_hurry && (!osk_quest_app_sys() || !osk_quest_starts_pending(osk_quest_app_sys()))) s_save_hurry = 0;
     if (osk_quest_app_sys())
         osk_quest_sys_set_start_slice(osk_quest_app_sys(), DR.phase != OSK_APP_TRANSITION_NONE || s_save_hurry ? 4000u : 200u);
+    osk_quest_set_loading(osk_quest_app_sys(), DR.phase == OSK_APP_TRANSITION_LOADING);
     osk_quest_update(dt, A.player.pos, DR.phase != OSK_APP_TRANSITION_NONE ? 1500u : 800u);
     dress_step();
     if (s_door_held_t > 0.f) s_door_held_t -= dt;
@@ -19659,7 +19660,10 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         if (g_osk_app_leave_out & OSK_LEAVE_IMOD) memset(&s_imod, 0, sizeof s_imod), memset(&F->post, 0, sizeof F->post);
         osk_env_set_imod(&A.env, &s_imod);
         F->view.under_water = eye_water(F->view.cam_pos);
+        const f32 pace = A.env.timescale;
+        if (DR.phase == OSK_APP_TRANSITION_LOADING) A.env.timescale = 0.f; /* (the clock stands still behind a loading screen) */
         osk_env_update(&A.env, dt, &A.env_state);
+        A.env.timescale = pace;
         cell_fog_apply();
         osk_env_apply_frame_view(&A.env_state, &F->view);
         if (!F->view.interior) /* sun.txt: stand-in for the shadows Skyrim's sun casts (there are none here) */
