@@ -18747,7 +18747,7 @@ static void bot_frame(f32 dt) {
     static f32 aside_t, aside_yaw; /* the way brushes something its map does not know (the lamp in a gap of Bloodlet Throne): a step aside, then on */
     if (aside_t > 0.f) aside_t -= dt, QG.walk_yaw = aside_yaw;
     else if (side_on() && BOT.n && BOT.stuck_t >= 1.f && feel_aside(A.player.pos, BOT.pts[0], &aside_yaw)) aside_t = 0.25f, QG.walk_yaw = aside_yaw;
-    else if (side_on() && BOT.n && BOT.stuck_t >= 2.f && feel_round(BOT.pts[0])) return;
+    else if (side_on() && BOT.n && BOT.stuck_t >= 2.f && feel_round(BOT.pts[BOT.n > 1 && hypotf(BOT.pts[0][0] - A.player.pos[0], BOT.pts[0][1] - A.player.pos[1]) < 60.f])) return; /* (a point he cannot stand on: to the next one) */
 #endif
     if (side_on() && !s_bot_jump && leapt < 0.f && A.player.grounded && A.col) { /* he runs; at a brink and before a sharp turn he walks */
         const f32 l = fmaxf(hypotf(dx, dy), 1.f);

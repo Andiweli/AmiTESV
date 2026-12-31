@@ -71,11 +71,17 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
 static int vale(OskQuestSys *qs, OskSideGoal *g) {
     static const struct { u32 prelate, basin; s32 done; } k[4] = {{0x0200A8AFu, 0x02015FBDu, 82}, {0x0200A8B8u, 0x02015FBEu, 87}, {0x0200A8BBu, 0x02015FBFu, 92}, {0x0200A8BFu, 0x02015FC0u, 97}};
     static u32 at[4];
-    for (int round = 0; round < 3; round++)
+    for (u32 round = 1; round <= 3u; round++) { /* the nearest first: from one to the next it is a long way */
+        f32 best = 1e12f, b[3], p[3];
+        u32 w, c, n = 4;
+        if (!osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
         for (u32 i = 0; i < 4; i++) {
-            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * (u32)(round + 1)) continue;
-            return at[i]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[i].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[i].prelate, 0);
+            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * round || !osk_quest_ref_position(qs, k[i].prelate, b, &w, &c)) continue;
+            const f32 d = hypotf(b[0] - p[0], b[1] - p[1]);
+            if (d < best) best = d, n = i;
         }
+        if (n < 4) return at[n]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[n].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[n].prelate, 0);
+    }
     return 0;
 }
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
@@ -121,7 +127,7 @@ static const Step k_steps[] = {
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
     {"DLC1LD", 142, 142, OSK_SIDE_LEAVE, 0x00078304u, 0, 0}, {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
     {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x0201644Bu, FIREBOLT, 1300}, {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x020164ABu, FIREBOLT, 1300}, /* (the forge's hall: two of the same over its door) */
-    {"DLC1LD", 220, 221, OSK_SIDE_LOOT, 0x02014F11u, 0, 0}, {"DLC1LD", 221, 225, OSK_SIDE_CRAFT, 0x02014B60u, 0x02005759u, 0}, /* (the shield, of what the chest holds) */
+    {"DLC1LD", 220, 221, OSK_SIDE_LOOT, 0x02014F11u, 0, 0}, {"DLC1LD", 221, 225, OSK_SIDE_CRAFT, 0x02014120u, 0x02005759u, 0}, /* (the shield, of what the chest holds) */
     {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015368u, 0, 0}, {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015369u, 0, 0}, /* (the steam) */
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
     /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
