@@ -90,9 +90,10 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 > the Amiga. The stick needs a format that both your PC and your Amiga can read.
 
 `Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench, 0 =
-off), `intro` (the film with the Bethesda logo before the title menu, 0 = off), `log` (1 = show the log in the shell) and
-`profile` (1 = measure where the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report
-the changed vector `Level_3 Autovector`: that is the measurement.
+off), `intro` (the film with the Bethesda logo before the title menu, 0 = off), `bars` (1 = a 16:9 picture with black bars on
+4:3, 5:4 and 16:10 screens, which are filled otherwise), `log` (1 = show the log in the shell) and `profile` (1 = measure where
+the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report the changed vector
+`Level_3 Autovector`: that is the measurement.
 
 The sound goes through unit 0 of AHI. If you hear a constant hiss from the title menu on, it plays with 8 bits: choose a mode
 with 14 bits as described [above](#what-you-need), and the hiss is almost gone. `Saves/log.txt` names the mode in use.
@@ -172,8 +173,12 @@ character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV
 | J | Game menu | F5 / F9 | Quick save / load |
 | F10 | Quit at once | | |
 
-The middle mouse button changes between first and third person, too. In the inventory, in chests and in shops the mouse turns the
-item you look at, and in the inventory T charges a weapon.
+The middle mouse button changes between first and third person, too. In the inventory T charges a weapon.
+
+All menus work with the mouse as well. The left button chooses, uses and takes, also the keys shown at the bottom of the screen;
+a weapon or spell goes into the right hand. The right button goes back, or puts a weapon or spell into the left hand. Lists move
+on when the pointer rests on the first or last line you see. To turn an item, hold the left button beside the lists. In a book, a
+click on the right or left half turns the page. At a lock the mouse moves the pick and the left button turns the lock.
 
 You can change the keys in the game under **System > Controls**: choose a line with E and press the new key. If another line had
 that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside

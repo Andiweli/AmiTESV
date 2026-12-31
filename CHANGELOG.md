@@ -1,5 +1,38 @@
 # AmiTESV changelog
 
+## 1.4.0b
+
+Coming from 1.4.0a or 1.4.0, replace the program only.
+
+### Screens
+
+- Screens that are not 16:9 are filled: 4:3, 5:4 and 16:10 have no black bars any more. You see a little less to the left and right than at 16:9, as in the original. The menus keep their shape and sit in the middle. `bars = 1` in `Settings.txt` brings back the old picture
+
+### Mouse
+
+- All menus work with the mouse: title menu, character menu, inventory, magic, favourites, skills, map, chests, merchants, crafting, training, waiting, books, locks, conversations, the game menu with all its settings, level up and the making of your character. The left button chooses, the right button goes back or puts a weapon or spell into the left hand
+- Clicking a key shown on the screen does what the key does. Lists move on when the pointer rests on the first or last line you see
+- The wheel zooms the map and does nothing anywhere else. A worn wheel could press keys during the game before
+
+### Quests and people
+
+- High Hrothgar: Master Einarth no longer stands in the wall
+- When the Greybeards teach you a word, it glows on the floor and streams into you, and it fades afterwards
+- The opponents the Greybeards call for your training vanish again
+- Delphine wears what she should: no bow on her back in the inn, and her travelling clothes once she has changed. The same goes for others who change their clothes in a quest
+
+### World
+
+- Rooms behind some archways appeared only once you stood in the archway. All caves and halls were checked: it was in ten places, among them Ustengrav, Korvanjund, Forelhost and Dragonsreach
+- Ustengrav: the four statues at the end stay under water until they rise
+- Burnt ground under a dragon's fire has no bright square around it
+- You hear your character's pain when a fall hurts
+- The map shows an arrow at its edge when the place of your quest or your own marker is outside the part you see
+
+### Converter
+
+- The converter has the number 1.4.0b, too. It is the same as 1.4.0, so there is nothing to convert again
+
 ## 1.4.0a
 
 Coming from 1.4.0, replace the program only.

@@ -1,4 +1,4 @@
-AmiTESV 1.4.0a for AmigaOS 3.x
+AmiTESV 1.4.0b for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,32 @@ This is the real game. What is in it depends on the folder "Data":
     cart ride, all places, map and fast travel.
   - Data for Riverwood only (0.7 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.4.0b
+  - Coming from 1.4.0a or 1.4.0, replace the program only.
+  - Screens that are not 16:9 are filled: 4:3, 5:4 and 16:10 have no
+    black bars any more. You see a little less to the left and right
+    than at 16:9, as in the original. The menus keep their shape and
+    sit in the middle. The old picture: bars = 1 in Settings.txt.
+  - All menus work with the mouse, the title menu and the skills
+    included. See "The mouse in menus" below.
+  - The wheel zooms the map and does nothing anywhere else. A worn wheel
+    could press keys during the game before.
+  - The map shows an arrow at its edge when the place of your quest or
+    your own marker is outside the part you see.
+  - High Hrothgar: Master Einarth no longer stands in the wall. When
+    the Greybeards teach you a word, it glows on the floor and streams
+    into you, and it fades afterwards. The opponents they call for your
+    training vanish again.
+  - You hear your character's pain when a fall hurts.
+  - Burnt ground under a dragon's fire has no bright square around it.
+  - Caves and halls: rooms behind some archways appeared only once you
+    stood in the archway (Ustengrav and nine other places).
+  - Ustengrav: the four statues at the end stay under water until they
+    rise.
+  - Delphine wears what she should: no bow on her back in the inn, and
+    her travelling clothes once she has changed. The same goes for
+    others who change their clothes in a quest.
 
 New in 1.4.0a
   - The frame rate no longer drops to 1 frame per second after a long
@@ -311,7 +337,7 @@ Keys
   T              wait, rest            Cursor keys    in menus
                  (inventory: charge a weapon)
   J              game menu
-  Mouse          in the inventory, chests, shops: turns the item
+  Mouse          in menus: see "The mouse in menus" below
                  on the map: pointer; left button travel or set the
                  marker, right button held turns the view
   Wheel, + and - on the numeric keypad: zoom the map
@@ -330,11 +356,33 @@ Keys
   You type your character's name on the keyboard: Return is OK, Esc goes
   back.
 
+The mouse in menus
+  Left button    chooses what the pointer is on: an entry, a category, a
+                 key shown at the bottom of the screen, Yes or No. It
+                 uses or takes an item. A weapon or spell goes into the
+                 right hand.
+  Right button   goes back. On a weapon or spell in the inventory, in
+                 magic and in the favourites: into the left hand.
+  Lists          move on when the pointer rests on the first or last
+                 line you see.
+  Items          hold the left button beside the lists and move the
+                 mouse to turn the item.
+  Sliders        click or drag.
+  Books          a click on the right or left half turns the page.
+  Locks          the mouse moves the pick, the left button turns the
+                 lock.
+  Conversations  a click chooses an answer or skips what is being said,
+                 the right button ends the conversation.
+  Map            move the pointer to the edges to scroll. The wheel
+                 zooms.
+
 Settings.txt (change it with a text editor)
   sound = 1      0 turns the sound off (it needs AHI)
   mouse = 100    speed of the mouse in percent
   splash = 1     0 leaves out the start picture on the Workbench
   intro = 1      0 leaves out the film before the title menu
+  bars = 0       1 brings back the black bars on screens that are not
+                 16:9, the picture is then 16:9 as before 1.4.0b
   log = 0        1 shows the log in the shell
   profile = 0    1 measures where the time goes and writes the file
                  Profile.bin (about 4 MB, no game data in it) when you
