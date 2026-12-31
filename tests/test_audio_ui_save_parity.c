@@ -949,6 +949,31 @@ static void test_menus_controls_speech(void) {
     }
     osk_ui_controls_reset();
 
+    /* L2, R2, L3, R3 of a controller: beside the pad's own until they are given something, then that alone */
+    pad = (OskInput){OSK_BTN_EXT_L2 | OSK_BTN_EXT_R3, OSK_BTN_EXT_R2, 0.5f, -0.25f, 0.75f, 1.f};
+    osk_ui_controls_apply(&pad);
+    CHECK(pad.buttons == (OSK_BTN_EXT_L2 | OSK_BTN_EXT_R3) && pad.pressed == OSK_BTN_EXT_R2 && pad.lx == 0.5f && pad.ry == 1.f);
+    CHECK(osk_ui_controls_remap(OSK_ACT_JUMP, OSK_BTN_EXT_L2) == 1 && osk_ui_controls_remap(OSK_ACT_WAIT, OSK_BTN_EXT_R2) == 1);
+    CHECK(osk_ui_controls_remap(OSK_ACT_SHOUT, OSK_BTN_EXT_L3) == 1);
+    pad = (OskInput){OSK_BTN_EXT_L2 | OSK_BTN_TRIANGLE, OSK_BTN_EXT_R2 | OSK_BTN_EXT_L3, 0, 0, 0, 0};
+    osk_ui_controls_apply(&pad);
+    CHECK(pad.buttons == OSK_BTN_TRIANGLE && pad.pressed == (OSK_BTN_DO_WAIT | OSK_BTN_EXT_R2)); /* no sprint, no sneak; triangle is free now */
+    CHECK(!strcmp(osk_ui_controls_button_name(OSK_BTN_EXT_L2), "PS3_LT"));
+    osk_ui_control_names(said, sizeof said, "[Jump] [Wait] [Shout] [Move]");
+    CHECK(!strcmp(said, "L2 R2 L3 the left stick"));
+    CHECK(osk_ui_controls_remap(OSK_ACT_SPRINT, OSK_BTN_EXT_L2) == 1 && osk_ui_controls_button(OSK_ACT_JUMP) == OSK_BTN_CIRCLE); /* they swap like the others */
+    s->swap_sticks = 1; /* the right stick walks */
+    pad = (OskInput){0, 0, 0.5f, -0.25f, 0.75f, 1.f};
+    osk_ui_controls_apply(&pad);
+    CHECK(pad.lx == 0.75f && pad.ly == 1.f && pad.rx == 0.5f && pad.ry == -0.25f);
+    osk_ui_control_names(said, sizeof said, "[Look], [Move]");
+    CHECK(!strcmp(said, "the left stick, the right stick"));
+    n = osk_ui_settings_image(img, sizeof img);
+    osk_ui_controls_reset();
+    CHECK(!s->swap_sticks);
+    CHECK(osk_ui_settings_from_image(img, n) == 1 && s->swap_sticks == 1 && osk_ui_controls_button(OSK_ACT_WAIT) == OSK_BTN_EXT_R2);
+    osk_ui_controls_reset();
+
     /* Speech check tags & Skyrim.esm GMST formulas */
     char fmt[128];
     osk_ui_talk_format_choice("Let me pass.", OSK_SPEECH_PERSUADE, 0, fmt, sizeof fmt);

@@ -6,6 +6,7 @@ extern "C" {
 #include "game/crime.h"
 #include "game/favorites.h"
 #include "game/perks.h"
+#include "game/settings.h"
 #include "game/skills.h"
 #include "hud/fps.h"
 #include "inventory/inventory.h"
@@ -1432,6 +1433,16 @@ static void controls_list() {
     press(OSK_BTN_R, 40), press(OSK_BTN_R, 40);
     for (int i = 0; i < 3; i++) press(OSK_BTN_DOWN);
     press(OSK_BTN_CROSS, 40);
+    press(OSK_BTN_CROSS, 40); // the first row is walking: the stick that is pushed is the one for it
+    EXPECT(ui_journal_remapping());
+    OskInput right{};
+    right.rx = 1.f;
+    osk_ui_update(&right, &s_ctx, 1.f / 30.f), osk_ui_swf_tick();
+    EXPECT(!ui_journal_remapping() && osk_ui_settings()->swap_sticks == 1);
+    for (int i = 0; i < 40; i++) step();
+    press(OSK_BTN_CROSS, 40), step(0, 1.f / 30.f, 0, -1.f);
+    EXPECT(!ui_journal_remapping() && osk_ui_settings()->swap_sticks == 0);
+    for (int i = 0; i < 40; i++) step();
     for (int i = 0; i < 6; i++) press(OSK_BTN_DOWN); // past the two sticks: the character menu
     const std::string row = KEYS ".Entry6";
     EXPECT(shown((row + ".ButtonArt._visible").c_str()) == "true");
@@ -1443,6 +1454,8 @@ static void controls_list() {
     press(OSK_BTN_CROSS, 40), press(OSK_BTN_SQUARE, 40); // the square's action gets the half
     EXPECT(shown((row + ".touchHalf.text").c_str()).empty() && shown((row + ".ButtonArt._visible").c_str()) == "true");
     EXPECT(shown(KEYS ".Entry5.touchHalf.text") == "Screen: left" && shown(KEYS ".Entry5.ButtonArt._visible") == "false");
+    press(OSK_BTN_CROSS, 40), press(OSK_BTN_EXT_L2, 40); // a controller's L2 has a picture of its own
+    EXPECT(osk_ui_controls_button(OSK_ACT_TWEEN) == OSK_BTN_EXT_L2 && shown((row + ".ButtonArt._visible").c_str()) == "true");
     for (int i = 0; i < 12; i++) press(OSK_BTN_DOWN);
     EXPECT(shown(KEYS ".Entry7.ButtonArt._visible") == "false"); // Quick Stats has none
     osk_ui_controls_reset();

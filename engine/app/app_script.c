@@ -583,6 +583,13 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             int hand = 0;
             sscanf(a, "%x %d", &q, &hand);
             printf("script: equip %08x into hand %d: %d\n", q, hand, osk_inv_equip_hand(q, hand, 1));
+        } else if (!strcmp(cmd, "spell")) { /* SPEL [hand: 0 left, 1 right]: into that hand; he learns it first */
+            int hand = 0;
+            char t[48];
+            sscanf(a, "%x %d", &q, &hand);
+            snprintf(t, sizeof t, "player.addspell %08x", q);
+            osk_console_exec(t);
+            printf("script: spell %08x into hand %d: %d\n", q, hand, app_magic_equip_spell(hand, q));
         } else if (!strcmp(cmd, "pair")) { /* A IDLE B: what a script has the two do together; @BASE: the nearest one of that NPC */
             char w[2][16] = {"", ""};
             u32 idle = 0;

@@ -133,6 +133,7 @@ typedef struct OskUiSettings {
     s32 fine_mountains;          /* "Distant Mountains" (0 = off: 1 to 2 ms of the graphics chip in Performance): osk_quality_mountains */
     s32 mountain_clouds;         /* the cloud banks around the mountains (0 = off, a known cut): g_osk_world_clouds */
     u32 more_binds[8];           /* OSK_ACT_FAVORITES and on; 0 = no button. The spare ones are 0 */
+    s32 swap_sticks;             /* the right stick walks and the left one looks */
 } OskUiSettings;
 
 enum { OSK_UI_SPELL = 0, OSK_UI_POWER, OSK_UI_SHOUT, OSK_UI_ACTIVE };

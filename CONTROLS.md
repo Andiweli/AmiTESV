@@ -40,6 +40,12 @@ give Character Menu a touch half, then give Wait the SELECT button.
 - Two actions never share a button: they swap. Choosing the same button again for one of the added actions takes it away. TRIANGLE
   sets everything back.
 
+**A controller's L2, R2, L3 and R3** (PlayStation TV, or a DualShock 3 or 4 on the Vita). They sprint, shout, sneak and change the view
+beside the Vita's own buttons. Give one an action in Controls and it does only that.
+
+**The sticks.** Choose Move or Look in Controls, press CROSS and push the stick you want for it: the two change places while you play.
+In the menus they stay as they are.
+
 ## Menus
 
 | Input | Action |
