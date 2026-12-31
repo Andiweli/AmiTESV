@@ -474,6 +474,7 @@ s32 osk_quest_item_count(OskQuestSys *qs, u32 who, u32 item); /* GetItemCount */
 int osk_quest_owner(OskQuestSys *qs, u32 form, u32 *owner);
 /* The load door at the other end of one (XTEL), 0 = none. One lock holds both: osk_quest_ref_lock / _set_locked /
  * _set_lock_broken take either side. osk_quest_ref_lock also keeps the opening hours of places with an owner (issue #13). */
+void osk_quest_door_through(OskQuestSys *qs, u32 ref); /* the player sets out through a load door: its scripts' Activate for him does no more */
 u32 osk_quest_door_partner(const OskQuestSys *qs, u32 ref);
 /* Where one stands to use a load door: the spot its partner's travellers come out on (XTEL marker), on this side. */
 int osk_quest_door_front(const OskQuestSys *qs, u32 ref, f32 out[3]);

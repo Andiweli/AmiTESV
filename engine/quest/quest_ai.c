@@ -8334,6 +8334,27 @@ void osk_quest_door_use(OskQuestSys *qs, u32 ref, u32 base, u32 actor) {
     if (r && !r->base && !osk_q_ref_base(qs, ref)) r->base = base;
     osk_quest_activate(qs, ref, actor);
 }
+/* Whoever is on his way through a load door (4 at the original's process + 0xF0, set by TESObjectDOOR::Activate, 0x4a64c0) uses it
+ * without another OnActivate (0x4e4230). A door whose script answers OnActivate with Activate of itself (the three lifts of
+ * Blackreach, blackreachExitElevatorScript) would else send him back and forth for good (#274). By now he may be through and the
+ * script hears of it only behind the loading screen: remembered for a while. begin: he sets out; else 1 = he was, once. */
+#define DOOR_WAY_S 10.f
+int osk_q_door_way(OskQuestSys *qs, u32 ref, int begin) {
+    u32 at = 0;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(qs->door_way); i++) {
+        const f32 left = qs->door_way[i].ref ? qs->door_way[i].t - (f32)qs->fx_clock : 0.f;
+        if (left <= 0.f || left > DOOR_WAY_S) qs->door_way[i].ref = 0; /* (over; or of before a load) */
+        if (qs->door_way[i].ref == ref) {
+            if (begin) { at = i; break; }
+            qs->door_way[i].ref = 0;
+            return 1;
+        }
+        if (!qs->door_way[i].ref || (qs->door_way[at].ref && qs->door_way[i].t < qs->door_way[at].t)) at = i;
+    }
+    if (begin) qs->door_way[at].ref = ref, qs->door_way[at].t = (f32)qs->fx_clock + DOOR_WAY_S;
+    return 0;
+}
+void osk_quest_door_through(OskQuestSys *qs, u32 ref) { if (qs && ref) osk_q_door_way(qs, ref, 1); }
 static int activate_ref(OskQuestSys *qs, u32 target, u32 actor) {
     if (!target) return 0;
     RefState *r = osk_q_ref(qs, target, 0);
@@ -8341,6 +8362,7 @@ static int activate_ref(OskQuestSys *qs, u32 target, u32 actor) {
     qs->ai_st.activations++;
     if (!blocked && actor == OSK_PLAYER_REF && is_actor(qs, target) && !osk_q_ref_dead(qs, target)) osk_quest_story_activate_actor(qs, 0, target); /* 'AFAV' */
     const int was_open = osk_quest_door_open(qs, target), locked = osk_q_ref_is_locked(qs, target);
+    if (actor == OSK_PLAYER_REF) osk_q_door_way(qs, target, 0); /* (used anew) */
     if (!blocked) osk_q_activate_children(qs, target);
     if (!blocked && !(locked && is_actor(qs, actor))) osk_q_door_swing(qs, target);
     if (qs->n_onactivate == OSK_SCR_NONE) return !blocked;

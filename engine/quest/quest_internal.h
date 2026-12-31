@@ -616,6 +616,7 @@ struct OskQuestSys {
     u32 n_onsit, n_ongetup; /* T-QUEST8 */
     u8 sleep_stop; /* updates until OnSleepStop is sent (osk_quest_sleep) */
     u8 player_plays; /* osk_quest_player_plays */
+    struct { u32 ref; f32 t; } door_way[4]; /* load doors the player is on his way through (osk_q_door_way) */
     u32 player_seat; f32 player_seat_pos[3]; /* furniture the player uses, where they were then (T-QUEST8) */
     char anim_names[OSK_Q_ANIM_REGS][32];
     u32 player_controls;
@@ -896,6 +897,7 @@ void osk_q_alias_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue 
 int osk_q_ref_is_quest_item(const OskQuestSys *qs, u32 ref); /* held by a running quest's "Quest Object" alias */
 /* T-QUEST2: `loc` is `anc` or one of its descendants (LCTN parent chain) */
 int osk_q_door_swing(OskQuestSys *qs, u32 ref);
+int osk_q_door_way(OskQuestSys *qs, u32 ref, int begin); /* the player on his way through a load door */
 void osk_q_activate_children(OskQuestSys *qs, u32 parent); /* T-QUEST7: activate parents (XAPR) */
 void osk_q_activate_children_step(OskQuestSys *qs, f32 dt);
 u32 osk_q_loc_up_kw(const OskQuestSys *qs, u32 loc, u32 kw); /* loc or its nearest parent with the keyword; 0 = none */

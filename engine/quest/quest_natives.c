@@ -744,6 +744,9 @@ static int r_activate(OskScriptCall *c, void *u) {
     /* T-QUEST5: Activate(akActivator, abDefaultProcessingOnly = true) runs the default processing only, without
      * OnActivate. Sending it re-entered DefaultNoFollowDoorScript (OnActivate on a blocked door -> Activate(player,
      * true) -> OnActivate ...): 306M activations, the whole VM budget every frame (DA16) */
+    /* a load door a script uses for the player takes them through: Nocturnal's portals out of the Twilight Sepulcher */
+    const int gate = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_door_partner(qs, f) != 0;
+    if (gate && osk_q_door_way(qs, f, 0)) return ret_b(c, 1);
     if (qs->n_onactivate != OSK_SCR_NONE && !ab(c, 1, 0)) {
         OskScriptValue who = osk_script_obj(aref(qs, c, 0), 0);
         /* (scripts that come to it only now have no state yet: the event waits for them, else the ramp of TG07 stood) */
@@ -756,8 +759,7 @@ static int r_activate(OskScriptCall *c, void *u) {
      * a voice, talks to them (Esbern, whose door in the Ratway Warrens hands the player on to him, MQ202 70; Azura's shrine) */
     const int person = f && (osk_q_form_type(qs, f) == OSK_FOURCC('A', 'C', 'H', 'R') || osk_quest_is_talking_activator(qs, f));
     const int seat = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_is_furniture(qs, f);
-    /* a load door a script uses for the player takes them through: Nocturnal's portals out of the Twilight Sepulcher */
-    const int gate = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_door_partner(qs, f) != 0;
+    if (gate && !ab(c, 1, 0)) osk_q_door_way(qs, f, 1);
     /* a container he reaches through something else: the bookshelves and potion racks of his homes, a planter's soil */
     const int box = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_q_fdir(qs, osk_q_ref_base(qs, f)) == OSK_FOURCC('C', 'O', 'N', 'T');
     if (f && (ab(c, 1, 0) || (person && !blocked) || seat || gate || box) && qs->cb.default_activate) qs->cb.default_activate(qs->cb.user, f, aref(qs, c, 0));

@@ -2049,6 +2049,7 @@ static int door_go_ex(const OskDoorLink *l, int is_auto) {
     }
     OSK_LOGI("app: door %08x -> %s cell %08x (dest door %08x)", (unsigned)l->ref_form_id,
              d.interior_cell ? "interior" : "exterior", (unsigned)l->dest_cell_form_id, (unsigned)l->dest_door_form_id);
+    if (!s_door_default) osk_quest_door_through(qs, l->ref_form_id);
     s_door_gone = l->ref_form_id;
     chase_leave(l, &d);
     if (is_auto) mount_to_marker();
@@ -11717,6 +11718,7 @@ static void qg_directives(f32 dt) {
             ad.seat = d[i].target;
             if (!ad.seat) ad.rests = d[i].proc == 9 ? OSK_ACTOR_REST_SLEEP : d[i].proc == 8 ? OSK_ACTOR_REST_SIT : OSK_ACTOR_REST_EAT;
         }
+        if (d[i].proc == 11 && !ad.tied) ad.seat = d[i].target; /* uses an idle marker: what it is for is done there */
         { /* walk to where the quest has it (its logical position follows the package), else the package goal */
             f32 lp[3], lr[3];
             u32 lw = 0, lc = 0;

@@ -232,6 +232,38 @@ void company() {
     ig_until(60, [&] { return here(f, &s); });
     IG_CHECK(off(f) < 400.f, "the familiar is with them (%.0f away)", (double)off(f));
 }
+// The three lifts between Skyrim and Blackreach: their script (blackreachExitElevatorScript) answers OnActivate with Activate of the
+// lift itself. Each use is one trip, first held (without power), then not; it went back and forth without end (#274).
+void lifts() {
+    struct Lift { const char *who, *power; u32 below, above; IgV3 at, top; };
+    static const Lift k[] = {
+        {"Alftand", "BlackreachElevatorAlftandGlobal", 0xEF7B8, 0xEF79B, {22880, 12679, 2090}, {80507, 55426, -2245}},
+        {"Raldbthar", "BlackreachElevatorRaldbtharGlobal", 0xEF7B9, 0xEF7AA, {12191, 102, 1040}, {89697, 28088, -5823}},
+        {"Mzinchaleft", "BlackreachElevatorMzinchaleftGlobal", 0xEF7BA, 0xEF933, {-4184, 14893, 1800}, {7038, 78151, -11160}},
+    };
+    constexpr u32 BLACKREACH = 0x1EE62;
+    ig_hurry(false);
+    for (const Lift &l : k) {
+        ig_travel(BLACKREACH, 0, l.at, 0.f), ig_until(900, ig_arrived), ig_idle(60);
+        const auto use = [&](u32 door, IgV3 to) {
+            const u32 done = ig_frame()->transitions_done;
+            if (!ig_approach(door)) return 0;
+            ig_press(OSK_BTN_CROSS, 1);
+            if (!ig_settle(done)) return -1;
+            ig_idle(600); // (a second trip would come at once)
+            return ig_dist(ig_player(), to) > 300.f ? -2 : (int)(ig_frame()->transitions_done - done);
+        };
+        char t[80];
+        std::snprintf(t, sizeof t, "set %s to 1", l.power), ig_console(t);
+        int n = use(l.below, l.top);
+        IG_CHECK(n == 1, "%s: the lift up is one trip (%d)", l.who, n);
+        n = use(l.above, l.at);
+        IG_CHECK(n == 1, "down again as well (%d)", n);
+        n = use(l.below, l.top);
+        IG_CHECK(n == 1, "and up once more (%d)", n);
+    }
+    ig_hurry(true);
+}
 }
 
 void ig_doors(const std::string &data) {
@@ -279,5 +311,6 @@ void ig_doors(const std::string &data) {
     if (one(1)) back(first), enemy(WOLF, "wolf", false);
     if (one(2)) back(first), runs();
     if (one(3)) back(first), company();
+    if (one(4)) back(first), lifts();
     ig_budget("through the door");
 }
