@@ -1639,6 +1639,37 @@ static void still_tick(int playing) {
     t_last = osk_time_us();
 }
 #endif
+#ifdef OSK_AMIGA
+/* The time the world goes on by for a picture that came dt after the last one. Without V-Sync a picture is seen when it is done,
+ * not at the next refresh: steps of whole refreshes, as in the main loop below, let everything go too far and too short by
+ * turns (at 40 pictures a second 16.7 and 33.3 ms for 25), which looks like half as many. So: what a picture takes on average,
+ * and a quarter of what is still owed, for the game's time never to drift from the real one. */
+extern int osk_am_vsync; /* amiga/screen_amiga.c */
+static f32 even_step(f32 dt) {
+    static f32 mean, owed;
+    if (dt >= 0.1f || !(mean > 0.f)) { /* a stop: from here on anew */
+        mean = dt < 0.1f ? dt : 0.f, owed = 0.f;
+        return dt;
+    }
+    mean += (dt - mean) * 0.25f;
+    owed += dt;
+    f32 step = mean + (owed - mean) * 0.25f;
+    if (step < 0.001f) step = 0.001f;
+    owed -= step;
+    return step;
+}
+/* How evenly the pictures come, and the world's steps with them: the number of pictures says nothing about it. */
+static void pace_tick(f32 real, f32 step) {
+    static f32 last_real, last_step, sum, d_real, d_step;
+    static u32 n;
+    if (real < 0.1f && last_real < 0.1f) sum += real, d_real += fabsf(real - last_real), d_step += fabsf(step - last_step), n++;
+    last_real = real, last_step = step;
+    if (sum < 10.f) return;
+    OSK_LOGI("pace: V-Sync %s, %.1f pictures a second, from one to the next %.1f ms more or less, the world's steps %.1f ms", osk_am_vsync ? "on" : "off",
+             (double)((f32)n / sum), (double)(d_real * 1000.f / (f32)n), (double)(d_step * 1000.f / (f32)n));
+    sum = d_real = d_step = 0.f, n = 0;
+}
+#endif
 static int swf_image_up(const SwfImage *im) {
     osk_gfx_rt_sync(); /* a conversation starts over the running game */
     return im->fmt == 3 ? osk_gfx_ui_image_bc4(im->px, im->w, im->h) : im->fmt == 2 ? osk_gfx_ui_image_bc3(im->px, im->w, im->h) : osk_gfx_ui_image(im->px, im->w, im->h, im->fmt == 1, 1);
@@ -2111,6 +2142,10 @@ int osk_android_main(void) {
              * 12 ms one is shown as two 16.7 ms frames), so the world steps by whole vblanks too; the remainder carries
              * over, so game time never drifts from real time */
             static f32 carry = 0.f;
+#ifdef OSK_AMIGA
+            if (!osk_am_vsync) dt = even_step(dt), carry = 0.f;
+            else
+#endif
             if (Q.pacing != OSK_QUALITY_PACING_40 && dt < 0.1f) {
                 const f32 vb = 1.f / 59.94f;
                 f32 n = floorf((dt + carry) / vb + 0.5f);
@@ -2121,6 +2156,9 @@ int osk_android_main(void) {
             } else {
                 carry = 0.f;
             }
+#ifdef OSK_AMIGA
+            pace_tick(raw_ms * 1e-3f, dt);
+#endif
         }
 
         if (s_ffwd) dt = 1.f / 30.f;
