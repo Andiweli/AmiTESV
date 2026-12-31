@@ -6044,6 +6044,7 @@ static void cb_player_event(void *user, const OskAnimEvent *ev, const char *e) {
         const u32 form = (CB.pc.dual_wield && CB.pc.offhand_swing && !CB.pc.dual_power) || (CB.pc.dual_wield && e[6] == 'L') ? CB.offhand_form : CB.weapon_form;
         const OskCsndWeapon *w = form ? osk_strike_weapon(osk_item_base(form)) : NULL;
         if (w) osk_strike_play(w->swing, NULL, 1.f);
+        if (form) osk_stat_used(OSK_STAT_FAV_WEAPON, osk_item_base(form));
     }
 }
 /* The player's own: the weapon coming out, the swing, the bowstring. */
@@ -7841,6 +7842,7 @@ static void cb_arrows_frame(OskAppFrame *F, f32 dt) {
         af.place = cb_place();
         af.bolt = pc->shot_bolt;
         const u32 number = osk_arrows_fire_ex(&af);
+        osk_stat_used(OSK_STAT_FAV_WEAPON, osk_item_base(CB.weapon_form));
         if (pc->shot_power >= 0.8f) ak_loosed(&w, number, from, (f32[3]){d[0] * speed, d[1] * speed, d[2] * speed}, proj_grav, af.damage, af.bolt);
         if (osk_quest_app_sys())
             osk_quest_player_bow_shot(osk_quest_app_sys(), osk_item_base(CB.weapon_form), osk_item_base(CB.ammo_form), pc->shot_power, sun_gazing());
@@ -9739,6 +9741,7 @@ static void quest_streams(OskQuestSys *qs, f32 dt) {
     spell_on_thing(qs, spell, 1024.f);
 }
 static void quest_on_cast(u32 spell) {
+    app_magic_count_use(spell);
     app_detect_spell(spell);
     flash_cast(app_magic_cast_imod(spell));
     OskQuestSys *qs = osk_quest_app_sys();
@@ -9888,6 +9891,7 @@ static u32 app_on_shout(u32 shout, u32 level, u32 spell, const f32 dir[3], u32 *
     static const f32 sky_s[3] = {25.f, 40.f, 60.f};        /* Clear Skies 1..3 MGEF durations */
     u32 li = level - 1u, n = 0;
     osk_stat_add("Times Shouted", 1);
+    osk_stat_used(OSK_STAT_FAV_SHOUT, shout);
     osk_camera_shake_add(&A.camera, (shout == SHOUT_UNRELENTING_FORCE ? 0.15f : 0.07f) * (f32)(level + 1u), 0.3f + 0.1f * (f32)level);
     f32 hl = sqrtf(dir[0] * dir[0] + dir[1] * dir[1]), d[2] = {0.f, 1.f};
     if (hl > 1e-4f) d[0] = dir[0] / hl, d[1] = dir[1] / hl;
@@ -15269,6 +15273,14 @@ static void use_frame(const OskFrameView *v) {
     OskActorPick pk;
     if (osk_actors_pick(r.eye, r.fwd, 200.f, OSK_ACTOR_PICK_CONE, &pk) && pk.dist < u.dist + 16.f) return; /* somebody in front */
     s_use = u;
+    if (use_kind(u.base) == OSK_WUSE_BED) { /* a bed with a script of its own (Hearthfire's coffin) */
+        char name[96];
+        OskWorldItemTarget t;
+        memset(&t, 0, sizeof t);
+        t.type = OSK_WTARGET_USE, t.ref = u.ref, t.base = u.base;
+        items_target_name(&t, name, sizeof name);
+        snprintf(s_use.prompt, sizeof s_use.prompt, "%s %s", ui_say("Sleep"), name);
+    }
     if (!(IT.in.pressed & OSK_BTN_CROSS)) return;
     if (s_bot_press_for && u.ref != s_bot_press_for && osk_quest_ref_base(qs, u.ref) == osk_quest_ref_base(qs, s_bot_press_for)) return; /* (the nine gems of Kagrumez' console, side by side: the test player aims anew) */
     s_used_last = u.ref;

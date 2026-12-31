@@ -64,10 +64,10 @@ static int s_checks, s_fails;
 #define EXPECT_NEAR(a, b, e) EXPECT(std::fabs((double)(a) - (double)(b)) <= (e))
 
 enum : u32 {
-    KW_FLOWER = 0x900, FLST_FLOWERS = 0x901, ROSE = 0x910, LILY = 0x911, ROCK = 0x912, RELIC = 0x913, PICK = 0xA, GOLD = 0xF, SKELETON_KEY = 0x3A070,
+    KW_FLOWER = 0x900, FLST_FLOWERS = 0x901, FLST_LONG = 0x902, ROSE = 0x910, LILY = 0x911, ROCK = 0x912, RELIC = 0x913, PICK = 0xA, GOLD = 0xF, SKELETON_KEY = 0x3A070,
     SWORD = 0x920, INGOT = 0x921, GEM_GRAND = 0x922, GEM_PETTY = 0x923, HERB_A = 0x924, HERB_B = 0x925,
     BOOK = 0x930, NOTE = 0x931, TOME = 0x932, BLANK = 0x933, SCROLL = 0x934,
-    FX_HEAL = 0x940, FX_FIRE = 0x941, FX_WARD = 0x942, ENCH_FIRE = 0x943,
+    FX_HEAL = 0x940, FX_FIRE = 0x941, FX_WARD = 0x942, ENCH_FIRE = 0x943, FX_SUN = 0x944, FX_FEAR = 0x945, FX_HIDDEN = 0x946,
     SP_BOLT = 0x950, SP_WARD = 0x951, SHOUT = 0x952, POWER = 0x953,
     PERK_A1 = 0x960, PERK_A2 = 0x961, PERK_B = 0x962,
     LAB = 0x970, STONE = 0x971, TABLE = 0x972, KW_STONE = 0x88108, KW_LAB = 0x979,
@@ -142,6 +142,10 @@ static void write_records(const std::string &path) {
     misc(RELIC, "Relic", 500, {KW_FLOWER});
     misc(INGOT, "Ingot", 7);
     t["FLST"].put(FLST_FLOWERS, t["FLST"].list({KW_FLOWER}, 1));
+    std::vector<u32> many; // what a child likes is hundreds long
+    for (u32 k = 0; k < 600; k++) many.push_back(0x5000 + k);
+    many.push_back(ROCK);
+    t["FLST"].put(FLST_LONG, t["FLST"].list(many, 1));
     OskRecWeap sword{};
     sword.item = item("WEAP", "Test Sword", 100, 9), sword.damage = 10, sword.anim_type = 1, sword.speed = sword.reach = 1, sword.skill = OSK_AV_ONE_HANDED;
     t["WEAP"].put(SWORD, sword);
@@ -176,6 +180,12 @@ static void write_records(const std::string &path) {
     fx(FX_HEAL, "Restore Health", OSK_MGEF_F_POWER_MAGNITUDE | OSK_MGEF_F_NO_DURATION, .5f, -1, 0, OSK_AV_HEALTH);
     fx(FX_FIRE, "Fire Damage", OSK_MGEF_F_HOSTILE | OSK_MGEF_F_DETRIMENTAL, 1.f, OSK_AV_DESTRUCTION, 25, OSK_AV_HEALTH);
     fx(FX_WARD, "Ward", 0, .5f, OSK_AV_RESTORATION, 0, -1);
+    fx(FX_SUN, "Sun Damage", OSK_MGEF_F_HOSTILE | OSK_MGEF_F_DETRIMENTAL, 1.f, OSK_AV_DESTRUCTION, 25, OSK_AV_HEALTH);
+    fx(FX_FEAR, "Turn Undead", OSK_MGEF_F_NO_MAGNITUDE, 1.f, OSK_AV_RESTORATION, 25, -1);
+    fx(FX_HIDDEN, "Not Shown", OSK_MGEF_F_HIDE_IN_UI, 1.f, -1, 0, -1);
+    t["MGTX"].put(FX_SUN, OskRecMgtx{stru.add("Does <MAG> points of sun damage in <area> feet.")});
+    t["MGTX"].put(FX_FEAR, OskRecMgtx{stru.add("Undead flee<mag> for <dur> seconds.")});
+    t["MGTX"].put(FX_HIDDEN, OskRecMgtx{stru.add("Nobody reads this.")});
     OskRecEnch en{};
     en.name = strp.add("Burning"), en.delivery = 1, en.type = 6, en.effects = t["ENCH"].list({FX_FIRE, bits(20.f), 0, 0}, 4);
     t["ENCH"].put(ENCH_FIRE, en);
@@ -590,8 +600,29 @@ static void gift_menu() {
     leave();
 }
 
+// What a spell, an enchantment or a potion does (TESV.exe 0x86c3d0): the sentences of its effects; only when none has one, their names.
+static std::string plain(std::vector<UiEffect> e) {
+    char t[512], *w = t;
+    ui_effects_text(0, e.data(), (u32)e.size(), t, sizeof t);
+    int in = 0;
+    for (const char *p = t; *p; p++) if (*p == '<') in = 1; else if (*p == '>') in = 0; else if (!in) *w++ = *p;
+    return std::string(t, w);
+}
+static void effect_texts() {
+    EXPECT(plain({{FX_SUN, 15.f, 12, 0}}) == "Does 15 points of sun damage in 12 feet.");
+    EXPECT(plain({{FX_SUN, 15.f, 12, 0}, {FX_FIRE, 10.f, 0, 0}}) == "Does 15 points of sun damage in 12 feet."); // (no "Fire Damage 10" beside it)
+    EXPECT(plain({{FX_SUN, 15.f, 12, 0}, {FX_FEAR, 9.f, 0, 30}}) == "Does 15 points of sun damage in 12 feet. Undead flee for 30 seconds."); // it has no magnitude
+    EXPECT(plain({{FX_FIRE, 10.f, 0, 0}, {FX_WARD, 0.f, 0, 12}}) == "+10 Fire Damage. Ward 12 secs");
+    EXPECT(plain({{FX_WARD, 0.f, 0, 60}}) == "Ward 1 min" && plain({{FX_WARD, 0.f, 0, 7200}}) == "Ward 2 hours");
+    EXPECT(plain({{FX_HIDDEN, 5.f, 0, 0}}).empty());
+}
+// A form list is read whole: the thing at its end is in it too.
+static void long_lists() {
+    EXPECT(ui_item_in_list(ROCK, "MISC", FLST_LONG) && !ui_item_in_list(ROSE, "MISC", FLST_LONG) && ui_item_in_list(ROSE, "MISC", FLST_FLOWERS));
+}
 static void book_menu() {
-    EXPECT(!osk_ui_open_book(BLANK, 0, 0, 0) && osk_ui_screen() == OSK_UI_NONE); // nothing to read
+    EXPECT(osk_ui_open_book(BLANK, 0, 0, 0) && up(OSK_UI_BOOK) && !strcmp(osk_ui_book_text(nullptr), "")); // nothing written: empty pages (a map is one)
+    leave();
     EXPECT(osk_ui_open_book(BOOK, 0xB00C, 1, 0) && up(OSK_UI_BOOK));
     EXPECT(count(s_sounds, "ITMBookOpenSD") == 1);
     OskUiBookPose pose{};
@@ -1601,7 +1632,7 @@ static int run() {
     s_ctx.pick_broke = [] { s_broken++; };
     s_ctx.take_book = [](u32 ref) { s_take_book = ref; };
     const std::pair<const char *, void (*)()> all[] = {
-        {"magic", magic_menu}, {"favorites", favorites_menu}, {"gift", gift_menu}, {"book", book_menu}, {"wait", wait_menu}, {"training", training_menu},
+        {"magic", magic_menu}, {"favorites", favorites_menu}, {"gift", gift_menu}, {"book", book_menu}, {"effect texts", effect_texts}, {"long lists", long_lists}, {"wait", wait_menu}, {"training", training_menu},
         {"skills and level up", skills_menu}, {"lockpicking", lock_menu}, {"crafting", crafting_menu}, {"loading", loading_menu}, {"titles", titles},
         {"credits and help", credits_and_help}, {"console help", console_help}, {"barter", barter_menu}, {"pickpocket", pickpocket_menu}, {"trade", trade_menu}, {"making keeps", making_keeps}, {"talk", talk_sizes},
         {"the page Performance", settings_page}, {"the frame counter", frame_counter}};

@@ -3070,6 +3070,12 @@ int app_magic_npc_shout(u32 ref, u32 shout, const f32 from[3], const f32 dir[3])
     if (cast_trace()) OSK_LOGI("magic: %08x shouts %08x \"%s\"", (unsigned)ref, (unsigned)shout, s->name);
     return osk_magic_npc_cast(&M.m, s, ref, OSK_MAGIC_HAND_LEFT, 15.f, from, dir, 0.f);
 }
+void app_magic_count_use(u32 spell) {
+    static OskMagicSpell s;
+    if (!M.ok || !spell || (s.form_id != spell && !osk_magic_load_spell(&M.data, spell, &s)) || s.type == OSK_SPEL_VOICE) return;
+    osk_stat_used(OSK_STAT_FAV_SPELL, spell);
+    if (s.skill > 0) osk_stat_used(OSK_STAT_FAV_SCHOOL, (u32)s.skill);
+}
 f32 app_magic_spell_damage(u32 spell) {
     static OskMagicSpell s;
     f32 most = 0.f;

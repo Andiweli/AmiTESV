@@ -92,16 +92,16 @@ static void effects_text(const OskItemInfo *it, char *out, u32 cap) {
         if (out[0]) return;
     }
     if (!it->effect_count && (it->kind == OSK_ITEM_WEAPON || it->kind == OSK_ITEM_ARMOR)) {
-        ui_effects_text(e, ui_ench_effects(ui_item_ench(it->form), e, OSK_ARRAY_COUNT(e)), out, cap);
+        ui_effects_text(ui_item_ench(it->form), e, ui_ench_effects(ui_item_ench(it->form), e, OSK_ARRAY_COUNT(e)), out, cap);
         return;
     }
     const u32 spell = it->kind == OSK_ITEM_SCROLL ? osk_item_base(it->form) : taught_spell(it);
     if (spell) {
-        ui_effects_text(e, ui_spell_effects(spell, e, OSK_ARRAY_COUNT(e)), out, cap);
+        ui_effects_text(spell, e, ui_spell_effects(spell, e, OSK_ARRAY_COUNT(e)), out, cap);
         return;
     }
     for (u32 i = 0; i < it->effect_count; i++) e[i] = (UiEffect){it->effects[i].mgef, it->effects[i].magnitude, 0, it->effects[i].duration};
-    ui_effects_text(e, it->effect_count, out, cap);
+    ui_effects_text(made ? 0 : it->form, e, it->effect_count, out, cap);
 }
 
 static f32 worn_armor(u32 biped) { /* rating of what wearing this would replace */

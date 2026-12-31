@@ -248,6 +248,7 @@ int osk_quest_is_quest_item(const OskQuestSys *qs, u32 ref); /* a running quest'
 u32 osk_quest_alias_ref(const OskQuestSys *qs, u32 quest, u32 alias_id);        /* filled form, 0 = empty */
 void osk_quest_alias_force(OskQuestSys *qs, u32 quest, u32 alias_id, u32 form);
 f32 osk_quest_global(const OskQuestSys *qs, u32 glob);
+int osk_quest_global_named(const OskQuestSys *qs, const char *edid, u32 len, f32 *v); /* by its editor id, 0 = no such */
 void osk_quest_set_global(OskQuestSys *qs, u32 glob, f32 v);
 const char *osk_quest_name(const OskQuestSys *qs, u32 quest);   /* FULL or editor id, "" */
 /* Text replacement for journal / objective / dialogue text: <Alias=X> (and <Alias.ShortName=X>...), <Global=X>,
