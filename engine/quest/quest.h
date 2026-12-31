@@ -994,6 +994,11 @@ typedef struct OskQuestStats {
 void osk_quest_sys_stats(const OskQuestSys *qs, OskQuestStats *out);
 /* Iterate quests that ran: returns form ids of quests with state (running or stages set), up to cap. */
 u32 osk_quest_list_touched(const OskQuestSys *qs, u32 *forms, u32 cap);
+/* What the HUD tells about quests, in order (TESV.exe 0x5521f0, 0x56eef0, 0x56bc90). The oldest one is taken; 0 = nothing new. */
+enum { OSK_QNEWS_STARTED = 1, OSK_QNEWS_COMPLETED, OSK_QNEWS_FAILED, OSK_QNEWS_OBJECTIVE, OSK_QNEWS_OBJECTIVE_DONE, OSK_QNEWS_OBJECTIVE_FAILED };
+#define OSK_QUEST_NEWS 32
+typedef struct OskQuestNews { u32 quest, kind; char text[224]; } OskQuestNews; /* text: the quest's name or the objective's, as it was then */
+int osk_quest_news(OskQuestSys *qs, OskQuestNews *out);
 /* Changes whenever the journal could (a quest starts, stops, completes, an objective changes, a save loads). */
 u32 osk_quest_journal_gen(const OskQuestSys *qs);
 

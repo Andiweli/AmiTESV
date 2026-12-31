@@ -23,7 +23,8 @@
 enum { /* QState.flags */
     QS_RUNNING = 1, QS_COMPLETED = 2, QS_FAILED = 4, QS_ACTIVE = 8, QS_STARTED = 16, QS_TOUCHED = 32, QS_ATTACHED = 64,
     QS_STARTING = 128, /* T-QSPIKE: running, aliases still filling in a start job (no OnInit / startup stage yet) */
-    QS_CLEARING = 256  /* T-QUEST8: stopped, alias fills cleared in a moment (osk_q_stop_clear): not when it runs again */
+    QS_CLEARING = 256, /* T-QUEST8: stopped, alias fills cleared in a moment (osk_q_stop_clear): not when it runs again */
+    QS_TOLD = 512      /* its start has been told in the HUD */
 };
 
 typedef struct QState {
@@ -450,6 +451,8 @@ struct OskQuestSys {
     /* journal_gen changes with any quest's running / completed / active flag or objective; `open` lists the running
      * quests' open objectives (displayed, not done), rebuilt by osk_q_open_objectives when the count moved on. */
     u32 journal_gen, open_gen;
+    OskQuestNews news[OSK_QUEST_NEWS]; /* what the HUD has to tell */
+    u32 nnews;
     u32 done_again[8], ndone_again; /* quests that were completed and begin anew, latest last (a job that comes again and again) */
     u32 nopen;
     struct { u16 qi, obj; } open[OSK_Q_OPEN_OBJ];
@@ -648,7 +651,9 @@ enum { QCLK_YEAR = 0, QCLK_MONTH, QCLK_DAY, QCLK_HOUR, QCLK_DAYS_PASSED, QCLK_TI
 /* table helpers */
 static inline const u32 *osk_q_list(const void *tab, OskRecList l, u32 w) { return osk_rec_list(tab, l, w); }
 int osk_q_index(const OskQuestSys *qs, u32 quest);  /* row index or -1 */
-/* sets or clears one OSK_QOBJ_* bit of an objective (defined in quest.c) */
+/* An objective is displayed, completed or failed (one OSK_QOBJ_* bit; on = 2: even if it is displayed already, abForce), or
+ * dormant again (on = 0), by the original's rules (defined in quest.c). */
+void osk_q_quest_over(OskQuestSys *qs, u32 qi, int failed); /* completed or failed: flags and news */
 const char *osk_q_objective_set(OskQuestSys *qs, u32 quest, u32 objective, u32 bit, int on);
 const char *osk_q_str(const OskQuestSys *qs, u32 off);
 RefState *osk_q_ref(OskQuestSys *qs, u32 form, int create);

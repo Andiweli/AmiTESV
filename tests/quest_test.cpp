@@ -2481,11 +2481,39 @@ static void test_q_completed_open_objective(Env &e) {
     /* stage 20 completes the quest; its fragment completes objective 10, which the skipped stage would not have done */
     CHECK(osk_quest_set_stage(qs, QUEST, 20));
     run(e, 60);
-    osk_q_objective_set(qs, QUEST, 10, OSK_QOBJ_COMPLETED, 0);
     CHECK(osk_quest_is_completed(qs, QUEST) && osk_quest_is_running(qs, QUEST)); /* completed, its script runs on */
+    osk_q_objective_set(qs, QUEST, 10, OSK_QOBJ_DISPLAYED, 2);
+    CHECK(osk_quest_objective_state(qs, QUEST, 10) == (OSK_QOBJ_DISPLAYED | OSK_QOBJ_COMPLETED)); /* a completed quest displays nothing more */
+    qs->obj_state[qs->qrows[osk_q_index(qs, QUEST)].objectives.first] = OSK_QOBJ_DISPLAYED; /* (as in a save from before) */
     CHECK(osk_quest_objective_state(qs, QUEST, 10) == OSK_QOBJ_DISPLAYED);       /* open: nothing completed it */
     CHECK(!osk_quest_active_objective(qs, hud, sizeof hud, &hq));                /* no step in the HUD */
     CHECK(osk_quest_active_targets(qs, tg, 4) == 0);                             /* and no marker */
+}
+// What the HUD tells and what the journal lists, by TESV.exe's rules (0x5521f0 and the natives): an objective completed or
+// failed without having been displayed stays hidden, and nothing is told of it.
+static void test_objective_rules(Env &e) {
+    OskQuestSys *qs = e.qs;
+    OskQuestNews n;
+    osk_quest_stop(qs, QUEST);
+    run(e, 60);
+    boss_back(qs);
+    while (osk_quest_news(qs, &n)) {}
+    CHECK(osk_quest_start(qs, QUEST));
+    run(e, 60);
+    CHECK(osk_quest_news(qs, &n) && n.kind == OSK_QNEWS_OBJECTIVE && n.quest == QUEST); // (it has no name: no "Started")
+    CHECK(!osk_quest_news(qs, &n));
+    const auto set = [&](u32 bit, int on) { osk_q_objective_set(qs, QUEST, 10, bit, on); return osk_quest_objective_state(qs, QUEST, 10); };
+    CHECK(set(OSK_QOBJ_DISPLAYED, 1) == OSK_QOBJ_DISPLAYED && !osk_quest_news(qs, &n));                          // it is already
+    CHECK(set(OSK_QOBJ_DISPLAYED, 2) == OSK_QOBJ_DISPLAYED && osk_quest_news(qs, &n) && n.kind == OSK_QNEWS_OBJECTIVE); // abForce
+    CHECK(set(OSK_QOBJ_COMPLETED, 1) == (OSK_QOBJ_DISPLAYED | OSK_QOBJ_COMPLETED));
+    CHECK(osk_quest_news(qs, &n) && n.kind == OSK_QNEWS_OBJECTIVE_DONE && n.text[0]);
+    CHECK(set(OSK_QOBJ_FAILED, 1) == (OSK_QOBJ_DISPLAYED | OSK_QOBJ_COMPLETED) && !osk_quest_news(qs, &n)); // over is over
+    CHECK(set(OSK_QOBJ_DISPLAYED, 2) == OSK_QOBJ_DISPLAYED && osk_quest_news(qs, &n));                    // open again
+    CHECK(set(OSK_QOBJ_COMPLETED, 0) == 0);                                                              // dormant
+    CHECK(set(OSK_QOBJ_COMPLETED, 1) == OSK_QOBJ_COMPLETED && !osk_quest_news(qs, &n));                  // never displayed: hidden, not told
+    CHECK(set(OSK_QOBJ_FAILED, 0) == 0);
+    CHECK(set(OSK_QOBJ_FAILED, 1) == OSK_QOBJ_FAILED && !osk_quest_news(qs, &n));
+    CHECK(set(OSK_QOBJ_DISPLAYED, 1) == OSK_QOBJ_DISPLAYED && osk_quest_news(qs, &n) && n.kind == OSK_QNEWS_OBJECTIVE);
 }
 static void test_reserved(Env &e) {
     OskQuestSys *qs = e.qs;
@@ -4287,7 +4315,8 @@ int main() {
     test_levelled_lists();
     test_casts_to_base_types();
     test_issue18_dragon_flight();
-    test_q_completed_open_objective(e); /* last: it restarts the quest and runs the clock on */
+    test_q_completed_open_objective(e);
+    test_objective_rules(e); /* last: it restarts the quest and runs the clock on */
     if (g_fail) { std::printf("%d failure(s)\n", g_fail); return 1; }
     std::printf("quest tests ok\n");
     return 0;

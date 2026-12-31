@@ -173,11 +173,11 @@ static int q_set_active(OskScriptCall *c, void *u) {
 }
 static int q_complete(OskScriptCall *c, void *u) {
     int qi = osk_q_index(QS(u), self_form(c));
-    if (qi >= 0) QS(u)->qstate[qi].flags = (u16)((QS(u)->qstate[qi].flags | QS_COMPLETED | QS_TOUCHED) & ~QS_ACTIVE), QS(u)->journal_gen++;
+    if (qi >= 0) osk_q_quest_over(QS(u), (u32)qi, 0);
     return done(c);
 }
 static int q_obj_displayed(OskScriptCall *c, void *u) {
-    osk_q_objective_set(QS(u), self_form(c), (u32)ai(c, 0, 0), OSK_QOBJ_DISPLAYED, ab(c, 1, 1));
+    osk_q_objective_set(QS(u), self_form(c), (u32)ai(c, 0, 0), OSK_QOBJ_DISPLAYED, !ab(c, 1, 1) ? 0 : ab(c, 2, 0) ? 2 : 1);
     return done(c);
 }
 static int q_obj_completed(OskScriptCall *c, void *u) {
@@ -202,7 +202,7 @@ static int q_all_objectives(OskScriptCall *c, void *u, u32 bit) {
     const OskRecQust *q = &qs->qrows[qi];
     const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, q->objectives, 8);
     for (u32 i = 0; i < q->objectives.count; i++)
-        if (qs->obj_state[q->objectives.first + i] & OSK_QOBJ_DISPLAYED) osk_q_objective_set(qs, self_form(c), o[i].index, bit, 1);
+        osk_q_objective_set(qs, self_form(c), o[i].index, bit, 1);
     return done(c);
 }
 static int q_complete_all(OskScriptCall *c, void *u) { return q_all_objectives(c, u, OSK_QOBJ_COMPLETED); }
@@ -225,7 +225,7 @@ static int q_reset(OskScriptCall *c, void *u) {
     qs->journal_gen++;
     qs->qstate[qi].stage = 0;
     if (qs->qstate[qi].flags & QS_COMPLETED) qs->done_again[qs->ndone_again++ % 8] = qs->qkeys[qi];
-    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED);
+    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED | QS_TOLD);
     /* the quest's scripts (and its aliases') start over: initial variables, auto state, VMAD property values */
     if (qs->bind && (qs->qstate[qi].flags & QS_ATTACHED)) {
         const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
@@ -2021,7 +2021,7 @@ static int q_mod_objective_global(OskScriptCall *c, void *u) {
     int reached = target >= 0.f && (up ? v >= target : v <= target);
     if (obj >= 0) {
         if (reached && complete) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_COMPLETED, 1);
-        else if (redisplay) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_DISPLAYED, 1);
+        else if (redisplay) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_DISPLAYED, 2);
     }
     return ret_b(c, reached);
 }

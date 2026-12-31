@@ -8165,85 +8165,41 @@ static const OskInput *combat_filter_input(const OskInput *in, OskInput *tmp) {
     return tmp;
 }
 
-/* ---- HUD quest updates (HUDMenu QuestNotification): the journal is diffed twice a second. A named quest whose first
- * objective is displayed shows "Started: <name>" (GMST sHUDStarted) with its displayed objectives; a newly displayed
- * objective of a known quest shows the objective alone; a quest that completes shows "Completed: <name>"
- * (sHUDCompleted) if it ever had an objective displayed. The first poll after init / load only records the state. */
-#define QN_QUESTS 128
-#define QN_OBJ 32
-static struct {
-    int init;
-    u32 n;
-    struct { u32 form; u8 done, nobj; u16 obj[QN_OBJ]; } q[QN_QUESTS];
-} QN;
-
+/* ---- HUD quest updates (HUDMenu QuestNotification): "Started: <name>" (GMST sHUDStarted) with its objectives, "Completed:" and
+ * "Failed:" for a quest and for each objective, in the order in which they happened (osk_quest_news). ---- */
 static void qn_push(const char *name, const char *status, const char *const *objs, u32 n) {
     OSK_LOGI("hud: quest update \"%s%s%s\" + %u objective(s)%s%s", status ? status : "", status ? ": " : "", name ? name : "",
              (unsigned)n, n ? ": " : "", n ? objs[0] : "");
     osk_hud_quest_update(&CB.hud, name, ui_say(status), objs, n);
     /* the sounds the original plays with them (ShowNotification aSoundID / ShowObjectives "UIObjectiveNew") */
-    const char *snd = !status ? "UIObjectiveNew" : !strcmp(status, "Completed") ? "UIQuestComplete" : "UIQuestNew";
+    const char *snd = !status ? "UIObjectiveNew" : !strcmp(status, "Completed") ? "UIQuestComplete" : !strcmp(status, "Failed") ? "UIQuestUpdate" : "UIQuestNew";
     const OskSoundDesc *d = osk_audio_find_desc_by_name(snd);
     if (d) osk_audio_play_desc(d, NULL, 1.f);
     else OSK_LOGW("hud: sound %s not in the sound bank", snd);
 }
 
 static void quest_notes_poll(OskQuestSys *qs) {
-    const void *qt = osk_quest_tables(qs)->qust;
-    if (!qt) return;
-    static u32 last_gen;
-    u32 gen = osk_quest_journal_gen(qs) + 1;
-    if (QN.init && gen == last_gen) return;
-    last_gen = gen;
-    static u32 forms[2048];
-    u32 nt = osk_quest_list_touched(qs, forms, 2048);
-    for (u32 i = 0; i < nt; i++) {
-        const OskRecQust *q = (const OskRecQust *)osk_rec_find(qt, forms[i]);
-        if (!q || !q->name) continue; /* unnamed quests never show in the journal */
-        int done = osk_quest_is_completed(qs, forms[i]);
-        const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_rec_list(qt, q->objectives, 8);
-        u16 shown[QN_OBJ];
-        u32 ns = 0;
-        for (u32 k = 0; k < q->objectives.count && ns < QN_OBJ; k++) {
-            int st = osk_quest_objective_state(qs, forms[i], o[k].index);
-            if (st > 0 && (st & OSK_QOBJ_DISPLAYED)) shown[ns++] = (u16)o[k].index;
+    static OskQuestNews n;
+    char txt[OSK_HUD_NOTE_OBJ][OSK_HUD_TEXT_LEN * 2], name[OSK_HUD_TEXT_LEN * 2] = "";
+    const char *objs[OSK_HUD_NOTE_OBJ], *status = NULL;
+    u32 nn = 0, quest = 0;
+    for (;;) {
+        const int more = osk_quest_news(qs, &n), title = more && n.kind < OSK_QNEWS_OBJECTIVE;
+        if ((name[0] || nn) && (!more || title || nn == OSK_HUD_NOTE_OBJ || (name[0] && n.quest != quest))) {
+            qn_push(name[0] ? name : NULL, status, objs, nn);
+            name[0] = 0, status = NULL, nn = 0;
         }
-        u32 e = 0;
-        while (e < QN.n && QN.q[e].form != forms[i]) e++;
-        if (e == QN.n) {
-            if (!ns && !done) continue; /* not in the journal yet */
-            if (QN.n == QN_QUESTS) continue;
-            QN.n++;
-            memset(&QN.q[e], 0, sizeof QN.q[e]);
-            QN.q[e].form = forms[i];
-            /* T-GLITCH2: a quest seen for the first time already done is recorded silently. Only a quest that was in
-             * the journal (an objective displayed) announces its completion: scene / radiant helper quests with a FULL
-             * name but no objectives ("Riften Scripted Scene North Gate") showed "Completed: ..." while walking around.
-             * New, with objectives and already done: announced below once its objectives are recorded. */
-            QN.q[e].done = (u8)(done && !ns);
+        if (!more) return;
+        quest = n.quest;
+        if (title) {
+            snprintf(name, sizeof name, "%s", n.text);
+            status = n.kind == OSK_QNEWS_STARTED ? "Started" : n.kind == OSK_QNEWS_COMPLETED ? "Completed" : "Failed";
+        } else {
+            const char *how = n.kind == OSK_QNEWS_OBJECTIVE_DONE ? ui_say("Completed") : n.kind == OSK_QNEWS_OBJECTIVE_FAILED ? ui_say("Failed") : NULL;
+            snprintf(txt[nn], sizeof txt[0], "%s%s%s", how ? how : "", how ? ": " : "", n.text);
+            objs[nn] = txt[nn], nn++;
         }
-        char txt[OSK_HUD_NOTE_OBJ][OSK_HUD_TEXT_LEN * 2];
-        const char *objs[OSK_HUD_NOTE_OBJ];
-        u32 nn = 0;
-        int started = QN.init && QN.q[e].nobj == 0 && ns > 0 && !done;
-        for (u32 k = 0; k < ns; k++) {
-            u32 m = 0;
-            while (m < QN.q[e].nobj && QN.q[e].obj[m] != shown[k]) m++;
-            if (m < QN.q[e].nobj) continue;
-            if (QN.q[e].nobj < QN_OBJ) QN.q[e].obj[QN.q[e].nobj++] = shown[k];
-            int st = osk_quest_objective_state(qs, forms[i], shown[k]);
-            if (!QN.init || done || (st & (OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED)) || nn == OSK_HUD_NOTE_OBJ) continue;
-            if (osk_quest_objective_text(qs, forms[i], shown[k], txt[nn], sizeof txt[nn]) && txt[nn][0]) {
-                objs[nn] = txt[nn];
-                nn++;
-            }
-        }
-        if (started) qn_push(osk_quest_name(qs, forms[i]), "Started", objs, nn);
-        else if (nn) qn_push(NULL, NULL, objs, nn);
-        if (QN.init && done && !QN.q[e].done && QN.q[e].nobj) qn_push(osk_quest_name(qs, forms[i]), "Completed", NULL, 0);
-        QN.q[e].done = (u8)done;
     }
-    QN.init = 1;
 }
 
 /* A place of the map is found: its name and sDiscoveredText in the middle at the top, and a piece of music, one of the four of the
@@ -20139,7 +20095,6 @@ OskResult osk_app_load_state(const void *data, u32 size) {
         osk_quest_sys_set_player_location(qs, loc);
     }
     qg_presentation_reset();
-    memset(&QN, 0, sizeof QN); /* HUD quest updates: the loaded journal is not news */
     combat_load(&img); /* A1: actors despawn now; the travel below respawns them with the saved state */
     items_load(&img);  /* I1: inventory, taken refs, opened containers (re-applies equipment) */
     app_chargen_load(&img); /* T-CHARGEN: CHGN (absent = the default body); before magic so race powers/spells match */
