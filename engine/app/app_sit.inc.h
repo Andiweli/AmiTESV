@@ -55,6 +55,7 @@ static struct {
     f32 from[3], from_h, seat[3], seat_h; /* where the enter clip begins and ends */
     f32 end[3], end_h; /* ... and the exit clip */
     f32 off[3], yaw; /* what the clip's own root says now */
+    f32 far_v;      /* how fast he has to go to it */
     f32 cam;        /* how far the camera is the clip's */
     f32 look_yaw, look_pitch; /* the player's own angles meanwhile */
     u8 looks;
@@ -174,6 +175,16 @@ static void sit_places(const OskNavFurn *f, const OskNavMarker *mk, int kind, f3
     from[2] = sit_floor(from, 60.f, seat[2]);
 }
 
+/* He is told why he cannot. What has asked to hear of his work there (a chopping block, an ore vein) hears that it is over, or
+ * two pieces of wood came of a block he never stood at. */
+static void sit_refused(const char *why) {
+    osk_app_message(why);
+    if (osk_quest_app_sys()) osk_quest_anim_event(osk_quest_app_sys(), 0x14u, "IdleFurnitureExit");
+}
+
+/* How far off his place there may be. TESV.exe 0x73aa90 asks for no distance and sends him: a miner stands up to 370 units from
+ * his vein, and on a slope as far below it (a third of the ore of Tamriel's hillsides could not be mined). */
+#define SIT_FAR 600.f
 /* He is to use it. 1: he does (or was told why not). 0: nothing here moves him, the caller goes on as without a body. */
 static int sit_use(u32 ref, u32 base) {
     OskNavFurnView v;
@@ -196,7 +207,7 @@ static int sit_use(u32 ref, u32 base) {
             sit_places(f, mk, k, seat, &sh, from, &fh);
             const f32 dx = from[0] - A.player.pos[0], dy = from[1] - A.player.pos[1], dz = from[2] - A.player.pos[2];
             f32 d = sqrtf(dx * dx + dy * dy);
-            if (fabsf(dz) > 90.f || d > 260.f) continue;
+            if (fabsf(dz) > SIT_FAR || d > SIT_FAR) continue;
             { /* not through the table: a side that is walled off from him comes last */
                 const f32 o[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + 60.f}, dir[3] = {dx / (d + 1e-3f), dy / (d + 1e-3f), 0.f};
                 OskRayHit h;
@@ -214,17 +225,18 @@ static int sit_use(u32 ref, u32 base) {
         /* TESV.exe 0x73aa90, 0x739a90: a bed says that somebody is in it; from a workbench he gets up for the player */
         OskRecFurn fu;
         if (ui_row("UFRN", f->base, &fu, sizeof fu) && fu.bench) osk_actors_furn_vacate(ref);
-        osk_app_message(ui_text("sFailedActivation", "This object cannot be activated right now."));
+        sit_refused(ui_text("sFailedActivation", "This object cannot be activated right now."));
         OSK_LOGI("app: somebody is at furniture %08x", (unsigned)ref);
         return taken;
     }
     if (!sit_seat_kind(SU.kind) && !sit_once(SU.kind) && CB.pc.in_combat) {
-        osk_app_message("You cannot use this while in combat.");
+        sit_refused("You cannot use this while in combat.");
         return 1;
     }
     if (!osk_actors_furn_take(ref, SU.marker)) return 1;
     SU.ref = ref, SU.base = f->base;
     SU.state = SU_TO;
+    SU.far_v = hypotf(SU.from[0] - A.player.pos[0], SU.from[1] - A.player.pos[1]) / 2.5f; /* (no longer than that on the way) */
     SU.clip = 0, SU.t = SU.w = SU.cam = SU.wait = 0.f;
     SU.loop = SU.menu = SU.leave = 0;
     SU.own_eyes = A.camera.mode == OSK_CAMERA_FIRST;
@@ -353,13 +365,14 @@ static int sit_frame(const OskInput *in, f32 dt) {
         const f32 dx = SU.from[0] - p[0], dy = SU.from[1] - p[1], d = sqrtf(dx * dx + dy * dy), v = 150.f;
         f32 dh = SU.from_h - h;
         dh -= 6.2831853f * floorf(dh / 6.2831853f + 0.5f);
-        const f32 step = fminf(d, v * dt), turn = fminf(fabsf(dh), 5.f * dt);
+        const f32 step = fminf(d, fmaxf(v, SU.far_v) * dt), turn = fminf(fabsf(dh), 5.f * dt);
         if (d > 1e-3f) p[0] += dx / d * step, p[1] += dy / d * step;
         p[2] += (SU.from[2] - p[2]) * (d > 1e-3f ? step / d : 1.f);
+        if (d > 60.f) p[2] = sit_floor(p, 60.f, p[2]); /* over the ground there is */
         h += dh < 0.f ? -turn : turn;
         SU.wait += dt;
         sit_place(p, h);
-        if (d > step + 0.5f) A.player.vel[0] = dx / d * v, A.player.vel[1] = dy / d * v;
+        if (d > step + 0.5f) A.player.vel[0] = dx / d * step / dt, A.player.vel[1] = dy / d * step / dt;
         if ((d - step < 1.f && fabsf(dh) - turn < 0.02f && ready) || SU.wait > 4.f) {
             SU.state = SU_ENTER;
             sit_play(kSit[SU.kind].enter);
