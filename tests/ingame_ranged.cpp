@@ -14,6 +14,8 @@
 //     how much slower a bandit comes on that an Ice Spike has struck
 #include "ingame_harness.h"
 
+#include <algorithm>
+
 extern "C" {
 #include "app/arrows.h"
 #include "asset/pak.h"

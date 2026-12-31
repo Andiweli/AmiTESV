@@ -276,6 +276,15 @@ static void set_logical_at(OskQuestSys *qs, u32 ref, const f32 pos[3], u32 world
     }
     RefState *r = osk_q_ref(qs, ref, 1);
     if (!r) return;
+#ifndef __vita__
+    { /* OSK_AI_TRACE: who was put somewhere at once, and by what */
+        static u32 tr = 1;
+        if (tr == 1) { const char *e = getenv("OSK_AI_TRACE"); tr = e ? (u32)strtoul(e, NULL, 16) : 0; }
+        if (tr && ref == tr && (r->world != (cell ? 0 : world) || r->cell != cell || dist2d(r->pos, pos) > 300.f))
+            OSK_LOGI("AITRACE %08X put (%.0f %.0f %.0f) w%X c%X -> (%.0f %.0f %.0f) w%X c%X by quest_ai.c:%d", (unsigned)ref, (double)r->pos[0], (double)r->pos[1], (double)r->pos[2],
+                     (unsigned)r->world, (unsigned)r->cell, (double)pos[0], (double)pos[1], (double)pos[2], (unsigned)world, (unsigned)cell, line);
+    }
+#endif
     r->flags |= RS_MOVED;
     memcpy(r->pos, pos, 12);
     r->world = cell ? 0 : world;
