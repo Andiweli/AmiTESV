@@ -29,13 +29,20 @@ free space during the run (about 7 GB at the end). Time on an Apple silicon Mac:
 game needs, then about 1-2 hours for the optional last stage (pvs; stop it any time, the rest stays complete). Nothing
 it writes may be shared: it is derived from your copy of the game.
 """
+import copy
 import glob
+import heapq
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+import traceback
+
+from pak_missing import missing  # scripts/pak_missing.py
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WINDOWS = os.name == "nt"
@@ -458,6 +465,93 @@ def blocked_text(names):
             "Only allow files from github.com/j-w-i/OpenSK-Vita/releases; SHA256SUMS in the download lists what each one must be.")
 
 
+def ram_mb():
+    """the computer's memory"""
+    try:
+        if WINDOWS:
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + \
+                           [(n, ctypes.c_ulonglong) for n in ("phys", "phys_free", "page", "page_free", "virt", "virt_free", "ext")]
+            st = Status(length=ctypes.sizeof(Status))
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.phys >> 20
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20
+    except (OSError, ValueError, AttributeError):
+        return 8192
+
+
+# What a program holds at its most (MB, measured with the whole game and its DLCs); the others stay below 300.
+PROGRAM_MB = {"osk-world": 1250, "osk-view": 1050, "osk-snow": 1050, "osk-navmesh": 950, "osk-audio": 1800, "osk-particles": 850,
+              "osk-doors": 800, "osk-records": 700, "osk-uirec": 700, "osk-questai": 700, "osk-physics": 700, "osk-script": 650,
+              "osk-occmesh": 650, "osk-navroute": 600, "osk-skin": 600, "osk-chargen": 600, "osk-actorlod": 600, "osk-castart": 550,
+              "osk-emittance": 550, "osk-env": 550, "osk-combatsnd": 550, "osk-ragdoll": 550, "osk-skillsky": 550, "osk-map": 550,
+              "osk-soundscape": 550, "osk-effpal": 300, "osk-mesh": 450, "osk-lodsnow": 450, "osk-worldmap": 450, "osk-pvs": 1500}
+
+
+class Gate:
+    """How many programs run at once: as many as the processor has threads and as fit into half of the memory. Whoever waits
+    longest-chain-first gets the next place."""
+
+    def __init__(self, cores=None, mb=None):
+        self.free = max(2, cores or os.cpu_count() or 4)
+        self.mb = self.all_mb = mb or max(3000, ram_mb() // 2)
+        self.busy = 0
+        self.queue = []
+        self.n = 0
+        self.cond = threading.Condition()
+        self.procs = set()
+        self.stopped = False
+
+    def enter(self, rank, mb):
+        mb = min(mb, self.all_mb)
+        with self.cond:
+            self.n += 1
+            me = (rank, self.n)
+            heapq.heappush(self.queue, me)
+            while not self.stopped and not (self.queue[0] == me and self.free > 0 and (mb <= self.mb or not self.busy)):
+                self.cond.wait()
+            self.queue.remove(me)
+            heapq.heapify(self.queue)
+            if self.stopped:
+                self.cond.notify_all()
+                raise StageFail(130)
+            self.free -= 1
+            self.mb -= mb
+            self.busy += 1
+            self.cond.notify_all()
+        return mb
+
+    def leave(self, mb):
+        with self.cond:
+            self.free += 1
+            self.mb += mb
+            self.busy -= 1
+            self.cond.notify_all()
+
+    def started(self, p):
+        with self.cond:
+            self.procs.add(p)
+            if self.stopped:
+                p.kill()
+
+    def ended(self, p):
+        with self.cond:
+            self.procs.discard(p)
+
+    def stop(self):
+        """a stage failed or somebody stopped the run: nothing more is started, what runs ends now"""
+        with self.cond:
+            self.stopped = True
+            for p in self.procs:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+            self.cond.notify_all()
+
+
 class Converter:
     def __init__(self, a):
         self.data, self.out, self.bin, self.lists = a["data"], a["out"], a["bin"], a["lists"]
@@ -466,7 +560,12 @@ class Converter:
         self.th = ["--threads", a["threads"]] if a["threads"] else []
         self.w = self.out + "/.work"
         self.log = None
+        self.gate = a.get("gate") or Gate()
+        self.rank = 0         # of its stage: the lower, the sooner a program of it gets a place
+        self.behind = False   # its programs leave the processor to those of the other stages
         self.blocked = set()  # programs the system did not start
+        self.paks_free = lambda: None  # waits until nobody reads the big paks (Run)
+        self.textail_too = True
 
     # helpers -----------------------------------------------------------------------------------------------------
     def echo(self, text):
@@ -485,10 +584,57 @@ class Converter:
         args = [tool_path(str(a)) for a in args]  # glob/os.path add backslashes on Windows
         self.echo("+ " + " ".join(args))
         try:
-            return subprocess.call(args, stdout=stdout or self.log, stderr=self.log)
+            return self.wait_for(args, stdout or self.log)[0]
         except OSError as e:
             self.cannot_run(args[0], e)
             return 127
+
+    def wait_for(self, args, stdout, reader=None):
+        """run a program when there is a place for it; (its exit code, what reader(its output) returned)"""
+        name = os.path.basename(args[0])
+        held = self.gate.enter(self.rank, PROGRAM_MB.get(name[:-len(EXE)] if EXE and name.endswith(EXE) else name, 300))
+        try:
+            how = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS and self.behind else {}
+            p = subprocess.Popen(args, stdout=stdout, stderr=self.log, **how)
+            self.gate.started(p)
+            try:
+                if self.behind and not WINDOWS:
+                    try:
+                        os.setpriority(os.PRIO_PROCESS, p.pid, 10)
+                    except OSError:
+                        pass
+                got = reader(p.stdout) if reader else None
+                return p.wait(), got
+            finally:
+                self.gate.ended(p)
+        finally:
+            self.gate.leave(held)
+
+    def par(self, *jobs):
+        """do these at the same time; each gets a converter like this one, and their logs follow one another in this order"""
+        parts, fails = [], [None] * len(jobs)
+
+        def work(i, job, c):
+            try:
+                job(c)
+            except BaseException as e:  # (given on below)
+                fails[i] = e
+        for i, job in enumerate(jobs):
+            c = copy.copy(self)
+            c.log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace", newline="\n", dir=self.w)
+            parts.append((c, threading.Thread(target=work, args=(i, job, c), daemon=True)))
+        for _, t in parts:
+            t.start()
+        for c, t in parts:
+            t.join()
+            c.log.flush()
+            c.log.seek(0)
+            shutil.copyfileobj(c.log, self.log)
+            c.log.close()
+        self.log.flush()
+        for e in fails:
+            if e:
+                raise e
 
     def cannot_run(self, path, e):
         self.echo(f"convert_all: cannot run {path}: {e}")
@@ -508,18 +654,19 @@ class Converter:
         """run a converter, its output both in the log and in a file"""
         args = [tool_path(str(a)) for a in args]  # glob/os.path add backslashes on Windows
         self.echo("+ " + " ".join(args))
+
+        def tee(src):
+            with open(path, "wb") as f:
+                for chunk in iter(lambda: src.read(65536), b""):
+                    f.write(chunk)
+                    self.log.buffer.write(chunk)
+                    self.log.buffer.flush()
+        self.log.flush()
         try:
-            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=self.log)
+            rc, _ = self.wait_for(args, subprocess.PIPE, tee)
         except OSError as e:
             self.cannot_run(args[0], e)
             raise StageFail(127)
-        self.log.flush()
-        with open(path, "wb") as f:
-            for chunk in iter(lambda: p.stdout.read(65536), b""):
-                f.write(chunk)
-                self.log.buffer.write(chunk)
-                self.log.buffer.flush()
-        rc = p.wait()
         if rc != 0:
             self.echo(f"convert_all: failed ({rc}): {' '.join(args)}")
             raise StageFail(rc)
@@ -564,11 +711,11 @@ class Converter:
     # the stages --------------------------------------------------------------------------------------------------
     def stage_records(self):
         # records.osk + actor_records.osk (+ actors_meshes_needed.txt, actors_static_needed.txt): a full rewrite
-        self.run(self.t("osk-records"), "--lang", self.lang, "--data", self.data, "--out", self.o("records.osk"),
-                 "--no-keep-existing", "--allow-drop")
-        # the pictures in the books and notes (treasure maps, painted letters)
-        self.run(self.t("osk-hud"), "bookpics", self.data, self.o("bookpics.osk.tmp"))
-        self.publish("bookpics.osk")
+        def pictures(c):  # the pictures in the books and notes (treasure maps, painted letters)
+            c.run(c.t("osk-hud"), "bookpics", c.data, c.o("bookpics.osk.tmp"))
+            c.publish("bookpics.osk")
+        self.par(lambda c: c.run(c.t("osk-records"), "--lang", c.lang, "--data", c.data, "--out", c.o("records.osk"),
+                                 "--no-keep-existing", "--allow-drop"), pictures)
 
     def stage_scripts(self):
         self.run(self.t("osk-script"), "convert", "--data", self.data, "--out", self.o("scripts.osk.tmp"))
@@ -581,50 +728,60 @@ class Converter:
 
     def stage_env(self):
         D, O = self.data, self.out
-        self.run(self.t("osk-env"), "--data", D, "--out", self.o("env.osk.tmp"))
-        self.publish("env.osk")
-        self.run(self.t("osk-env"), "--data", D, "--rooms", self.o("roomenv.osk.tmp"))
-        self.publish("roomenv.osk")
-        self.run(self.t("osk-sky"), "--data", D, "--outdir", O, "--out", self.o("sky.osk.tmp"), "--env",
-                 self.o("env.osk"))
-        self.publish("sky.osk")
-        self.run(self.t("osk-sky"), "--stars", "--data", D, "--outdir", O, "--out", self.o("stars.osk.tmp"))
-        self.publish("stars.osk")
-        self.run(self.t("osk-tex"), "--data", D, "--list", self.o("stars_textures.txt"), "--outdir", O, "--out",
-                 self.o("stars_tex.osk.tmp"), "--report", self.o("stars_tex_report"))
-        self.publish("stars_tex.osk")
-        # skyfx.osk: the weathers' sky models (WTHR MODL: auroras, Sovngarde's sky) with their textures, the table of
-        # which weather shows which, and the precipitation records' textures; in a folder of its own, as osk-mesh
-        # writes its side files (meshes_nonrender.txt ...) next to its output
-        X = os.path.join(O, "skyfx")
-        os.makedirs(X, exist_ok=True)
-        self.run(self.t("osk-sky"), "--statics", "--data", D, "--outdir", X, "--out", os.path.join(X, "skyfx_table.osk"))
-        self.run(self.t("osk-mesh"), "--data", D, "--outdir", X, "--list", os.path.join(X, "skyfx_meshes.txt"),
-                 "--out", os.path.join(X, "skyfx_meshes.osk"), "--report", os.path.join(X, "skyfx_mesh_report"),
-                 "--textures", "--tex-out", os.path.join(X, "skyfx_tex.osk"), "--tex-list",
-                 os.path.join(X, "skyfx_textures.txt"))
-        merge_paks(self.o("skyfx.osk.tmp"), [os.path.join(X, n) for n in ("skyfx_table.osk", "skyfx_meshes.osk",
+
+        def sky(c):
+            c.run(c.t("osk-env"), "--data", D, "--out", c.o("env.osk.tmp"))
+            c.publish("env.osk")
+            c.run(c.t("osk-sky"), "--data", D, "--outdir", O, "--out", c.o("sky.osk.tmp"), "--env", c.o("env.osk"))
+            c.publish("sky.osk")
+
+        def rooms(c):
+            c.run(c.t("osk-env"), "--data", D, "--rooms", c.o("roomenv.osk.tmp"))
+            c.publish("roomenv.osk")
+
+        def stars(c):
+            c.run(c.t("osk-sky"), "--stars", "--data", D, "--outdir", O, "--out", c.o("stars.osk.tmp"))
+            c.publish("stars.osk")
+            c.run(c.t("osk-tex"), "--data", D, "--list", c.o("stars_textures.txt"), "--outdir", O, "--out",
+                  c.o("stars_tex.osk.tmp"), "--report", c.o("stars_tex_report"))
+            c.publish("stars_tex.osk")
+
+        def skyfx(c):
+            # skyfx.osk: the weathers' sky models (WTHR MODL: auroras, Sovngarde's sky) with their textures, the table of
+            # which weather shows which, and the precipitation records' textures; in a folder of its own, as osk-mesh
+            # writes its side files (meshes_nonrender.txt ...) next to its output
+            X = os.path.join(O, "skyfx")
+            os.makedirs(X, exist_ok=True)
+            c.run(c.t("osk-sky"), "--statics", "--data", D, "--outdir", X, "--out", os.path.join(X, "skyfx_table.osk"))
+            c.run(c.t("osk-mesh"), "--data", D, "--outdir", X, "--list", os.path.join(X, "skyfx_meshes.txt"),
+                  "--out", os.path.join(X, "skyfx_meshes.osk"), "--report", os.path.join(X, "skyfx_mesh_report"),
+                  "--textures", "--tex-out", os.path.join(X, "skyfx_tex.osk"), "--tex-list",
+                  os.path.join(X, "skyfx_textures.txt"))
+            merge_paks(c.o("skyfx.osk.tmp"), [os.path.join(X, n) for n in ("skyfx_table.osk", "skyfx_meshes.osk",
                                                                              "skyfx_tex.osk")])
-        self.publish("skyfx.osk")
+            c.publish("skyfx.osk")
+        self.par(sky, rooms, stars, skyfx)
 
     def world_passes(self):
         # the whole map: Tamriel, every other exterior worldspace (test / FX worlds left out), every interior, and three
         # side tables. Run twice: the second pass reads meshes.osk from OUT for the real reference bounds.
-        W, L, D = self.t("osk-world"), self.lang, self.data
-        self.run(W, "--lang", L, "--data", D, "--mesh-variants", self.o("mesh_variants.txt"))
-        self.run(W, "--lang", L, "--data", D, "--world", "Tamriel", "--whole", "--out", self.o("world_tamriel.osk.tmp"))
-        self.publish("world_tamriel.osk")
-        self.run_tee(self.o("logs/worlds_list.txt"), W, "--lang", L, "--data", D, "--all-worlds", "--exclude-worlds",
-                     "CWTestHold,CWSiegeTestWorld,FXLightWorldSpace,TestMeganWorld,Tamriel", "--exclude-pak",
-                     self.o("world_tamriel.osk"), "--out", self.o("worlds.osk.tmp"))
-        self.publish("worlds.osk")
+        L, D = self.lang, self.data
+
+        def one(name, *args):
+            def job(c):
+                c.run(c.t("osk-world"), "--lang", L, "--data", D, *args, c.o(name + ".tmp"))
+                c.publish(name)
+            return job
+
+        def outside(c):
+            one("world_tamriel.osk", "--world", "Tamriel", "--whole", "--out")(c)
+            c.run_tee(c.o("logs/worlds_list.txt"), c.t("osk-world"), "--lang", L, "--data", D, "--all-worlds", "--exclude-worlds",
+                      "CWTestHold,CWSiegeTestWorld,FXLightWorldSpace,TestMeganWorld,Tamriel", "--exclude-pak",
+                      c.o("world_tamriel.osk"), "--out", c.o("worlds.osk.tmp"))
+            c.publish("worlds.osk")
+        self.run(self.t("osk-world"), "--lang", L, "--data", D, "--mesh-variants", self.o("mesh_variants.txt"))
         # exit 3 = a requested cell not found (never with --all-interiors)
-        self.run(W, "--lang", L, "--data", D, "--all-interiors", "--out", self.o("interiors.osk.tmp"))
-        self.publish("interiors.osk")
-        self.run(W, "--lang", L, "--data", D, "--land-hide", self.o("landhide.osk.tmp"))
-        self.publish("landhide.osk")
-        self.run(W, "--lang", L, "--data", D, "--lights", self.o("lights.osk.tmp"))
-        self.publish("lights.osk")
+        self.par(outside, one("interiors.osk", "--all-interiors", "--out"), one("landhide.osk", "--land-hide"), one("lights.osk", "--lights"))
 
     def stage_world(self):
         self.world_passes()
@@ -642,19 +799,20 @@ class Converter:
         self.publish("cellwater.osk")
 
     def stage_anims(self):
-        A = self.data + "/Skyrim - Animations.bsa"
+        A, M = self.data + "/Skyrim - Animations.bsa", self.data + "/Skyrim - Meshes.bsa"
+
+        def one(name, tool, *args):
+            def job(c):
+                c.run(c.t(tool), *args)
+                c.publish(name)
+            return job
         # the built-in list: every humanoid, beast-race and creature set (the beast skeletons extend the human one from
         # the meshes archive)
-        self.run(self.t("osk-anim"), "convert", A, self.o("anims.osk.tmp"), self.o("anims_report.md"), "--meshes",
-                 self.data + "/Skyrim - Meshes.bsa")
-        self.publish("anims.osk")
-        self.run(self.t("osk-anim"), "convert", A, self.o("anims_turn.osk.tmp"), self.o("logs/anims_turn_report.md"),
-                 self.list_of("anims_turn.txt", self.o("logs")), "--meshes", self.data + "/Skyrim - Meshes.bsa") # (its skeletons are the same ones)
-        self.publish("anims_turn.osk")
-        self.run(self.t("osk-ragdoll"), "--data", self.data, "--out", self.o("ragdoll.osk.tmp"))
-        self.publish("ragdoll.osk")
-        self.run(self.t("osk-anim"), "fpcam", A, self.o("fpcam.osk.tmp"))
-        self.publish("fpcam.osk")
+        self.par(one("anims.osk", "osk-anim", "convert", A, self.o("anims.osk.tmp"), self.o("anims_report.md"), "--meshes", M),
+                 one("anims_turn.osk", "osk-anim", "convert", A, self.o("anims_turn.osk.tmp"), self.o("logs/anims_turn_report.md"),
+                     self.list_of("anims_turn.txt", self.o("logs")), "--meshes", M),  # (its skeletons are the same ones)
+                 one("ragdoll.osk", "osk-ragdoll", "--data", self.data, "--out", self.o("ragdoll.osk.tmp")),
+                 one("fpcam.osk", "osk-anim", "fpcam", A, self.o("fpcam.osk.tmp")))
 
     def stage_horses(self): # (a stage of its own: an install that lacks only this file makes only this file)
         A, S = self.data + "/Skyrim - Animations.bsa", self.scratch("horses")
@@ -699,45 +857,53 @@ class Converter:
 
     def stage_actors(self):
         D = self.data
-        # the default set (bodies, heads the game builds on the fly); its textures go into textures.osk (meshes stage)
-        S = self.scratch("actors")
-        self.run(self.t("osk-skin"), "--outdir", S, "--data", D, "--default-set", "--anims", self.o("anims.osk"),
-                 "--out", self.o("actors.osk.tmp"), "--report", self.o("actors_report"), *self.th)
-        self.publish("actors.osk")
-        shutil.copyfile(S + "/actors_textures_referenced.txt", self.o("actors_textures_referenced.txt"))
-        # every skinned mesh the actor records use: people, the outfits they wear, creatures, people only scripts
-        # create. osk-skin exits 1 for the few static NIFs in the list (they are drawn from actors_static.osk)
-        S = self.scratch("actors_npc")
-        self.echo("+ osk-skin actors_meshes_needed.txt")
-        rc = self.call([self.t("osk-skin"), "--outdir", S, "--data", D, "--list", self.o("actors_meshes_needed.txt"),
-                        "--variants", self.o("actors_variants.txt"),
-                        "--anims", self.o("anims.osk"), "--out", self.o("actors_npc.osk.tmp"), "--report",
-                        self.o("actors_npc_report"), "--lip"] + self.th)  # issue 4: FaceGen jaws for lip sync
-        if rc != 0:
-            self.echo(f"(osk-skin exit {rc}: static NIFs skipped)")
-        self.publish("actors_npc.osk")
-        shutil.copyfile(S + "/actors_textures_referenced.txt", self.o("actors_npc_textures_referenced.txt"))
-        # and those no model names: the races' own skins ('ASKN': the Afflicted's sores, Astrid's burns)
-        if os.path.isfile(self.o("actors_skin_textures.txt")):
-            with open(self.o("actors_npc_textures_referenced.txt")) as f:
-                have = f.read().splitlines()
-            with open(self.o("actors_skin_textures.txt")) as f:
-                more = [x for x in f.read().splitlines() if x and x not in set(have)]
-            with open(self.o("actors_npc_textures_referenced.txt"), "a") as f:
-                f.write("".join(x + "\n" for x in more))
-        # their textures, people's capped at 512 (they rarely cover more than ~300 px of the 960x544 screen)
-        self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list", self.o("actors_npc_textures_referenced.txt"),
-                 "--cap", "hero=512", "--out", self.o("actors_npc_tex.osk.tmp"), "--report",
-                 self.o("actors_npc_tex_report"), *self.th)
-        self.publish("actors_npc_tex.osk")
-        # weapons and shields people carry
-        S = self.scratch("actors_static")
-        self.run(self.t("osk-mesh"), "--outdir", S, "--data", D, "--list", self.o("actors_static_needed.txt"),
-                 "--variants", self.o("actors_variants.txt"),
-                 "--out", self.o("actors_static.osk.tmp"), "--textures", "--tex-out", self.o("actors_static_tex.osk.tmp"),
-                 *self.th)
-        self.publish("actors_static.osk")
-        self.publish("actors_static_tex.osk")
+
+        def bodies(c):
+            # the default set (bodies, heads the game builds on the fly); its textures go into textures.osk (meshes stage)
+            S = c.scratch("actors")
+            c.run(c.t("osk-skin"), "--outdir", S, "--data", D, "--default-set", "--anims", c.o("anims.osk"),
+                     "--out", c.o("actors.osk.tmp"), "--report", c.o("actors_report"), *c.th)
+            c.publish("actors.osk")
+            shutil.copyfile(S + "/actors_textures_referenced.txt", c.o("actors_textures_referenced.txt"))
+
+        def people(c):
+            # every skinned mesh the actor records use: people, the outfits they wear, creatures, people only scripts
+            # create. osk-skin exits 1 for the few static NIFs in the list (they are drawn from actors_static.osk)
+            S = c.scratch("actors_npc")
+            c.echo("+ osk-skin actors_meshes_needed.txt")
+            rc = c.call([c.t("osk-skin"), "--outdir", S, "--data", D, "--list", c.o("actors_meshes_needed.txt"),
+                            "--variants", c.o("actors_variants.txt"),
+                            "--anims", c.o("anims.osk"), "--out", c.o("actors_npc.osk.tmp"), "--report",
+                            c.o("actors_npc_report"), "--lip"] + c.th)  # issue 4: FaceGen jaws for lip sync
+            if rc != 0:
+                c.echo(f"(osk-skin exit {rc}: static NIFs skipped)")
+            c.publish("actors_npc.osk")
+            shutil.copyfile(S + "/actors_textures_referenced.txt", c.o("actors_npc_textures_referenced.txt"))
+            # and those no model names: the races' own skins ('ASKN': the Afflicted's sores, Astrid's burns)
+            if os.path.isfile(c.o("actors_skin_textures.txt")):
+                with open(c.o("actors_npc_textures_referenced.txt")) as f:
+                    have = f.read().splitlines()
+                with open(c.o("actors_skin_textures.txt")) as f:
+                    more = [x for x in f.read().splitlines() if x and x not in set(have)]
+                with open(c.o("actors_npc_textures_referenced.txt"), "a") as f:
+                    f.write("".join(x + "\n" for x in more))
+            # their textures, people's capped at 512 (they rarely cover more than ~300 px of the 960x544 screen)
+            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", c.o("actors_npc_textures_referenced.txt"),
+                     "--cap", "hero=512", "--out", c.o("actors_npc_tex.osk.tmp"), "--report",
+                     c.o("actors_npc_tex_report"), *c.th)
+            c.publish("actors_npc_tex.osk")
+
+        def carried(c):
+            # weapons and shields people carry
+            S = c.scratch("actors_static")
+            c.run(c.t("osk-mesh"), "--outdir", S, "--data", D, "--list", c.o("actors_static_needed.txt"),
+                     "--variants", c.o("actors_variants.txt"),
+                     "--out", c.o("actors_static.osk.tmp"), "--textures", "--tex-out", c.o("actors_static_tex.osk.tmp"),
+                     *c.th)
+            c.publish("actors_static.osk")
+            c.publish("actors_static_tex.osk")
+
+        self.par(bodies, people, carried)
         for d in ("actors", "actors_npc", "actors_static"):
             self.rmtree(self.w + "/" + d)
 
@@ -761,31 +927,36 @@ class Converter:
     def stage_player(self):
         D, A = self.data, self.data + "/Skyrim - Animations.bsa"
         S = self.scratch("player")
-        self.run(self.t("osk-anim"), "convert", A, self.o("player_anims.osk.tmp"), self.o("player_anims_report.md"),
-                 self.lists + "/player_anims_1st.txt")
-        self.run(self.t("osk-anim"), "convert", A, self.o("player_moves.osk.tmp"), S + "/moves_report.md",
-                 self.list_of("player_moves_1st.txt", S))
-        self.run(self.t("osk-skin"), "--outdir", S, "--data", D, "--list", self.lists + "/player_meshes.txt", "--out",
-                 self.o("player_skin.osk.tmp"), "--report", self.o("player_skin_report"))
+
+        def arrows(c):
+            c.run(c.t("osk-mesh"), "--outdir", S, "--data", D, "--list", c.list_of("player_arrows.txt", S), "--out",
+                  S + "/arrows.osk")
+            # quivers whose arrows run out (the same models as in meshes.osk, their arrows apart)
+            c.run(c.t("osk-mesh"), "--outdir", S + "/quivers", "--data", D, "--list", c.list_of("player_quivers.txt", S),
+                  "--quivers", "--out", S + "/quivers.osk")
+            merge_paks(c.o("arrows.osk.tmp"), [S + "/arrows.osk", S + "/quivers.osk"])
+
+        def bows(c):
+            # bows that bend: their skeletons and clips, and the bows skinned (textures: those of the rigid ones)
+            c.par(lambda c: c.run(c.t("osk-anim"), "convert", A, S + "/bow_anims.osk", S + "/bows_report.md", c.list_of("player_bows_anims.txt", S)),
+                  lambda c: c.run(c.t("osk-skin"), "--outdir", S + "/bows", "--data", D, "--list", c.list_of("player_bows.txt", S), "--bows",
+                                  "--out", S + "/bow_skins.osk"))
+            merge_paks(c.o("bows.osk.tmp"), [S + "/bow_anims.osk", S + "/bow_skins.osk"])
+        self.par(lambda c: c.run(c.t("osk-anim"), "convert", A, c.o("player_anims.osk.tmp"), c.o("player_anims_report.md"),
+                                 c.lists + "/player_anims_1st.txt"),
+                 lambda c: c.run(c.t("osk-anim"), "convert", A, c.o("player_moves.osk.tmp"), S + "/moves_report.md",
+                                 c.list_of("player_moves_1st.txt", S)),
+                 lambda c: c.run(c.t("osk-skin"), "--outdir", S, "--data", D, "--list", c.lists + "/player_meshes.txt", "--out",
+                                 c.o("player_skin.osk.tmp"), "--report", c.o("player_skin_report")),
+                 arrows, bows,
+                 lambda c: c.run(c.t("osk-combatsnd"), "--data", D, "--out", c.o("combatsnd.osk")))
         shutil.copyfile(S + "/actors_textures_referenced.txt", self.o("player_textures_referenced.txt"))
-        self.run(self.t("osk-mesh"), "--outdir", S, "--data", D, "--list", self.list_of("player_arrows.txt", S), "--out",
-                 S + "/arrows.osk")
-        # quivers whose arrows run out (the same models as in meshes.osk, their arrows apart)
-        self.run(self.t("osk-mesh"), "--outdir", S + "/quivers", "--data", D, "--list", self.list_of("player_quivers.txt", S),
-                 "--quivers", "--out", S + "/quivers.osk")
-        merge_paks(self.o("arrows.osk.tmp"), [S + "/arrows.osk", S + "/quivers.osk"])
-        # bows that bend: their skeletons and clips, and the bows skinned (textures: those of the rigid ones)
-        self.run(self.t("osk-anim"), "convert", A, S + "/bow_anims.osk", S + "/bows_report.md", self.list_of("player_bows_anims.txt", S))
-        self.run(self.t("osk-skin"), "--outdir", S + "/bows", "--data", D, "--list", self.list_of("player_bows.txt", S), "--bows", "--out",
-                 S + "/bow_skins.osk")
-        merge_paks(self.o("bows.osk.tmp"), [S + "/bow_anims.osk", S + "/bow_skins.osk"])
         try:
             with open(S + "/textures_referenced.txt", "rb") as src, \
                     open(self.o("player_textures_referenced.txt"), "ab") as dst:
                 shutil.copyfileobj(src, dst)
         except OSError:
             pass
-        self.run(self.t("osk-combatsnd"), "--data", D, "--out", self.o("combatsnd.osk"))
         for n in ("player_anims.osk", "player_moves.osk", "player_skin.osk", "arrows.osk", "bows.osk"):
             self.publish(n)
         self.rmtree(S)
@@ -859,9 +1030,7 @@ class Converter:
         S, D = self.scratch("wardrobe"), self.data
 
         def without(name, wanted, *paks): # those of the list `wanted` that no pak has
-            with open(S + "/raw", "wb") as f:
-                self.run(sys.executable, "-I", "-X", "utf8", ROOT + "/scripts/pak_missing.py", wanted, *[self.o(p) for p in paks], stdout=f)
-            self.write_lines(S + "/" + name, self.read_lines(S + "/raw"))  # LF ends (Windows prints CRLF)
+            self.write_lines(S + "/" + name, missing(wanted, [self.o(p) for p in paks]))
             return S + "/" + name
         self.echo("+ osk-skin wardrobe_needed.txt")
         rc = self.call([self.t("osk-skin"), "--outdir", S, "--data", D, "--list",
@@ -932,161 +1101,193 @@ class Converter:
 
     def stage_effects(self):
         S, D = self.scratch("effects"), self.data
-        self.run(self.t("osk-emittance"), "--data", D, "--out", self.o("emittance.osk.tmp"))
-        self.publish("emittance.osk")
-        self.run(self.t("osk-snow"), "--data", D, "--out", self.o("snow.osk.tmp"), "--marks-textures", S + "/marks_tex.txt",
-                 *[x for f in ("meshes.osk", "world_tamriel.osk", "worlds.osk", "interiors.osk") if os.path.exists(self.o(f)) for x in ("--geometry", self.o(f))])
-        self.publish("snow.osk")
-        self.run(self.t("osk-effpal"), "--data", D, "--out", self.o("effpal.osk.tmp"), "--layers", S + "/layers.txt")
-        self.publish("effpal.osk")
-        # (and the blood on the screen: engine/app/app_flash.inc.h; the lichen of Falmer caves: osk/snow.h OSK_SNOW_GLOW_TEX; ice
-        # walls, glaciers and windows with both their layers: tools/oskc/subspec.h)
-        with open(S + "/layers.txt", encoding="utf-8") as f:
-            layered = f.read().split("\n")[:-1]
-        self.write_lines(S + "/snow_tex.txt", ["textures/effects/projectednoise.dds", "textures/blood/screenbloodalpha01opt.dds",
-                                               "textures/blood/screenbloodcolor01opt.dds",
-                                               "textures/clutter/falmerglow01.dds|glows|2.5 200"] + layered + self.read_lines(S + "/marks_tex.txt"))
-        self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list", S + "/snow_tex.txt", "--out",
-                 self.o("snow_tex.osk.tmp"))
-        self.publish("snow_tex.osk")
+        M = S + "/magicfx"
+        os.makedirs(M, exist_ok=True)
+
+        def emittance(c):
+            c.run(c.t("osk-emittance"), "--data", D, "--out", c.o("emittance.osk.tmp"))
+            c.publish("emittance.osk")
+
+        def snow(c):
+            c.run(c.t("osk-snow"), "--data", D, "--out", c.o("snow.osk.tmp"), "--marks-textures", S + "/marks_tex.txt",
+                  *[x for f in ("meshes.osk", "world_tamriel.osk", "worlds.osk", "interiors.osk") if os.path.exists(c.o(f)) for x in ("--geometry", c.o(f))])
+            c.publish("snow.osk")
+
+        def palettes(c):
+            c.run(c.t("osk-effpal"), "--data", D, "--out", c.o("effpal.osk.tmp"), "--layers", S + "/layers.txt")
+            c.publish("effpal.osk")
+
+        def ground(c):
+            c.par(snow, palettes)
+            # (and the blood on the screen: engine/app/app_flash.inc.h; the lichen of Falmer caves: osk/snow.h OSK_SNOW_GLOW_TEX; ice
+            # walls, glaciers and windows with both their layers: tools/oskc/subspec.h)
+            with open(S + "/layers.txt", encoding="utf-8") as f:
+                layered = f.read().split("\n")[:-1]
+            c.write_lines(S + "/snow_tex.txt", ["textures/effects/projectednoise.dds", "textures/blood/screenbloodalpha01opt.dds",
+                                                "textures/blood/screenbloodcolor01opt.dds",
+                                                "textures/clutter/falmerglow01.dds|glows|2.5 200"] + layered + c.read_lines(S + "/marks_tex.txt"))
+            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", S + "/snow_tex.txt", "--out",
+                  c.o("snow_tex.osk.tmp"))
+            c.publish("snow_tex.osk")
         # the effect models the game starts itself (engine/app/app.c FXM_*): dragon fire breath, its impact and burning
         # ground, blood sprays; and every magic effect's art (--magic-art: hand, projectile, impact, explosion models,
         # engine/app/app_magic.c) (issue #4)
         fx = ["magic/magdragonfire01.nif", "magic/magdragonfrost01.nif", "effects/impacteffects/fxdragonfireimpact.nif", "effects/fxfire01new.nif",
               "effects/impacteffects/bloodsprayimpact01.nif", "effects/impacteffects/bloodsprayalduinimpact.nif",
               "effects/impacteffects/bloodspraylargeimpact01.nif", "effects/bloodspraydecap01.nif"]
-        self.run(self.t("osk-particles"), "--data", D, "--out", self.o("particles.osk.tmp"), "--magic-art",
-                 S + "/magic_models.txt", "--shader-textures", S + "/shader_tex.txt", "--shader-bakes", S + "/shader_bakes.osk", "--placed", S + "/placed_models.txt", S + "/placed.osk", *[a for m in fx for a in ("--mesh", m)])
-        self.publish("particles.osk")
-        if not os.path.isfile(self.o("particles_textures_needed.txt")):
-            self.echo("osk-particles wrote no texture list")
-            raise StageFail(1)
-        self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list", self.o("particles_textures_needed.txt"),
-                 "--out", self.o("particles_tex.osk.tmp"), *self.th)
-        self.publish("particles_tex.osk")
-        # the mesh parts of those models (glow cones, fireball cores, hand glows) and the textures no other pak has
-        # ... and of what scripts place (campfires, trophies, critters) as far as no cell has it
-        M = S + "/magicfx"
-        os.makedirs(M, exist_ok=True)
-        with open(M + "/placed_new.raw", "wb") as f:
-            self.run(sys.executable, "-I", "-X", "utf8", ROOT + "/scripts/pak_missing.py", S + "/placed_models.txt",
-                     self.o("meshes.osk"), stdout=f)
-        art = self.read_lines(S + "/magic_models.txt") + ["meshes/" + m for m in fx]
-        self.write_lines(S + "/magicfx.txt", art + sorted(set(self.read_lines(M + "/placed_new.raw")) - set(art)))
-        self.run(self.t("osk-mesh"), "--outdir", M, "--data", D, "--list", S + "/magicfx.txt", "--balls", "--out",
-                 M + "/magicfx.osk", *self.th)
-        # what a spell holds in the hand, with all its states (osk/castart.h)
-        self.run(self.t("osk-castart"), "--data", D, "--list", S + "/magic_models.txt", "--out", M + "/castart.osk")
-        # what scripts make a body's own model do, and the bones their visual effects hang on (osk/bodyfx.h). Alduin's
-        # skeleton is on nobody's list of clothes: his death puts it on him
-        self.write_lines(M + "/worn.txt", ["meshes/actors/dragon/character assets/alduinunderskin.nif"])
+
+        def particle_textures(c):
+            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", c.o("particles_textures_needed.txt"),
+                  "--out", c.o("particles_tex.osk.tmp"), *c.th)
+            c.publish("particles_tex.osk")
+
+        def models(c):
+            # the mesh parts of those models (glow cones, fireball cores, hand glows) and the textures no other pak has
+            # ... and of what scripts place (campfires, trophies, critters) as far as no cell has it
+            art = c.read_lines(S + "/magic_models.txt") + ["meshes/" + m for m in fx]
+            c.write_lines(S + "/magicfx.txt", art + sorted(set(missing(S + "/placed_models.txt", [c.o("meshes.osk")])) - set(art)))
+            c.run(c.t("osk-mesh"), "--outdir", M, "--data", D, "--list", S + "/magicfx.txt", "--balls", "--out",
+                  M + "/magicfx.osk", *c.th)
+
+        def held(c):
+            # what a spell holds in the hand, with all its states (osk/castart.h)
+            c.run(c.t("osk-castart"), "--data", D, "--list", S + "/magic_models.txt", "--out", M + "/castart.osk")
         W = self.scratch("effects_worn")
-        self.run(self.t("osk-skin"), "--outdir", W, "--data", D, "--list", M + "/worn.txt", "--anims", self.o("anims.osk"), "--out", M + "/worn.osk", *self.th)
-        self.write_lines(M + "/bodies.txt", self.read_lines(self.o("actors_meshes_needed.txt")) + self.read_lines(M + "/worn.txt"))
-        self.run(self.t("osk-bodyfx"), "--data", D, "--bodies", M + "/bodies.txt", "--variants", self.o("actors_variants.txt"),
-                 "--arts", S + "/magic_models.txt", "--out", M + "/bodyfx.osk")
-        merge_paks(self.o("magicfx.osk.tmp"), [M + "/magicfx.osk", S + "/placed.osk", M + "/castart.osk", M + "/worn.osk", M + "/bodyfx.osk"])
-        # ... and of what spells and enchantments lay over bodies and weapons (EFSH)
-        self.write_lines(M + "/tex_all.txt", sorted(set(self.read_lines(M + "/textures_referenced.txt")) | set(self.read_lines(S + "/shader_tex.txt")) | set(self.read_lines(W + "/actors_textures_referenced.txt"))))
-        self.rmtree(W)
-        with open(M + "/tex_new.raw", "wb") as f:
-            self.run(sys.executable, "-I", "-X", "utf8", ROOT + "/scripts/pak_missing.py", M + "/tex_all.txt",
-                     self.o("textures.osk"), self.o("particles_tex.osk"), stdout=f)
-        self.write_lines(M + "/tex_new.txt", self.read_lines(M + "/tex_new.raw"))  # LF ends (Windows prints CRLF)
-        self.run(self.t("osk-tex"), "--outdir", M, "--data", D, "--list", M + "/tex_new.txt", "--out",
-                 M + "/magicfx_tex.osk", *self.th)
-        merge_paks(self.o("magicfx_tex.osk.tmp"), [M + "/magicfx_tex.osk", S + "/shader_bakes.osk"])  # ... and their flames (osk/efsh_bake.h)
-        self.publish("magicfx.osk")
-        self.publish("magicfx_tex.osk")
+
+        def worn(c):
+            # what scripts make a body's own model do, and the bones their visual effects hang on (osk/bodyfx.h). Alduin's
+            # skeleton is on nobody's list of clothes: his death puts it on him
+            c.run(c.t("osk-skin"), "--outdir", W, "--data", D, "--list", M + "/worn.txt", "--anims", c.o("anims.osk"), "--out", M + "/worn.osk", *c.th)
+
+        def bodies(c):
+            c.write_lines(M + "/bodies.txt", c.read_lines(c.o("actors_meshes_needed.txt")) + c.read_lines(M + "/worn.txt"))
+            c.run(c.t("osk-bodyfx"), "--data", D, "--bodies", M + "/bodies.txt", "--variants", c.o("actors_variants.txt"),
+                  "--arts", S + "/magic_models.txt", "--out", M + "/bodyfx.osk")
+
+        def magic(c):
+            c.write_lines(M + "/worn.txt", ["meshes/actors/dragon/character assets/alduinunderskin.nif"])
+            c.run(c.t("osk-particles"), "--data", D, "--out", c.o("particles.osk.tmp"), "--magic-art",
+                  S + "/magic_models.txt", "--shader-textures", S + "/shader_tex.txt", "--shader-bakes", S + "/shader_bakes.osk", "--placed", S + "/placed_models.txt", S + "/placed.osk", *[a for m in fx for a in ("--mesh", m)])
+            c.publish("particles.osk")
+            if not os.path.isfile(c.o("particles_textures_needed.txt")):
+                c.echo("osk-particles wrote no texture list")
+                raise StageFail(1)
+            c.par(particle_textures, models, held, worn, bodies)
+            merge_paks(c.o("magicfx.osk.tmp"), [M + "/magicfx.osk", S + "/placed.osk", M + "/castart.osk", M + "/worn.osk", M + "/bodyfx.osk"])
+            # ... and of what spells and enchantments lay over bodies and weapons (EFSH)
+            c.write_lines(M + "/tex_all.txt", sorted(set(c.read_lines(M + "/textures_referenced.txt")) | set(c.read_lines(S + "/shader_tex.txt")) | set(c.read_lines(W + "/actors_textures_referenced.txt"))))
+            c.rmtree(W)
+            c.write_lines(M + "/tex_new.txt", missing(M + "/tex_all.txt", [c.o("textures.osk"), c.o("particles_tex.osk")]))
+            c.run(c.t("osk-tex"), "--outdir", M, "--data", D, "--list", M + "/tex_new.txt", "--out",
+                  M + "/magicfx_tex.osk", *c.th)
+            merge_paks(c.o("magicfx_tex.osk.tmp"), [M + "/magicfx_tex.osk", S + "/shader_bakes.osk"])  # ... and their flames (osk/efsh_bake.h)
+            c.publish("magicfx.osk")
+            c.publish("magicfx_tex.osk")
+        self.par(emittance, ground, magic)
         self.rmtree(S)
 
     def stage_ui(self):
         S, D = self.scratch("ui"), self.data
-        # the baked HUD, system menus and race menu, and the game's own menu movies (packed: the game reads NAME.oswz
-        # first)
-        self.run(self.t("osk-hud"), "bake", D, self.o("hud.osk.tmp"), "--lang", self.lang)
-        self.publish("hud.osk")
-        self.run(self.t("osk-hud"), "bake-menus", D, self.o("menus.osk.tmp"), "--lang", self.lang)
-        self.publish("menus.osk")
-        self.run(self.t("osk-hud"), "bake-racemenu", D, self.o("racemenu.osk.tmp"), "--lang", self.lang)
-        self.publish("racemenu.osk")
-        # the letters of a language with thousands of them (3 = this one has no need for it)
-        rc = self.call([self.t("osk-hud"), "letters", tool_path(D), tool_path(self.o("letters.osk.tmp")), "--lang", self.lang], None)
-        if rc == 0:
-            self.publish("letters.osk")
-        elif rc != 3:
-            raise StageFail(rc)
-        elif os.path.isfile(self.o("letters.osk")):
-            os.remove(self.o("letters.osk"))
-        # the movies are interface/NAME.swf or interface/exported/NAME.gfx, in the archive or as loose files (those win)
-        with open(S + "/bsa_interface.txt", "wb") as f:
-            self.run(self.t("osk-bsa"), "list", "--prefix", "interface/", D + "/Skyrim - Interface.bsa",
-                     D + "/Update.bsa", stdout=f)
-        movies = [line.split()[-1].lower() for line in self.read_lines(S + "/bsa_interface.txt") if line.split()]
-        loose = os.path.join(D, "Interface")
-        if os.path.isdir(loose):
-            for dirpath, _, files in os.walk(loose):
-                rel = os.path.relpath(dirpath, D).replace("\\", "/")
-                movies += [(rel + "/" + n).lower() for n in files]
-        self.write_lines(S + "/movies.txt", movies)
-        movies = set(movies)
-        for m in UI_MOVIES:
-            mv = next((c for c in (m + ".swf", "exported/" + m + ".gfx", m + ".gfx", "exported/" + m + ".swf")
-                       if "interface/" + c in movies), "")
-            if not mv:
-                self.echo(f"interface movie {m} not found in Skyrim - Interface.bsa")
-                raise StageFail(1)
-            # a book's text can switch to the game's other book fonts: bake them at the sizes the pages show them
-            fonts = []
-            if m == "book":
-                fonts = ["$SkyrimBooks=18,34", "$HandwrittenFont=18,30", "$DaedricFont=18,34", "$DragonFont=18,34",
-                         "$DwemerFont=18", "$FalmerFont=18", "$MageScriptFont=18", "$SkyrimBooks_UnreadableFont=18"]
-            self.run(self.t("osk-hud"), "swf", D, mv, S + "/" + m + ".oswf", *fonts, "--lang", self.lang)
-        self.run(self.t("osk-oswz"), S, *sorted(glob.glob(glob.escape(S) + "/*.oswf")))
-        for m in UI_MOVIES:
-            for ext in (".oswf", ".oswz"):
-                replace(S + "/" + m + ext, self.o(m + ext))
-        self.run(self.t("osk-skillsky"), "--data", D, "--out", self.o("skillsky.osk.tmp"))
-        self.publish("skillsky.osk")
-        if "dawnguard.esm" in os.environ.get("OSKC_PLUGINS", "").lower().split(","):  # the werewolf's and vampire lord's perks have a sky of their own
-            self.run(self.t("osk-skillsky"), "--data", D, "--dome", "meshes/dlc01/interface/intvampireperkskydome.nif", "--out", self.o("skillsky_forms.osk.tmp"))
-            self.publish("skillsky_forms.osk")
-        self.run(self.t("osk-map"), "--lang", self.lang, "--data", D, "--out", self.o("map.osk.tmp"))
-        self.publish("map.osk")
-        # what the menus read from the plugins, and the models only they show (items in the inventory, spells, loading
-        # screens), with their textures
-        with open(S + "/uirec.txt", "wb") as f:
-            self.run(self.t("osk-uirec"), "--lang", self.lang, "--data", D, "--out", self.o("ui_records.osk.tmp"),
-                     "--have", ",".join(self.o(p) for p in ("meshes.osk", "actors_static.osk", "actors.osk",
-                                                            "actors_npc.osk")),
-                     "--missing", S + "/menu_missing.txt", stdout=f)
-        self.publish("ui_records.osk")
-        books = [line[5:] if line.startswith("book ") else line
-                 for line in self.read_lines(S + "/uirec.txt") if line.split()[:1] == ["book"]]
-        self.write_lines(S + "/books_all.txt", books)
-        self.write_lines(S + "/notes.txt", [b for b in books if "/note" in b])
-        self.write_lines(S + "/books.txt", [b for b in books if "/note" not in b])
-        # loading-screen models are posed through their nodes; their skinned parts keep a standing bind pose (issue 4)
-        self.write_lines(S + "/screens.txt", [line[7:] for line in self.read_lines(S + "/uirec.txt")
-                                              if line.startswith("screen ")])
+
+        def one(name, tool, *args):
+            def job(c):
+                c.run(c.t(tool), *args)
+                c.publish(name)
+            return job
+
+        def letters(c):
+            # the letters of a language with thousands of them (3 = this one has no need for it)
+            rc = c.call([c.t("osk-hud"), "letters", tool_path(D), tool_path(c.o("letters.osk.tmp")), "--lang", c.lang], None)
+            if rc == 0:
+                c.publish("letters.osk")
+            elif rc != 3:
+                raise StageFail(rc)
+            elif os.path.isfile(c.o("letters.osk")):
+                os.remove(c.o("letters.osk"))
+
+        def movies(c):
+            # the movies are interface/NAME.swf or interface/exported/NAME.gfx, in the archive or as loose files (those win)
+            with open(S + "/bsa_interface.txt", "wb") as f:
+                c.run(c.t("osk-bsa"), "list", "--prefix", "interface/", D + "/Skyrim - Interface.bsa",
+                      D + "/Update.bsa", stdout=f)
+            found = [line.split()[-1].lower() for line in c.read_lines(S + "/bsa_interface.txt") if line.split()]
+            loose = os.path.join(D, "Interface")
+            if os.path.isdir(loose):
+                for dirpath, _, files in os.walk(loose):
+                    rel = os.path.relpath(dirpath, D).replace("\\", "/")
+                    found += [(rel + "/" + n).lower() for n in files]
+            c.write_lines(S + "/movies.txt", found)
+            found = set(found)
+            jobs = []
+            for m in UI_MOVIES:
+                mv = next((x for x in (m + ".swf", "exported/" + m + ".gfx", m + ".gfx", "exported/" + m + ".swf")
+                           if "interface/" + x in found), "")
+                if not mv:
+                    c.echo(f"interface movie {m} not found in Skyrim - Interface.bsa")
+                    raise StageFail(1)
+                # a book's text can switch to the game's other book fonts: bake them at the sizes the pages show them
+                fonts = []
+                if m == "book":
+                    fonts = ["$SkyrimBooks=18,34", "$HandwrittenFont=18,30", "$DaedricFont=18,34", "$DragonFont=18,34",
+                             "$DwemerFont=18", "$FalmerFont=18", "$MageScriptFont=18", "$SkyrimBooks_UnreadableFont=18"]
+                args = (c.t("osk-hud"), "swf", D, mv, S + "/" + m + ".oswf", *fonts, "--lang", c.lang)
+                jobs.append(lambda c, args=args: c.run(*args))
+            c.par(*jobs)
+            c.run(c.t("osk-oswz"), S, *sorted(glob.glob(glob.escape(S) + "/*.oswf")))
+            for m in UI_MOVIES:
+                for ext in (".oswf", ".oswz"):
+                    replace(S + "/" + m + ext, c.o(m + ext))
+
+        def shown(c):
+            # what the menus read from the plugins, and the models only they show (items in the inventory, spells, loading
+            # screens), with their textures
+            with open(S + "/uirec.txt", "wb") as f:
+                c.run(c.t("osk-uirec"), "--lang", c.lang, "--data", D, "--out", c.o("ui_records.osk.tmp"),
+                      "--have", ",".join(c.o(p) for p in ("meshes.osk", "actors_static.osk", "actors.osk",
+                                                          "actors_npc.osk")),
+                      "--missing", S + "/menu_missing.txt", stdout=f)
+            c.publish("ui_records.osk")
+            books = [line[5:] if line.startswith("book ") else line
+                     for line in c.read_lines(S + "/uirec.txt") if line.split()[:1] == ["book"]]
+            c.write_lines(S + "/books_all.txt", books)
+            c.write_lines(S + "/notes.txt", [b for b in books if "/note" in b])
+            c.write_lines(S + "/books.txt", [b for b in books if "/note" not in b])
+            # loading-screen models are posed through their nodes; their skinned parts keep a standing bind pose (issue 4)
+            c.write_lines(S + "/screens.txt", [line[7:] for line in c.read_lines(S + "/uirec.txt")
+                                               if line.startswith("screen ")])
+
+            def particles(c):
+                # particle systems of the models the menus show (the magic menu's spell art)
+                c.run(c.t("osk-particles"), "--data", D, "--menu", S + "/menu_missing.txt", "--out",
+                      S + "/menu_particles.osk")
+                replace(S + "/menu_particles.osk", c.o("menu_particles.osk"))
+            c.par(lambda c: c.menu_pak("menu_meshes.osk", "menu_textures.osk", S + "/menu_missing.txt", "--node-pose-list",
+                                       S + "/screens.txt", only_new=True),
+                  # books and notes as they lie open (the end of their opening animation)
+                  lambda c: c.menu_pak("menu_books.osk", "menu_books_tex.osk", S + "/books.txt", "--pose",
+                                       "meshes/clutter/books/book01/character assets/skeleton.hkx",
+                                       "meshes/clutter/books/book01/animations/bookopen.hkx"),
+                  lambda c: c.menu_pak("menu_notes.osk", "menu_notes_tex.osk", S + "/notes.txt", "--pose",
+                                       "meshes/clutter/books/note01/character assets/skeleton.hkx",
+                                       "meshes/clutter/books/note01/animations/noteopen.hkx"),
+                  particles)
         self.write_lines(S + "/lock.txt", ["meshes/interface/lockpicking/lockpick01.nif",
                                            "meshes/interface/lockpicking/lockpicklock01.nif",
                                            "meshes/interface/lockpicking/lockpickshiv01.nif",
                                            "meshes/interface/lockpicking/lockpickskeletonkey01.nif"])
-        self.menu_pak("menu_meshes.osk", "menu_textures.osk", S + "/menu_missing.txt", "--node-pose-list",
-                      S + "/screens.txt", only_new=True)
-        self.menu_pak("menu_lock.osk", "menu_lock_tex.osk", S + "/lock.txt")
-        # books and notes as they lie open (the end of their opening animation)
-        self.menu_pak("menu_books.osk", "menu_books_tex.osk", S + "/books.txt", "--pose",
-                      "meshes/clutter/books/book01/character assets/skeleton.hkx",
-                      "meshes/clutter/books/book01/animations/bookopen.hkx")
-        self.menu_pak("menu_notes.osk", "menu_notes_tex.osk", S + "/notes.txt", "--pose",
-                      "meshes/clutter/books/note01/character assets/skeleton.hkx",
-                      "meshes/clutter/books/note01/animations/noteopen.hkx")
-        # particle systems of the models the menus show (the magic menu's spell art)
-        self.run(self.t("osk-particles"), "--data", D, "--menu", S + "/menu_missing.txt", "--out",
-                 S + "/menu_particles.osk")
-        replace(S + "/menu_particles.osk", self.o("menu_particles.osk"))
+        # the baked HUD, system menus and race menu, and the game's own menu movies (packed: the game reads NAME.oswz
+        # first)
+        jobs = [one("hud.osk", "osk-hud", "bake", D, self.o("hud.osk.tmp"), "--lang", self.lang),
+                one("menus.osk", "osk-hud", "bake-menus", D, self.o("menus.osk.tmp"), "--lang", self.lang),
+                one("racemenu.osk", "osk-hud", "bake-racemenu", D, self.o("racemenu.osk.tmp"), "--lang", self.lang),
+                letters, movies,
+                one("skillsky.osk", "osk-skillsky", "--data", D, "--out", self.o("skillsky.osk.tmp"))]
+        if "dawnguard.esm" in os.environ.get("OSKC_PLUGINS", "").lower().split(","):  # the werewolf's and vampire lord's perks have a sky of their own
+            jobs.append(one("skillsky_forms.osk", "osk-skillsky", "--data", D, "--dome", "meshes/dlc01/interface/intvampireperkskydome.nif",
+                            "--out", self.o("skillsky_forms.osk.tmp")))
+        jobs += [one("map.osk", "osk-map", "--lang", self.lang, "--data", D, "--out", self.o("map.osk.tmp")), shown,
+                 lambda c: c.menu_pak("menu_lock.osk", "menu_lock_tex.osk", S + "/lock.txt")]
+        self.par(*jobs)
         self.rmtree(S)
 
     def menu_pak(self, meshes, textures, lst, *opts, only_new=False):
@@ -1097,11 +1298,8 @@ class Converter:
         if only_new:
             self.run(self.t("osk-mesh"), "--outdir", d, "--data", self.data, "--variants", self.o("mesh_variants.txt"),
                      "--list", lst, "--out", mo + ".tmp", *opts, *self.th)
-            with open(d + "/tex_new.raw", "wb") as f:
-                self.run(sys.executable, "-I", "-X", "utf8", ROOT + "/scripts/pak_missing.py",
-                         d + "/textures_referenced.txt", self.o("textures.osk"), self.o("actors_npc_tex.osk"),
-                         self.o("actors_static_tex.osk"), self.o("chargen_tex.osk"), stdout=f)
-            self.write_lines(d + "/tex_new.txt", self.read_lines(d + "/tex_new.raw"))  # LF ends (Windows prints CRLF)
+            self.write_lines(d + "/tex_new.txt", missing(d + "/textures_referenced.txt", [
+                self.o("textures.osk"), self.o("actors_npc_tex.osk"), self.o("actors_static_tex.osk"), self.o("chargen_tex.osk")]))
             self.run(self.t("osk-tex"), "--outdir", d, "--data", self.data, "--list", d + "/tex_new.txt", "--out",
                      to + ".tmp", *self.th)
         else:
@@ -1128,31 +1326,23 @@ class Converter:
         # Whiterun, 800 KB. A table for the whole map is 7 MB of memory and has never run on a Vita.
         S = self.scratch("occmesh")
         W, L, D = self.t("osk-world"), self.lang, self.data
-        self.run(W, "--lang", L, "--data", D, "--world", "Tamriel", "--min-x", "0", "--max-x", "11", "--min-y", "-25",
-                 "--max-y", "0", "--mesh-pak", self.o("meshes.osk"), "--out", S + "/world_tamriel.osk")
-        self.run(W, "--lang", L, "--data", D, "--world", "WhiterunWorld", "--min-x", "4", "--max-x", "7", "--min-y",
-                 "-3", "--max-y", "0", "--mesh-pak", self.o("meshes.osk"), "--out", S + "/world_whiterun.osk")
+        self.par(lambda c: c.run(W, "--lang", L, "--data", D, "--world", "Tamriel", "--min-x", "0", "--max-x", "11", "--min-y", "-25",
+                 "--max-y", "0", "--mesh-pak", self.o("meshes.osk"), "--out", S + "/world_tamriel.osk"),
+                 lambda c: c.run(W, "--lang", L, "--data", D, "--world", "WhiterunWorld", "--min-x", "4", "--max-x", "7", "--min-y",
+                 "-3", "--max-y", "0", "--mesh-pak", self.o("meshes.osk"), "--out", S + "/world_whiterun.osk"))
         self.run(self.t("osk-occmesh"), "--world", S + "/world_tamriel.osk", "--world", S + "/world_whiterun.osk",
                  "--meshes", self.o("meshes.osk"), "--max-tris", "48", "--out", self.o("occmesh.osk.tmp"))
         self.publish("occmesh.osk")
         self.rmtree(S)
 
     def stage_pvs(self):
-        # the walled cities, one at a time (resumable), then one table
+        # the walled cities, each kept when it is done (resumable), then one table
         # Whiterun, Windhelm, Riften, Markarth, Solitude (OSK_PVS_WORLDS overrides: world form ids, comma separated)
         S = self.w + "/pvs"
         os.makedirs(S, exist_ok=True)
-        M = []
-        for w in os.environ.get("OSK_PVS_WORLDS", "0x1A26F,0x1691D,0x16BB4,0x16D71,0x37EDF").split(","):
-            w = w.strip()
-            if not w:
-                continue
-            part = S + "/" + w + ".osk"
-            # osk-pvs writes OUT.tmp and renames it when complete
-            if not (os.path.isfile(part) and os.path.getsize(part) > 0):
-                self.run(self.t("osk-pvs"), "--data", self.out + "/", "--world", w, "--out", part, *self.th)
-            M += ["--merge", part]
-        self.run(self.t("osk-pvs"), *M, "--out", self.o("pvs.osk.tmp"))
+        W = [w.strip() for w in os.environ.get("OSK_PVS_WORLDS", "0x1A26F,0x1691D,0x16BB4,0x16D71,0x37EDF").split(",") if w.strip()]
+        self.run(self.t("osk-pvs"), "--data", self.out + "/", *[x for w in W for x in ("--world", w)], "--parts", S,
+                 "--read", S + "/read", *self.th, "--out", self.o("pvs.osk.tmp"))
         self.publish("pvs.osk")
         self.rmtree(S)
 
@@ -1167,14 +1357,22 @@ class Converter:
 
     def stage_relayout(self):
         # world first-use order of the streamed paks (the memory card pays ~3 ms per scattered read); payloads verified
-        # equal, then the tail table, which records offsets, is rebuilt (atsolid.osk, the other one, is the next stage)
+        # equal; the tail table and atsolid.osk, which record offsets, are made after it
         S = self.scratch("relayout")
         self.run(self.t("osk-pakorder"), "order", "--data", self.out + "/", "--out", S + "/pak_order.txt")
-        for p in ("world_tamriel.osk", "interiors.osk", "meshes.osk", "textures.osk", "collision.osk"):
-            self.run(self.t("osk-pakorder"), "apply", self.o(p), S + "/pak_order.txt", S + "/" + p)
-            self.run(self.t("osk-pakorder"), "verify", self.o(p), S + "/" + p)
+
+        def one(p):
+            def job(c):
+                c.run(c.t("osk-pakorder"), "apply", c.o(p), S + "/pak_order.txt", S + "/" + p)
+                c.run(c.t("osk-pakorder"), "verify", c.o(p), S + "/" + p)
+            return job
+        paks = ("world_tamriel.osk", "interiors.osk", "meshes.osk", "textures.osk", "collision.osk")
+        self.par(*[one(p) for p in paks])
+        self.paks_free()  # (pvs has read them)
+        for p in paks:
             replace(S + "/" + p, self.o(p))
-        self.stage_textail()
+        if self.textail_too:  # (else that stage follows)
+            self.stage_textail()
         self.rmtree(S)
 
     def stage_atsolid(self):
@@ -1193,10 +1391,210 @@ class Converter:
         self.publish("atsolid.osk")
 
 
+# What each stage waits for: the stages whose files it reads, those that make a file anew it would otherwise replace under
+# somebody's hands (world2 the first world's, relayout the big paks), and those Run.must_redo asks about. The others may
+# run at the same time.
+WAITS = {s: set(w.split()) for s, w in {
+    "records": "", "scripts": "", "questai": "", "env": "", "world": "", "anims": "", "horses": "", "killmoves": "", "audio": "",
+    "film": "", "player": "",
+    "werewolf": "anims",
+    "tails": "anims horses",
+    "actors": "records anims",
+    "chargen": "anims",
+    "doors": "world",
+    "meshes": "records env world actors player doors",
+    "world2": "world doors meshes",
+    "waters": "world world2 meshes",
+    "lodblk": "records world2",
+    "collision": "records world2",
+    "physics": "world2",
+    "navmesh": "world2",
+    "wardrobe": "records anims actors player meshes chargen",
+    "voices": "records audio",
+    "effects": "records anims world2 meshes",
+    "ui": "actors meshes world2 chargen",
+    "worldmap": "world world2 meshes lodblk",
+    "lodsnow": "world world2 meshes collision actors lodblk",
+    "occmesh": "world2 meshes",
+    "actorlod": "actors player wardrobe",
+    "pvs": "world2 meshes lodblk navmesh",
+    # (pvs still reads the big paks when this starts: stage_relayout)
+    "relayout": "world world2 meshes collision actors lodblk waters navmesh wardrobe effects ui worldmap lodsnow occmesh",
+    "textail": "relayout",
+    "atsolid": "env actors player wardrobe chargen waters meshes lodblk effects ui relayout textail",
+}.items()}
+
+
+def chain(s):
+    """seconds from the start of stage s to the end of the longest row of stages behind it"""
+    return STAGE_TIME.get(s, 1) + max((chain(x) for x in STAGES if s in WAITS[x]), default=0)
+
+
+# How long the stages take, about (a new Mac, seconds; the others 1), to start the longest rows first.
+STAGE_TIME = {"records": 4, "env": 2, "world": 9, "anims": 2, "actors": 3, "doors": 4, "meshes": 6, "world2": 9, "navmesh": 2, "audio": 20,
+              "voices": 70, "effects": 10, "ui": 6, "occmesh": 2, "actorlod": 5, "relayout": 9, "textail": 5, "atsolid": 7, "pvs": 100}
+RANK = {s: -chain(s) for s in STAGES}
+# Work for every core for minutes that hardly anything waits for: it takes what the other stages leave.
+BEHIND = {"audio", "voices", "film"}
+
+
+class Run:
+    """The stages, each in a thread of its own as soon as those in WAITS are settled."""
+
+    def __init__(self, conv, stages, redo, stages_dir, missing_programs, write_manifest, extra_voices, t0):
+        self.conv, self.stages, self.redo, self.stages_dir = conv, stages, redo, stages_dir
+        self.missing_programs, self.write_manifest, self.extra_voices, self.t0 = missing_programs, write_manifest, extra_voices, t0
+        self.settled = set(STAGES) - set(stages)
+        self.ran = set()
+        self.started = 0
+        self.failed = None  # the first stage that did: (name, log, blocked programs)
+        self.cond = threading.Condition()
+
+    @staticmethod
+    def must_redo(s, ran):
+        """follows from what ran in this run: files that hold offsets or contents of others"""
+        if s in ("lodsnow", "textail", "relayout") and ran & {"world", "world2", "meshes", "collision", "actors", "lodblk"}:
+            # the tail table and the access-order layout record offsets in the big paks: redo them when one was rewritten
+            if s != "lodsnow" or ("meshes" in ran or "lodblk" in ran):
+                return True
+        return bool(ran & {
+            "meshes": {"doors"},  # textures.osk holds what only a door's or a lit thing's own pieces wear
+            "worldmap": {"world", "meshes", "lodblk"},  # the map's land is the farthest blocks'
+            "wardrobe": {"records", "actors", "player", "meshes", "chargen"},
+            "actorlod": {"actors", "player", "wardrobe"},  # people's lower-detail levels are made from their meshes
+            # the alpha table records where each mesh is in the paks the game reads it from
+            "atsolid": {"env", "actors", "player", "wardrobe", "meshes", "lodblk", "effects", "ui", "relayout"},
+            "textail": {"relayout"},
+            "waters": {"world", "world2", "meshes"},
+        }.get(s, set()))
+
+    def stage(self, s, i):
+        """make one stage, or find it made; True = go on"""
+        n, out = len(self.stages), self.conv.out
+        mark = os.path.join(self.stages_dir, s + ".done")
+        outs = stage_outs(s, self.extra_voices)
+        if s == "relayout" and "textail" in self.stages:
+            outs = []  # (which follows)
+        with self.cond:
+            redo = self.must_redo(s, self.ran) or "all" in self.redo or s in self.redo
+            say(f"@@ STAGE {i} {n} {s} {STAGE_DESC[s]}")
+            if os.path.isfile(mark) and stage_format_done(mark) < STAGE_FORMAT.get(s, 1):
+                redo = True  # made by an older converter format
+            if not redo and os.path.isfile(mark):
+                if all(os.path.isfile(os.path.join(out, f)) and os.path.getsize(os.path.join(out, f)) > 0 for f in outs):
+                    say(f"@@ SKIP {s}")
+                    return True
+            # what follows from this one is out of date from now on, also when this run is stopped before its turn
+            for x in [s] + [x for x in self.stages if self.must_redo(x, {s})]:
+                try:
+                    os.remove(os.path.join(self.stages_dir, x + ".done"))
+                except OSError:
+                    pass
+            t = time.time()
+            say(f"== [{int(t - self.t0)}s] {i}/{n} {s}: {STAGE_DESC[s]}")
+        log_path = os.path.join(out, "logs", s + ".log")
+        rc = 0
+        conv = copy.copy(self.conv)
+        conv.rank, conv.behind = RANK[s], s in BEHIND
+        if s == "pvs" and self.ran & {"world", "world2", "meshes", "lodblk", "navmesh"}:
+            conv.rmtree(conv.w + "/pvs")  # cities of an earlier run, seen in an older world
+        conv.paks_free, conv.textail_too = self.paks_free, "textail" not in self.stages
+        with open(log_path, "w", encoding="utf-8", errors="replace", newline="\n") as log:
+            conv.log = log
+            try:
+                getattr(conv, "stage_" + s)()
+            except StageFail as e:
+                rc = e.rc or 1
+            except OSError as e:
+                log.write(f"convert_all: {e}\n")
+                rc = 1
+            except Exception:
+                log.write(traceback.format_exc())
+                rc = 1
+            if rc == 0:
+                for f in outs:
+                    p = os.path.join(out, f)
+                    if not (os.path.isfile(p) and os.path.getsize(p) > 0):
+                        log.write(f"convert_all: stage {s} finished but {f} is missing\n")
+                        rc = 1
+        with self.cond:
+            if rc != 0:
+                if not self.failed:  # (those stopped because of it fail too)
+                    self.failed = (s, log_path)
+                    self.conv.gate.stop()
+                return False
+            with open(mark, "w", newline="\n") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+                f.write(f"format {STAGE_FORMAT.get(s, 1)}\n")
+            self.ran.add(s)
+            self.write_manifest()
+            say(f"@@ DONE {s} {int(time.time() - t)}")
+        return True
+
+    def one(self, s):
+        try:
+            with self.cond:
+                self.cond.wait_for(lambda: self.failed or self.settled.issuperset(WAITS[s]))
+                if self.failed:
+                    return
+                self.started += 1
+                i = self.started
+            if self.stage(s, i):
+                with self.cond:
+                    self.settled.add(s)
+        except BaseException:
+            with self.cond:
+                self.failed = self.failed or (s, "")
+            self.conv.gate.stop()
+            traceback.print_exc()
+        finally:
+            with self.cond:
+                self.cond.notify_all()
+
+    def paks_free(self):
+        """wait until pvs, if it is to run, has its paks in memory"""
+        with self.cond:
+            while not (self.failed or "pvs" in self.settled or os.path.isfile(self.conv.w + "/pvs/read")):
+                self.cond.wait(0.2)
+            if self.failed:
+                raise StageFail(130)
+
+    def all(self):
+        try:
+            os.remove(self.conv.w + "/pvs/read")  # (of a run that was stopped)
+        except OSError:
+            pass
+        threads = [threading.Thread(target=self.one, args=(s,), daemon=True) for s in self.stages]
+        for t in threads:
+            t.start()
+        try:
+            for t in threads:
+                while t.is_alive():
+                    t.join(0.5)  # (without a limit Windows doesn't let Ctrl+C through)
+        except KeyboardInterrupt:
+            self.conv.gate.stop()
+            raise
+        if not self.failed:
+            return True
+        s, log_path = self.failed
+        print(f"convert_all: stage '{s}' failed. Last lines of {log_path}:", file=sys.stderr)
+        try:
+            with open(log_path, encoding="utf-8", errors="replace") as f:
+                sys.stderr.write("".join(f.readlines()[-25:]))
+        except OSError:
+            pass
+        blocked = sorted(self.conv.blocked | set(self.missing_programs()))
+        if blocked:
+            print("\nconvert_all: " + blocked_text(blocked), file=sys.stderr)
+        sys.stderr.flush()
+        say(f"@@ FAIL {s} {log_path}", "@@ END fail")
+        return False
+
+
 # ------------------------------------------------------------------------------------------------------------- main
 def say(*lines):
-    for line in lines:
-        print(line, flush=True)
+    sys.stdout.write("".join(line + "\n" for line in lines))  # (in one piece: several threads speak)
+    sys.stdout.flush()
 
 
 def die(msg):
@@ -1541,84 +1939,9 @@ def main(argv):
     say(f"convert_all: Skyrim data  {data}", f"convert_all: output       {out}", f"convert_all: language     {lang}",
         f"convert_all: DLCs         {', '.join(name for _, name in dlcs) or 'none'}",
         f"convert_all: converters   {bin_dir}", f"convert_all: ffmpeg       {ffmpeg or '(not found)'}", f"@@ BEGIN {n}")
-    i = 0
-    ran = set()
-    for s in STAGES:
-        if not want_stage(s):
-            continue
-        # the tail table and the access-order layout record offsets in the big paks: redo them when one was rewritten
-        if s in ("lodsnow", "textail", "relayout") and ran & {"world", "world2", "meshes", "collision", "actors", "lodblk"}:
-            if s != "lodsnow" or ("meshes" in ran or "lodblk" in ran):
-                redo.add(s)
-        # textures.osk holds what only a door's or a lit thing's own pieces wear
-        if s == "meshes" and "doors" in ran:
-            redo.add(s)
-        # the map's land is the farthest blocks'
-        if s == "worldmap" and ran & {"world", "meshes", "lodblk"}:
-            redo.add(s)
-        # people's lower-detail levels are made from their meshes
-        if s == "wardrobe" and ran & {"records", "actors", "player", "meshes", "chargen"}:
-            redo.add(s)
-        if s == "actorlod" and ran & {"actors", "player", "wardrobe"}:
-            redo.add(s)
-        # the alpha table records where each mesh is in the paks the game reads it from
-        if s == "atsolid" and ran & {"env", "actors", "player", "wardrobe", "meshes", "lodblk", "effects", "ui", "relayout"}:
-            redo.add(s)
-        if s == "waters" and ran & {"world", "world2", "meshes"}:
-            redo.add(s)
-        i += 1
-        say(f"@@ STAGE {i} {n} {s} {STAGE_DESC[s]}")
-        mark = os.path.join(stages_dir, s + ".done")
-        outs = stage_outs(s, a["extra_voices"])
-        if os.path.isfile(mark) and stage_format_done(mark) < STAGE_FORMAT.get(s, 1):
-            redo.add(s)  # made by an older converter format
-        if not ("all" in redo or s in redo) and os.path.isfile(mark):
-            if all(os.path.isfile(os.path.join(out, f)) and os.path.getsize(os.path.join(out, f)) > 0 for f in outs):
-                say(f"@@ SKIP {s}")
-                continue
-        try:
-            os.remove(mark)
-        except OSError:
-            pass
-        log_path = os.path.join(out, "logs", s + ".log")
-        t = time.time()
-        say(f"== [{int(t - t0)}s] {i}/{n} {s}: {STAGE_DESC[s]}")
-        rc = 0
-        with open(log_path, "w", encoding="utf-8", errors="replace", newline="\n") as log:
-            conv.log = log
-            try:
-                getattr(conv, "stage_" + s)()
-            except StageFail as e:
-                rc = e.rc or 1
-            except OSError as e:
-                log.write(f"convert_all: {e}\n")
-                rc = 1
-            if rc == 0:
-                for f in outs:
-                    p = os.path.join(out, f)
-                    if not (os.path.isfile(p) and os.path.getsize(p) > 0):
-                        log.write(f"convert_all: stage {s} finished but {f} is missing\n")
-                        rc = 1
-            conv.log = None
-        if rc != 0:
-            print(f"convert_all: stage '{s}' failed. Last lines of {log_path}:", file=sys.stderr)
-            try:
-                with open(log_path, encoding="utf-8", errors="replace") as f:
-                    sys.stderr.write("".join(f.readlines()[-25:]))
-            except OSError:
-                pass
-            blocked = sorted(conv.blocked | set(missing_programs()))
-            if blocked:
-                print("\nconvert_all: " + blocked_text(blocked), file=sys.stderr)
-            sys.stderr.flush()
-            say(f"@@ FAIL {s} {log_path}", "@@ END fail")
-            return 1
-        with open(mark, "w", newline="\n") as f:
-            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
-            f.write(f"format {STAGE_FORMAT.get(s, 1)}\n")
-        ran.add(s)
-        write_manifest()
-        say(f"@@ DONE {s} {int(time.time() - t)}")
+    run = Run(conv, [s for s in STAGES if want_stage(s)], redo, stages_dir, missing_programs, write_manifest, a["extra_voices"], t0)
+    if not run.all():
+        return 1
     if not only:
         shutil.rmtree(os.path.join(out, ".work"), ignore_errors=True)
 
