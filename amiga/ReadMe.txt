@@ -19,15 +19,15 @@ New in 1.4.0d
   - Coming from any other version, copy the whole package over the old
     folder, "shaders" and "libs" as well.
   - AmiTESV asks for the screen mode at the first start. The list has
-    the P96 modes with 32 bits from 640x360 to 1920x1200. The choice is
-    kept in Saves/screen.txt. Hold down a Shift key while AmiTESV starts
-    to choose again. A small mode like 854x480 or 1280x720 is the
-    fastest. Before, the game took the mode of the Workbench, however
-    large. If a tool like NewMode asks as well, tell it to leave AmiTESV
-    alone.
-  - The start should be much quicker, above all with a slow card: the
-    lines of Trace.txt go to the drive every two seconds now, no longer
-    one by one. After a start that did not come to its end, the next one
+    the P96 modes with 32 bits from 640x360 to 1920x1200. The choice
+    goes into Settings.txt, where you can change it. To see the list
+    again, hold down a Shift key while AmiTESV starts. A small mode like
+    854x480 or 1280x720 is the fastest. Before, the game took the mode
+    of the Workbench, however large. If a tool like NewMode asks as
+    well, tell it to leave AmiTESV alone.
+  - The start is much quicker, on one Amiga 1200 about 16 seconds instead
+    of 71: the lines of Trace.txt go to the drive every two seconds now,
+    no longer one by one. After a start that did not come to its end, the next one
     writes each line at once again and takes longer. That start's
     Trace.txt is the one to send.
   - Without V-Sync everything moves evenly now. At about 40 pictures a
@@ -437,7 +437,12 @@ Settings.txt (change it with a text editor)
   intro = 1      0 leaves out the film before the title menu
   bars = 0       1 brings back the black bars on screens that are not
                  16:9, the picture is then 16:9 as before 1.4.0b
-  screen = 0     1 asks for the screen mode at every start
+  screen = 0     the size of the game's screen, for example
+                 screen = 854x480. AmiTESV writes it here when you choose
+                 a mode, with the number of the P96 mode behind it. If
+                 you change the size, you can leave the number as it is
+                 or take it out. 0: AmiTESV asks at the next start.
+                 ask: it asks at every start.
   log = 0        1 shows the log in the shell and writes it to
                  Saves/log.txt every second, during the game too
   profile = 0    1 measures where the time goes and writes the file

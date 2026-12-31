@@ -6,13 +6,13 @@ Test version. Copy the whole package over the old folder, `shaders` and `libs` a
 
 ### Screen
 
-- AmiTESV asks for the screen mode at the first start. The list has the P96 modes with 32 bits from 640x360 to 1920x1200. The choice is kept in `Saves/screen.txt`: hold down a Shift key while AmiTESV starts to choose again, or set `screen = 1` in `Settings.txt` to be asked every time. Until now the game took the mode of the Workbench, however large, and at 2560x1440 the graphics chip had nine times as many pixels to draw as at 854x480
+- AmiTESV asks for the screen mode at the first start. The list has the P96 modes with 32 bits from 640x360 to 1920x1200. The choice goes into `Settings.txt`, for example `screen = 854x480 0x50011000`: to change it by hand, the size is enough. Hold down a Shift key while AmiTESV starts to see the list again, or set `screen = ask` to be asked every time. Until now the game took the mode of the Workbench, however large, and at 2560x1440 the graphics chip had nine times as many pixels to draw as at 854x480
 
 ### Speed
 
 - During the game nothing is written to the drive any more unless you save. The log was written every second until now. The driver of the PiStorm's microSD card keeps the processor busy while it waits for the card, so the whole Amiga stands still for as long as the card takes. This may be why the frame rate dropped to 1 for a moment now and then
 - The log is written when a menu or a loading screen comes, after an error, and when the game crashes or hangs. `log = 1` in `Settings.txt` writes it every second as before
-- `Trace.txt` is written every two seconds during the start instead of line by line, so the start should be much quicker with a slow card. A crash or a standstill still writes all of it. After a start that did not come to its end, the next one writes every line at once again and takes longer
+- `Trace.txt` is written every two seconds during the start instead of line by line, so the start is much quicker: on an Amiga 1200 with the game on the microSD card it took about 16 seconds instead of 71. A crash or a standstill still writes all of it. After a start that did not come to its end, the next one writes every line at once again and takes longer
 - Graphics programs that an older version noted and nothing asks for any more are no longer compiled at every start (about four seconds on the test Amiga)
 
 ### Movement

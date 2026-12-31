@@ -11,6 +11,8 @@ void am_say(const char *fmt, ...); /* start-up messages: Start.txt, with "log = 
 void am_fail(const char *text); /* a requester: what the player must know */
 const char *am_home(void);     /* the program's folder, with a trailing / or : */
 int am_setting(const char *name, int otherwise); /* a number from Settings.txt */
+int am_setting_text(const char *name, char *out, size_t cap); /* the rest of its line; 0: it has none */
+int am_setting_write(const char *name, const char *value); /* the other lines stay as they are */
 int am_tooltype(const char *name); /* 1 = the program's icon has it, and not as =0, =OFF or =NO */
 u32 am_mem_used(void);
 int am_wait(u32 signals, u32 us); /* for one of the signals, at most this long; 0 = the time is over */

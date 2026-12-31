@@ -92,8 +92,9 @@ If the converter says that programs are missing in `bin`, your virus scanner has
 
 `Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `splash` (start picture on the Workbench, 0 =
 off), `intro` (the film with the Bethesda logo before the title menu, 0 = off), `bars` (1 = a 16:9 picture with black bars on
-4:3, 5:4 and 16:10 screens, which are filled otherwise), `screen` (1 = ask for the screen mode at every start), `log` (1 = show the log in the shell) and `profile` (1 = measure where
-the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report the changed vector
+4:3, 5:4 and 16:10 screens, which are filled otherwise), `screen` (the size of the game's screen, for example `854x480`;
+AmiTESV writes your choice here, `ask` = choose at every start), `log` (1 = show the log in the shell) and `profile` (1 = measure
+where the time goes and write `Profile.bin` at the end). While it measures, a virus checker may report the changed vector
 `Level_3 Autovector`: that is the measurement.
 
 The sound goes through unit 0 of AHI. If you hear a constant hiss from the title menu on, it plays with 8 bits: choose a mode
