@@ -225,7 +225,7 @@ bool LoadOrder::read(const Record &r, RecordData &out, std::string *err) const {
             set_err(err, "zlib inflate failed for " + tag_str(r.type));
             return false;
         }
-        inflated_bytes_ += raw;
+        inflated_bytes_.fetch_add(raw, std::memory_order_relaxed);
         p = out.inflated_.data();
         n = raw;
     } else {

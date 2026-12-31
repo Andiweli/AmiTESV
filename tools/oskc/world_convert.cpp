@@ -252,10 +252,16 @@ bool convert_world(const esm::LoadOrder &lo, const Options &opt, Result &out, st
 
     auto in_region = [&](int x, int y) { return x >= opt.min_x && x <= opt.max_x && y >= opt.min_y && y <= opt.max_y; };
 
-    MeshPakBounds bounds;
+    MeshPakBounds own_bounds;
+    const bool have_bounds = opt.common && opt.common->bounds;
+    const MeshPakBounds &bounds = have_bounds ? *opt.common->bounds : own_bounds;
+    std::set<std::string> own_have;
+    if (!opt.common) own_have.insert(opt.archive_files.begin(), opt.archive_files.end());
+    const std::vector<std::string> &archive_files = opt.common ? opt.common->files : opt.archive_files;
+    const std::set<std::string> &have_archive = opt.common ? opt.common->have : own_have;
     if (!opt.mesh_pak.empty()) {
         std::string e;
-        if (bounds.open(opt.mesh_pak, &e))
+        if (have_bounds || own_bounds.open(opt.mesh_pak, &e))
             appendf(rep, "mesh pak %s: %zu mesh spheres, %zu editor-only meshes (refs become markers)\n",
                     opt.mesh_pak.c_str(), bounds.size(), bounds.nonrender_count());
         else appendf(rep, "mesh pak %s: NOT USED (%s)\n", opt.mesh_pak.c_str(), e.c_str());
@@ -682,8 +688,7 @@ bool convert_world(const esm::LoadOrder &lo, const Options &opt, Result &out, st
         const std::string pre_o = "meshes/terrain/" + wl + "/objects/" + wl + ".";
         const std::string pre_tree = "meshes/terrain/" + wl + "/trees/";
         std::set<std::string> seen;
-        std::set<std::string> have_archive(opt.archive_files.begin(), opt.archive_files.end());
-        for (const auto &f : opt.archive_files) {
+        for (const auto &f : archive_files) {
             int kind;
             const char *rest;
             if (f.compare(0, pre_o.size(), pre_o) == 0) { kind = 1; rest = f.c_str() + pre_o.size(); }
@@ -741,7 +746,7 @@ bool convert_world(const esm::LoadOrder &lo, const Options &opt, Result &out, st
             else appendf(rep, "tree LOD: %s unreadable (%s)\n", lst_path.c_str(), e.c_str());
         }
         const u64 atlas_key = osk_path_key(atlas_path.c_str());
-        for (const auto &f : opt.archive_files) {
+        for (const auto &f : archive_files) {
             if (f.compare(0, pre_tree.size(), pre_tree) != 0) continue;
             int L, x, y;
             char ext[8] = {};
@@ -976,11 +981,10 @@ bool convert_world(const esm::LoadOrder &lo, const Options &opt, Result &out, st
                 g.editor_id, g.density, g.min_slope, g.max_slope, g.units_from_water, g.water_mode, g.position_range, g.height_range,
                 g.color_range, g.wave_period, g.flags, grass.models[i].c_str());
     }
-    if (!opt.archive_files.empty()) {
-        std::set<std::string> have(opt.archive_files.begin(), opt.archive_files.end());
+    if (!archive_files.empty()) {
         std::vector<std::string> miss_m, miss_t;
-        for (const auto &m : out.meshes) if (!have.count(m)) miss_m.push_back(m);
-        for (const auto &t : out.textures) if (!have.count(t)) miss_t.push_back(t);
+        for (const auto &m : out.meshes) if (!have_archive.count(m)) miss_m.push_back(m);
+        for (const auto &t : out.textures) if (!have_archive.count(t)) miss_t.push_back(t);
         appendf(rep, "needed paths missing from archives: meshes %zu, textures %zu\n", miss_m.size(), miss_t.size());
         for (size_t i = 0; i < miss_m.size() && i < 25; i++) appendf(rep, "  missing mesh: %s\n", miss_m[i].c_str());
         for (size_t i = 0; i < miss_t.size() && i < 25; i++) appendf(rep, "  missing texture: %s\n", miss_t[i].c_str());

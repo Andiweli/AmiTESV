@@ -10,6 +10,7 @@
 
 #include <osk/types.h>
 
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -181,7 +182,7 @@ private:
     std::unordered_map<u32, u32> winner_;
     StringTables *strings_ = nullptr;
     u64 groups_ = 0;
-    mutable u64 inflated_bytes_ = 0;
+    mutable std::atomic<u64> inflated_bytes_{0};  // (records are read by several threads)
     mutable std::unordered_map<u32, std::unordered_map<std::string, u32>> edid_cache_;
 };
 

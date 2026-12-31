@@ -8,6 +8,7 @@
 #include <array>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -20,7 +21,17 @@ namespace world {
 // See "Interface change requests" in the B2 report.
 // OSK_REFF_SPHERE_ESTIMATED now lives in shared/include/osk/world.h
 
+class MeshPakBounds;
+
+// What the conversions of several worlds have in common, made once
+struct Common {
+    std::vector<std::string> files;    // as Options::archive_files, which stay empty then
+    std::set<std::string> have;        // the same, to look up
+    std::shared_ptr<const MeshPakBounds> bounds;  // of Options::mesh_pak, when that could be read
+};
+
 struct Options {
+    std::shared_ptr<const Common> common;
     std::string world = "Tamriel";
     int min_x = 0, min_y = 0, max_x = 0, max_y = 0;   // inclusive grid bounds
     std::string mesh_pak;                              // optional meshes.osk for bounding spheres
