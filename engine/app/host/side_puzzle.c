@@ -239,8 +239,8 @@ static const Step k_steps[] = {
     {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
-    /* (the aqueduct: the first and the third switch put out all three bridges, a cube beyond them lets the water down, another opens the door below) */
-    {"DLC2MQ04", 410, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16}, {"DLC2MQ04", 410, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16},
+    /* (the aqueduct: the first and the third switch let all three bridges down, a cube beyond them lets the water down, another opens the door below) */
+    {"DLC2MQ04", 410, 419, OSK_SIDE_VISIT, 0x0401D486u, 200, 0}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -30},
     {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
@@ -264,6 +264,7 @@ static const Step k_steps[] = {
     SCRYE("DLC2BlackBook07Quest", 0x04032778u), TOME("DLC2BlackBook07Quest", 0x04020487u), TOME("DLC2BlackBook07Quest", 0x04020471u), BENT("DLC2BlackBook07Quest", 0x0403277Cu), BENT("DLC2BlackBook07Quest", 0x04032790u), SCRYE("DLC2BlackBook07Quest", 0x0403300Au), SCRYE("DLC2BlackBook07Quest", 0x04017F7Bu),
     {"@040142EE", 0, 0, OSK_SIDE_USE, 0x04027A6Eu, 0, -1}, {"@040142EE", 0, 0, OSK_SIDE_USE, 0x04027A70u, 0, -1}, /* two of the four handles by his gates: one turns all of them, one is a trap */
     {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040182B5u, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040182B4u, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x04027A6Fu, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_WAIT, 0, 0, -5}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040289AFu, 0, 16},
+    {"DLC2dunKolbjornQST", 310, 319, OSK_SIDE_KILL, 0x04020C4Du, 0, 0}, /* (the third dig: straight on to its last draugr; the way is open, and any chain on it would shut it) */
     {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_TRIGGER, 0x04020D50u, 0, 0}, /* (the turning walls: the chain by the first opens the way to the chain of the one that bars the stairs; of the four bars before the three gates the second opens the first and shuts the last, the fourth opens that again) */
     {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -30}, {"DLC2MQ05", 10, 10, OSK_SIDE_USE, 0x04030C8Bu, 0, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -60}, /* (he takes "Epistolary Acumen" from its machine and reads it: that takes him into the book) */
     ACUMEN(OSK_SIDE_USE, 0x04037C61u), ACUMEN(OSK_SIDE_LEAVE, 0x04037D15u), ACUMEN(OSK_SIDE_USE, 0x04037CFAu), ACUMEN(OSK_SIDE_USE, 0x04037CE6u), ACUMEN(OSK_SIDE_LEAVE, 0x04037D18u),

@@ -7984,6 +7984,15 @@ static int auto_skipped(u32 i) {
     }
     return skip;
 }
+/* The test player walks at somebody and gets nowhere (a post or a person right in the way): aside, to the left and to the right by turns, then on. */
+static void auto_aside(OskInput *in, f32 dt) {
+    static f32 at[2], t;
+    if (!s_bot) return;
+    if (hypotf(A.player.pos[0] - at[0], A.player.pos[1] - at[1]) > 40.f) at[0] = A.player.pos[0], at[1] = A.player.pos[1], t = 0.f;
+    if ((t += dt) < 1.5f) return;
+    const f32 k = fmodf(t - 1.5f, 6.f);
+    if (fmodf(k, 3.f) < 1.5f) in->lx = k < 3.f ? -1.f : 1.f, in->ly = -0.3f;
+}
 static void cb_autoplay(OskInput *in, f32 dt) {
     CB.auto_t += dt;
     in->buttons = in->pressed = 0;
@@ -8056,10 +8065,19 @@ static void cb_autoplay(OskInput *in, f32 dt) {
     A.camera.yaw += dh * (dt * 4.f > 1.f ? 1.f : dt * 4.f);
     A.camera.pitch = -0.1f;
     f32 d = sqrtf(bd >= 1.6e7f ? bd - 1.6e7f : bd);
-    if (rounds) { in->ly = fabsf(dh) < 0.8f ? 1.f : 0.f; return; }
+    if (rounds) {
+        in->ly = fabsf(dh) < 0.8f ? 1.f : 0.f;
+        auto_aside(in, dt);
+        return;
+    }
     if (CB.pc.ranged) { /* from where it is seen: the string drawn and held a while, then let go */
         A.camera.pitch = atan2f(CB.caps[best].feet[2] + 60.f - A.player.pos[2] - 110.f, d);
-        if (d > 1400.f || !cb_sees(A.player.pos, CB.caps[best].feet)) { in->ly = 1.f; return; }
+        if (s_bot) A.camera.mode = OSK_CAMERA_FIRST; /* (in a doorway the other camera stands against the wall, and he shot into the air) */
+        if (d > 1400.f || !cb_sees(A.player.pos, CB.caps[best].feet)) {
+            in->ly = 1.f;
+            auto_aside(in, dt);
+            return;
+        }
         CB.auto_atk_t += dt;
         if (CB.auto_atk_t > 4.f) CB.auto_atk_t = 0.f;
         if (CB.auto_atk_t < 2.4f) {
