@@ -242,7 +242,13 @@ bool LoadOrder::read(const Record &r, RecordData &out, std::string *err) const {
     } else {
         out.inflated_.clear();
     }
+    const bool to_2011 = plugins_[r.plugin]->special_edition && special_edition_changed(r.type);
+    if (to_2011 && !r.compressed()) {  // its own copy, to be changed
+        out.inflated_.assign(p, p + n);
+        p = out.inflated_.data();
+    }
     if (!split_subrecords(p, n, out.subs_)) { set_err(err, "bad subrecords in " + tag_str(r.type)); return false; }
+    if (to_2011) special_edition_values(plugins_[r.form_id >> 24]->name, r.form_id & 0xFFFFFFu, r.type, out.subs_);
     out.ok_ = true;
     return true;
 }

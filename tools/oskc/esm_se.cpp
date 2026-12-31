@@ -74,7 +74,63 @@ const struct { u32 se, le; } kOld[] = {
     {0x02ca0, 0x000891}, {0x02ca1, 0x06a1b0},                     // snow on the ground: a darker picture for the new shader
 };
 
+// Ground that grows something only in this edition: the Soul Cairn's dirt and rock.
+const u32 kBare[] = {0x004bce, 0x004bd0, 0x00cde8};
+
+#include "esm_se_weather.inc.h"
+
+// Where a word of kWeather goes: the subrecord (the nth of its kind), the byte in it, and what the number is.
+void put_2011(std::vector<Subrecord> &subs, u32 plugin, u32 place, u32 value) {
+    enum Kind { COLOUR, WHOLE, PART, BYTE, FORM };
+    static const struct { u32 first, type, nth, at; Kind kind; } kPlaces[] = {
+        {0, tag("NAM0"), 0, 0, COLOUR},    {68, tag("DALC"), 0, 0, COLOUR},   {75, tag("DALC"), 1, 0, COLOUR},
+        {82, tag("DALC"), 2, 0, COLOUR},   {89, tag("DALC"), 3, 0, COLOUR},   {96, tag("FNAM"), 0, 0, WHOLE},  // distances
+        {100, tag("FNAM"), 0, 16, PART},   {104, tag("DATA"), 0, 0, BYTE},    {124, tag("IMSP"), 0, 0, FORM},
+        {128, tag("HNAM"), 0, 0, PART},    {137, tag("CNAM"), 0, 0, PART},    {140, tag("TNAM"), 0, 0, PART},
+        {144, tag("PNAM"), 0, 28 * 16, COLOUR},  // one layer of clouds
+    };
+    const auto *to = std::end(kPlaces) - 1;
+    while (to->first > place) to--;
+    const u32 at = to->at + (place - to->first) * (to->kind == BYTE ? 1 : 4);
+    u32 nth = to->nth;
+    for (Subrecord &s : subs) {
+        if (s.type != to->type || nth--) continue;
+        u8 *p = const_cast<u8 *>(s.data) + at;
+        const f32 f = to->kind == WHOLE ? (f32)value : (f32)(value / 10000.0);
+        if (to->kind == BYTE) {
+            if (at < s.size) *p = (u8)value;
+        } else if (at + 4 <= s.size) {
+            if (to->kind == COLOUR) p[0] = (u8)(value >> 16), p[1] = (u8)(value >> 8), p[2] = (u8)value;
+            else if (to->kind == FORM) p[0] = (u8)value, p[1] = (u8)(value >> 8), p[2] = (u8)(value >> 16), p[3] = plugin ? p[3] : 0;
+            else std::memcpy(p, &f, 4);
+        }
+        return;
+    }
+}
+
 }  // namespace
+
+bool special_edition_changed(u32 type) {
+    return type == tag("GRAS") || type == tag("LTEX") || type == tag("WTHR") || type == tag("IMGS");
+}
+
+void special_edition_values(const std::string &plugin, u32 id, u32 type, std::vector<Subrecord> &subs) {
+    const Edition *e = edition_of(plugin);
+    if (!e) return;
+    const u32 index = (u32)(e - kPlugins);
+    if (type == tag("GRAS")) {
+        // Grass stands two to seven times as dense as in 2011, for faster computers. One factor makes it as much in all.
+        for (Subrecord &s : subs)
+            if (s.type == tag("DATA") && s.size && s.data[0]) *const_cast<u8 *>(s.data) = (u8)std::max(1, (s.data[0] * 45 + 50) / 100);
+    } else if (type == tag("LTEX")) {
+        if (index == 2 && std::find(std::begin(kBare), std::end(kBare), id) != std::end(kBare))
+            subs.erase(std::remove_if(subs.begin(), subs.end(), [](const Subrecord &s) { return s.type == tag("GNAM"); }), subs.end());
+    } else {
+        const u32 *w = std::find(std::begin(kWeather), std::end(kWeather), 0xF0000000u | index << 24 | id);
+        if (w != std::end(kWeather))
+            for (w++; w != std::end(kWeather) && *w < 0xF0000000u; w++) put_2011(subs, index, *w >> 24, *w & 0xFFFFFFu);
+    }
+}
 
 bool special_edition_plugin(const std::string &plugin, u16 form_version) { return form_version >= 44 && edition_of(plugin); }
 

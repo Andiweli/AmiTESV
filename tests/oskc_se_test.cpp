@@ -297,6 +297,51 @@ static Bytes operator+(Bytes a, const Bytes &b) {
 }
 
 // The Special Edition's own plugins: what they add is passed over, by its numbers; nothing in a plugin of 2011 is.
+// Grass as dense as in 2011, and only in the edition that changed it.
+static void grass() {
+    using namespace osk::esm;
+    Bytes data(32, 0);
+    data[0] = 64;
+    data[2] = 90;
+    const Bytes gnam = sub("GNAM", Bytes{0x49, 0x87, 4, 0});
+    for (const u16 v : {(u16)43, (u16)44}) {
+        const Bytes sky = record("TES4", 1, 0, Bytes(), v) + record("GRAS", 0, 0x0135be, sub("DATA", data), v) +
+                          record("LTEX", 0, 0x004bce, gnam, v);
+        const std::string master = "Skyrim.esm", update = "Update.esm";
+        const Bytes masters = sub("MAST", Bytes(master.c_str(), master.c_str() + master.size() + 1)) + sub("MAST", Bytes(update.c_str(), update.c_str() + update.size() + 1));
+        const Bytes dawn = record("TES4", 1, 0, masters, v) + record("LTEX", 0, 2u << 24 | 0x004bce, gnam, v);
+        LoadOrder lo;
+        std::string err;
+        CHECK(lo.add_bytes(master, sky, &err) && lo.add_bytes(update, record("TES4", 1, 0, Bytes(), v), &err) && lo.add_bytes("Dawnguard.esm", dawn, &err) && lo.build(&err));
+        RecordData d;
+        CHECK(lo.read(*lo.winner(0x0135be), d) && d.find(tag("DATA"))->data[0] == (v == 44 ? 29 : 64) && d.find(tag("DATA"))->data[2] == 90);
+        CHECK(lo.read(*lo.winner(0x004bce), d) && d.find(tag("GNAM")));
+        CHECK(lo.read(*lo.winner(2u << 24 | 0x004bce), d) && !d.find(tag("GNAM")) == (v == 44));
+    }
+}
+
+// The sky and the light of 2011 where this edition has its own; a weather it left alone, or one of 2011, stays as it is.
+static void weather() {
+    using namespace osk::esm;
+    const std::string master = "Skyrim.esm";
+    for (const u16 v : {(u16)43, (u16)44}) {
+        const Bytes colours = sub("NAM0", Bytes(272, 7)) + sub("FNAM", Bytes(32, 0)), light = sub("HNAM", Bytes(36, 0)) + sub("CNAM", Bytes(12, 0));
+        LoadOrder lo;
+        std::string err;
+        CHECK(lo.add_bytes(master, record("TES4", 1, 0, Bytes(), v) + record("WTHR", 0, 0x00081a, colours, v) + record("WTHR", 0, 0xfffff0, colours, v) + record("IMGS", 0, 0x012f84, light, v), &err) && lo.build(&err));
+        RecordData d;
+        float fog[4];
+        CHECK(lo.read(*lo.winner(0x00081a), d));
+        std::memcpy(fog, d.find(tag("FNAM"))->data, sizeof fog);
+        CHECK(fog[0] == (v == 44 ? 1200.0f : 0.0f) && fog[1] == 0.0f && fog[2] == fog[0]);
+        CHECK(lo.read(*lo.winner(0xfffff0), d) && Bytes(d.find(tag("NAM0"))->data, d.find(tag("NAM0"))->data + 272) == Bytes(272, 7));
+        float set[3];
+        CHECK(lo.read(*lo.winner(0x012f84), d));
+        std::memcpy(set, d.find(tag("CNAM"))->data, sizeof set);
+        CHECK(v == 44 ? set[0] == 1.65f && set[1] == 1.12f && set[2] == 1.37f : !set[0] && !set[2]);
+    }
+}
+
 static void plugins() {
     using namespace osk::esm;
     const std::string sky = "Skyrim.esm";
@@ -326,6 +371,8 @@ static void plugins() {
 
 int main() {
     plugins();
+    grass();
+    weather();
     lz4();
     bc7();
     pictures();

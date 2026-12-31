@@ -192,6 +192,9 @@ bool special_edition_plugin(const std::string &plugin, u16 form_version);
 bool special_edition_id(const std::string &plugin, u32 id);
 bool special_edition_extra(const std::string &plugin, u32 id, u32 type);
 u32 special_edition_old(u32 form_id);
+bool special_edition_changed(u32 type);  // records of which some hold other values than in 2011
+// Puts the 2011 values into such a record of `plugin`; the subrecords point into memory of the caller's own.
+void special_edition_values(const std::string &plugin, u32 id, u32 type, std::vector<Subrecord> &subs);
 
 // Normalise a data-relative asset path: lowercase, '/' separators, strip leading "data/" and '/',
 // and prefix `root` ("meshes/" or "textures/") if not already present.
