@@ -76,7 +76,7 @@ static int vahlok_at(const OskQuestSys *qs) { /* the path he is to cross, -1 non
 static int vahlok(OskQuestSys *qs, OskSideGoal *g) {
     static u32 turn;
     const int i = vahlok_at(qs);
-    if (i < 0) return 0;
+    if (i < 0) return osk_quest_stage_done(qs, 0x04019B4Au, 335) && !osk_quest_stage_done(qs, 0x04019B4Au, 600) && put(qs, g, OSK_SIDE_VISIT, 0x04026609u, 150); /* (from the first on to the others) */
     if (turn++ & 1u) return put(qs, g, OSK_SIDE_SLABS, k_light[i].slab, k_light[i].behind);
     const int r = put(qs, g, OSK_SIDE_USE, k_light[i].handle, 0);
     g->more = 1;
@@ -179,7 +179,7 @@ static const Step k_steps[] = {
     APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
     {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B207u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_VISIT, 0x0403B208u, 150, 16}, {"DLC2MQ06", 200, 200, OSK_SIDE_WAIT, 0, 0, -20}, /* (into both side halls: then the great one swings round to the book) */
     APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
-    APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
+    APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
     {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
     {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE3u, 0, 0}, {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE4u, 0, 0}, /* Soljund's Sinkhole: a lever on either wall for the one gate */
@@ -620,7 +620,7 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
 int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {
     const char *id = osk_q_index(qs, quest) < 0 ? "" : osk_quest_edid(qs, quest);
     const s32 st = osk_quest_get_stage(qs, quest);
-    if (!strcmp(id, "DLC2SV01") && vahlok_at(qs) >= 0) return 1;
+    if (!strcmp(id, "DLC2SV01") && (vahlok_at(qs) >= 0 || (osk_quest_stage_done(qs, 0x04019B4Au, 335) && !osk_quest_stage_done(qs, 0x04019B4Au, 600)))) return 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if ((k_steps[i].how == OSK_SIDE_USE || k_steps[i].how == OSK_SIDE_VISIT || k_steps[i].how == OSK_SIDE_SHOUT || k_steps[i].how == OSK_SIDE_LEAVE) && k_steps[i].amount > 0.f && (int)k_steps[i].amount & 16 && step_for(qs, &k_steps[i], id, st)) return side_puzzle_step(qs, quest, 0);
     return 0;

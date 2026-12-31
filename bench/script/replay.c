@@ -1439,6 +1439,16 @@ static int bot_cast(OskQuestSys *qs, u32 quest) {
 /* T-QUEST8: a scene of the quest waits for the player to hold up a ward (Tolfdir's lesson, MG01) */
 /* T-QUEST8: the script of `ref` did nothing when used: it may want something common the player can buy (a roll of paper
  * and charcoal for Calcelmo's stone, TG06): the ordinary things it names that the player lacks. */
+static int bot_unique(const OskQuestSys *qs, u32 item) { /* a quest has made the one there is and put it somewhere (the halves of Vahlok's claw) */
+    for (u32 i = 0; i < qs->nquest; i++) {
+        const OskRecQust *q = &qs->qrows[i];
+        for (u32 k = 0; k < q->aliases.count && osk_quest_is_running(qs, qs->qkeys[i]); k++) {
+            const u32 f = qs->alias_fill[q->aliases.first + k];
+            if (f >= OSK_DYN_REF_BASE && osk_q_ref_base(qs, f) == item) return 1;
+        }
+    }
+    return 0;
+}
 static u32 bot_shop(OskQuestSys *qs, u32 ref) { /* how many things he got */
     u32 got = 0;
     const u32 forms[2] = {ref, osk_q_ref_base(qs, ref)};
@@ -1449,7 +1459,7 @@ static u32 bot_shop(OskQuestSys *qs, u32 ref) { /* how many things he got */
             const OskScrBindProp *pr = (const OskScrBindProp *)((const u8 *)qs->bind + at[k].prop_off);
             for (u32 j = 0; j < at[k].prop_count; j++) {
                 const u32 it = pr[j].value.type == OSK_SCR_T_OBJECT ? pr[j].value.v.u : 0;
-                if (!it || it == 0xF || osk_q_fdir(qs, it) != OSK_FOURCC('M', 'I', 'S', 'C') || osk_q_item_count(qs, OSK_PLAYER_REF, it) > 0) continue;
+                if (!it || it == 0xF || osk_q_fdir(qs, it) != OSK_FOURCC('M', 'I', 'S', 'C') || osk_q_item_count(qs, OSK_PLAYER_REF, it) > 0 || bot_unique(qs, it)) continue;
                 osk_q_item_add(qs, OSK_PLAYER_REF, it, 1);
                 osk_quest_item_taken(qs, 0, it, 1, 0, 0);
                 got++;

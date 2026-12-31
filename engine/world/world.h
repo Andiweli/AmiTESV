@@ -493,6 +493,9 @@ void osk_world_set_ref_gen_fn(OskWorldRefGenFn fn, void *user);
 void osk_world_enable_set_gen_gate(int on);
 int osk_world_enable_gen_gate(void);
 u32 osk_world_enable_eval_count(void);
+/* The masks as of now, if the generation has moved on since they were made: for who asks osk_world_ref_enabled before the next
+ * osk_world_update (the collision). */
+void osk_world_enable_catch_up(void);
 /* 1 when the ref (cell id, OskCellRef index) is currently enabled (enable parents + state callback applied). */
 int osk_world_ref_enabled(u32 cell_id, u32 ref_index);
 void osk_world_late_trace_dump(void); /* OSK_LATE_TRACE (world.c): writes what it has and starts anew */

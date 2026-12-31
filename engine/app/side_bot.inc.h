@@ -372,10 +372,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     }
     if (g->how == OSK_SIDE_SLABS) {
         static u32 cur, n;
-        static f32 floor_z;
+        static f32 floor_z, near_d, slow_t; /* (he comes no nearer to the first: something is in his way, round it) */
         f32 at[3], q[3];
         const f32 *p = A.player.pos;
-        if (!SIDE.hit) cur = g->ref, n = 0, SIDE.hit = 1, SIDE.wait_t = 12.f, floor_z = g->pos[2], memcpy(g->pos, p, 12); /* (he waits where he is until the first is lit) */
+        if (!SIDE.hit) cur = g->ref, n = 0, near_d = 1e9f, slow_t = 0.f, SIDE.hit = 1, SIDE.wait_t = 12.f, floor_z = g->pos[2], memcpy(g->pos, p, 12); /* (he waits where he is until the first is lit) */
         if ((SIDE.wait_t -= dt) <= 0.f || !osk_quest_ref_position(qs, cur, at, NULL, NULL)) { SIDE.ok = 0, feel_end(), side_done("no light"); return; }
         if (cur == g->item) at[2] = floor_z; /* (a trigger's middle is in the air) */
         if (p[2] < floor_z - 150.f) { SIDE.ok = 0, feel_end(), side_done("fell"); return; }
@@ -388,6 +388,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
                 OSK_LOGI("side: slab %u, %08x", (unsigned)++n, (unsigned)cur);
             }
         } else if (lit && !feel_on()) feel_straight(at);
+        else if (lit && !n) {
+            const f32 far = hypotf(at[0] - p[0], at[1] - p[1]);
+            if (far < near_d - 20.f) near_d = far, slow_t = 0.f;
+            else if ((slow_t += dt) > 0.4f) { feel_end(), near_d = 1e9f, slow_t = -1.f; if (!feel_start(at)) feel_straight(at); }
+        }
         if (n || lit) memcpy(g->pos, at, 12), memcpy(BOT.t.pos, at, 12); /* (and on a slab he waits in its middle) */
         BOT.stuck_t = 0.f;
         return;

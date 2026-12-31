@@ -1110,6 +1110,7 @@ static void scol_update(const f32 pos[3]) {
     const u32 cur_gen = app_ref_gen(NULL);
     if (cur_gen && cur_gen != s_last_col_gen) {
         s_last_col_gen = cur_gen;
+        osk_world_enable_catch_up(); /* (else it is the state of the frame before that is asked for, and what a script just put there comes with the sweep) */
         /* Instant 0-frame collision sync whenever a quest enables/disables barriers (e.g. Helgen towercollision,
          * collisionbmarker/collisioncmarker/houseblockermarker) instead of waiting 2.6 s for scol_sweep(96)! */
         for (u32 ci = 0; ci < SCOL_CELLS; ci++) {
