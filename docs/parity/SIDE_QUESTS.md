@@ -14,7 +14,7 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**344 of 360 are played to the end**, 13 more with a hand, 3 are not; 25 are cut.
+**347 of 360 are played to the end**, 13 more with a hand, 0 are not; 25 are cut.
 
 ## Companions: 21 of 22
 
@@ -241,7 +241,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | NN01 | yes | 200 |  |
 | VC01 | yes | 200 |  |
 
-## Dungeons: 23 of 25
+## Dungeons: 25 of 25
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -254,10 +254,10 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | dunMossMotherQST | yes | 60 |  |
 | dunNilheimQST | yes | 100 |  |
 | dunRagnvaldQST | yes | 20 |  |
-| dunRebelsCairnQST | no |  | stage 0, running: no way on, at (-125481 15510 -4897) cell 00000000 world 0000003c |
+| dunRebelsCairnQST | yes | 30 |  |
 | dunRobbersGorgeQST | cut | 50 | nothing in the game's data sets another stage of it |
 | dunSleepingTreeCampQST | yes | 4 |  |
-| dunSouthfringeQST | no | 50 | stage 50, running: 2400 s without a new stage, at (144791 -68095 9522) cell 00000000 world 00020bfe; open objective: 1 "Help Selveni Nethri escape the cave." |
+| dunSouthfringeQST | yes | 100 |  |
 | dunBleakFallsBarrowQST | yes | 92 |  |
 | dunForelhostQST | yes | 200 |  |
 | dunGauldursonQST | yes | 255 |  |
@@ -300,7 +300,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CWMiscObj | cut |  | nothing in the game's data starts it |
 | CWPostWhiterunObj | yes | 100 |  |
 
-## Freeform and favors: 105 of 107
+## Freeform and favors: 106 of 107
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -315,7 +315,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | Favor109 | yes | 15 |  |
 | Favor110 | yes | 200 |  |
 | Favor151 | yes | 15 |  |
-| Favor153 | no |  | stage 0, running: 2400 s without a new stage, at (32723 102716 -13264) cell 00000000 world 0000003c |
+| Favor153 | yes | 15 |  |
 | Favor154 | yes | 200 | set on along his way 2 times |
 | Favor157 | yes | 15 |  |
 | Favor158 | helped | 15 | set down behind the door 1596 units on: no way there on foot |

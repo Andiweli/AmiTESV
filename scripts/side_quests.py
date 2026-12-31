@@ -35,7 +35,7 @@ LINES = {  # quests that follow each other (the rest are played one by one)
     "hold_whiterun": ("", "FreeformWhiterunQuest01 FreeformWhiterunQuest02 FreeformWhiterunQuest03 FreeformWhiterunQuest04 FreeformWhiterunQuest05 FreeformRiverwood01 RoriksteadFreeform"),
     "hold_eastmarch": ("", "FreeformWindhelmA FreeformSalviusFarmA Favor019 Favor013 Favor204 FreeformShipsWindhelm FreeformKynesgroveA"),
     "hold_hjaalmarch": ("", "FreeformMorthalB FreeformStonehillsA MS14 Favor001 Favor255"),
-    "hold_pale": ("", "FreeformShipsDawnstar Favor153 Favor205 DA16 Favor256"),
+    "hold_pale": ("", "FreeformShipsDawnstar Favor205 DA16 Favor256"),
     "hold_winterhold": ("", "MGRAppJzargo01 MGRAppOnmund01 MGRAppBrelyna01 Favor158 Favor018 Favor257 FreeformWinterholdA"),
     "hold_falkreath": ("", "Favor110 Favor154 FreeformFalkreathQuest01 FreeformFalkreathQuest03 FreeformFalkreathQuest03B Favor258"),
     "treasure": ("", "WE100ObjA WE100ObjB WE100ObjC WE100ObjD WE100ObjE WE100ObjF WE100ObjG WE100ObjH WE100ObjI WE100ObjJ"),  # (the ten letters the hunters of the wayside carry)
@@ -65,6 +65,7 @@ STARTS = {"silver": "companions/C03", "hold_winterhold": "college/MG04",  # (mos
 
 # What only a member can do starts from the save of his line: (its save, the quests' beginnings). First match wins.
 AFTER = [
+    ("hold_pale/end", "Favor153"),  # (the Jarl speaks of giants once his people sleep again: DA16)
     ("stormcloak/end", "Favor253 Favor254"),  # (Whiterun's Jarl offers it only when it is Vignar; Ulfric only to one who won holds for him)
     ("companions/C04", "CR10 CR11"),
     ("CR13/end", "CR05 CR08 CR14"),  # (both twins cured: until then they ask for nothing but that)

@@ -333,6 +333,9 @@ static const Step k_steps[] = {
     {"SolitudeFreeform02", 10, 10, OSK_SIDE_WEAR, 0, 0xE9EB5u, 0}, {"SolitudeFreeform02", 10, 10, OSK_SIDE_TALK, 0x198C1u, 0, 0}, /* (Taarie's dress before the Jarl) */
     {"MGRitual01", 10, 10, OSK_SIDE_WEAR, 0, 0xF37D0u, 0},
     /* the Master Illusion texts are there to be seen under the Vision of the Tenth Eye only */
+    {"dunRebelsCairnQST", 0, 21, OSK_SIDE_KILL, 0x2C9A0u, 0, 0}, {"dunRebelsCairnQST", 0, 21, OSK_SIDE_LOOT, 0x2C9A0u, 0x9FD50u, 0}, /* (Red Eagle's Fury is with the chief of the redoubt; it goes into its slot in the cairn) */
+    {"dunRebelsCairnQST", 0, 22, OSK_SIDE_USE, 0xA05C0u, 0, 0},
+    {"dunSouthfringeQST", 10, 10, OSK_SIDE_BREAK, 0x6F11Fu, 0, 0}, /* (Selveni hangs in a web: it is cut) */
     {"CWFinale", 10, 10, OSK_SIDE_BREAK, 0xC52D5u, 0, 0}, {"CWFinale", 10, 10, OSK_SIDE_BREAK, 0xC2B83u, 0, 0}, {"CWFinale", 10, 10, OSK_SIDE_BREAK, 0xC2B7Cu, 0, 0}, /* (Windhelm: the arch before the palace is full of rubble; the barricades of the way round, in the west) */
     {"CWSiegeObj", 1, 1, OSK_SIDE_TALK, 0x1B133u, 0x28E70u, 0}, {"CWSiegeObj", 1, 1, OSK_SIDE_TALK, 0x198BBu, 0x28E70u, 0}, /* (the last city: the general at the camp has the order, and nothing in the journal says so) */
     {"CWFortSiegeFort", 0, 0, OSK_SIDE_TALK, AL(184), 0, 0}, /* (he goes to the fort with an order, or nobody fights there) */

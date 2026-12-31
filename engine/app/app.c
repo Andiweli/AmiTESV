@@ -8300,6 +8300,7 @@ static void bot_drag(OskInput *in) {
     else A.camera.pitch = -0.6f;
     in->buttons = in->pressed = 0;
 }
+static int hangs_in_web(u32 ref); /* (Arvel, Selveni: in what the player is to cut) */
 static struct { f32 t, swing, at[3]; u32 ref; } s_bot_break; /* ref: a thing the quest wants struck (T03's roots) */
 static int bot_breakable(const OskRayHit *h) {
     const OskQuestSys *qs = osk_quest_app_sys();
@@ -8321,7 +8322,7 @@ static void bot_break(OskInput *in, f32 dt) {
     for (u32 i = 0; i < CB.cap_n; i++) { /* (not with people beside it or behind: the Skaal who build at Miraak's pillar) */
         const OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
         const f32 x = CB.caps[i].feet[0] - eye[0], y = CB.caps[i].feet[1] - eye[1], on = x * d[0] + y * d[1];
-        if (!c || CB.cap_ref[i] == 0x00039655u /* (Arvel hangs in what he is to cut) */ || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
+        if (!c || hangs_in_web(CB.cap_ref[i]) || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
         if (fabsf(x * d[1] - y * d[0]) < 90.f + 0.1f * on) { s_bot_break.t = 0.f; return; }
     }
     A.camera.yaw = atan2f(d[0], d[1]), A.camera.pitch = asinf(d[2]);
@@ -11456,6 +11457,10 @@ static void seated_out(const struct Seated *s, f32 to[3]) {
         if (room) break;
     }
     if (found) memcpy(to, at, sizeof at);
+}
+static int hangs_in_web(u32 ref) {
+    for (u32 i = 0; i < s_seated_n; i++) if (s_seated[i].ref == ref && s_seated[i].amb && s_seated[i].amb->furniture == 0x00045D99u) return 1;
+    return 0;
 }
 static void seated_frame(OskQuestSys *qs, f32 dt, u32 *now, u32 *nnow) {
     for (u32 i = 0; i < s_seated_n; i++) {

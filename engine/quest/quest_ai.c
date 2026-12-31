@@ -1975,12 +1975,22 @@ static int done_today(const OskQuestSys *qs, u32 ref, u32 pkg) {
         if (qs->once[i].pkg == pkg && qs->once[i].ref == ref && qs->once[i].day == (s32)qs->game_days) return 1;
     return 0;
 }
+/* A package ends by a procedure that is marked for it (FNAM 1, "success completes package": 005deaf0 sets the package's end
+ * only then); without one it goes on as it is until another takes over, and its end is never told. Who hangs in a web sits in
+ * it, and was told free by it (Selveni thanked the player for a cut that nobody had made, and stayed). */
+static int ends_itself(const OskQuestSys *qs, const OskRecPkai *p) {
+    const OskRecPkaiLeaf *l = p ? leaves_of(qs, p) : NULL;
+    for (u32 i = 0; p && i < p->leaves.count; i++)
+        if (l[i].flags & OSK_AILEAF_F_SUCCESS_COMPLETES || l[i].proc == OSK_AIPROC_OTHER) return 1;
+    return !p || !p->leaves.count;
+}
 static void package_done(OskQuestSys *qs, AiActor *a) {
     if (a->done) return;
     a->done = 1;
     a->done_pkg = a->pkg;
     { const AiProcAux *ax = ai_aux(qs, a); if (ax && ax->again == a->pkg) { a->kind = OSK_QAI_DIR_HOLD; return; } }
     const OskRecPkai *p = pkai_of(qs, a->pkg);
+    if (!ends_itself(qs, p)) { a->kind = OSK_QAI_DIR_HOLD; return; }
     if (p && (p->pkdt_flags & PKDT_ONCE_PER_DAY)) {
         const u32 k = qs->once_at++ % OSK_ARRAY_COUNT(qs->once);
         qs->once[k].ref = a->ref, qs->once[k].pkg = a->pkg, qs->once[k].day = (s32)qs->game_days;

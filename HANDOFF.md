@@ -2424,7 +2424,7 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   lost in the same frame (`dragon_behave`).
 - `quest_50_full` replays journals without fighting; MQ204, MQ206 and CR02 stay red there and are finished by mq_chapters.py and side_quests.py. Yngol Barrow: the side bot's own
   jump lands behind a wall; nobody falls there on foot. Viola Giordano's and the Clan Cruel-Sea's ice stain (`whicedecal01.dds`) is missing in the original's archives too.
-- `dunRebelsCairnQST` is the one side quest the bot does not play: it wants Red Eagle's Fury carried to its slot. By hand (sword, `use a05c0`) it ends.
+- `scripts/side_quests.py` plays every side quest of the base game to its end (347 of 360 alone, 13 with a hand; the 25 cut ones are listed with what in the data cuts them).
 - **Stairs placed larger than made** (123, up to 1.5 times) have steps higher than the 32 units he climbs; Bthardamz's workshop held him for good. What he
   climbs grows with the scale, to 38 at most, and only onto a level top of the large thing itself (`large_step_up` in player.c). Test: game_player.
 - **scripts/world_sweep.py** visits 952 places with a player that walks, takes, uses and opens. Run it without a save. One process visits twelve places and what
