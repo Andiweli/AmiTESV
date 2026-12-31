@@ -67,3 +67,16 @@ In the menus they stay as they are.
 - **Lockpicking:** left stick turns the pick; hold the right stick, R or CROSS to turn the lock; CIRCLE gives up.
 - **Books:** left / right or L / R turn the pages, CROSS takes a book that lies in the world, CIRCLE closes it.
 - **Workbenches:** CROSS selects, SQUARE makes it, TRIANGLE clears the choice.
+
+## Console
+
+L + R + SELECT opens and closes the game's console, for commands as on the PC.
+
+| Input | Action |
+|---|---|
+| D-pad left / right | Choose one of the ready-made commands |
+| TRIANGLE | Put it on the line, to change it |
+| CROSS | Run what is on the line (nothing there: the chosen command) |
+| D-pad up / down | Earlier commands |
+| SQUARE | The keyboard: D-pad and CROSS type, SQUARE deletes, TRIANGLE is a space, L / R bring earlier commands, START runs it, CIRCLE leaves the keyboard |
+| CIRCLE or SELECT | Close |

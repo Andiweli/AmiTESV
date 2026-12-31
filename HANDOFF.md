@@ -2241,6 +2241,28 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **"Near a person"** in a package is where the person is now (`osk_quest_ref_gone_to`), not where the game's files put them.
 - **Heap on the Vita: 200 MB** (was 160, full from the start with all add-ons; quest data alone is 39 MB). 25 add-on places in a row leave 33 MB.
 
+### People, quests and doors (found by replaying quests, 2027-01-01)
+- **Who guides somebody waits on the way.** The quest side decided it (`esc_waits`), but `d->exact` of a marker goal still sent the
+  loaded person on to the marker, and once it looked again the player was so far behind that it ran. `OSK_AIPROC_ESCORT` with
+  `esc_waits` is no longer `exact`; points of an earlier logical walk no longer count as "the player is ahead".
+- **Doors are chosen by the whole way** (`door_cost` in quest_ai.c, `osk_sched_route_to` in schedule.c): the way to the door with stairs
+  counted, what is left behind it, 1024 for a locked one and 8192 for one of "minimal use" (DOOR FNAM 0x08; new bits in the ADOR and
+  DOOR rows, hence records 35 and questai 16; older data simply lacks them). It was the nearest in a straight line.
+- **Nobody jogs a long way unasked**: package speed only.
+- **A running quest's order goes before the day's plan** (`busy` in OskSchedHooks, `osk_quest_actor_has_task`), near or far.
+- **Patrols remember their marker** (`round_id`, `round_at`, saved in KV_XSTATE): with more people than the quest AI's 96 slots a
+  caravan began again at the nearest marker each time and went back and forth for good.
+- To watch one person: `OSK_AI_TRACE=REF`, and `OSK_WALK_TRACE=1 OSK_TRACE_REF=REF` (speed, gait, goal).
+
+### What hides what (2027-01-01)
+- Activators, containers and what a quest switches count as occluders while the cell draws them at rest; a model too big for a simple
+  shape hides by its 600 (300, 150) largest triangles instead of not at all (7262 of 17792 models have a shape, 6264 before).
+- The oracle has to be run with `OSK_PVS=0 OSK_OCC_NEON=1 OSK_OCC_ORACLE=15`: without `OSK_OCC_NEON` it checks the old boxes. It names
+  what is hidden and yet to be seen. Harmless: a camera inside a wall, two equal models in one place, a few px through a gap.
+- Slow places left in the add-ons (Vita, `pace 3 0`): Forgotten Vale (2000bb5, -8855 -9120 8868) looking west 45 fps, Volkihar Keep
+  (2000803, 3808 -3968 6760) looking west 45 fps (1280 draws), Soul Cairn beside a wall of mist 51 to 57 fps (see-through layers over
+  the whole picture). All others of the tour hold 60.
+
 ## 1.4 (first meant as 1.3.1) (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
 
 - **What had made 1.3 slow** (each measured on the Vita, none of it paid for with quality):
