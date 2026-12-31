@@ -6873,10 +6873,14 @@ int osk_quest_trigger_spot(const OskQuestSys *qs, u32 trig, const f32 from[3], i
                 for (int i = 0; i < 3; i++)
                     p[i] = t->pos[i] + (sphere ? l[i] : t->rot[i * 3 + 0] * l[0] + t->rot[i * 3 + 1] * l[1] + t->rot[i * 3 + 2] * l[2]);
                 const f32 dx = p[0] - from[0], dy = p[1] - from[1], dz = p[2] - from[2], d = dx * dx + dy * dy + dz * dz;
-                if ((found && d >= bd) || !trig_inside(t, p) || !ok(user, p) || !trig_inside(t, p)) continue;
-                found = 1, bd = d, memcpy(out, p, 12);
+                if ((found == 2 && d >= bd) || !trig_inside(t, p) || !ok(user, p) || !trig_inside(t, p)) continue;
+                /* feet in the box itself before feet in the margin over it (a stair above Kolbjorn's shaft) */
+                const f32 up = t->rot[2] * (p[0] - t->pos[0]) + t->rot[5] * (p[1] - t->pos[1]) + t->rot[8] * (p[2] - t->pos[2]);
+                const int in = sphere || fabsf(up) <= t->half[2] ? 2 : 1;
+                if (in < found || (in == found && d >= bd)) continue;
+                found = in, bd = d, memcpy(out, p, 12);
             }
-    return found;
+    return found != 0;
 }
 
 u32 osk_quest_door_near(const OskQuestSys *qs, u32 world, u32 cell, const f32 pos[3], f32 max_dist, f32 door_pos[3]) {
