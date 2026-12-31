@@ -2727,3 +2727,20 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **#275, built-in menus after 2.7 hours**: a menu needs up to 2.8 MB of the C heap in one piece. 1.4 had 160 MB and some 10 to spare; now
   200 MB with 33 to spare, and a piece of 3.4 MB is held for the menus while none is open (`ui_swf.c`, SPARE). Two runs of 3.5 hours on the
   Mac show no leak (`OSK_SOAK`); the quest system's references and strings grow and are cleared when their tables fill.
+
+## Last fixes before 1.5, and what the test player learnt (2027-01-01, lead/1.5)
+- **Digits in the name** (#276): the keyboard of the character menu has a first row `1234567890`, in Latin and Cyrillic (`ui/racemenu.c`).
+- **Caught between two slopes** (`player_trapped`, `app/app.c`): the way out was only tried from where he had stood before, so a game saved
+  while caught, or one who hangs there without ever touching ground (Tel Mithryn's mushrooms, 75995 23137 2303), stayed caught. Now also
+  right after loading, while hanging, and the second time whatever the test for a way says. `ingame_addons.cpp`, part `wedged`.
+- **Prisoners** (#277): someone locked in stays in the cell and is spoken with through the bars. `gate_of_bars` lists the doors one
+  can speak through: also 00034451, 00094a5c, 00052e9d, 040337d1.
+- **The add-ons' quests with the test player**: 107 of 109 come to their end; 19 of these need a hand (a console step where a person would
+  look around). The two others, `BYOHHouseBanditAttack2` and `BYOHRelationshipAdoptable`, never end in the original either. Rules added to
+  `k_steps` (`host/side_puzzle.c`): amount bit 32 = on coming into the cell, whatever he came for (`item`: what must stand open for it);
+  bit 64 on a VISIT = a way that begins the quest, left out once it runs. Neloth's `DLC2TTR4b` needs that: it begins on entering the
+  tower and fails (stage 300) if the player goes in once more before speaking with him; so says its script.
+- **Special Edition on the real Vita**: seven places in Skyrim and on Solstheim, 60 fps as with the 2011 data; heap, textures and
+  shapes within their limits.
+- **In-game tests and road encounters**: tests that ride or save on a road clear away travellers (`nobody_else`) and wait until nobody
+  speaks to the player; a thief's holdup failed them one time in ten.
