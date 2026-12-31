@@ -59,7 +59,7 @@ static int worn_has_kw(u32 kw) {
 static int holds(const u32 c[OSK_REC_COND_U32], int enchanted, u32 item_form) {
     f32 v = 0.f, want = 0.f;
     memcpy(&want, &c[1], 4);
-    switch (c[2] & 0xffff) {
+    switch (c[5] == 2 && (c[2] & 0xffff) == 560 ? 0 : c[2] & 0xffff) { /* (HasKeyword of the player: a vampire) */
     case 448: v = (f32)craft_perk(c[3]); break;                                            /* HasPerk */
     case 47: v = (f32)osk_inv_count(osk_inv_player(), c[3]); break;                        /* GetItemCount */
     case 659: v = (f32)enchanted; break;                                                   /* EPTemperingItemIsEnchanted */
@@ -91,7 +91,7 @@ static int holds(const u32 c[OSK_REC_COND_U32], int enchanted, u32 item_form) {
         v = (f32)(es.weapon ? ui_item_in_list(osk_item_base(es.weapon), "WEAP", c[3]) : 0);
         break;
     }
-    default: return 0;
+    default: return ui_cond_player(W.ctx->quests, c); /* (HasSpell of the staffs, the house a workbench is at, ...) */
     }
     switch ((c[0] & 0xff) >> 5) {
     case 0: return v == want;
@@ -163,12 +163,18 @@ static void show_item(u32 form, u32 count) {
     craft_card(ui_swf_item_info(&s));
 }
 
+static int made_here(u32 bench) {
+    if (bench == craft.f.keyword) return bench != 0;
+    for (u32 i = 0; i < craft.nkw; i++) if (craft.kw[i] == bench) return 1;
+    return 0;
+}
+
 /* ---- making ---- */
 static void make_rows(void) {
     const OskRecLookup *t = ui_tab("COBJ");
     for (u32 i = 0; t && i < t->hdr.count; i++) {
         OskRecCobj c;
-        if (!osk_rec_lookup_row_at(t, i, &c, sizeof c) || c.bench != craft.f.keyword || !allowed(&c, 0, c.created)) continue;
+        if (!osk_rec_lookup_row_at(t, i, &c, sizeof c) || !made_here(c.bench) || !allowed(&c, 0, c.created)) continue;
         CraftRow *r = craft_add(c.created, c.count, craft.f.keyword == COOKING_POT ? FLAG_FOOD : 1u << metal_of(c.created));
         if (!r) break;
         r->rec = i;
@@ -254,7 +260,7 @@ static void improve_rows(void) {
     const OskRecLookup *t = ui_tab("COBJ");
     for (u32 k = 0; t && k < t->hdr.count; k++) {
         OskRecCobj c;
-        if (!osk_rec_lookup_row_at(t, k, &c, sizeof c) || c.bench != craft.f.keyword) continue;
+        if (!osk_rec_lookup_row_at(t, k, &c, sizeof c) || !made_here(c.bench)) continue;
         for (u32 i = 0; i < inv->n; i++) {
             const u32 form = inv->s[i].form;
             if (osk_item_base(form) != c.created || !osk_item_shown(form) || reachable(&inv->s[i]) <= quality_of(&inv->s[i])) continue;

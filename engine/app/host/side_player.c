@@ -54,6 +54,7 @@ static SpBook sp_book(OskQuestSys *qs, u32 q) {
 }
 /* over: completed, or it ran and stopped (many have no stage that completes them) */
 static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written nowhere: 1 over, 0 not yet, -1 not one of them */
+    if (side_house_built(q) >= 0) return osk_quest_get_stage(qs, q) >= 1010 && side_house_built(q); /* (Hearthfire: built on to the last chair) */
     if (q == 0xD1444u) return osk_quest_get_stage(qs, q) >= 400; /* (the end of the war has no objectives of its own: the speech) */
     if (q == 0x46EF3u) return osk_quest_get_stage(qs, q) >= 100; /* (MQ306: the talk with the dragons) */
     if (q == 0xB882Du || q == 0xB882Fu || q == 0xB8831u) return osk_quest_get_stage(qs, q) >= 10 && !osk_quest_is_running(qs, q); /* (TG00ArrestMonitor, TG01/TG04 kill monitors: they tell Brynjolf and stop) */
@@ -581,10 +582,13 @@ static int sp_craft(OskQuestSys *qs, u32 q, OskSideGoal *g) {
             const f32 *p = cells[c]->refs[i].pos;
             if (!ui_row("UFRN", base, &f, sizeof f) || f.sleep || (kw && !osk_q_form_has_keyword(qs, base, kw)) || osk_quest_ref_disabled(qs, ref)) continue;
             int makes = !item && (f.bench == OSK_BENCH_ALCHEMY || f.bench == OSK_BENCH_ALCHEMY2);
+            u32 all[64];
+            const u32 nall = osk_rec_lookup_list(ui_tab("UFRN"), f.keywords, 1, all, 64);
             const OskRecLookup *t = ui_tab("COBJ");
             for (u32 k = 0; item && t && k < t->hdr.count && !makes; k++) {
                 OskRecCobj r;
-                makes = osk_rec_lookup_row_at(t, k, &r, sizeof r) && r.created == item && r.bench == f.keyword;
+                if (!osk_rec_lookup_row_at(t, k, &r, sizeof r) || r.created != item) continue;
+                for (u32 b = 0; b < nall; b++) makes |= r.bench == all[b];
             }
             if (!makes || bot_d2(p, g_bot.pos) >= best) continue;
             best = bot_d2(p, g_bot.pos);

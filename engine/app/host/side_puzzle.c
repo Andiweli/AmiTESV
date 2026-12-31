@@ -118,6 +118,7 @@ static const Step k_steps[] = {
     {"DLC1VQ06", 10, 19, OSK_SIDE_USE, 0x02010A2Cu, 0, 0}, {"DLC1VQ06", 20, 29, OSK_SIDE_USE, 0x02019329u, 0, 0},
     {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Cu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Bu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C640u, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C641u, 0, 0},
     {"DLC1VQ06", 50, 69, OSK_SIDE_VISIT, 0x02009051u, 60, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WEAR, 0, 0x020118F9u, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WAIT, 0, 0, -60},
+    {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8AFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBDu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8B8u, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBEu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8BBu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8BFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FC0u, 0, 0}, /* (each shrine rises out of the ground for its prelate) */
     /* the Moth Priest, beaten: the vampires' charm makes him the court's thrall */
     {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_USE, 0x02007B88u, 0x101, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, /* (it holds him for half a minute, once a day) */
     /* Durnehviir is called to the fields by the western watchtower, three times: each time he teaches a word */
@@ -588,6 +589,8 @@ static int hunts(OskQuestSys *qs, u32 quest) { /* one of them, and not all are b
 }
 /* Hearthfire, once the first small house stands: every part each of its workbenches offers, in and outside, to the last
  * chair; what a new part makes possible is made the next time round. */
+static u32 s_built; /* the house nothing more can be made for */
+int side_house_built(u32 quest) { return quest != 0x0300305Eu && quest != 0x0300BE09u && quest != 0x03010BEEu ? -1 : s_built == quest; }
 static int house(OskQuestSys *qs, u32 quest, OskSideGoal *g) {
     static const u32 k_bench[3][17] = {
         {0x03003063, 0x03003066, 0x030030e0, 0x0300312a, 0x030030f3, 0x03005aa0, 0x03005aa1, 0x03003b02, 0x03003b04, 0x03003b06, 0x03003b08, 0x03003b0a, 0x03003b0c, 0x03003b0e, 0x03003b10, 0x03003b12, 0x03003b14},
@@ -599,11 +602,12 @@ static int house(OskQuestSys *qs, u32 quest, OskSideGoal *g) {
     else if (side_craft_last()) any = 1;
     else at++;
     for (; n < 600; at++) {
-        if (at >= 17) { if (!any) return 0; at = any = 0; }
+        if (at >= 17) { if (!any) return s_built = quest, 0; at = any = 0; }
         if (osk_quest_ref_disabled(qs, k_bench[h][at]) || !put(qs, g, OSK_SIDE_CRAFT, k_bench[h][at], SIDE_CRAFT_NEXT)) continue;
         n++;
         return 1;
     }
+    s_built = quest;
     return 0;
 }
 static u32 s_round;

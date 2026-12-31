@@ -1210,6 +1210,7 @@ static int more_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
 }
 
 /* Returns 1 and sets *v when the function is known. */
+static const char *s_vm_name; /* osk_quest_cond_ctda's */
 static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskCondCtx *ctx, f32 *v) {
     u32 quest = ctx ? ctx->quest : 0;
     u32 p1 = c->param1, p2 = c->param2;
@@ -1469,8 +1470,9 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     case OSK_CF_GET_VM_SCRIPT_VARIABLE: /* T-QUEST7: a variable of a script on reference p1 (the Blackreach lock's isOpen_var) */
     case OSK_CF_GET_VM_QUEST_VARIABLE: {
         const u32 obj = c->func == OSK_CF_GET_VM_SCRIPT_VARIABLE ? RP(p1) : p1;
-        const char *name = NULL;
-        if (c->str & OSK_AI_STR) { /* a package condition (quest_ai.osk) */
+        const char *name = s_vm_name;
+        if (name) {
+        } else if (c->str & OSK_AI_STR) { /* a package condition (quest_ai.osk) */
             const u32 o = c->str & ~OSK_AI_STR;
             if (qs->t.aist && o < hdr(qs->t.aist)->count) name = (const char *)qs->t.aist + hdr(qs->t.aist)->rows_offset + o;
         } else if (c->str && qs->t.strd) name = (const char *)qs->t.strd + hdr(qs->t.strd)->rows_offset + c->str;
@@ -1481,7 +1483,10 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
         const void *tab = (c->str & OSK_AI_STR) ? qs->t.aist : qs->t.strd;
         const u32 slot = (c->str * 2654435761u) >> 26;
         u32 id1, id2;
-        if (s_vmvar[slot].vm == qs->vm && s_vmvar[slot].tab == tab && s_vmvar[slot].str == c->str) {
+        if (s_vm_name) {
+            id1 = osk_script_name(qs->vm, name);
+            id2 = name[0] == ':' && name[1] == ':' ? osk_script_name(qs->vm, name + 2) : OSK_SCR_NONE;
+        } else if (s_vmvar[slot].vm == qs->vm && s_vmvar[slot].tab == tab && s_vmvar[slot].str == c->str) {
             id1 = s_vmvar[slot].id1;
             id2 = s_vmvar[slot].id2;
         } else {
@@ -1584,6 +1589,17 @@ static void cond_trace(OskQuestSys *qs, const OskRecCond *c, u32 at, const OskCo
              (unsigned)c->func, (unsigned)c->param1, (unsigned)c->param2, (unsigned)c->run_on, (int)c->param3, (double)v, known ? "" : " (unknown)", (unsigned)c->op, (double)c->value.f);
 }
 #endif
+int osk_quest_cond_ctda(OskQuestSys *qs, const u32 c[8], const char *name) {
+    const OskCondCtx ctx = {.subject = OSK_PLAYER_REF, .strict = 1};
+    OskRecCond r;
+    memset(&r, 0, sizeof r);
+    r.op = (u8)(c[0] >> 5 & 7u), r.flags = (u8)(c[0] & 0x1Fu), r.func = (u16)c[2];
+    r.value.glob = c[1], r.param1 = c[3], r.param2 = c[4], r.run_on = (u8)c[5], r.reference = c[6], r.param3 = (s32)c[7];
+    s_vm_name = name;
+    const int ok = eval_one(qs, &r, &ctx);
+    s_vm_name = NULL;
+    return ok;
+}
 int osk_quest_cond_eval(OskQuestSys *qs, OskRecCondRef ref, const OskCondCtx *ctx) {
     if (!ref.count || !qs->conds) return 1;
     if (ref.first + ref.count > qs->ncond) return 1;

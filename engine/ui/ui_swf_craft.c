@@ -232,6 +232,7 @@ const SwfMenu swf_menu_craft = {craft_open, craft_request, craft_buttons, craft_
 int osk_ui_open_craft(u32 furniture) {
     OskRecUnam name;
     if (!ui_row("UFRN", furniture, &craft.f, sizeof craft.f)) return 0;
+    craft.nkw = osk_rec_lookup_list(ui_tab("UFRN"), craft.f.keywords, 1, craft.kw, OSK_ARRAY_COUNT(craft.kw));
     craft.base = furniture;
     craft.name[0] = 0;
     switch (craft.f.bench) {

@@ -13491,6 +13491,7 @@ static struct {
     u32 ashes;                 /* the target is one who is this pile, 0: not */
     char prompt[OSK_PROMPT_LEN], notice[OSK_PROMPT_LEN];
     u32 use_req;
+    f32 use_t; /* no clip shows him going there: the menu, which stops the game, comes when the bench's own script has run */
     u8 last_bed_owned, unlist;
     f32 notice_t;
     u32 equip_rev, witems_rev;
@@ -14600,7 +14601,7 @@ static void items_activate(void) {
             IT.last_bed_owned = (u8)(DR.interior != 0);
             osk_quest_ref_used(osk_quest_app_sys(), t->ref, t->base);
             s_bench_ref = t->ref;
-            if (!sit_use(t->ref, t->base)) IT.use_req = t->base;
+            if (!sit_use(t->ref, t->base)) IT.use_req = t->base, IT.use_t = 0.5f;
         }
         return;
     }
@@ -14623,6 +14624,7 @@ static void items_activate(void) {
 }
 
 int osk_app_take_use_request(u32 *base) {
+    if (IT.use_t > 0.f) return *base = 0;
     *base = IT.use_req;
     IT.use_req = 0;
     return *base != 0;
@@ -14927,7 +14929,7 @@ static void use_frame(const OskFrameView *v) {
                 if (app_jail_bed(u.base)) {
                 } else if (!bed_barred(u.ref, u.base, is_owned(u.ref, DR.interior ? DR.interior_cell : 0))) {
                     IT.last_bed_owned = (u8)(DR.interior != 0);
-                    IT.use_req = u.base;
+                    IT.use_req = u.base, IT.use_t = 0.5f;
                 }
             }
         }
@@ -14973,6 +14975,7 @@ static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     u32 world = DR.interior ? 0 : DR.cur_world, cell = DR.interior ? DR.interior_cell : 0;
     osk_witems_set_player(A.player.pos, A.player.heading, world, cell);
     IT.notice_t -= dt;
+    IT.use_t -= dt;
     IT.in = in ? *in : (OskInput){0};
     if (!app_paused()) items_autoloot(&IT.in, dt);
     if (s_bot_press) s_bot_press = 0, IT.in.pressed |= OSK_BTN_CROSS;
