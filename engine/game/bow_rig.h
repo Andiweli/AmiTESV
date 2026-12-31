@@ -21,6 +21,12 @@ extern "C" {
 #define OSK_BOW_LET_GO_S 1.0f  /* InitiateWinBegin */
 #define OSK_BOW_FLIES_S 0.0333f /* Bow_Release arrowRelease; crouched and in the first person 0.0667 */
 #define OSK_BOW_FLIES_LATE_S 0.0667f
+/* CrossBow_Release: one clip of 2.8333 s from the shot to the crossbow spanned again, at the weapon's speed or 1.3 with Quick
+ * Shot (the ability's 30%): arrowRelease, the sound of the crank, arrowAttach. The shot is its first 0.2 s, the rest the reload. */
+#define OSK_XBOW_FLIES_S 0.1333f
+#define OSK_XBOW_LOOSE_S 0.2f
+#define OSK_XBOW_BOLT_S 0.5333f
+#define OSK_XBOW_RELOAD_S 2.6333f /* at weapon speed 1 */
 #define OSK_BOW_AGAIN_S 0.58f  /* Bow_Release AttackWinStart */
 #define OSK_BOW_DRAW_S 1.6667f /* bowDrawn */
 

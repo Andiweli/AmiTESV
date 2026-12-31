@@ -10,6 +10,7 @@ static const char *const kGaitWay[GS_COUNT][8] = { /* forward, then clockwise */
 /* by skeleton folder and what is in hand (AK_*, -1 whatever); ways NULL: right, back and left by name */
 static const struct { const char *dir; s8 arm, way; const char *pre, *post, *side[3]; } kGaits[] = {
     {"character", AK_2H, GS_LONG, "2hm_walk", "", {0}}, {"character", AK_BOW, GS_LONG, "bow_walk", "", {0}},
+    {"character", AK_XBOW, GS_LONG, "dlc01/crossbow_walk", "", {0}},
     {"character", -1, GS_LONG, "1hm_walk", "", {0}},
     {"draugr", AK_1H, GS_LONG, "1hm", "", {0}}, {"draugr", AK_2H, GS_LONG, "2hm", "", {0}}, {"draugr", AK_BOW, GS_LONG, "bow", "", {0}},
     {"draugr", -1, GS_LONG, "_h2h", "", {0}},

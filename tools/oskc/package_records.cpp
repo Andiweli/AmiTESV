@@ -168,7 +168,7 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
     std::unordered_map<u32, std::array<u8, 3>> cls;        // CLAS: weights of One-handed, Two-handed, Archery
     struct Weap { std::string model; u8 anim = 0; u16 damage = 0; bool magic = false; };
     std::unordered_map<u32, Weap> weaps;
-    std::unordered_map<u32, f32> ammo, armor;              // AMMO damage; ARMO rating
+    std::unordered_map<u32, f32> ammo, bolts, armor;       // AMMO damage (bolts: those without "non-bolt"); ARMO rating
     RecordData d;
     // (LItemWeapon1HIronAndSteelOnly has the light of a room for its third weapon: whoever rolled it had none)
     auto can_carry = [&](u32 form) {
@@ -280,7 +280,10 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
             w.magic = d.find(tag("EITM")) != nullptr;
             weaps[r.form_id] = std::move(w);
         } else if (t == tag("AMMO")) {
-            if (const Subrecord *s = d.find(tag("DATA")); s && s->size >= 12) ammo[r.form_id] = rdf(s->data + 8);
+            if (const Subrecord *s = d.find(tag("DATA")); s && s->size >= 12) {
+                ammo[r.form_id] = rdf(s->data + 8);
+                if (!(s->data[4] & 4)) bolts[r.form_id] = rdf(s->data + 8);
+            }
         } else if (t == tag("ARMO")) {
             if (const Subrecord *s = d.find(tag("DNAM")); s && s->size >= 4) armor[r.form_id] = (f32)rd32(s->data) * 0.01f;
         } else if (t == tag("OTFT")) {
@@ -698,7 +701,7 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
         case 4: return "WeaponMace";
         case 5: case 6: return "WeaponBack";
         case 7: return "WeaponBow";
-        case 9: return "WeaponCrossBow";
+        case 9: return "WeaponBow";
         default: return nullptr;  // hand-to-hand, staff (in the hand or not there: no sheath node)
         }
     };
@@ -782,7 +785,7 @@ bool convert_packages(const esm::LoadOrder &lo, actors::Result &A, std::vector<s
             h.staff = staff;
             // a shield goes with a one-handed weapon, arrows or bolts with a bow; the best of each, the first of equals
             const u8 a = weaps[h.weapon].anim;
-            const std::unordered_map<u32, f32> *with = a >= 1 && a <= 4 ? &armor : a == 7 || a == 9 ? &ammo : nullptr;
+            const std::unordered_map<u32, f32> *with = a >= 1 && a <= 4 ? &armor : a == 7 ? &ammo : a == 9 ? &bolts : nullptr;
             u32 &to = with == &armor ? h.shield : h.ammo;
             f32 top = 0.f;
             if (with)

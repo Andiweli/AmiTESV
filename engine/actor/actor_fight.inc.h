@@ -140,6 +140,6 @@ void osk_actors_as_foe(u32 ref, OskActorFoe *f) { /* what whom fights `ref` sees
     f->staggered = a->combat == 1 || a->knocked_down;
     f->swings = a->combat == 3 ? a->tactic == OSK_TACTIC_POWER_ATTACK ? 2 : 1 : 0;
     f->blocking = (u8)guard_up(a), f->in_water = a->swimming;
-    f->melee = !(a->arm_kind == AK_BOW && !a->by_hand);
+    f->melee = !(SHOOTS(a->arm_kind) && !a->by_hand);
     f->radius = body_of(a)->radius * a->scale;
 }

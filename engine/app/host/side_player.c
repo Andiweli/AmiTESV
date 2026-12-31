@@ -1257,6 +1257,10 @@ static u32 sp_twin(OskQuestSys *qs, u32 q) {
     }
     return 0;
 }
+static int sp_in_line(u32 q) {
+    for (u32 i = 0; i < SP.nline; i++) if (SP.line[i] == q) return 1;
+    return 0;
+}
 static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     replay_dialogue_targets(qs, q, osk_quest_get_stage(qs, q), 1);
     g_talk_actor = v->speaker;
@@ -1274,6 +1278,8 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
         if (v->choice_topic[i] == 0xE38BBu || v->choice_topic[i] == 0x6F206u || v->choice_topic[i] == 0x75C9Du) return (int)i; /* "I'm sure. The Blades need new members." (three times); "Sure, I can teach you."; "I do. Now and forever." */
     }
     for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == 0x47AC5u) return (int)i; /* the beaten brawler's: what the fight was for, not the threat again */
+    for (u32 i = 0; i < v->nchoices; i++) /* Lord Harkon's gift: taken by who goes on with the vampires (DLC1VQ03Vampire), else refused */
+        if ((v->choice_topic[i] == 0x02003B9Bu && sp_in_line(0x02004C3Du)) || (v->choice_topic[i] == 0x02003B9Au && !sp_in_line(0x02004C3Du))) return (int)i;
     int c = replay_choice(qs, q, v);
     const OskRecInfo *line = c < 0 && v->info ? (const OskRecInfo *)osk_rec_find(qs->t.info, v->info) : NULL;
     const u32 *links = line && line->choices.count ? (const u32 *)osk_rec_list(qs->t.info, line->choices, 1) : NULL;

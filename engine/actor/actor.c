@@ -101,15 +101,16 @@ enum { CLIP_IDLE = 0, CLIP_WALK, CLIP_RUN, CLIP_TURN_L, CLIP_TURN_R, CLIP_ATTACK
        CLIP_D_WIDLE, CLIP_D_WLAND, CLIP_D_WLEAVE, CLIP_D_WINHALE, CLIP_D_WFLAME,
        CLIP_D_TINHALE, CLIP_D_TFLAME, /* issue #4: a shout from a tower perch: inhale, exhale */
        CLIP_D_END,
-       CLIP_ARM = CLIP_D_END, CLIP_COUNT = CLIP_ARM + 3 * 6 }; /* weapon in hand: AK_* x AC_* (osk_arm_set) */
+       CLIP_ARM = CLIP_D_END, CLIP_COUNT = CLIP_ARM + 4 * 6 }; /* weapon in hand: AK_* x AC_* (osk_arm_set) */
 /* What is carried, by the node it hangs from when put away, and the clips of fighting with it. */
-enum { AK_NONE = 0, AK_1H, AK_2H, AK_BOW, AK_COUNT };
+enum { AK_NONE = 0, AK_1H, AK_2H, AK_BOW, AK_XBOW, AK_COUNT };
+#define SHOOTS(kind) ((kind) >= AK_BOW)
 /* What an attachment is: a thing that hangs where it hangs, the arrows on an archer's back, the one on the string, a staff (it
  * has no place on the body: in the hand or not to be seen). */
 enum { AT_PLAIN = 0, AT_QUIVER, AT_ARROW, AT_STAFF, AT_TORCH };
 enum { AC_IDLE = 0, AC_WALK, AC_RUN, AC_ATK1, AC_ATK2, AC_EQUIP, AC_COUNT };
 #define ARM_CLIP(kind, c) (CLIP_ARM + ((kind) - 1) * AC_COUNT + (c))
-OSK_STATIC_ASSERT(AK_BOW == OSK_ARM_KINDS && AC_COUNT == OSK_ARM_CLIPS, "arm clips");
+OSK_STATIC_ASSERT(AK_XBOW == OSK_ARM_KINDS && AC_COUNT == OSK_ARM_CLIPS, "arm clips");
 #define CLIP_BASE_COUNT CLIP_D_GIDLE
 static const char *const kDragonClips[CLIP_D_END - CLIP_BASE_COUNT] = {
     OSK_DRAGON_CLIP_GROUND_IDLE, OSK_DRAGON_CLIP_GROUND_WALK, OSK_DRAGON_CLIP_LAND, OSK_DRAGON_CLIP_TAKEOFF,
@@ -3000,6 +3001,12 @@ static int staff_takes_hand(const Actor *a) {
 }
 /* What an archer's string does (OSK_BOW_*), and *t in the time of the human archer's clips (a draugr draws in its own). */
 static int bow_state(const Actor *a, f32 *t) {
+    if (a->arm_kind == AK_XBOW) { /* spanned, but for the shot and the reload after it: one clip */
+        const AnimSet *S = &G.sets[a->set];
+        f32 end = 0.f;
+        *t = a->combat_t;
+        return a->combat == 3 && !a->combat_dead && a->arm_out && combat_clip(a, S, t, &end) == &S->clip[ARM_CLIP(AK_XBOW, AC_ATK2)] ? OSK_BOW_RELEASE : OSK_BOW_REST;
+    }
     const AnimSet *S = &G.sets[a->set];
     const int draw = ARM_CLIP(AK_BOW, AC_ATK1);
     f32 end = 0.f;
@@ -3016,6 +3023,7 @@ static int att_seen(const Actor *a, u32 k) {
     if (a->staff_out && a->arm_kind && (int)k == a->arm_att && staff_takes_hand(a)) return 0; /* the hand has the staff */
     if (a->att_role[k] == AT_ARROW) { /* arrowAttach to arrowRelease */
         const int st = bow_state(a, &t);
+        if (a->arm_kind == AK_XBOW) return a->arm_out && !a->combat_dead && (st == OSK_BOW_REST || t < OSK_XBOW_FLIES_S || t >= OSK_XBOW_BOLT_S);
         return (st == OSK_BOW_DRAW && t >= OSK_BOW_ARROW_S) || (st == OSK_BOW_RELEASE && t < OSK_BOW_FLIES_S);
     }
     return k + 1 != a->shield_att || a->shield_up;
@@ -3025,7 +3033,7 @@ static OskGpuMesh att_bow(const Actor *a, u32 k, const OskResSubmeshInfo **subs,
     f32 t;
     if (!a->bow || !a->bow_res || (int)k != a->arm_att || a->dist > 3000.f) return 0;
     const int st = bow_state(a, &t);
-    if (st == OSK_BOW_REST || !att_seen(a, k)) return 0;
+    if ((st == OSK_BOW_REST && !(a->arm_kind == AK_XBOW && a->arm_out)) || !att_seen(a, k)) return 0;
     const OskGpuMesh g = osk_res_mesh_draw_info(a->bow_res, subs, n, NULL);
     return g && (*pal = osk_bow_palette(a->bow, (OskBowState)st, t, 0.f)) != NULL ? g : 0;
 }
@@ -3043,11 +3051,12 @@ static void att_loose(Actor *a, const AnimSet *S, const u32 *al, u32 n) {
         const u64 key = (u64)al[i * 4] | ((u64)al[i * 4 + 1] << 32);
         if (al[i * 4 + 2] || !al[i * 4 + 3]) continue;
         if (key) att_add(a, key, mag_hand(S, MCS_STAFF, 0) || S->off_bone < 0 ? S->hand_bone : S->off_bone, AT_STAFF);
-        else if (a->arm_kind == AK_BOW && s_arrows_fn) {
+        else if (SHOOTS(a->arm_kind) && s_arrows_fn) {
             u64 quiver = 0, arrow = 0;
             s_arrows_fn(al[i * 4 + 3], &quiver, &arrow);
             att_add(a, quiver, osk_anim_skeleton_find(&S->skel, osk_anim_name_hash("QUIVER")), AT_QUIVER);
-            att_add(a, arrow, S->hand_bone, AT_ARROW);
+            const int magic = a->arm_kind == AK_XBOW ? osk_anim_skeleton_find(&S->skel, osk_anim_name_hash("NPC R MagicNode [RMag]")) : -1;
+            att_add(a, arrow, magic >= 0 ? magic : S->hand_bone, AT_ARROW);
         }
     }
 }
@@ -3192,7 +3201,7 @@ static void held_add(Actor *a, const AnimSet *S, const u32 *al, u32 held_n) {
         if (kind && !a->arm_kind && S->have[ARM_CLIP(kind, AC_IDLE)])
             a->arm_kind = (u8)kind, a->arm_att = (s8)a->attach_count, a->arm_scb = osk_scabbard_mask(key);
         if (kind == AK_BOW && a->arm_att == (s8)a->attach_count && (a->bow = osk_bow_skin(key)) != NULL)
-            a->bow_res = osk_res_mesh_acquire(osk_bow_skin_mesh(a->bow), 1.0f);
+            a->bow_res = osk_res_mesh_acquire(osk_bow_skin_mesh(a->bow), 1.0f), a->arm_kind = osk_bow_kind(a->bow) >= 2 && S->have[ARM_CLIP(AK_XBOW, AC_IDLE)] ? AK_XBOW : AK_BOW;
         a->att_res[a->attach_count] = osk_res_mesh_acquire(key, 1.0f);
         a->att_bone[a->attach_count++] = (u16)b;
     }
@@ -6562,7 +6571,7 @@ static const OskAnimClip *combat_clip(const Actor *a, const AnimSet *S, f32 *t, 
     int c = a->combat == 1 ? CLIP_STAGGER : a->combat == 2 ? CLIP_DEATH : a->combat == 3 ? (a->atk_clip ? a->atk_clip : CLIP_ATTACK) : -1;
     if (c < 0 || !S->have[c]) return NULL;
     *end = S->clip[c].duration;
-    if (c == ARM_CLIP(AK_BOW, AC_ATK1) && S->have[c + 1]) {
+    if ((c == ARM_CLIP(AK_BOW, AC_ATK1) || c == ARM_CLIP(AK_XBOW, AC_ATK1)) && S->have[c + 1]) {
         *end += S->clip[c + 1].duration;
         if (*t > S->clip[c].duration) *t -= S->clip[c].duration, c++;
     }
@@ -10217,7 +10226,7 @@ static int combat_strikes(Actor *a, AnimSet *S, f32 d, f32 dx, f32 dy) {
     OskActorSwing s;
     memset(&s, 0, sizeof s);
     s.pace = 1.f, s.held = OSK_ATKH_ANY;
-    if (!G.pick_fn || (a->arm_kind == AK_BOW && !a->by_hand)) {
+    if (!G.pick_fn || (SHOOTS(a->arm_kind) && !a->by_hand)) {
         if (fabsf(off) >= 0.6f) return -1;
     } else {
         s.style = style_of(a), s.staggered = a->foe.staggered, s.blocking = a->foe.blocking;
@@ -10302,10 +10311,10 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     if (a->combat == 3 && a->warn_clip && !a->arrives && a->combat_reach > 0.f && a->combat_soft != SOFT_THREAT) a->combat = 4, a->combat_t = 0.f; /* enough of that */
     if (a->combat == 1 || a->combat == 3) {
         f32 at = 0.f, dur = 0.6f;
-        const int draws = a->combat == 3 && a->atk_clip == ARM_CLIP(AK_BOW, AC_ATK1) && !a->atk_row && S->have[a->atk_clip];
+        const int draws = a->combat == 3 && (a->atk_clip == ARM_CLIP(AK_BOW, AC_ATK1) || a->atk_clip == ARM_CLIP(AK_XBOW, AC_ATK1)) && !a->atk_row && S->have[a->atk_clip];
         const f32 pace = a->combat == 3 && a->atk_pace > 0.f ? a->atk_pace : 1.f;
         const OskAnimClip *c = combat_clip(a, S, &at, &dur);
-        const f32 hit_t = draws ? S->clip[a->atk_clip].duration + OSK_BOW_FLIES_S : a->hit_at > 0.f ? a->hit_at : dur * 0.45f;
+        const f32 hit_t = draws ? S->clip[a->atk_clip].duration + (a->arm_kind == AK_XBOW ? OSK_XBOW_FLIES_S : OSK_BOW_FLIES_S) : a->hit_at > 0.f ? a->hit_at : dur * 0.45f;
         if (a->combat == 3 && !a->combat_hit_fired && a->combat_t >= hit_t) {
             const f32 next = draws || !c || !(a->hit_at > 0.f) ? 0.f : hit_time(c, a->hit_at); /* (a combination strikes again) */
             if (next > 0.f) a->hit_at = next;
@@ -10353,7 +10362,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
     f32 dx = a->combat_target[0] - a->pos[0], dy = a->combat_target[1] - a->pos[1], d = sqrtf(dx * dx + dy * dy);
     const int flees = a->flees && !a->combat_soft && a->keep_cornered <= 0.f && d > 1.f;
     const int level = fabsf(a->combat_target[2] - a->pos[2]) <= CHASE_LEVEL || a->hover > 0.f; /* a blow does not reach another floor */
-    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= 300.f && !(a->arm_kind == AK_BOW && !a->by_hand); /* (else: shoots, or just swings) */
+    const int strikes = G.pick_fn && !a->combat_soft && a->combat_reach <= 300.f && !(SHOOTS(a->arm_kind) && !a->by_hand); /* (else: shoots, or just swings) */
     const int casts = a->keep_max > 0.f && style_of(a)->magic > 0.5f; /* its hands are for its spells, as long as it has magicka for them */
     if (!flees) a->hides = 0;
     else if (flee_hides(a, (AnimSet *)S, col, d, dt)) return 1;
@@ -10432,7 +10441,7 @@ static int combat_behave(Actor *a, const OskCollisionWorld *col, f32 dt) {
         a->walk_w = approach(a->walk_w, 0.f, dt * 6.f);
         a->run_w = approach(a->run_w, 0.f, dt * 4.f);
         a->speed = 0.f;
-        if (!strikes && a->combat_cool <= 0.f && ready && S->have[CLIP_ATTACK] && (!a->combat_soft || (a->arm_kind == AK_BOW && a->combat_soft != SOFT_THREAT))) {
+        if (!strikes && a->combat_cool <= 0.f && ready && S->have[CLIP_ATTACK] && (!a->combat_soft || (SHOOTS(a->arm_kind) && a->combat_soft != SOFT_THREAT))) {
             const int what = combat_strikes(a, (AnimSet *)S, d, dx, dy);
             if (what > 0) return 1;
             a->combat_cool = what < 0 ? 0.f : 0.25f;
@@ -10732,12 +10741,12 @@ int osk_actors_heard(u32 ref, OskActorHeard *o) {
 }
 int osk_actors_has_bow(u32 ref) {
     const Actor *a = find_actor(ref);
-    return a && a->arm_kind == AK_BOW && !a->by_hand && !bare(a);
+    return a && SHOOTS(a->arm_kind) && !a->by_hand && !bare(a);
 }
 int osk_actors_arm(u32 ref) {
     const Actor *a = find_actor(ref);
     if (!a || !a->arm_kind || a->combat_dead || a->disarmed || a->arm_next_n || bare(a) || G.sets[a->set].arm_built_in) return 0;
-    return a->arm_kind == AK_BOW ? OSK_ACTOR_ARM_BOW : OSK_ACTOR_ARM_BLADE;
+    return SHOOTS(a->arm_kind) ? OSK_ACTOR_ARM_BOW : OSK_ACTOR_ARM_BLADE;
 }
 int osk_actors_rearm(u32 ref, const u32 (*held)[4], u32 n) {
     Actor *a = find_actor(ref);
@@ -11470,6 +11479,7 @@ s32 osk_actors_get_anim_var_int(u32 ref, const char *name) {
         if (a->arm_kind == AK_1H) return 1;
         if (a->arm_kind == AK_2H) return 5;
         if (a->arm_kind == AK_BOW) return 7;
+        if (a->arm_kind == AK_XBOW) return 12; /* (9 is a staff there; the graph's number for a crossbow) */
         return 0;
     }
     if (nh == hkb_hash("iLeftHandType")) return a->shield && (!a->shield_att || a->shield_up) ? 10 : a->torch_out ? 11 : 0;

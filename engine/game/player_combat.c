@@ -330,7 +330,7 @@ f32 osk_pcombat_zoom_fov(const OskPlayerCombat *pc, f32 fov) {
 /* Crossbow: attack held = aim (Eagle Eye works as with a bow), let go = the bolt flies at full power, then reload. */
 static void update_crossbow(OskPlayerCombat *pc, u32 held, u32 *pressed, const OskGameSettings *s, f32 dt, const OskCombatGmst *g) {
     const int busy_now = busy(pc) && pc->action != OSK_BODY_ACT_BOW_LOOSE;
-    if (pc->xbow_state == OSK_XBOW_NONE) pc->xbow_state = pc->has_ammo ? OSK_XBOW_READY : OSK_XBOW_FIRED;
+    if (pc->xbow_state == OSK_XBOW_NONE) pc->xbow_state = OSK_XBOW_READY; /* (drawn, it has its bolt: crossbow_equip's arrowAttach) */
     pc->eagle_zoom = 0;
     pc->time_scale = 1.0f;
     switch (pc->xbow_state) {

@@ -288,8 +288,9 @@ std::string normalize_asset_path(const std::string &in, const char *root) {
     }
     if (o.empty()) return o;
     std::string r = root;  // e.g. "meshes/"
-    if (o.compare(0, r.size(), r) != 0) o = r + o;
-    return o;
+    if (o.compare(0, r.size(), r) == 0) return o;
+    const size_t cut = o.find("/" + r); /* a path of the makers' own: what is before the root goes, as in util.cpp */
+    return cut != std::string::npos ? o.substr(cut + 1) : r + o;
 }
 
 }  // namespace esm

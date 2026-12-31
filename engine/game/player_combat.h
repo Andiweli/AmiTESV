@@ -32,12 +32,6 @@ typedef enum OskCrossbowState {
     OSK_XBOW_RELOADING
 } OskCrossbowState;
 /* [DLC, UESP; Dawnguard.esm is not available to check] */
-/* CrossBow_Release: one clip of 2.8333 s from the shot to the crossbow spanned again, at the weapon's speed or 1.3 with Quick
- * Shot (the ability's 30%): arrowRelease, the sound of the crank, arrowAttach. The shot is its first 0.2 s, the rest the reload. */
-#define OSK_XBOW_FLIES_S 0.1333f
-#define OSK_XBOW_LOOSE_S 0.2f
-#define OSK_XBOW_BOLT_S 0.5333f
-#define OSK_XBOW_RELOAD_S 2.6333f /* at weapon speed 1 */
 #define OSK_XBOW_ARMOR_PEN 0.50f    /* Dawnguard enhanced crossbows ignore half the armour */
 #define OSK_XBOW_STAGGER_CHANCE 0.50f
 

@@ -6021,7 +6021,7 @@ static void cb_npc_looses(const OskCombatant *c, u32 i, const f32 to[3], f32 up)
     const f32 at[3] = {to[0], to[1], to[2] + up};
     f32 from[3] = {p[0], p[1], p[2] + CB.caps[i].height * 0.78f}, d[3];
     f32 speed = OSK_ARROW_SPEED, gravity = OSK_ARROW_FALL;
-    OskRecWeap bow;
+    OskRecWeap bow = {0};
     osk_arrow_proj_params(c->ammo ? osk_item_base(c->ammo) : 0u, &speed, &gravity);
     if (osk_rec_lookup_row(&CB.weap, osk_item_base(cb_weapon_of(c->ref_id)), &bow, sizeof bow)) osk_arrow_launch(1.f, bow.anim_type == 9 ? 0.f : bow.speed, &speed, &gravity);
     osk_arrow_aim_ex(from, at, speed, gravity, d);
@@ -6044,6 +6044,7 @@ static void cb_npc_looses(const OskCombatant *c, u32 i, const f32 to[3], f32 up)
     af.speed = speed, af.gravity = gravity;
     af.damage = c->attack.weapon_damage, af.shooter_skill = c->attack.skill;
     af.place = cb_place();
+    af.bolt = bow.anim_type == 9;
     osk_arrows_fire_ex(&af);
     if (getenv("OSK_FIGHT_TRACE")) OSK_LOGI("combat: %08x shoots %08x for %.0f", (unsigned)c->ref_id, (unsigned)c->ammo, (double)af.damage);
 }

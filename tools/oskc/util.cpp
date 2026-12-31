@@ -131,8 +131,9 @@ std::string norm_texture_path(const std::string &p) {
     if (k == std::string::npos) return std::string();
     s.erase(0, k);
     if (s.empty()) return s;
-    if (!starts_with(s, "textures/")) s = "textures/" + s;
-    return s;
+    if (starts_with(s, "textures/")) return s;
+    const size_t in = s.find("/textures/"); /* (Dawnguard: "dlc01/build/pc/data/textures/dlc01/...") */
+    return in != std::string::npos ? s.substr(in + 1) : "textures/" + s;
 }
 
 u16 f32_to_f16(float f) {

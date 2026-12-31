@@ -295,10 +295,11 @@ static inline int osk_anim_set_optional(const char *path) {
     return 0;
 }
 
-/* Fighting with a weapon in hand, per folder of skeletons: for a one-handed weapon, a two-handed one and a bow each the
- * idle, walk, run, two attacks (a bow: the draw, the shot) and the draw from the sheath. 0 = none: the set's own walk, run
+/* Fighting with a weapon in hand, per folder of skeletons: for a one-handed weapon, a two-handed one, a bow and a crossbow each the
+ * idle, walk, run, two attacks (a bow: the draw, the shot; a crossbow: it is
+ * aimed, then shot and spanned) and the draw from the sheath. 0 = none: the set's own walk, run
  * or attack. Without the idle that kind of weapon stays put away. */
-enum { OSK_ARM_KINDS = 3, OSK_ARM_CLIPS = 6 };
+enum { OSK_ARM_KINDS = 4, OSK_ARM_CLIPS = 6 };
 typedef struct OskArmSetDesc {
     const char *dir;                                /* what OskAnimSetDesc.skeleton starts with */
     const char *clip[OSK_ARM_KINDS * OSK_ARM_CLIPS];
@@ -311,7 +312,9 @@ static const OskArmSetDesc kOskArmSets[] = {
       OSK_AS_H "2hm_idle.hkx", OSK_AS_H "2hm_walkforward.hkx", OSK_AS_H "2hm_runforward.hkx", OSK_AS_H "2hm_attackright.hkx",
       OSK_AS_H "2hm_attackleft.hkx", OSK_AS_H "2hw_equip.hkx",
       OSK_AS_H "bow_idleheld.hkx", OSK_AS_H "bow_walkforward.hkx", OSK_AS_H "bow_runforward.hkx", OSK_AS_H "bow_drawlight.hkx",
-      OSK_AS_H "bow_release.hkx", OSK_AS_H "bow_equip.hkx"}, 0},
+      OSK_AS_H "bow_release.hkx", OSK_AS_H "bow_equip.hkx",
+      OSK_AS_H "dlc01/crossbow_idledrawn.hkx", OSK_AS_H "dlc01/crossbow_walkforward.hkx", OSK_AS_H "dlc01/crossbow_runforward.hkx",
+      OSK_AS_H "dlc01/crossbow_aim.hkx", OSK_AS_H "dlc01/crossbow_release.hkx", OSK_AS_H "dlc01/crossbow_equip.hkx"}, 0},
     {OSK_AS_A "draugr/", /* and the skeletons */
      {OSK_AS_D "1hmidle.hkx", OSK_AS_D "1hmforward.hkx", OSK_AS_D "1hmfastforward.hkx", OSK_AS_D "1hmattacka.hkx",
       OSK_AS_D "1hmattackf.hkx", OSK_AS_D "1hmequip.hkx",
