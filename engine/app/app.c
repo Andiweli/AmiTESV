@@ -7984,6 +7984,15 @@ static int auto_skipped(u32 i) {
     }
     return skip;
 }
+/* The test player walks at somebody and gets nowhere (a post or a person right in the way): aside, to the left and to the right by turns, then on. */
+static void auto_aside(OskInput *in, f32 dt) {
+    static f32 at[2], t;
+    if (!s_bot) return;
+    if (hypotf(A.player.pos[0] - at[0], A.player.pos[1] - at[1]) > 40.f) at[0] = A.player.pos[0], at[1] = A.player.pos[1], t = 0.f;
+    if ((t += dt) < 1.5f) return;
+    const f32 k = fmodf(t - 1.5f, 6.f);
+    if (fmodf(k, 3.f) < 1.5f) in->lx = k < 3.f ? -1.f : 1.f, in->ly = -0.3f;
+}
 static void cb_autoplay(OskInput *in, f32 dt) {
     CB.auto_t += dt;
     in->buttons = in->pressed = 0;
@@ -8056,10 +8065,19 @@ static void cb_autoplay(OskInput *in, f32 dt) {
     A.camera.yaw += dh * (dt * 4.f > 1.f ? 1.f : dt * 4.f);
     A.camera.pitch = -0.1f;
     f32 d = sqrtf(bd >= 1.6e7f ? bd - 1.6e7f : bd);
-    if (rounds) { in->ly = fabsf(dh) < 0.8f ? 1.f : 0.f; return; }
+    if (rounds) {
+        in->ly = fabsf(dh) < 0.8f ? 1.f : 0.f;
+        auto_aside(in, dt);
+        return;
+    }
     if (CB.pc.ranged) { /* from where it is seen: the string drawn and held a while, then let go */
         A.camera.pitch = atan2f(CB.caps[best].feet[2] + 60.f - A.player.pos[2] - 110.f, d);
-        if (d > 1400.f || !cb_sees(A.player.pos, CB.caps[best].feet)) { in->ly = 1.f; return; }
+        if (s_bot) A.camera.mode = OSK_CAMERA_FIRST; /* (in a doorway the other camera stands against the wall, and he shot into the air) */
+        if (d > 1400.f || !cb_sees(A.player.pos, CB.caps[best].feet)) {
+            in->ly = 1.f;
+            auto_aside(in, dt);
+            return;
+        }
         CB.auto_atk_t += dt;
         if (CB.auto_atk_t > 4.f) CB.auto_atk_t = 0.f;
         if (CB.auto_atk_t < 2.4f) {
@@ -8093,7 +8111,12 @@ static void cb_autoplay(OskInput *in, f32 dt) {
         aside = fmaxf(0.f, aside - dt * 0.5f);
         narrow = aside > 6.f || (narrow && aside > 1.f);
         const f32 arc = narrow ? 0.45f : 1.5f, behind = narrow ? 0.f : 110.f;
-        for (u32 j = 0; j < CB.cap_n; j++) {
+        static u32 foe; /* (no blow for a while, and the friend stands there still, Neloth in the doorway of Nchardak: he strikes all the same, two or three times) */
+        static f32 foe_hp, idle_t;
+        const f32 left = osk_combatant_get(CB.cap_ref[best])->av.cur[OSK_AV_HEALTH];
+        idle_t = foe != CB.cap_ref[best] || left < foe_hp ? 0.f : idle_t + dt;
+        foe = CB.cap_ref[best], foe_hp = left;
+        for (u32 j = 0; j < CB.cap_n && (idle_t < 8.f || fmodf(idle_t, 8.f) > 3.f); j++) {
             const OskCombatant *o = osk_combatant_get(CB.cap_ref[j]);
             if ((int)j == best || !o || (o->flags & OSK_CBT_F_DEAD) || ((o->flags & OSK_CBT_F_HOSTILE) && !side_friend(CB.cap_ref[j]))) continue;
             const f32 ox = CB.caps[j].feet[0] - A.player.pos[0], oy = CB.caps[j].feet[1] - A.player.pos[1], od = sqrtf(ox * ox + oy * oy);
@@ -10223,6 +10246,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
 static void quest_step(f32 dt, const OskInput *in);
 /* ---- T-QUEST / T-NEWGAME: script hooks (player MoveTo, controls, race menu, messages, fades) + package directives */
 #define QG_DIRECTED 96
+#define DRAGON_SEAT "dlc02/special_dragonmountsitidle" /* whoever rides one */
 static const struct { u32 form; const char *name; } kRaces[] = {
     {0x13746, "Nord"}, {0x13748, "Redguard"}, {0x13741, "Breton"}, {0x13744, "Imperial"}, {0x13740, "Argonian"},
     {0x13745, "Khajiit"}, {0x13742, "Dark Elf"}, {0x13743, "High Elf"}, {0x13749, "Wood Elf"}, {0x13747, "Orc"},
@@ -11555,7 +11579,22 @@ static void qg_directives(f32 dt) {
             u32 lw = 0, lc = 0;
             int goes_round;
             const int pose = osk_quest_ref_pose(qs, d[i].ref, ad.anchor, ad.anchor_rot, &ad.idle_clip, &ad.t, &goes_round);
-            if (pose) { /* at Helgen's block; 2: where he stands */
+            f32 seat[12];
+            OskActorState drake;
+            if (d[i].dragon && osk_actors_get_loaded(d[i].dragon, &drake) && osk_actors_saddle(d[i].dragon, seat)) {
+                /* on a dragon's back, in the seat the player has there (app_mount.inc.h): its saddle bone, turned the way it faces */
+                f32 to[9], m[9];
+                osk_refr_rot3((const f32[3]){0.f, 0.f, drake.heading}, to);
+                for (int r = 0; r < 3; r++) {
+                    ad.anchor[r] = drake.pos[r] + to[r * 3] * seat[3] + to[r * 3 + 1] * seat[7] + to[r * 3 + 2] * seat[11];
+                    for (int c = 0; c < 3; c++) m[r * 3 + c] = to[r * 3] * seat[c] + to[r * 3 + 1] * seat[4 + c] + to[r * 3 + 2] * seat[8 + c];
+                }
+                osk_refr_rot_from3(m, ad.anchor_rot);
+                ad.idle_clip = osk_path_key("meshes/actors/character/animations/" DRAGON_SEAT ".hkx");
+                memcpy(ad.goal, ad.anchor, sizeof ad.goal);
+                ad.heading = ad.anchor_rot[2];
+                ad.kind = 2;
+            } else if (pose) { /* at Helgen's block; 2: where he stands */
                 OskActorState at;
                 if (pose == 2 && osk_actors_get_loaded(d[i].ref, &at)) memcpy(ad.anchor, at.pos, sizeof ad.anchor), ad.anchor_rot[2] = at.heading;
                 ad.loop = (u8)goes_round;
@@ -18034,7 +18073,7 @@ static void bot_frame(f32 dt) {
         OskInvEquipStats es0;
         osk_inv_equip_stats(&es0);
         OskItemInfo bow;
-        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && (bow.anim_type == 7 || bow.anim_type == 9)); /* (nor the bow he shot with) */
+        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && (bow.anim_type == 7 || bow.anim_type == 9 || bow.damage <= 5.f)); /* (nor the bow he shot with, nor the pickaxe he has dug with) */
     }
     if (inv && !brawl && !s_bot_bow.ref && (inv->n != wore || unarmed)) { /* puts on what he has found */
         wore = inv->n;
@@ -18844,7 +18883,9 @@ static void bot_frame(f32 dt) {
     if (side_on() && A.player.swimming && BOT.n && dx * dx + dy * dy < 900.f * 900.f && fabsf(BOT.pts[0][2] + 50.f - A.player.pos[2]) > 50.f &&
         BOT.pts[0][2] < A.player.pos[2] + A.player.water_depth - 150.f) { /* his way leads through a flooded tunnel (Forelhost's well): down, along its ground, up */
         QG.walk = 2, QG.walk_yaw = atan2f(dx, dy), s_bot_jump = 0;
-        A.camera.yaw = QG.walk_yaw, A.camera.pitch = fmaxf(fminf(atan2f(BOT.pts[0][2] + 50.f - A.player.pos[2], hypotf(dx, dy)), 1.2f), -1.4f);
+        f32 l = hypotf(dx, dy), z = BOT.pts[0][2], floor_z;
+        if (l > 300.f && osk_nav_locate(A.player.pos, &floor_z) && floor_z < A.player.pos[2]) z = floor_z + (z - floor_z) * 150.f / l, l = 150.f; /* (a long way on: under the lintel first, Nchardak's flooded ramp) */
+        A.camera.yaw = QG.walk_yaw, A.camera.pitch = fmaxf(fminf(atan2f(z + 50.f - A.player.pos[2], l), 1.2f), -1.4f);
         return;
     }
     if (side_on() && A.player.swimming && BOT.t.in_player_space && !BOT.t.door) { /* what lies on the ground of a lake: he dives for it */

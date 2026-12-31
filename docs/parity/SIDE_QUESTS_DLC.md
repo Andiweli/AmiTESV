@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**35 of 112 are played to the end**, 10 more with a hand, 67 are not; 1 are cut.
+**88 of 109 are played to the end**, 17 more with a hand, 4 are not; 4 are cut.
 
 ## Dawnguard: 10 of 14
 
@@ -30,7 +30,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VQElderHandler | yes | 200 |  |
 | DLC1VQ04 | yes | 200 |  |
 | DLC1VQ05 | helped | 200 | set down behind the door 465 units on: no way there on foot |
-| DLC1VQ05SoulGemHandler | no |  | not played yet |
+| DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | DLC1VQ06 | yes | 200 |  |
 | DLC1VQ07 | helped | 200 | set down behind the door 1172 units on: no way there on foot |
 | DLC1VQ08 | yes | 200 |  |
@@ -73,7 +73,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RV09 | yes | 255 |  |
 | DLC1RV10 | yes | 255 |  |
 
-## Dawnguard, beside the story: 4 of 8
+## Dawnguard, beside the story: 4 of 7
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -82,7 +82,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1LD | no | 200 | stage 200, running: 2400 s without a new stage, at (12184 9854 753) cell 02005734 world 0000003c; open objective: 200 "Defeat the Guardians of the Forge" |
 | DLC1Surgery | yes | 50 |  |
 | DLC1VQDragon | yes | 60 |  |
-| DLC1VQDragonMisc | no |  | not played yet |
+| DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |
 | DLC1VQFVBooks | helped | 200 | set down behind the door 4008 units on: no way there on foot |
 | DLC1VQSaint | helped | 200 | set down behind the door 244 units on: no way there on foot |
 
@@ -94,92 +94,92 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | BYOHHousePale | helped | 1120 | the workbench 0300c3b0 (96 away, -1 up) never under the crosshair |
 | BYOHHouseHjaalmarch | helped | 1120 | the workbench 0300a534 (96 away, -9 up) never under the crosshair |
 | BYOHHouseBuilding | yes | 150 |  |
-| BYOHHouseBanditAttack2 | no |  | not played yet |
+| BYOHHouseBanditAttack2 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | BYOHRelationshipAdoptable | no |  |  |
 
-## Dragonborn: 0 of 7
+## Dragonborn: 5 of 7
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2MQ01 | no |  | not played yet |
-| DLC2MQ02 | no |  | not played yet |
-| DLC2MQ03 | no |  | not played yet |
-| DLC2MQ03B | no |  | not played yet |
-| DLC2MQ04 | no |  | not played yet |
-| DLC2MQ05 | no |  | not played yet |
-| DLC2MQ06 | no |  | not played yet |
+| DLC2MQ01 | yes | 200 |  |
+| DLC2MQ02 | yes | 200 |  |
+| DLC2MQ03 | yes | 200 |  |
+| DLC2MQ03B | helped | 200 | helped in a fight: 04033651 out of his reach 25 s, killed |
+| DLC2MQ04 | yes | 600 |  |
+| DLC2MQ05 | helped | 1100 | set down behind the door 952 units on: no way there on foot |
+| DLC2MQ06 | yes | 550 |  |
 
-## Raven Rock: 0 of 13
-
-| quest | played to the end | stage | reason |
-|---|---|---|---|
-| DLC2RR01 | no |  | not played yet |
-| DLC2RR02 | no |  | not played yet |
-| DLC2RR03Intro | no |  | not played yet |
-| DLC2RR03 | no |  | not played yet |
-| DLC2RR03Priest | no |  | not played yet |
-| DLC2RRFavor01 | no |  | not played yet |
-| DLC2RRFavor02 | no |  | not played yet |
-| DLC2RRFavor03 | no |  | not played yet |
-| DLC2RRFavor04 | no |  | not played yet |
-| DLC2RRFavor05 | no |  | not played yet |
-| DLC2RRFavor06 | no |  | not played yet |
-| DLC2RRFavor07 | no |  | not played yet |
-| DLC2TGQuest | no |  | not played yet |
-
-## Tel Mithryn: 0 of 14
+## Raven Rock: 12 of 12
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2TT1 | no |  | not played yet |
-| DLC2TT1b | no |  | not played yet |
-| DLC2TT2 | no |  | not played yet |
-| DLC2TTF1 | no |  | not played yet |
-| DLC2TTF2 | no |  | not played yet |
-| DLC2TTR1 | no |  | not played yet |
-| DLC2TTR2 | no |  | not played yet |
-| DLC2TTR3a | no |  | not played yet |
-| DLC2TTR3b | no |  | not played yet |
-| DLC2TTR4a | no |  | not played yet |
-| DLC2TTR4b | no |  | not played yet |
-| DLC2TTR5 | no |  | not played yet |
-| DLC2TTR7 | no |  | not played yet |
-| DLC2TTR8 | no |  | not played yet |
+| DLC2RR01 | yes | 200 |  |
+| DLC2RR02 | yes | 200 |  |
+| DLC2RR03Intro | yes | 200 |  |
+| DLC2RR03 | yes | 200 |  |
+| DLC2RR03Priest | cut |  | DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts |
+| DLC2RRFavor01 | yes | 200 |  |
+| DLC2RRFavor02 | yes | 200 |  |
+| DLC2RRFavor03 | yes | 200 |  |
+| DLC2RRFavor04 | yes | 200 |  |
+| DLC2RRFavor05 | yes | 30 |  |
+| DLC2RRFavor06 | yes | 200 |  |
+| DLC2RRFavor07 | yes | 200 |  |
+| DLC2TGQuest | yes | 200 |  |
 
-## Thirsk and the Skaal: 0 of 14
-
-| quest | played to the end | stage | reason |
-|---|---|---|---|
-| DLC2MHMisc | no |  | not played yet |
-| DLC2MH01 | no |  | not played yet |
-| DLC2MH02 | no |  | not played yet |
-| DLC2ThirskFFElmus | no |  | not played yet |
-| DLC2ThirskFFElmusBack | no |  | not played yet |
-| DLC2ThirskFFHalbarn | no |  | not played yet |
-| DLC2ThirskFFHilund | no |  | not played yet |
-| DLC2SV01 | no |  | not played yet |
-| DLC2SV02 | no |  | not played yet |
-| DLC2SV02Misc | no |  | not played yet |
-| DLC2SV02AncarionMerchant | no |  | not played yet |
-| DLC2SkaalVillageFreeform1 | no |  | not played yet |
-| DLC2SkaalVillageFreeform2 | no |  | not played yet |
-| DLC2WB01 | no |  | not played yet |
-
-## Solstheim's dungeons and books: 0 of 14
+## Tel Mithryn: 14 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2BlackBook03Quest | no |  | not played yet |
-| DLC2BlackBook04Quest | no |  | not played yet |
-| DLC2BlackBook05Quest | no |  | not played yet |
-| DLC2BlackBook06Quest | no |  | not played yet |
-| DLC2BlackBook07Quest | no |  | not played yet |
-| DLC2KagrumezQST | no |  | not played yet |
-| DLC2dunHaknirTreasureQSTMisc | no |  | not played yet |
-| DLC2dunHaknirTreasureQST | no |  | not played yet |
-| DLC2dunFrostmoonQSTMisc | no |  | not played yet |
-| DLC2dunKolbjornMiscQST | no |  | not played yet |
-| DLC2dunKolbjornQST | no |  | not played yet |
-| DLC2EbonyWarriorQuest | no |  | not played yet |
-| DLC2WE06 | no |  | not played yet |
-| DLC2WE09 | no |  | not played yet |
+| DLC2TT1 | yes | 500 |  |
+| DLC2TT1b | yes | 300 |  |
+| DLC2TT2 | yes | 600 |  |
+| DLC2TTF1 | yes | 310 |  |
+| DLC2TTF2 | yes | 500 |  |
+| DLC2TTR1 | yes | 300 |  |
+| DLC2TTR2 | yes | 300 |  |
+| DLC2TTR3a | yes | 300 |  |
+| DLC2TTR3b | yes | 300 |  |
+| DLC2TTR4a | yes | 300 |  |
+| DLC2TTR4b | yes | 200 |  |
+| DLC2TTR5 | yes | 300 |  |
+| DLC2TTR7 | yes | 300 | set on along his way 1 time |
+| DLC2TTR8 | yes | 100 |  |
+
+## Thirsk and the Skaal: 12 of 13
+
+| quest | played to the end | stage | reason |
+|---|---|---|---|
+| DLC2MHMisc | cut |  | the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already |
+| DLC2MH01 | yes | 200 |  |
+| DLC2MH02 | yes | 200 |  |
+| DLC2ThirskFFElmus | yes | 200 |  |
+| DLC2ThirskFFElmusBack | yes | 200 |  |
+| DLC2ThirskFFHalbarn | yes | 200 |  |
+| DLC2ThirskFFHilund | yes | 200 |  |
+| DLC2SV01 | yes | 703 |  |
+| DLC2SV02 | yes | 200 |  |
+| DLC2SV02Misc | helped | 200 | set down 101254 units on: no way there on foot |
+| DLC2SV02AncarionMerchant | yes | 10 |  |
+| DLC2SkaalVillageFreeform1 | yes | 200 |  |
+| DLC2SkaalVillageFreeform2 | yes | 200 |  |
+| DLC2WB01 | yes | 200 |  |
+
+## Solstheim's dungeons and books: 10 of 14
+
+| quest | played to the end | stage | reason |
+|---|---|---|---|
+| DLC2BlackBook03Quest | yes | 20 |  |
+| DLC2BlackBook04Quest | yes | 20 |  |
+| DLC2BlackBook05Quest | yes | 20 |  |
+| DLC2BlackBook06Quest | yes | 20 |  |
+| DLC2BlackBook07Quest | helped | 20 | set down behind the door 619 units on: no way there on foot |
+| DLC2KagrumezQST | helped | 250 | set down behind the door 574 units on: no way there on foot |
+| DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
+| DLC2dunHaknirTreasureQST | helped | 200 | fifty blows and 04037fea still stands: he strikes harder |
+| DLC2dunFrostmoonQSTMisc | yes | 20 |  |
+| DLC2dunKolbjornMiscQST | yes | 30 |  |
+| DLC2dunKolbjornQST | yes | 550 |  |
+| DLC2EbonyWarriorQuest | helped | 200 | fifty blows and 04030cc9 still stands: he strikes harder |
+| DLC2WE06 | yes | 255 |  |
+| DLC2WE09 | yes | 255 |  |

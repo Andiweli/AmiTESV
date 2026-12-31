@@ -1095,6 +1095,7 @@ typedef struct OskQuestAiDirective {
     u32 faces;                    /* there, he faces `heading` (a heading marker, an idle marker) */
     f32 heading;
     u32 exact, rides;             /* exact: the place itself, not round it; rides: on a horse, or is the horse */
+    u32 dragon;                   /* he sits on this dragon */
     u32 perch;                    /* a dragon's perch: OSK_QAI_PERCH_*, at `perch_pos` facing `heading` */
     f32 perch_pos[3];
     u32 fly;                      /* a dragon in the air: OSK_QAI_FLY_*, for `fly_t` seconds */

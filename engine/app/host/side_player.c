@@ -233,7 +233,7 @@ static void sp_talked_out(u32 who) {
 static OskSideGoal *g_sp_goal;
 static int sp_does(u32 how, u32 ref, u32 item) { /* what the replay's player would do by a call: the app's does it himself */
     u32 w = 0, c = 0;
-    if (how == APP_IS_GATE && side_puzzle_leave(g_bot.cell, ref)) return 1;
+    if (how == APP_IS_GATE && side_puzzle_leave(g_bot.cell, ref, 0)) return 1;
     if (how == APP_IS_GATE) {
         /* a nameless thing with the two-state script (default2StateActivator): scripts and levers open it, no hand can */
         OskScriptValue v;
@@ -742,7 +742,7 @@ static int sp_key(OskQuestSys *qs, OskSideGoal *g) {
     if (!key || !bot_cast_ok(door ^ key, 3)) return 0;
     for (u32 q = 0; q < qs->nquest; q++) for (u32 a = 0; a < qs->qrows[q].aliases.count; a++) {
         const u32 it = qs->alias_fill[qs->qrows[q].aliases.first + a], in = it && osk_q_ref_base(qs, it) == key ? osk_q_ref_container(qs, it) : 0;
-        if (in && in != OSK_PLAYER_REF && sp_key_at(qs, g, key, in, NULL)) goto found;
+        if (in && in != OSK_PLAYER_REF && !sp_store_room(qs, in) && sp_key_at(qs, g, key, in, NULL)) goto found;
     }
     for (u32 c = 0; c < nc; c++)
         for (u32 i = 0; i < cells[c]->ref_count; i++) {
@@ -1270,7 +1270,7 @@ act: {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (a quest keeps it there until its time: Served Cold's letter) */
         return;
     }
-    if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref))) {
+    if ((g_bot.act_how == OSK_SIDE_TAKE && side_puzzle_shut_away(qs, g_bot.act_ref)) || (g_bot.act_how == OSK_SIDE_USE && side_puzzle_leave(g_bot.cell, g_bot.act_ref, 1))) {
         g->how = OSK_SIDE_WAIT, g->secs = 1.f; /* (that is not for him: something else next) */
         return;
     }

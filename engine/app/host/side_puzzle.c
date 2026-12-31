@@ -164,7 +164,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
 #define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
     PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
-#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 16}
+#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, (how) == OSK_SIDE_USE ? 16 + 128 : 16}
 #define CHIME(ref, far) {"DLC1LD_Arkngthamz", 88, 89, OSK_SIDE_CAST, ref, FIREBOLT, far}
 /* The Bloodskal Blade's door: the blade's waves, lying and upright, at its seven lines (a power attack with the blade sends them) */
 #define WAVE(ref, spell) {"DLC2RR03", 30, 49, OSK_SIDE_CAST, ref, spell, 600}, {"DLC2RR03", 30, 49, OSK_SIDE_WAIT, 0, 0, -4}
@@ -243,8 +243,9 @@ static const Step k_steps[] = {
     {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
-    /* (the aqueduct: the first and the third switch put out all three bridges, a cube beyond them lets the water down, another opens the door below) */
-    {"DLC2MQ04", 410, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16}, {"DLC2MQ04", 410, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16},
+    {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D434u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D485u, 0, -2}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D486u, 0, -2}, /* (each switch turns two of the bridges: only in the order below) */
+    /* (the aqueduct: the first and the third switch let all three bridges down, a cube beyond them lets the water down, another opens the door below) */
+    {"DLC2MQ04", 410, 419, OSK_SIDE_VISIT, 0x0401D486u, 200, 0}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -30},
     {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
@@ -268,13 +269,15 @@ static const Step k_steps[] = {
     SCRYE("DLC2BlackBook07Quest", 0x04032778u), TOME("DLC2BlackBook07Quest", 0x04020487u), TOME("DLC2BlackBook07Quest", 0x04020471u), BENT("DLC2BlackBook07Quest", 0x0403277Cu), BENT("DLC2BlackBook07Quest", 0x04032790u), SCRYE("DLC2BlackBook07Quest", 0x0403300Au), SCRYE("DLC2BlackBook07Quest", 0x04017F7Bu),
     {"@040142EE", 0, 0, OSK_SIDE_USE, 0x04027A6Eu, 0, -1}, {"@040142EE", 0, 0, OSK_SIDE_USE, 0x04027A70u, 0, -1}, /* two of the four handles by his gates: one turns all of them, one is a trap */
     {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040182B5u, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040182B4u, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x04027A6Fu, 0, 16}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_WAIT, 0, 0, -5}, {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_USE, 0x040289AFu, 0, 16},
+    {"DLC2dunKolbjornQST", 310, 319, OSK_SIDE_KILL, 0x04020C4Du, 0, 0}, /* (the third dig: straight on to its last draugr; the way is open, and any chain on it would shut it) */
     {"DLC2dunKolbjornQST", 241, 241, OSK_SIDE_TRIGGER, 0x04020D50u, 0, 0}, /* (the turning walls: the chain by the first opens the way to the chain of the one that bars the stairs; of the four bars before the three gates the second opens the first and shuts the last, the fourth opens that again) */
     {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -30}, {"DLC2MQ05", 10, 10, OSK_SIDE_USE, 0x04030C8Bu, 0, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -60}, /* (he takes "Epistolary Acumen" from its machine and reads it: that takes him into the book) */
     ACUMEN(OSK_SIDE_USE, 0x04037C61u), ACUMEN(OSK_SIDE_LEAVE, 0x04037D15u), ACUMEN(OSK_SIDE_USE, 0x04037CFAu), ACUMEN(OSK_SIDE_USE, 0x04037CE6u), ACUMEN(OSK_SIDE_LEAVE, 0x04037D18u),
-    ACUMEN(OSK_SIDE_USE, 0x04037C0Bu), {"DLC2MQ05", 10, 289, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ05", 10, 289, OSK_SIDE_VISIT, 0x04037C03u, 120, 80}, ACUMEN(OSK_SIDE_USE, 0x04037D47u), ACUMEN(OSK_SIDE_LEAVE, 0x040388DEu), ACUMEN(OSK_SIDE_USE, 0x040388C1u), ACUMEN(OSK_SIDE_USE, 0x0401EE14u),
+    ACUMEN(OSK_SIDE_USE, 0x04037C0Bu), {"DLC2MQ05", 10, 289, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ05", 10, 289, OSK_SIDE_VISIT, 0x04037C03u, 120, 80}, {"DLC2MQ05", 10, 289, OSK_SIDE_VISIT, 0x04037322u, 150, 80}, {"DLC2MQ05", 10, 289, OSK_SIDE_VISIT, 0x04037327u, 150, 80}, ACUMEN(OSK_SIDE_USE, 0x04037D47u), ACUMEN(OSK_SIDE_LEAVE, 0x040388DEu), ACUMEN(OSK_SIDE_USE, 0x040388C1u), ACUMEN(OSK_SIDE_USE, 0x0401EE14u),
     SCRYE("DLC2BlackBook04Quest", 0x04038974u), SCRYE("DLC2BlackBook04Quest", 0x040389B2u), SCRYE("DLC2BlackBook04Quest", 0x040389BDu), SCRYE("DLC2BlackBook04Quest", 0x040376BCu), SCRYE("DLC2BlackBook04Quest", 0x040389C5u),
     READS("DLC2BlackBook03Quest", 0x04016FE9u, 0x04016E2Du), READS("DLC2BlackBook04Quest", 0x0401EE1Au, 0x0401E99Cu), 
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu, 0x0401E99Du), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
+    {"DLC2BlackBook06Quest", 0, 0, OSK_SIDE_USE, 0x0401816Au, 0, 16 + 128}, /* (the chain by the gate, on the way from Ahzidal's hall: the ledge above is no way) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u, 0x0401E99Eu), READS("DLC2BlackBook07Quest", 0x0401EE1Eu, 0x0401E99Fu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
     {"DLC2RR02", 40, 40, OSK_SIDE_VISIT, 0x04018287u, 110, 0}, /* (he must be within 200 of her to know her) */
@@ -608,14 +611,14 @@ static int step_for(const OskQuestSys *qs, const Step *s, const char *id, s32 st
     if (s->quest[0] == '@') return (u32)strtoul(s->quest + 1, NULL, 16) == qs->player_cell;
     return !strcmp(s->quest, id) && stage >= s->from && stage <= s->to;
 }
-/* Levers of a puzzle that are right as they are now: pulled already (amount bit 4: once only), or better left alone (-1). */
+/* Levers of a puzzle that are right as they are now: pulled already (amount bit 4: once only), or better left alone (-1; -2: but for the quest's own steps). */
 static u32 s_pulled[32], s_npulled;
-int side_puzzle_leave(u32 cell, u32 ref) {
+int side_puzzle_leave(u32 cell, u32 ref, int step) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
         if (s->ref != ref || !(s->how == OSK_SIDE_USE || (s->how == OSK_SIDE_TAKE && s->amount > 0.f)) || s->quest[0] != '@' || (u32)strtoul(s->quest + 1, NULL, 16) != cell) continue;
-        if (s->amount < 0.f) return 1;
-        for (u32 k = 0; ((int)s->amount & 4) && k < s_npulled && k < 32; k++) if (s_pulled[k] == ref) return 1;
+        if (s->amount < 0.f && !(step && s->amount == -2.f)) return 1;
+        for (u32 k = 0; s->amount > 0.f && ((int)s->amount & 4) && k < s_npulled && k < 32; k++) if (s_pulled[k] == ref) return 1;
     }
     return 0;
 }
@@ -633,7 +636,7 @@ int side_puzzle_shut_away(OskQuestSys *qs, u32 ref) {
 int side_puzzle_first(OskQuestSys *qs, u32 cell, OskSideGoal *g) {
     for (u32 i = 0; cell && i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
-        if (s->quest[0] != '@' || s->amount < 0.f || !((int)s->amount & 32) || (u32)strtoul(s->quest + 1, NULL, 16) != cell || side_puzzle_leave(cell, s->ref)) continue;
+        if (s->quest[0] != '@' || s->amount < 0.f || !((int)s->amount & 32) || (u32)strtoul(s->quest + 1, NULL, 16) != cell || side_puzzle_leave(cell, s->ref, 0)) continue;
         if (put(qs, g, s->how, s->ref, s->item)) return 1;
     }
     return 0;
@@ -672,8 +675,10 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
         u32 w = 0, c = 0;
         if (!osk_quest_ref_position(qs, alias_ref(qs, quest, 2), p, &w, &c) || c != 0x16203u) return -1;
     }
-    if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref)) return -1;
+    if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref, 1)) return -1;
     if (s->how == OSK_SIDE_TAKE && s->amount < 0.f) return -1;
+    if (s->how == OSK_SIDE_USE && s->amount > 0.f && (int)s->amount & 128) /* (it stays used: he fell off the pedestals' floor and comes back for the last one) */
+        for (u32 i = 0; i < s_npulled && i < 32; i++) if (s_pulled[i] == ref) return -1;
     if (s->how == OSK_SIDE_TRIGGER && ref && osk_quest_ref_disabled(qs, ref)) return -1; /* (gone once somebody was in it: the moths) */
     if (s->how == OSK_SIDE_KILL && ref == LYDIA && quest == 0x4D8D6u) { /* (once the pillar holds her, not before) */
         OskScriptValue v = {0};
@@ -736,7 +741,7 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
     if (ref >= 0x04017601u && ref <= 0x04017604u && st >= 500 && !strcmp(id, "DLC2MQ04")) return 1; /* (Nchardak's boilers run: a cube out of one again, and the reading room has no steam) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if (k_steps[i].ref == ref && k_steps[i].how == OSK_SIDE_USE && step_for(qs, &k_steps[i], id, st)) return 1;
-    return 0;
+    return side_puzzle_leave(qs->player_cell, ref, 0); /* (nor one better left alone) */
 }
 /* He knows better than the quest's marker what comes first here (a step with 16), and has not tried it yet. */
 int side_puzzle_at_once(OskQuestSys *qs, u32 quest) {

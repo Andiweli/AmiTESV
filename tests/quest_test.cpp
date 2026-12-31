@@ -4338,6 +4338,24 @@ static void test_issue18_dragon_flight() {
     }
     std::printf("fight orders: at the lever within %.0f\n", at_lever);
     CHECK(g && g->kind == OSK_QFO_INSTEAD && g->package == PK_F && at_lever < 120.f);
+    /* Somebody uses a dragon that lets itself be ridden (the keyword of its quest's role): only one on the ground takes them up;
+     * then they are where it is, and no package moves them (Miraak on Apocrypha's summit). */
+    osk_quest_activate(qs, REF_L, REF_W);
+    osk_quest_sys_update(qs, dt, 0);
+    OskQuestAiDirective rd{};
+    CHECK(osk_quest_ai_directive(qs, REF_W, &rd) && rd.dragon == 0); /* (without the keyword it does not) */
+    const u32 gifts[] = {Q_AIR, 0, OSK_QALX_KEYWORD, 0x0401BD7Du, Q_AIR, 2, OSK_QALX_KEYWORD, 0x0401BD7Du};
+    osk_quest_alias_gifts(qs, gifts, 2);
+    osk_quest_activate(qs, REF_O, REF_W); /* (another one, in the air) */
+    osk_quest_sys_update(qs, dt, 0);
+    CHECK(osk_quest_ai_directive(qs, REF_W, &rd) && rd.dragon == 0);
+    osk_quest_activate(qs, REF_L, REF_W);
+    for (int f = 0; f < 60 * 3; f++) osk_quest_sys_update(qs, dt, 0);
+    f32 wp[3], lp[3], rr3[3];
+    u32 rw, rc;
+    CHECK(osk_quest_ai_directive(qs, REF_W, &rd) && rd.dragon == REF_L);
+    CHECK(osk_quest_ref_moved(qs, REF_W, wp, rr3, &rw, &rc) && osk_quest_ref_moved(qs, REF_L, lp, rr3, &rw, &rc));
+    CHECK(std::hypot(wp[0] - lp[0], wp[1] - lp[1]) < 60.f);
     osk_quest_sys_destroy(qs);
     osk_script_vm_destroy(vm);
 }

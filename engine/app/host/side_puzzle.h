@@ -6,7 +6,7 @@
  * `g`. 0 = none here. */
 int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g);
 void side_puzzle_anew(void);
-int side_puzzle_leave(u32 cell, u32 ref); /* a lever that stands right */
+int side_puzzle_leave(u32 cell, u32 ref, int step); /* a lever that stands right (step: asked for a step of the table) */
 int side_puzzle_shut_away(OskQuestSys *qs, u32 ref);
 int side_puzzle_first(OskQuestSys *qs, u32 cell, OskSideGoal *g);
 void side_puzzle_used(u32 ref);
