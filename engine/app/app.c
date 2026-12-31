@@ -13743,8 +13743,9 @@ static OskInventory *things_of(u32 ref, int make) {
     return osk_quest_ref_is_actor(qs, ref) ? osk_loot_open(ref, base, OSK_CONT_KIND_CORPSE) : NULL;
 }
 /* What is on somebody or in a chest nobody has looked into yet counts all the same (GetItemCount: the heart a dead Briarheart
- * still has, DLC2TTR5). The last few asked about are remembered for a second. */
-#define PEEK_N 4u
+ * still has, DLC2TTR5). Whom it was asked of lately is remembered for ten seconds (each
+ * locked door on somebody's way asks for its key). */
+#define PEEK_N 24u
 #define PEEK_STACKS 64u
 static struct { u32 ref, t; OskInventory inv; OskInvStack s[PEEK_STACKS]; } s_peek[PEEK_N];
 static void peek_forget(void) { for (u32 i = 0; i < PEEK_N; i++) s_peek[i].ref = 0; }
@@ -13759,7 +13760,7 @@ static s32 items_q_count(void *u, u32 container, u32 item) {
     if (!base || (!chest && !osk_quest_ref_is_actor(qs, container))) return -1;
     u32 i = 0, old = 0;
     for (; i < PEEK_N && s_peek[i].ref != container; i++) if (s_peek[i].t < s_peek[old].t || !s_peek[i].ref) old = i;
-    if (i == PEEK_N || A.frame_index - s_peek[i].t > 60u) {
+    if (i == PEEK_N || A.frame_index - s_peek[i].t > 600u) {
         if (i == PEEK_N) i = old;
         if (!s_peek[i].inv.cap) osk_inv_init(&s_peek[i].inv, s_peek[i].s, PEEK_STACKS);
         osk_loot_peek(container, base, chest ? OSK_CONT_KIND_CONTAINER : OSK_CONT_KIND_CORPSE, &s_peek[i].inv);

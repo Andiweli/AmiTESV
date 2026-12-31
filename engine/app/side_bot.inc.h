@@ -127,7 +127,7 @@ static u32 side_targets(OskQuestSys *qs, OskQuestTarget *t, u32 cap) {
     }
     if (SIDE.g.how == OSK_SIDE_USE && !SIDE.place && t->in_player_space && !t->door) { /* drawn far from where it is placed (the lid of the meadery's vat, 312 above the vat's foot): there */
         const OskCellRef *drawn = bot_drawn_ref(SIDE.g.ref);
-        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && fabsf(drawn->sphere[2] - t->pos[2]) > 150.f)
+        if (drawn && drawn->sphere[3] > 0.f && drawn->sphere[3] < 150.f && (fabsf(drawn->sphere[2] - t->pos[2]) > 150.f || (drawn->sphere[3] < 60.f && hypotf(drawn->sphere[0] - t->pos[0], drawn->sphere[1] - t->pos[1]) > 120.f))) /* (or out on the moondial's ring, DLC1VQ04) */
             SIDE.place = 1, memcpy(SIDE.g.pos, drawn->sphere, 12), memcpy(t->pos, drawn->sphere, 12), SIDE.g.world = DR.interior ? 0 : DR.cur_world, SIDE.g.cell = DR.interior ? DR.interior_cell : 0;
     }
     if (SIDE.g.how == OSK_SIDE_LEAVE && t->in_player_space && !t->door) t->door = SIDE.g.ref;

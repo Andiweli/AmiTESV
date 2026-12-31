@@ -167,7 +167,7 @@ if DLC:
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("DLC1HunterBaseStage2/DLC1HunterBaseStage2", "DLC1RH06 DLC1RH08"),  # (Florentius gives them, whom that quest brings in)
              ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
-             ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
+             ("dawnguard/DLC1VQ06", "DLC1VQDragon"), ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQ05Soul"), ("dawnguard/DLC1VQ08", "DLC1VQFV"),
              ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}
     for _n, (_, _l) in LINES.items():
