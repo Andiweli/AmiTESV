@@ -162,7 +162,7 @@ if DLC:
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"), "ancarion": ("", "DLC2SV02 DLC2SV02AncarionMerchant"), "glover": ("", "TG02B DLC2TGQuest"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
-    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ04", "ancarion": "skaal/DLC2SV02", "glover": "thieves/TG04",
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/end", "skaal": "dragonborn/DLC2MQ04", "ancarion": "skaal/DLC2SV02", "glover": "thieves/TG04",
               "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),

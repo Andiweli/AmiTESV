@@ -162,7 +162,9 @@ static int walk_quests(OskQuestSys *qs, const SmView *v, SmWalk *w) {
         }
         const OskRecQcnd *qc = osk_q2_qcnd(qs, quest);
         OskCondCtx qctx = {.quest = quest, .subject = ev->ref1, .target = ev->ref2, .event = ev};
-        if (qc && !osk_quest_cond_eval(qs, qc->event, &qctx)) {
+        int fits = !qc || osk_quest_cond_eval(qs, qc->event, &qctx);
+        for (u32 i = 0; !fits && quest == qs->story_luck[0] && i < 64; i++) fits = osk_quest_cond_eval(qs, qc->event, &qctx); /* (the test player's: its dice thrown again) */
+        if (!fits) {
             for (u32 i = 0; quest == qs->story_luck[0] && getenv("OSK_STORY_TRACE") && i < qc->event.count; i++) { /* (the quest looked for: why not) */
                 OskRecCondRef one = qc->event;
                 one.first += i, one.count = 1;
