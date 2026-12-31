@@ -1990,8 +1990,7 @@ static OskDoorLink s_door_held;
 static f32 s_door_held_t;
 static struct { u32 ref, n; } s_door_barred; /* the door that did not open last, and how often (for the test player) */
 static int s_door_default; /* door_go_ex: the scripts have had it, through */
-static int s_door_arrival; /* through a door: where it lets him out (s_door_out) holds the auto doors there (door_auto) */
-static f32 s_door_out[3];
+static int s_door_arrival; /* let out by a door, a save loaded: the automatic doors there wait until he has been away from them (door_auto) */
 /* Through a door to where it leads. */
 static int door_go_ex(const OskDoorLink *l, int is_auto) {
     Travel d;
@@ -2048,9 +2047,10 @@ static void door_by_script(u32 ref) {
 
 /* Whoever is put down at pos without having walked there (a save, the test sweep) is not taken by an automatic door in
  * reach: the autosave made on the way into Fenn's Gulch Mine, 120 units from its mouth, threw the player out again. */
-void osk_app_arrival_hold(const f32 pos[3]) { s_door_arrival = 1, memcpy(s_door_out, pos, sizeof s_door_out); }
+void osk_app_arrival_hold(const f32 pos[3]) { (void)pos; s_door_arrival = 1; }
 
 static void door_auto(void);
+static void door_auto_sign(char *out, u32 cap);
 OskResult osk_app_travel(u32 world_form_id, u32 interior_cell, const f32 pos[3], f32 heading) {
     Travel d;
     memset(&d, 0, sizeof d);
@@ -8730,7 +8730,10 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     hi.back = orders_on() ? ui_text("sBack", "Back") : NULL;
     hi.hidden = free_cam || watch_free() || DR.phase == OSK_APP_TRANSITION_LOADING || app_magic_menu_open();
     hi.dead = CB.pc.dead;
+    static char leads[OSK_NAME_LEN + 16];
+    door_auto_sign(leads, sizeof leads);
     hi.prompt = CB.prompt[0] ? CB.prompt : NULL;
+    hi.leads_to = leads[0] && F->transition == OSK_APP_TRANSITION_NONE ? leads : NULL;
     hi.objective = CB.objective[0] ? CB.objective : NULL;
     hi.location = CB.location[0] ? CB.location : NULL;
     hi.help = qg_help_text(&hi.help_alpha);
@@ -8781,7 +8784,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         hi.crosshair = hi.in_combat = hi.item_info = 0;
         hi.sneaking = 0;
         hi.av[0] = hi.av[1] = hi.av[2] = 1.f;
-        hi.prompt = hi.objective = hi.location = hi.enemy_name = NULL;
+        hi.prompt = hi.leads_to = hi.objective = hi.location = hi.enemy_name = NULL;
     }
     if (CB.no_hud) hi.hidden = 1;
     if (CB.hud_demo) hud_demo_apply(&hi, s_clock.real);
@@ -16060,72 +16063,74 @@ OskResult osk_app_fast_travel(u32 world, const f32 pos[3], f32 heading) {
     return OSK_OK;
 }
 
-/* A cave's mouth: walked into, it is gone through (a DOOR's "Automatic"). One the player arrives at waits until he has
- * been away from it. Its marker's inner ring is 256 across the radius. */
-static void door_auto(void) {
-    static u32 inside;
-    const OskWorldCell *cells[64];
-    const OskDoorLink *in = NULL;
+/* A cave's mouth: walked into, it is gone through (a DOOR's "Automatic"). TESV.exe gives it two rings round its origin,
+ * measured from the player's feet in 3D: coming within fAutoDoorActivateDistance goes through, within
+ * fAutoDoorDisplayDistance the HUD tells where to. The first look at a door only notes how far off it is, so who arrives, or
+ * loads a save, inside a ring is left alone until he has been out of it. */
+#define AUTO_DOOR_DISPLAY 700.f
+#define AUTO_DOOR_ACTIVATE 350.f
+static struct { u32 ref, frame; f32 d; } s_auto[12];
+static struct { u32 ref, dest, world; } s_auto_sign; /* the door whose destination the HUD tells */
+int osk_app_door_automatic(u32 base) {
     u32 one;
-    if (!(A.frame_index % 4u) && !A.snap_pending) {
-        const u32 n = osk_world_ready_cells(cells, 64);
-        for (u32 i = 0; i < n && !in; i++)
-            for (u32 k = 0; k < cells[i]->door_count; k++) {
-                const OskDoorLink *l = &cells[i]->doors[k];
-                if (l->ref_index >= cells[i]->ref_count || l->flags & OSK_DOORLINK_DEST_UNRESOLVED) continue;
-                const OskCellRef *r = &cells[i]->refs[l->ref_index];
-                /* AutoLoadMarker01's box, 1200 x 1200 x 256 with the door's turn and scale: Skyrim puts who comes out right
-                 * outside of it, and its navmesh ends there (at 256 units, as this was, a wall came first in some caves) */
-                const f32 dx = r->pos[0] - A.player.pos[0], dy = r->pos[1] - A.player.pos[1], c = cosf(r->rot[2]), s = sinf(r->rot[2]), half = 600.f * r->scale;
-                f32 dz = A.player.pos[2] - r->pos[2], front[3], top = 256.f * r->scale;
-                if (fabsf(c * dx - s * dy) > half || fabsf(s * dx + c * dy) > half || !ui_row("DAUT", r->base_form_id, &one, sizeof one)) continue;
-                /* the floor well under its origin, or over it: from the spot its own travellers come out at (Haemar's Cavern
-                 * 355 lower). Not a storey away: Solitude's DoorToMarket lies at the foot of the windmill's winding stairs,
-                 * 610 units below the landing its travellers come out on, and the way from there onto the market leads right
-                 * over it (taken from the landing too, it sent everyone who came from the docks straight back) */
-                if ((dz < -128.f || dz > top) && osk_quest_door_front(osk_quest_app_sys(), l->ref_form_id, front) &&
-                    fabsf(front[2] - r->pos[2]) < 420.f && hypotf(front[0] - r->pos[0], front[1] - r->pos[1]) < 1.5f * half)
-                    dz = A.player.pos[2] - front[2];
-                if (dz < -128.f || dz > top || !osk_world_ref_enabled(cells[i]->id, l->ref_index)) continue;
-                in = l;
-                break;
+    return ui_row("DAUT", base, &one, sizeof one) != NULL;
+}
+static void door_auto_sign(char *out, u32 cap) {
+    char name[OSK_NAME_LEN];
+    out[0] = 0;
+    if (!s_auto_sign.ref) return;
+    snprintf(name, sizeof name, "%s", osk_quest_display_name(osk_quest_app_sys(), s_auto_sign.ref));
+    if (!name[0]) form_name(s_auto_sign.dest, name, sizeof name);
+    if (!name[0]) form_name(s_auto_sign.world, name, sizeof name);
+    if (name[0]) snprintf(out, cap, "%s %s", ui_text("sTo", "To"), name);
+}
+static void door_auto(void) {
+    static u32 space;
+    static f32 was[3];
+    const OskWorldCell *cells[64];
+    const u32 here = DR.interior ? DR.interior_cell : DR.cur_world, now = A.frame_index;
+    if (now % 4u || A.snap_pending) return;
+    /* how far off a door is taken to have been that is seen for the first time: -1, not known. Put down elsewhere in the
+     * same place, or by the test player's travel, he comes to it from outside. */
+    f32 before = s_bot ? 1e9f : -1.f;
+    if (s_door_arrival || here != space) memset(s_auto, 0, sizeof s_auto), memset(&s_auto_sign, 0, sizeof s_auto_sign);
+    else if (hypotf(A.player.pos[0] - was[0], A.player.pos[1] - was[1]) > 300.f) before = 1e9f;
+    if (s_door_arrival) before = -1.f;
+    const u32 n = osk_world_ready_cells(cells, 64);
+    if (n) s_door_arrival = 0;
+    space = here, memcpy(was, A.player.pos, 12);
+    for (u32 i = 0; i < n; i++)
+        for (u32 k = 0; k < cells[i]->door_count; k++) {
+            const OskDoorLink *l = &cells[i]->doors[k];
+            if (l->ref_index >= cells[i]->ref_count || l->flags & OSK_DOORLINK_DEST_UNRESOLVED) continue;
+            const OskCellRef *r = &cells[i]->refs[l->ref_index];
+            const f32 v[3] = {r->pos[0] - A.player.pos[0], r->pos[1] - A.player.pos[1], r->pos[2] - A.player.pos[2]};
+            const f32 d = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            if (d > 2.f * AUTO_DOOR_DISPLAY || !osk_app_door_automatic(r->base_form_id) || !osk_world_ref_enabled(cells[i]->id, l->ref_index)) continue;
+            u32 at = 0;
+            for (u32 j = 0; j < sizeof s_auto / sizeof *s_auto; j++) {
+                if (s_auto[j].ref == l->ref_form_id && now - s_auto[j].frame <= 8u) { at = j; break; }
+                if (s_auto[j].frame < s_auto[at].frame) at = j;
             }
-        /* let out by a door inside an auto door's reach (from the docks onto Solitude's market, the spot DoorToMarket's
-         * own travellers come out at), he is not sent straight back: that door waits until he has left its box
-         * or walked 24 nearer to it. So does one a save is loaded beside. Put down there any other way
-         * (the run's travel), it takes him as Skyrim's trigger would. */
-        static u32 arr_space;
-        static f32 arr[3], arr_d, was[3];
-        static int armed = 1;
-        const u32 space = DR.interior ? DR.interior_cell : DR.cur_world;
-        if (DR.phase == OSK_APP_TRANSITION_NONE) {
-            if (s_door_arrival || space != arr_space || hypotf(A.player.pos[0] - was[0], A.player.pos[1] - was[1]) > 300.f) /* (put down elsewhere) */
-                {
-                arr_space = space, memcpy(arr, A.player.pos, 12), arr_d = -1.f;
-                armed = !(s_door_arrival && hypotf(A.player.pos[0] - s_door_out[0], A.player.pos[1] - s_door_out[1]) < 300.f);
-                s_door_arrival = 0;
-            }
-            memcpy(was, A.player.pos, 12);
-        }
-        if (!armed && in) {
-            const OskCellRef *r = NULL;
-            for (u32 i = 0; i < n && !r; i++)
-                if (in >= cells[i]->doors && in < cells[i]->doors + cells[i]->door_count) r = &cells[i]->refs[in->ref_index];
-            const f32 d = r ? hypotf(r->pos[0] - A.player.pos[0], r->pos[1] - A.player.pos[1]) : 0.f;
-            if (arr_d < 0.f) arr_d = d;
-            else if (d < arr_d - 24.f) armed = 1, inside = 0;
-        } else if (!armed && n) armed = 1; /* came in clear of every auto door: nothing to hold */
-        if (!in) inside = 0;
-        else if (!armed) inside = in->ref_form_id;
-        else if (s_mount.active) {
-            if (inside != in->ref_form_id) {
-                inside = in->ref_form_id;
+            const int known = s_auto[at].ref == l->ref_form_id && now - s_auto[at].frame <= 8u;
+            const f32 last = known ? s_auto[at].d : before;
+            s_auto[at].ref = l->ref_form_id, s_auto[at].frame = now, s_auto[at].d = d;
+            if (last < 0.f) continue;
+            const int shows = last >= AUTO_DOOR_DISPLAY && d < AUTO_DOOR_DISPLAY, enters = last >= AUTO_DOOR_ACTIVATE && d < AUTO_DOOR_ACTIVATE;
+            const int leaves = (last <= AUTO_DOOR_DISPLAY && d > AUTO_DOOR_DISPLAY) || (last <= AUTO_DOOR_ACTIVATE && d > AUTO_DOOR_ACTIVATE);
+            if ((shows || enters) && s_mount.active) {
                 osk_app_message(ui_text("sNotAllowedToUseAutoDoorsWhileonHorse", "Dismount Horse before going through door."));
+                continue;
             }
-        } else if (inside != in->ref_form_id && A.camera.mode != OSK_CAMERA_FREE && !(CB.ok && CB.pc.dead) && !QG.ai_driven && !QG.riding && !osk_dialogue_active()) {
-            inside = in->ref_form_id;
-            door_go_ex(in, 1);
-        } else inside = in->ref_form_id;
+            if ((CB.ok && CB.pc.dead) || QG.ai_driven || QG.riding || osk_dialogue_active() || A.camera.mode == OSK_CAMERA_FREE) continue;
+            if (shows) s_auto_sign.ref = l->ref_form_id, s_auto_sign.dest = l->dest_cell_form_id, s_auto_sign.world = l->dest_world_form_id;
+            if ((leaves || enters) && s_auto_sign.ref == l->ref_form_id) s_auto_sign.ref = 0;
+            if (enters && door_go_ex(l, 1)) return;
+        }
+    if (s_auto_sign.ref) { /* (its door gone: hidden by a script, or its cell let go) */
+        int there = 0;
+        for (u32 j = 0; j < sizeof s_auto / sizeof *s_auto; j++) there |= s_auto[j].ref == s_auto_sign.ref && s_auto[j].frame == now;
+        if (!there) s_auto_sign.ref = 0;
     }
 }
 
@@ -16133,6 +16138,21 @@ static void door_auto(void) {
  * doors, so a quest can be seen to play without anyone at the stick. */
 static struct { int on; f32 pts[OSK_NAV_MAX_PATH][3]; u32 n; f32 plan_t, act_t, log_t, stuck_t, out_t, out_yaw, there, last[3], goal[3]; OskQuestTarget t; int have; } BOT;
 void osk_app_set_bot(int on) { BOT.on = s_bot = on; }
+#ifndef __vita__
+void osk_app_test_walls(void) { /* what stands before the player and under him, at several heights */
+    static const f32 kUp[] = {4.f, 20.f, 40.f, 80.f, 120.f};
+    for (u32 i = 0; i < 7u * 2u; i++) {
+        const f32 h = A.camera.yaw, out = i >= 5u ? 40.f * (f32)(i - 5u) : 0.f, fwd[3] = {sinf(h), cosf(h), 0.f}, down[3] = {0.f, 0.f, -1.f};
+        const f32 o[3] = {A.player.pos[0] + fwd[0] * out, A.player.pos[1] + fwd[1] * out, A.player.pos[2] + (i < 5u ? kUp[i] : 100.f)};
+        OskRayHit hit;
+        u32 base = 0;
+        const int on = A.col && osk_collision_raycast(A.col, o, i < 5u ? fwd : down, 600.f, &hit);
+        const u32 ref = on ? hit_ref(&hit, &base) : 0;
+        if (i < 5u) printf("script: WALL %.0f up: %08x (base %08x) at %.0f\n", (double)kUp[i], (unsigned)ref, (unsigned)base, on ? (double)hit.distance : -1.);
+        else printf("script: FLOOR %.0f ahead: %08x (base %08x) %.0f under his feet\n", (double)out, (unsigned)ref, (unsigned)base, on ? (double)hit.distance - 100. : -1.);
+    }
+}
+#endif
 u32 osk_app_test_aim(const f32 at[3]) {
     if (at) {
         const f32 dx = at[0] - A.player.pos[0], dy = at[1] - A.player.pos[1];

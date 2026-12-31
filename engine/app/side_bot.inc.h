@@ -857,7 +857,7 @@ static void side_frame(OskQuestSys *qs, f32 dt) {
         return;
     }
     if (!SIDE.more && (bot_foe() || (SIDE.busy && SIDE.busy_t < 75.f))) { SIDE.idle_t = 0.f; return; }
-    if (SIDE.more) goto next;
+    if (SIDE.more || osk_side_brain->overseas(qs, q)) goto next;
     if (SIDE.barred) BOT.have = 0, SIDE.idle_t += 3.f; /* (its marker lies behind a door he cannot open) */
     const f32 d = BOT.have ? hypotf(BOT.t.pos[0] - A.player.pos[0], BOT.t.pos[1] - A.player.pos[1]) : 0.f;
     const int at = BOT.have && !BOT.t.door && d < 220.f && fabsf(BOT.t.pos[2] - A.player.pos[2]) < 200.f;

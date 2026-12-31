@@ -50,6 +50,7 @@ typedef struct OskSideBrain {
     int (*wayside)(OskQuestSys *qs, u32 cell, OskSideGoal *out);              /* something here he takes along, whatever he is about */
     int (*spares)(u32 ref);                                                   /* he does not lift a hand against them */
     int (*first)(OskQuestSys *qs, u32 cell, OskSideGoal *out);                /* what he does on coming into this cell, before what he came for */
+    int (*overseas)(OskQuestSys *qs, u32 quest);                              /* only a ship goes where its markers are */
 } OskSideBrain;
 extern const OskSideBrain *osk_side_brain;
 #endif

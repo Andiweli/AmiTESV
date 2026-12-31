@@ -97,7 +97,10 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define WAVE(ref, spell) {"DLC2RR03", 30, 49, OSK_SIDE_CAST, ref, spell, 600}, {"DLC2RR03", 30, 49, OSK_SIDE_WAIT, 0, 0, -4}
 #define WAVE_LYING 0x0401AEAEu
 #define WAVE_UPRIGHT 0x04033A27u
+/* Neloth's errands: one of them begins, by chance, whenever he steps into a house of Tel Mithryn from elsewhere */
+#define TELVANNI(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177D4u, 300, 0}
 static const Step k_steps[] = {
+    TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR4b"), TELVANNI("DLC2TTR7"),
     {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
     WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), WAVE(0x04033CDDu, WAVE_UPRIGHT),
@@ -134,6 +137,8 @@ static const Step k_steps[] = {
     {"@15280", 0, 0, OSK_SIDE_USE, 0x85658u, 0, -1}, {"@15280", 0, 0, OSK_SIDE_USE, 0xADBA3u, 0, -1},
     {"@15226", 0, 0, OSK_SIDE_TAKE, 0xED444u, 0, 0}, /* Reachwater Rock: the claw of its doors lies before the first */
     {"@AB531", 0, 0, OSK_SIDE_USE, 0xAB7BDu, 0, 4}, /* Folgunthur: the ivory claw lowers the spears before the stair */
+    /* Raldbthar: what jams its four cogs is taken out of each, then the button brings the bridge up */
+    {"@78124", 0, 0, OSK_SIDE_USE, 0xF2329u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2327u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2325u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2317u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2304u, 0, 4},
     /* Geirmund's Hall: a lever for either bridge, and between them one that sends the spears */
     {"@A5A71", 0, 0, OSK_SIDE_USE, 0xA5DD9u, 0, 4}, {"@A5A71", 0, 0, OSK_SIDE_USE, 0xE7387u, 0, 4}, {"@A5A71", 0, 0, OSK_SIDE_USE, 0xA5DD8u, 0, -1},
     /* Lost Echo Cave: a glowing mushroom (they grow by the entrance) burnt in the urn opens the wall */

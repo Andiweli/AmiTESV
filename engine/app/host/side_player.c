@@ -1235,12 +1235,17 @@ static int sp_sail(OskQuestSys *qs, u32 world, u32 cell, OskSideGoal *g) {
     OSK_LOGI("side: to the ship for %s", to ? "Solstheim" : "Windhelm");
     return 1;
 }
-static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
+static int sp_overseas(OskQuestSys *qs, u32 q) { /* all its markers are on the other side of the sea */
     OskQuestTarget t[8];
     const u32 n = osk_q_index(qs, q) >= 0 ? bot_targets(qs, q, t, 8) : 0;
     u32 over = 0;
     for (u32 i = 0; i < n; i++) over += sp_shore(t[i].world, t[i].cell) + sp_shore(qs->player_world, qs->player_cell) == 1;
-    if (n && over == n) {
+    return n && over == n;
+}
+static void sp_go(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cell, OskSideGoal *g) {
+    if (sp_overseas(qs, q)) {
+        OskQuestTarget t[8];
+        bot_targets(qs, q, t, 8);
         memset(g, 0, sizeof *g);
         g_sp_goal = g;
         if (sp_sail(qs, t[0].world, t[0].cell, g)) return;
@@ -1442,7 +1447,7 @@ static int sp_wayside(OskQuestSys *qs, u32 cell, OskSideGoal *g) {
         }
     return 0;
 }
-static const OskSideBrain k_brain = {sp_quest, sp_done, sp_targets, osk_q_route_avoid, sp_around, sp_busy, sp_go, sp_choice, sp_said, sp_result, sp_progress, sp_give_up, sp_craft_at, side_puzzle_step, sp_barred, sp_wayside, sp_spares, side_puzzle_first};
+static const OskSideBrain k_brain = {sp_quest, sp_done, sp_targets, osk_q_route_avoid, sp_around, sp_busy, sp_go, sp_choice, sp_said, sp_result, sp_progress, sp_give_up, sp_craft_at, side_puzzle_step, sp_barred, sp_wayside, sp_spares, side_puzzle_first, sp_overseas};
 void side_player_init(const char *data) { /* after the app is up, for OSK_BOT=mq:... */
     OskQuestSys *qs = osk_quest_app_sys();
     const char *b = getenv("OSK_BOT");
