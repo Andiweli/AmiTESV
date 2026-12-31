@@ -203,6 +203,10 @@ static const Step k_steps[] = {
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
     WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), {"DLC2RR03", 30, 49, OSK_SIDE_VISIT, 0x04037513u, 200, 1}, /* (a few steps back: from right below it he shoots past) */
     WAVE(0x04033CDDu, WAVE_UPRIGHT),
+    /* Only one Jarl writes about land; the others are asked for it */
+    {"BYOHHouseFalkreath", 0, 19, OSK_SIDE_TALK, AL(0), 0, 0}, {"BYOHHousePale", 0, 19, OSK_SIDE_TALK, AL(0), 0, 0}, {"BYOHHouseHjaalmarch", 0, 19, OSK_SIDE_TALK, AL(0), 0, 0},
+    /* Bleak Falls Barrow's way in ends where the player leaves the place below the temple again */
+    {"dunBleakFallsBarrowQST", 90, 90, OSK_SIDE_VISIT, 0x0005A0C6u, 100, 0}, {"dunBleakFallsBarrowQST", 90, 90, OSK_SIDE_VISIT, 0x0010D7B6u, 300, 0},
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
