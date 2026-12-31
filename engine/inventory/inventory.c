@@ -48,7 +48,7 @@ s32 inv_add_id(OskInventory *inv, u32 form, s32 count, u16 flags, u32 id) {
         inv_xd_free(id);
         return count;
     }
-    flags &= (u16)(OSK_INVF_STOLEN | OSK_INVF_QUEST);
+    flags &= (u16)(form == OSK_FORM_GOLD ? OSK_INVF_QUEST : OSK_INVF_STOLEN | OSK_INVF_QUEST); /* (nobody can tell whose a coin was: guards took them along with the fine) */
     int i = stack_of(inv, form, flags, id);
     if (i < 0) {
         if (!has_room(inv)) return 0;

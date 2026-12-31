@@ -40,7 +40,8 @@ typedef struct OskGameSettings {
     f32 speed_mult;
     f32 walk_tilt;            /* stick magnitude below this walks */
     f32 stick_deadzone;
-    f32 ground_accel, ground_decel, air_accel;
+    f32 ground_accel, ground_decel;
+    f32 air_steer;        /* how fast the horizontal speed in the air goes to the wanted one: 1/s, exponential */
     /* vertical */
     f32 jump_height;          /* GMST fJumpHeightMin */
     f32 gravity;

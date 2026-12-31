@@ -4614,8 +4614,8 @@ static void app_crime_take(OskHold hold, int all) {
     int pick = all;
     for (u32 i = inv->n; i-- > 0;) {
         if (i >= inv->n) continue;
-        const int stolen = (inv->s[i].flags & OSK_INVF_STOLEN) != 0;
         const u32 form = inv->s[i].form;
+        const int stolen = inv->s[i].flags & OSK_INVF_STOLEN && form != OSK_FORM_GOLD; /* (older saves have marked coins) */
         s32 n = inv->s[i].count;
         if (!stolen && !all) continue;
         if (!stolen && pick && form == OSK_LOCKPICK_FORM_ID) {
@@ -13670,6 +13670,8 @@ static u32 items_q_equipped_weapon(void *u, u32 actor, int left_hand) {
     return left_hand ? es.offhand_weapon : es.weapon;
 }
 static u32 items_q_stands_for(void *u, u32 ref) { return (void)u, osk_stand_in_known(ref); }
+static int plant_picked(void *user, u32 ref) { (void)user; return osk_witems_is_taken(ref); }
+static u32 plants_gen(void *user) { (void)user; return osk_witems_revision(); }
 /* Placed things that stand in for one from a levelled list, as their cell loads (osk_world_set_stand_in_fns). */
 static u32 stand_in_level(u32 ref) { return osk_quest_app_sys() ? osk_quest_encounter_level(osk_quest_app_sys(), ref) : osk_loot_level(); }
 static int stand_in_what(void *user, u32 ref, OskWorldStandIn *out) {
@@ -14242,6 +14244,7 @@ static void items_init(void) {
     osk_world_set_ref_candidate_fn(items_candidate, NULL);
     osk_stand_in_init(osk_quest_app_table(OSK_FOURCC('X', 'L', 'I', 'B')), stand_in_level);
     osk_world_set_stand_in_fns(cell_comes, stand_in_what, stand_in_bounds, NULL);
+    osk_world_set_picked_fns(plant_picked, plants_gen, NULL);
     osk_world_set_sun_probe(sun_probe_at);
     { /* Legacy ShadowForge capsule stencil shadows: OFF by default (replaced by real-time directional shadow map);
        * opt in with body_shadows.txt / OSK_BODY_SHADOWS = 1. */
@@ -14273,6 +14276,7 @@ static void items_shutdown(void) {
     if (osk_quest_app_sys()) osk_quest_sys_set_item_fns(osk_quest_app_sys(), NULL);
     osk_world_set_ref_candidate_fn(NULL, NULL);
     osk_world_set_stand_in_fns(NULL, NULL, NULL, NULL);
+    osk_world_set_picked_fns(NULL, NULL, NULL);
     osk_items_shutdown();
     memset(&IT, 0, sizeof IT);
 }
@@ -15415,14 +15419,14 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     }
     mount("collision.osk");      /* OSKH static collision (B4) */
     { /* optional DMDL broken-object model/texture/collision overlay for existing installs without a full meshes.osk rebuild */
-        static const char *const k_dmdl[3] = {"dmdl.osk", "dmdl_tex.osk", "dmdl_col.osk"};
-        for (u32 i = 0; i < 3; i++) {
+        static const char *const k_dmdl[4] = {"dmdl.osk", "dmdl_tex.osk", "dmdl_col.osk", "picked.osk" /* plants once they are picked */};
+        for (u32 i = 0; i < 4; i++) {
             char path[512];
             snprintf(path, sizeof path, "%s%s", A.cfg.data_root, k_dmdl[i]);
             OskFile probe;
             if (osk_file_open(&probe, path) != OSK_OK) continue;
             osk_file_close(&probe);
-            if (osk_pak_mount(path)) OSK_LOGI("app: mounted %s (destruction models)", path);
+            if (osk_pak_mount(path)) OSK_LOGI("app: mounted %s", path);
         }
     }
     { /* rigid bodies of the loose things (osk-physics); optional */

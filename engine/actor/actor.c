@@ -2793,7 +2793,7 @@ static void dig_out(Actor *a, const OskCollisionWorld *col) {
 }
 static void fall_step(Actor *a, const OskCollisionWorld *col, f32 dt) {
     OskRayHit hit;
-    a->fall_v += 686.7f * dt; /* (gravity as the player's) */
+    a->fall_v += 1.35f * 686.7f * dt; /* (as the player falls, player.c air_move) */
     const f32 z = a->pos[2] - a->fall_v * dt;
     if (a->furn_state || a->combat_dead || a->q_dir >= 2 || !solid_here(a->pos[0], a->pos[1]) ||
         !ground_ray(col, a->pos[0], a->pos[1], a->pos[2] + GROUND_STEP, GROUND_STEP + 4096.f, &hit)) a->fall_v = 0.f;

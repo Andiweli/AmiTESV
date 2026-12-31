@@ -453,6 +453,13 @@ static void test_inventory() {
     CHECK_EQ(osk_inv_add(&inv, GEM, 2, 0), 2);
     CHECK_EQ(osk_inv_add(&inv, GEM, 3, 0), 3);
     CHECK_EQ(inv.n, 1);
+    { // coins are nobody's: stolen ones join the others
+        OskInvStack ps[4];
+        OskInventory purse;
+        osk_inv_init(&purse, ps, 4);
+        osk_inv_add(&purse, OSK_FORM_GOLD, 5, 0), osk_inv_add(&purse, OSK_FORM_GOLD, 7, OSK_INVF_STOLEN);
+        CHECK(purse.n == 1 && purse.s[0].count == 12 && !(purse.s[0].flags & OSK_INVF_STOLEN));
+    }
     CHECK_EQ(osk_inv_add(&inv, GEM, 1, OSK_INVF_STOLEN), 1); // separate stack
     CHECK_EQ(inv.n, 2);
     CHECK_EQ(osk_inv_count(&inv, GEM), 6);
@@ -481,7 +488,7 @@ static void test_inventory() {
     CHECK_EQ(osk_inv_transfer(&inv, (u32)g, 1000, &dst, OSK_INVF_STOLEN), 60);
     CHECK_EQ(osk_inv_count(&inv, 0xF), 0);
     CHECK_EQ(osk_inv_count(&dst, 0xF), 100);
-    CHECK_EQ(dst.n, 2); // stolen gold kept apart
+    CHECK_EQ(dst.n, 1); // coins are never marked
     CHECK_EQ(osk_inv_remove(&inv, MISSING, 1), 0);
 }
 

@@ -164,8 +164,9 @@ OPTIONAL_STAGES = ["film", "pvs"]
 #   doors v14 (the domes of the Oculory, rings and hub of the Tower of Mzark, the fire pillars of Irkngthand and hinge triggers: each
 #   stood still, and the Oculory's armillary had two lights too many) and effects v22 (particles.osk: those pillars' flames go round
 #   with the ring they come out of).
+#   doors v15 (picked.osk: plants, mushrooms and nests as they look once they are picked).
 #   anims v14 (mining at a wall or a table: its sound and the ore it yields; the feet of who runs with a sword drawn).
-STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 14, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
+STAGE_FORMAT = {"env": 4, "records": 28, "scripts": 3, "doors": 15, "questai": 14, "actors": 13, "player": 11, "chargen": 2, "meshes": 8, "world": 3,
                 "world2": 4, "lodblk": 4, "anims": 14, "collision": 5, "effects": 22, "ui": 9, "audio": 5, "voices": 4,
                 "occmesh": 3, "physics": 6, "navmesh": 3, "tails": 2, "waters": 2, "killmoves": 6}
 
@@ -252,7 +253,7 @@ STAGE_DESC = {
     "wardrobe": "Clothes and armour to put on",
     "audio": "Sounds, music, the first quests' voices (needs ffmpeg)",
     "voices": "Everyone else's voices (needs ffmpeg)",
-    "doors": "Doors that swing",
+    "doors": "Doors that swing, picked plants",
     "effects": "Snow, particles, glow, effect colours",
     "ui": "HUD and menus from the game's interface files",
     "worldmap": "World map",
@@ -317,7 +318,7 @@ def stage_outs(s, extra_voices=True):
         "chargen": "chargen.osk chargen_tex.osk",
         "wardrobe": "wardrobe.osk wardrobe_tex.osk",
         "audio": "sounds.osk music.osk voices.osk soundscape.osk",
-        "doors": "doors.osk doors_textures_needed.txt",
+        "doors": "doors.osk picked.osk doors_textures_needed.txt",
         "effects": "emittance.osk snow.osk snow_tex.osk effpal.osk particles.osk particles_tex.osk magicfx.osk magicfx_tex.osk",
         "worldmap": "worldmap.osk",
         "lodsnow": "lodsnow.osk",
@@ -909,6 +910,10 @@ class Converter:
         self.run(self.t("osk-doors"), "--data", self.data, "--variants", self.o("mesh_variants.txt"), "--out",
                  self.o("doors.osk.tmp"), "--textures-needed", self.o("doors_textures_needed.txt"))
         self.publish("doors.osk")
+        # plants and nests once they are picked: the same models as in meshes.osk, without their blossoms or eggs
+        self.run(self.t("osk-mesh"), "--outdir", self.scratch("picked"), "--data", self.data, "--variants", self.o("mesh_variants.txt"),
+                 "--picked", "--out", self.o("picked.osk.tmp"))
+        self.publish("picked.osk")
 
     def stage_effects(self):
         S, D = self.scratch("effects"), self.data

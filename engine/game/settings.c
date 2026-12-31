@@ -34,7 +34,7 @@ void osk_game_settings_defaults(OskGameSettings *s) {
     s->stick_deadzone = 0.2f;    /* [ASSUMED] */
     s->ground_accel = 2200.0f;   /* [ASSUMED] */
     s->ground_decel = 2800.0f;   /* [ASSUMED] */
-    s->air_accel = 300.0f;       /* [ASSUMED] */
+    s->air_steer = 21.4f;        /* fJumpMoveMult 0.3 of the way to the wanted speed each 1/60 s: -60 ln(1 - 0.3), measured so in the original */
 
     s->jump_height = 76.0f;      /* [ESM] GMST fJumpHeightMin */
     s->gravity = 686.7f;         /* 9.81 m/s^2 at 70 units/m (unified across player, physics, ragdoll) */
@@ -42,7 +42,7 @@ void osk_game_settings_defaults(OskGameSettings *s) {
     s->jump_delay = 0.75f;       /* [EXE] fJumpAnimDelay:HAVOK */
     s->unsupport_cast_length = 70.0f; /* [EXE] fUnsupportCastLength:HAVOK (1.0 Havok unit = 70 game units) */
     s->unsupported_grav_mult = 4.0f;  /* [EXE] fUnsupportedGravMult:HAVOK */
-    s->max_fall_speed = 3000.0f; /* [ASSUMED] */
+    s->max_fall_speed = 14000.0f;/* Havok's 200 m/s; the original was measured at 3570 and gaining */
     s->fall_damage_min = 600.0f; /* [ESM] GMST fJumpFallHeightMin */
 
     s->radius = 24.0f;           /* [ASSUMED] */

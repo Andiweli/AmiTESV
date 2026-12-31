@@ -1,4 +1,4 @@
-// Scenario 43: the places one works at: ore veins and chopping blocks, activated and struck, with the tool and without.
+// Scenario 43: the places one works at: ore veins and chopping blocks, activated and struck, with the tool and without; and plants.
 #include "ingame_harness.h"
 
 #include <cstring>
@@ -92,6 +92,30 @@ void slopes() {
         stand_up();
     }
 }
+// What one picks looks picked: no blossoms on a flower, no eggs in a nest (issue #223), also after loading, until it has grown again.
+void plants(const std::string &data) {
+    static const struct { u32 ref; const char *what; } k[] = {{0xCE67D, "a purple flower"}, {0xA9EF4, "a blue flower"}, {0xA9FDD, "a thistle"}, {0x10DDC6, "a leek"}, {0xB770C, "a cabbage"},
+                                                              {0xEEA1A, "wheat"}, {0x106743, "a nest"}, {0xA9EF5, "mushrooms"}};
+    constexpr IgV3 FARM{-74700.f, 96700.f, -11400.f};
+    FILE *f = std::fopen((data + "picked.osk").c_str(), "rb");
+    if (!f) { ig_note("no picked.osk (doors v14): plants keep their look"); return; }
+    std::fclose(f);
+    const auto looks = [](u32 ref) { return ig_until(120, [ref] { return osk_world_ref_looks_picked(ref) != 0; }); };
+    IG_CHECK(ig_travel(IG_TAMRIEL, 0, FARM, 0.f), "at a farm"), ig_idle(120);
+    for (const auto &p : k) {
+        if (!at(p.ref)) { IG_CHECK(false, "%s is offered (\"%s\")", p.what, ig_prompt().c_str()); continue; }
+        const bool before = osk_world_ref_looks_picked(p.ref) != 0;
+        ig_press(OSK_BTN_CROSS, 6);
+        IG_CHECK(!before && looks(p.ref), "%s looks picked once it is (before: %d)", p.what, before);
+    }
+    IG_CHECK(!osk_world_ref_looks_picked(0xCE67C), "the next flower is as it was");
+    const std::vector<u8> save = ig_save();
+    for (const auto &p : k) osk_witems_set_taken(p.ref, 0);
+    IG_CHECK(ig_until(60, [] { return !osk_world_ref_looks_picked(k[0].ref) && !osk_world_ref_looks_picked(k[6].ref); }), "grown again they look so");
+    const u32 done = ig_frame()->transitions_done;
+    IG_CHECK(osk_app_load_state(save.data(), (u32)save.size()) == OSK_OK && ig_settle(done), "loaded again"), ig_idle(60);
+    for (const auto &p : k) IG_CHECK(looks(p.ref), "%s: picked after loading", p.what);
+}
 // OSK dev aid: IG_LIST=file of "vein world cell x y z" (hex, hex, hex, where its worker stands): is each one worked?
 void listed(const char *path) {
     FILE *f = std::fopen(path, "r");
@@ -128,5 +152,6 @@ void ig_works(const std::string &data) {
     if (wanted("slopes")) tool(PICKAXE, true), slopes();
     if (wanted("struck")) struck();
     if (wanted("block")) block();
+    if (wanted("plants")) plants(data);
     ig_shutdown();
 }
