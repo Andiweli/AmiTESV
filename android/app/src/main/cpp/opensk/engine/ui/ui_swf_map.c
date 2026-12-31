@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "gfx/gfx_screen.h"
 #include "quest/quest.h"
 #include "ui/ui_data.h"
 #include "ui/ui_internal.h"
@@ -114,7 +115,7 @@ static void look_at(const f32 p[3]) {
     C.eye[1] = clampf(p[1] - cosf(C.yaw) * back, k_bounds[1], k_bounds[3]);
 }
 
-static f32 view_y(void) { return tanf(32.5f * RAD) * 0.75f; } /* as osk_camera_frame_view */
+static f32 view_y(void) { return tanf(32.5f * RAD) * 0.75f * OSK_PART_Y; } /* as osk_camera_frame_view; to the edge of the interface */
 static f32 view_x(void) { return view_y() * (f32)UI_SCREEN_W / (f32)UI_SCREEN_H; }
 
 /* world -> 0..1 across and down the map; 0 = behind the camera */
@@ -306,6 +307,11 @@ static void map_open(void) {
 static void map_close(void) { C.audio_fade = 0.f; }
 
 #ifdef OSK_AMIGA
+/* the screen's edges as C.at counts: 0 and 1 are the interface's */
+#define LEFT (OSK_SCREEN_X0 / 960.f)
+#define RIGHT (OSK_SCREEN_X1 / 960.f)
+#define TOP (OSK_SCREEN_Y0 / 544.f)
+#define BOTTOM (OSK_SCREEN_Y1 / 544.f)
 void ui_map_pointer(void) {
     osk_am_pointer(&C.mouse);
     C.moved = !C.mouse.turns && (C.mouse.x != 0.f || C.mouse.y != 0.f);
@@ -313,8 +319,8 @@ void ui_map_pointer(void) {
     C.wheel = clampf(C.wheel - (f32)C.mouse.wheel * WHEEL_ZOOM, -1.f, 1.f);
     if (!C.moved) return;
     C.by_mouse = 1;
-    C.at[0] = clampf(C.at[0] + C.mouse.x, 0.f, 1.f);
-    C.at[1] = clampf(C.at[1] + C.mouse.y, 0.f, 1.f);
+    C.at[0] = clampf(C.at[0] + C.mouse.x, LEFT, RIGHT);
+    C.at[1] = clampf(C.at[1] + C.mouse.y, TOP, BOTTOM);
 }
 int ui_map_pointed(f32 at[2], int *click) {
     if (osk_ui_screen() != OSK_UI_MAP) return 0;
@@ -324,8 +330,8 @@ int ui_map_pointed(f32 at[2], int *click) {
 }
 static void by_mouse(f32 *x, f32 *y, f32 *zoom, f32 dt) {
     if (C.mouse.turns) C.yaw += C.mouse.x, C.down -= C.mouse.y;
-    if (C.at[0] < EDGE || C.at[0] > 1.f - EDGE) *x = C.at[0] < EDGE ? -1.f : 1.f;
-    if (C.at[1] < EDGE || C.at[1] > 1.f - EDGE) *y = C.at[1] < EDGE ? 1.f : -1.f;
+    if (C.at[0] < LEFT + EDGE || C.at[0] > RIGHT - EDGE) *x = C.at[0] < LEFT + EDGE ? -1.f : 1.f;
+    if (C.at[1] < TOP + EDGE || C.at[1] > BOTTOM - EDGE) *y = C.at[1] < TOP + EDGE ? 1.f : -1.f;
     if (C.wheel != 0.f && dt > 0.f) {
         const f32 now = clampf(C.wheel, -2.f * dt, 2.f * dt);
         C.wheel -= now;
@@ -438,7 +444,7 @@ static void map_tick(f32 dt) {
     const int best = show_pins();
     if (!C.click || !W.ctx->map_shown || (best >= 0 && C.selected < 0)) return;
     C.click = 0;
-    if (C.local || C.at[1] > BAR_TOP) return;
+    if (C.local || (C.at[1] > BAR_TOP && C.at[1] < 1.f)) return;
     if (best >= 0) swf_delegate(W.p, "ClickSelectedMarker", 0, NULL);
     else place_mark(NULL);
 #else

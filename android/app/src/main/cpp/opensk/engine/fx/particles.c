@@ -20,6 +20,7 @@
 #include "core/jobs.h"
 #include "core/log.h"
 #include "core/profile.h"
+#include "gfx/gfx_screen.h"
 #include "world/synth_mesh.h"
 #include "world/world.h"
 
@@ -1076,7 +1077,7 @@ static void strip_turn(f32 F[6], const f32 to[3], const f32 from[3]) {
 }
 /* How much of the line from a to b (pixels from the middle) lies in the picture. */
 static f32 in_picture(const f32 a[2], const f32 b[2]) {
-    const f32 lim[2] = {480.f, 272.f}, d[2] = {b[0] - a[0], b[1] - a[1]};
+    const f32 lim[2] = {272.f * OSK_SCREEN_ASPECT, 272.f}, d[2] = {b[0] - a[0], b[1] - a[1]};
     f32 t0 = 0.f, t1 = 1.f;
     for (int c = 0; c < 2; c++) {
         if (fabsf(d[c]) < 1e-3f) { if (fabsf(a[c]) > lim[c]) return 0.f; continue; }
@@ -1293,7 +1294,7 @@ static f32 on_screen(const f32 p[3], f32 half, f32 proj_scale) {
     if (z < 0.f) z = -z; /* (which way the axis points does not matter: the caller culls) */
     if (z < 8.f) z = 8.f;
     const f32 k = proj_scale / z, x = (d[0] * P.right[0] + d[1] * P.right[1] + d[2] * P.right[2]) * k,
-              y = (d[0] * P.up[0] + d[1] * P.up[1] + d[2] * P.up[2]) * k, h = half * k, hh = 0.5f * P.cfg.viewport_h, hw = hh * (960.f / 544.f);
+              y = (d[0] * P.up[0] + d[1] * P.up[1] + d[2] * P.up[2]) * k, h = half * k, hh = 0.5f * P.cfg.viewport_h, hw = hh * OSK_SCREEN_ASPECT;
     const f32 w = fminf(x + h, hw) - fmaxf(x - h, -hw), v = fminf(y + h, hh) - fmaxf(y - h, -hh);
     return w > 0.f && v > 0.f ? w * v : 0.f;
 }
@@ -1341,7 +1342,7 @@ static void sim_slot(Slot *s, f32 dt, int build, const f32 cam[3], f32 proj_scal
     const f32 cap_px = s->fire && !s->fx ? 2.f * P.cfg.max_px : (s->fx ? 2.5f * P.cfg.max_px : P.cfg.max_px);
     const int grand = s->fx && !s->additive; /* a fireball's flames, 150 units across, may fill the screen */
     f32 mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f}, maxh = 0.f, px = 0.f;
-    const f32 screen = P.cfg.viewport_h * P.cfg.viewport_h * (960.f / 544.f);
+    const f32 screen = P.cfg.viewport_h * P.cfg.viewport_h * OSK_SCREEN_ASPECT;
     u32 ni = 0, seen = 0;
     /* fill budget (the last frame's decision): only `keep` of a blended material's particles is drawn, each one denser */
     const MatMesh *mm = &P.mm[e->material];
@@ -1630,25 +1631,27 @@ static int depth_cmp(const void *a, const void *b) {
 /* Of a blended effect's sprites, back to front in `inst`, keeps those of which the most is to be seen, up to `room` pixels:
  * the nearest few hide the rest of a fireball's 72 flames, which would each fill the screen. A coarse picture of what still
  * shows through is filled from the front; a sprite is taken for a disc of half its opacity. Returns how many are left. */
-#define FRONT_W 20
+#define FRONT_W 32 /* the most: 20 of them are a 16:9 screen */
 #define FRONT_H 12
 #define FRONT_MAX 512u
 static u32 fx_front(Inst *inst, u32 n, f32 room) {
     f32 thru[FRONT_H][FRONT_W], seen[FRONT_MAX], area[FRONT_MAX];
+    const f32 w = 20.f * OSK_PART_Y / OSK_PART_X;
+    const int wide = w > (f32)FRONT_W ? FRONT_W : (int)(w + 0.5f);
     if (n > FRONT_MAX) memmove(inst, inst + (n - FRONT_MAX), FRONT_MAX * sizeof *inst), n = FRONT_MAX;
     for (u32 y = 0; y < FRONT_H; y++)
         for (u32 x = 0; x < FRONT_W; x++) thru[y][x] = 1.f;
-    const f32 cell = P.cfg.viewport_h / (f32)FRONT_H, px = cell * P.cfg.viewport_h * (960.f / 544.f) / (f32)FRONT_W, inv = 1.f / cell;
+    const f32 cell = P.cfg.viewport_h / (f32)FRONT_H, px = cell * P.cfg.viewport_h * OSK_SCREEN_ASPECT / w, inv = 1.f / cell;
     f32 best = 0.f, all = 0.f;
     for (u32 i = n; i-- > 0;) {
         const Inst *o = &inst[i];
         const f32 d[3] = {o->pos[0] - P.eye[0], o->pos[1] - P.eye[1], o->pos[2] - P.eye[2]};
         const f32 dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), k = P.scale / (dist > 8.f ? dist : 8.f) * inv;
-        const f32 x = 0.5f * FRONT_W + (d[0] * P.right[0] + d[1] * P.right[1] + d[2] * P.right[2]) * k,
+        const f32 x = 0.5f * (f32)wide + (d[0] * P.right[0] + d[1] * P.right[1] + d[2] * P.right[2]) * k,
                   y = 0.5f * FRONT_H + (d[0] * P.up[0] + d[1] * P.up[1] + d[2] * P.up[2]) * k, h = o->half * k > 0.5f ? o->half * k : 0.5f;
         const f32 a = 0.5f * (f32)o->col[3] * (1.f / 255.f);
         int x0 = (int)(x - h), x1 = (int)(x + h) + 1, y0 = (int)(y - h), y1 = (int)(y + h) + 1;
-        x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0, x1 = x1 > FRONT_W ? FRONT_W : x1, y1 = y1 > FRONT_H ? FRONT_H : y1;
+        x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0, x1 = x1 > wide ? wide : x1, y1 = y1 > FRONT_H ? FRONT_H : y1;
         f32 sum = 0.f;
         u32 cells = 0;
         for (int cy = y0; cy < y1; cy++)

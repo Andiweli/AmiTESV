@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "core/math.h"
 #include "fx/particles.h"
+#include "gfx/gfx_screen.h"
 #include "inventory/inventory.h"
 #include "ui/ui.h"
 #include "ui/ui_data.h"
@@ -48,7 +49,7 @@ static struct {
 } M;
 
 static void camera(OskFrameView *v, f32 half_tan) {
-    const f32 n = 50, f = 2000, a = f / (n - f), b = n * f / (n - f), sy = 1.f / half_tan, sx = sy * (544.f / 960.f);
+    const f32 n = 50, f = 2000, a = f / (n - f), b = n * f / (n - f), sy = OSK_PART_Y / half_tan, sx = OSK_PART_X / half_tan * (544.f / 960.f); /* it fits what the movie draws */
     memset(v, 0, sizeof *v);
     /* at the origin looking along -y, z up: right is -x */
     const f32 view[16] = {-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
@@ -57,7 +58,7 @@ static void camera(OskFrameView *v, f32 half_tan) {
     memcpy(v->view, view, sizeof view);
     memcpy(v->proj, proj, sizeof proj);
     memcpy(v->view_proj, vp, sizeof vp);
-    v->fov_y = 2.f * atanf(half_tan);
+    v->fov_y = 2.f * atanf(half_tan / OSK_PART_Y);
     v->z_near = n;
     v->z_far = f;
     v->interior = 1; /* no sky */

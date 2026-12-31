@@ -1,7 +1,9 @@
 /* Text, HUD and menu quads (port of vita/gfx_text.c), overlays and the blurred menu backdrop. Coordinates: 960 x 544. */
 #include "core/profile.h"
+#include "gfx/gfx_screen.h"
 #include "gfx/gfx_texlayout.h"
 #include "gles.h"
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -146,8 +148,25 @@ static void ui_draw(u32 first, u32 quads, OskGpuTexture t) {
     gl_elements(quads * 6, (void *)(uintptr_t)(first * 12), first * 4, (first + quads) * 4 - 1);
 }
 
+#ifdef OSK_AMIGA
+/* The interface keeps its 16:9 on a screen of another shape (gfx/gfx_screen.h); the shader takes 960 x 544 for the whole screen. */
+static void to_part(TV *v, u32 n) {
+    const f32 x = OSK_PART_X, y = OSK_PART_Y, x0 = 480.f - 480.f * x, y0 = 272.f - 272.f * y;
+    if (x < 1.f || y < 1.f)
+        for (TV *e = v + n; v < e; v++) v->x = x0 + v->x * x, v->y = y0 + v->y * y;
+}
+/* A plain shape that reaches the edge of the interface goes on to the edge of the screen: backgrounds, bars, the lines between lists. */
+static void to_edges(TV *v) {
+    for (u32 i = 0; i < 4 && OSK_PART_X < 1.f; i++) v[i].x = v[i].x < 1.f ? fminf(v[i].x, OSK_SCREEN_X0) : v[i].x > 959.f ? fmaxf(v[i].x, OSK_SCREEN_X1) : v[i].x;
+    for (u32 i = 0; i < 4 && OSK_PART_Y < 1.f; i++) v[i].y = v[i].y < 3.f ? fminf(v[i].y, OSK_SCREEN_Y0) : v[i].y > 541.f ? fmaxf(v[i].y, OSK_SCREEN_Y1) : v[i].y;
+}
+#else
+#define to_part(v, n) ((void)0)
+#define to_edges(v) ((void)0)
+#endif
 void gl_ui_flush(void) {
     if (!s_q) return;
+    to_part(s_v, s_q * 4);
     ui_state(gl_prog(K_UI));
     ui_send(s_v, s_q);
     for (u32 a = 0; a < s_q;) {
@@ -210,6 +229,28 @@ static TV *emit(int img, f32 x, f32 y, f32 w, f32 h, f32 u0, f32 v0, f32 u1, f32
     return v;
 }
 
+#ifdef OSK_AMIGA
+/* Likewise what a menu has painted there, the panel behind a list or the bar below: from `cut` on, just inside the edge, its row goes on to `to`. */
+static void row_to_edge(TV *v, int img, int down, f32 cut, f32 to) {
+    const f32 k = (cut - v[0].y) / (v[2].y - v[0].y), at = v[0].v + (v[2].v - v[0].v) * k;
+    const u32 out = down ? 2 : 0, in = 2 - out;
+    TV *n = emit(img, 0, 0, 1, 1, 0, 0, 1, 1, 0);
+    if (!n) return;
+    memcpy(n, v, 4 * sizeof *n);
+    n[out].y = n[out + 1].y = to, n[in].y = n[in + 1].y = cut;
+    v[out].y = v[out + 1].y = cut;
+    for (u32 i = 0; i < 4; i++) n[i].v = at;
+    v[out].v = v[out + 1].v = at;
+}
+static void art_to_edges(TV *v, int img) {
+    if (OSK_PART_Y >= 1.f || v[0].y != v[1].y || v[2].y != v[3].y || v[0].x != v[2].x || v[1].x != v[3].x) return;
+    if (v[2].y - v[0].y < 100.f && v[1].x - v[0].x < 900.f) return; /* letters, signs */
+    if (v[0].y < 3.f && v[2].y > 50.f) row_to_edge(v, img, 0, 8.f, OSK_SCREEN_Y0);
+    if (v[2].y > 541.f && v[0].y < 500.f) row_to_edge(v, img, 1, 540.f, OSK_SCREEN_Y1);
+}
+#else
+#define art_to_edges(v, img) ((void)0)
+#endif
 /* on a dark strip; kx, ky: the size of the font's pixels */
 static void text(f32 x, f32 y, f32 kx, f32 ky, u32 rgba, const char *b) {
     const f32 gw = CELL_W * kx, gh = CELL_H * ky;
@@ -248,12 +289,13 @@ void gl_ui_fps(u64 now) {
     char b[16];
     snprintf(b, sizeof b, "%u FPS", (unsigned)fps);
     const u32 k = g_gl.w >= 480 ? (g_gl.w + 160) / 320 : 1;
-    const f32 kx = (f32)(k * UI_W) / (f32)g_gl.w, ky = (f32)(k * UI_H) / (f32)g_gl.h;
-    text((f32)UI_W - (f32)(strlen(b) * CELL_W + 3) * kx, 4 * ky, kx, ky, fps < 10u ? 0xff3030ffu : 0xff30ff30u, b);
+    const f32 kx = (f32)(k * UI_W) / ((f32)g_gl.w * OSK_PART_X), ky = (f32)(k * UI_H) / ((f32)g_gl.h * OSK_PART_Y);
+    text(OSK_SCREEN_X1 - (f32)(strlen(b) * CELL_W + 3) * kx, OSK_SCREEN_Y0 + 4 * ky, kx, ky, fps < 10u ? 0xff3030ffu : 0xff30ff30u, b);
 }
 #endif
 void osk_gfx_rect(int x, int y, int w, int h, u32 c) {
-    if (w > 0 && h > 0) emit(0, (f32)x, (f32)y, (f32)w, (f32)h, k_su, k_sv, k_su, k_sv, c);
+    TV *v = w > 0 && h > 0 ? emit(0, (f32)x, (f32)y, (f32)w, (f32)h, k_su, k_sv, k_su, k_sv, c) : NULL;
+    if (v) to_edges(v);
 }
 
 static int slot(void) {
@@ -357,15 +399,18 @@ void osk_gfx_ui_image_free(int i) {
 static u16 s_pic[OSK_SAVE_PICTURE_W * OSK_SAVE_PICTURE_H];
 static u32 s_pic_frame;
 static int s_pic_want; /* 1 asked for, 2 (OUYA) on the chip */
-/* `p`: w x h, bottom row first; each pixel of the picture is the mean of those it covers */
+/* `p`: w x h, bottom row first; each pixel of the picture is the mean of those it covers. It is 16:9, the middle of another screen. */
 static void picture_from(const u32 *p, u32 w, u32 h) {
+    const u32 row = w, all = h;
+    w = (u32)((f32)w * OSK_PART_X + 0.5f), h = (u32)((f32)h * OSK_PART_Y + 0.5f);
+    p += (all - h) / 2 * row + (row - w) / 2;
     for (u32 y = 0; y < OSK_SAVE_PICTURE_H; y++) {
         const u32 y0 = y * h / OSK_SAVE_PICTURE_H, y1 = (y + 1) * h / OSK_SAVE_PICTURE_H;
         for (u32 x = 0; x < OSK_SAVE_PICTURE_W; x++) {
             const u32 x0 = x * w / OSK_SAVE_PICTURE_W, x1 = (x + 1) * w / OSK_SAVE_PICTURE_W, n = (y1 - y0) * (x1 - x0);
             u32 rb = 0, g = 0;
             for (u32 yy = y0; yy < y1; yy++)
-                for (const u32 *s = p + (h - 1 - yy) * w + x0, *e = s + (x1 - x0); s < e; s++) {
+                for (const u32 *s = p + (h - 1 - yy) * row + x0, *e = s + (x1 - x0); s < e; s++) {
                     const u32 c = osk_rgba_bytes(*s);
                     rb += c & 0xFF00FFu, g += c >> 8 & 0xFFu;
                 }
@@ -499,6 +544,8 @@ void osk_gfx_ui_poly(int img, const float x[4], const float y[4], float u0, floa
     if (!img) u0 = u1 = k_su, v0 = v1 = k_sv;
     TV *v = emit(img, 0, 0, 1, 1, u0, v0, u1, v1, rgba);
     for (int i = 0; v && i < 4; i++) v[at[i]].x = x[i], v[at[i]].y = y[i], v[at[i]].add = osk_rgba_bytes(add & 0xFFFFFFu);
+    if (v && !img) to_edges(v);
+    else if (v) art_to_edges(v, img);
 }
 void osk_gfx_ui_quad(int img, float x, float y, float w, float h, float u0, float v0, float u1, float v1, u32 rgba) {
     if (img > 0 && img < (int)s_nimg && s_img[img] && w > 0.f && h > 0.f && rgba >> 24) emit(img, x, y, w, h, u0, v0, u1, v1, rgba);

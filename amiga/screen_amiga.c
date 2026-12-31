@@ -45,6 +45,7 @@ static void *s_ctx;
 static struct BitMap *s_keep; /* see osk_am_screen */
 static UWORD *s_pointer;
 static int s_gl, s_w, s_h, s_vx, s_vy, s_vw, s_vh;
+float osk_am_part[2] = {1.f, 1.f}; /* engine/gfx/gfx_screen.h */
 static int s_off; /* drawing into a framebuffer object of the game picture's size */
 int osk_am_vsync, osk_am_msaa; /* what the context has now */
 
@@ -357,9 +358,13 @@ int am_screen_open(void) {
     }
     am_say("  5 OpenGL is running, %dx%d\n", s_w, s_h);
     aglMakeCurrent(s_ctx);
-    s_vw = s_w, s_vh = s_h; /* all of a 16:9 screen; other shapes get black bars */
+    s_vw = s_w, s_vh = s_h; /* the 16:9 area: all of a 16:9 screen */
     if (s_w * 9 > s_h * 16 * 102 / 100) s_vw = s_h * 16 / 9;
     else if (s_w * 9 < s_h * 16 * 98 / 100) s_vh = s_w * 9 / 16;
+    if (!am_setting("bars", 0)) { /* the world fills other shapes too and only the interface keeps to that area; else all does, with black bars */
+        osk_am_part[0] = (float)s_vw / (float)s_w, osk_am_part[1] = (float)s_vh / (float)s_h;
+        s_vw = s_w, s_vh = s_h;
+    }
     s_vx = (s_w - s_vw) / 2, s_vy = (s_h - s_vh) / 2;
     if (s_front) {
         am_splash_close();

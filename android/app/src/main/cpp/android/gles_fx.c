@@ -3,6 +3,7 @@
  * decals are built here, relative to the camera, and go through the particle program, lit at their middle. */
 #include <osk/placed_marks.h>
 #include "gles.h"
+#include "gfx/gfx_screen.h"
 #include <stdlib.h>
 
 #define SIDE 10u
@@ -109,7 +110,7 @@ void gl_fx_precip(const OskFrameView *v) {
     mb[OSK_M_EXTRA0][3] = box;
     mb[OSK_M_PARAMS][0] = sqrtf(precip_width() * precip_width() + s_w.spgd_size[1] * s_w.spgd_size[1]);
     mb[OSK_M_PARAMS][1] = rain ? 0.f : s_w.spgd_swing;
-    mb[OSK_M_UV][0] = rain ? 1.f : cosf(s_spin), mb[OSK_M_UV][1] = rain ? 0.f : sinf(s_spin), mb[OSK_M_UV][2] = rain ? 1.f : (f32)UI_W / UI_H;
+    mb[OSK_M_UV][0] = rain ? 1.f : cosf(s_spin), mb[OSK_M_UV][1] = rain ? 0.f : sinf(s_spin), mb[OSK_M_UV][2] = rain ? 1.f : OSK_SCREEN_ASPECT;
     GlProg *p = gl_prog(K_PRECIP);
     gl_use(p);
     glUniform4fv(p->uD, 8, D[0]);
@@ -340,7 +341,7 @@ void gl_fx_blood(void) {
     }
     for (u32 i = 0; i < n * 8; i++) { /* the corner between two sides; (the program turns the pictures upside down) */
         const u32 j = i / 8, c = i & 7u, e = (c + 1u) & 7u;
-        const f32 h = b->d[j].half * 2.f, w = h * (f32)UI_H / (f32)UI_W, *far = k_drop[(b->d[j].v > .25f ? 2u : 0u) + (b->d[j].u > .25f ? 1u : 0u)];
+        const f32 h = b->d[j].half * 2.f, w = h * (f32)UI_H / (f32)UI_W * (OSK_PART_X / OSK_PART_Y), *far = k_drop[(b->d[j].v > .25f ? 2u : 0u) + (b->d[j].u > .25f ? 1u : 0u)];
         const f32 *s = k_side[c], *t = k_side[e], d = 1.f / (s[0] * t[1] - s[1] * t[0]);
         const f32 x = (far[c] * t[1] - far[e] * s[1]) * d, y = (far[e] * s[0] - far[c] * t[0]) * d;
         v[i] = (V20){{b->d[j].x - w * x, b->d[j].y + h * y, 0.f}, {b->d[j].u + .25f + .25f * x, b->d[j].v + .25f + .25f * y}, {255, 255, 255, u8n(b->d[j].a)}};

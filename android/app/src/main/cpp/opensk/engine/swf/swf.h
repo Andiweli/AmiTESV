@@ -54,6 +54,8 @@ u32 swf_image_count(const SwfPlayer *p);
 SwfImage swf_image(const SwfPlayer *p, u32 i);
 void swf_advance(SwfPlayer *p, float dt);             /* timelines (at the movie's rate), timers, scripts */
 void swf_draw(SwfPlayer *p, SwfEmit emit, void *user);
+/* The same as far as the edges of the screen, where it is higher or wider than the stage (gfx/gfx_screen.h). */
+void swf_draw_wide(SwfPlayer *p, SwfEmit emit, void *user);
 /* The same elsewhere: the stage's corner at (x, y), only what is inside clip (x0 y0 x1 y1). */
 void swf_draw_at(SwfPlayer *p, float scale, float x, float y, const float clip[4], SwfEmit emit, void *user);
 void swf_key(SwfPlayer *p, int code, int down);       /* ActionScript key codes */

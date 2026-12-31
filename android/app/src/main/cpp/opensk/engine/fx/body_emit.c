@@ -17,6 +17,7 @@
 #include "fx/body_fx.h"
 #include "fx/particles_quad.h"
 #include "fx/ptc_budget.h"
+#include "gfx/gfx_screen.h"
 
 typedef struct { f32 pos[3], half; u8 col[4]; s16 rot[2]; u16 uv[4]; } Inst; /* 32 B, common/draw.h OskParticleDraw */
 OSK_STATIC_ASSERT(sizeof(Inst) == 32, "particle instance");
@@ -322,7 +323,8 @@ static u8 b255(f32 v) { return (u8)(v <= 0.f ? 0.f : v >= 1.f ? 255.f : v * 255.
 
 /* The pixels of a square, r to each side of x, y, that are in the picture. */
 static f32 pixels(f32 x, f32 y, f32 r) {
-    const f32 x0 = x - r > 0.f ? x - r : 0.f, x1 = x + r < 960.f ? x + r : 960.f, y0 = y - r > 0.f ? y - r : 0.f, y1 = y + r < 544.f ? y + r : 544.f;
+    const f32 l = 480.f - 272.f * OSK_SCREEN_ASPECT, w = 960.f - l;
+    const f32 x0 = x - r > l ? x - r : l, x1 = x + r < w ? x + r : w, y0 = y - r > 0.f ? y - r : 0.f, y1 = y + r < 544.f ? y + r : 544.f;
     return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0.f;
 }
 static int draw(Emitter *m, f32 dt, const OskFrameView *v, OskDrawList *out) {

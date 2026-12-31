@@ -10,6 +10,7 @@
 
 #include "core/log.h"
 #include "game/skills.h"
+#include "gfx/gfx_screen.h"
 #include "platform/file.h"
 #include "platform/thread.h"
 #include "ui/ui_data.h"
@@ -452,7 +453,7 @@ static void sky_patch(const SkyCam *c, int img, const f32 th[2], const f32 t[2],
     if (!sky_point(c, th[0], t[1], &x[0], &y[0]) || !sky_point(c, th[1], t[1], &x[1], &y[1]) || !sky_point(c, th[1], t[0], &x[2], &y[2]) ||
         !sky_point(c, th[0], t[0], &x[3], &y[3]))
         return;
-    if (fmaxf(x[1], x[2]) < 0 || fminf(x[0], x[3]) > 960 || fmaxf(y[2], y[3]) < 0 || fminf(y[0], y[1]) > 544) return;
+    if (fmaxf(x[1], x[2]) < OSK_SCREEN_X0 || fminf(x[0], x[3]) > OSK_SCREEN_X1 || fmaxf(y[2], y[3]) < OSK_SCREEN_Y0 || fminf(y[0], y[1]) > OSK_SCREEN_Y1) return;
     quad(img, x, y, uv[0], uv[1], uv[2], uv[3], rgba);
 }
 static void draw_sky(void) {
@@ -474,9 +475,9 @@ static void draw_sky(void) {
             const f32 from = k_strip[k][0] / 8.f, wide = k_strip[k][1] / 8.f;
             img = F.sky[k], u0 = (u0 - from) / wide, u1 = (u1 - from) / wide;
         }
-        for (int j = 0; j < ROWS; j++) {
+        for (int j = OSK_PART_Y < 1.f ? -3 : 0; j < ROWS; j++) { /* a screen higher than 16:9 looks over its top: the same once more, upside down */
             const f32 a = (f32)j / ROWS, b = (f32)(j + 1) / ROWS;
-            sky_patch(&c, img, th, (f32[2]){high + (low - high) * b, high + (low - high) * a}, (f32[4]){u0, a, u1, b}, 0xffffffffu);
+            sky_patch(&c, img, th, (f32[2]){high + (low - high) * b, high + (low - high) * a}, (f32[4]){u0, fabsf(a), u1, fabsf(b)}, 0xffffffffu);
         }
     }
     /* the drawing of the skill in front */
@@ -531,7 +532,7 @@ static void draw_star(const Node *n, P3 p, int id) {
     if (p.y < 0.8f) return;
     const int st = n->owned ? 2 : n->open ? 1 : 0;
     const f32 x = 480.f + TREE_F * p.x / p.y, y = 272.f - TREE_F * p.z / p.y, s = TREE_F / p.y;
-    if (x < -100 || x > 1060 || y < -100 || y > 644) return;
+    if (x < OSK_SCREEN_X0 - 100 || x > OSK_SCREEN_X1 + 100 || y < OSK_SCREEN_Y0 - 100 || y > OSK_SCREEN_Y1 + 100) return;
     const f32 tw = 0.92f + 0.08f * sinf(V.t * 3.1f + (f32)id * 2.4f);
     static const f32 core[3][3] = {{1.f, 0.96f, 1.f}, {0.72f, 0.95f, 1.f}, {1.f, 0.95f, 0.8f}};
     square(x, y, 1.3f * s, 0, 256.f / 512, 0, 384.f / 512, 0.5f, tint(col[st][1], 0.55f * tw));

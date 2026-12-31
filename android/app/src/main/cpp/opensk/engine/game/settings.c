@@ -4,6 +4,7 @@
  *          (recalled, not verified against the game)
  *   [ASSUMED] no record found; chosen to feel like Skyrim, needs calibration */
 #include "game/settings.h"
+#include "gfx/gfx_screen.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -67,7 +68,7 @@ void osk_game_settings_defaults(OskGameSettings *s) {
     s->fov_1st_4_3 = 0.0f;       /* 0 => inherit fov_4_3; set explicitly for distinct 1st-person FOV */
     s->vanity_delay = 120.0f;    /* [INI] fAutoVanityModeDelay:Camera */
     s->vanity_speed = 0.25f;     /* vanity orbit rad/s */
-    s->aspect = 960.0f / 544.0f;
+    s->aspect = OSK_SCREEN_ASPECT;
     s->z_near = 15.0f;           /* [INI] fNearDistance:Display */
     s->z_far = 131072.0f;        /* [ASSUMED] 32 cells; needs a 24-bit or float depth buffer */
     s->shoulder_x = 30.0f;       /* [INI] fOverShoulderPosX:Camera */

@@ -1,5 +1,6 @@
 /* Display list and timelines, the player's public interface, drawing. */
 #include "swf_int.h"
+#include "gfx/gfx_screen.h"
 #ifdef OSK_AMIGA
 #include "amiga_keys.h"
 #else
@@ -955,6 +956,10 @@ void swf_draw_at(P *p, float scale, float x, float y, const float clip[4], SwfEm
 }
 void swf_draw(P *p, SwfEmit emit, void *user) {
     static const float clip[4] = {0, 0, 960, 544};
+    swf_draw_at(p, p->scale, 0, (544.f - wf(p->h[3].v) * p->scale) * 0.5f, clip, emit, user);
+}
+void swf_draw_wide(P *p, SwfEmit emit, void *user) {
+    const float clip[4] = {OSK_SCREEN_X0, OSK_SCREEN_Y0, OSK_SCREEN_X1, OSK_SCREEN_Y1};
     swf_draw_at(p, p->scale, 0, (544.f - wf(p->h[3].v) * p->scale) * 0.5f, clip, emit, user);
 }
 

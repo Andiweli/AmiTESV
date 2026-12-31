@@ -11,6 +11,7 @@
 #include "app/app_magic.h" /* M1 */
 #include "app/app_physics.h"
 #include "game/physics.h"
+#include "gfx/gfx_screen.h"
 #include "game/scabbard.h"
 #include "app/quality.h"   /* T-M3 */
 #include "world/light_slots.h"
@@ -9706,8 +9707,8 @@ static u32 quest_floats(const OskFrameView *v, OskHudFloat *out, u32 cap) {
         f32 x = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], y = m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7];
         f32 w = m[12] * p[0] + m[13] * p[1] + m[14] * p[2] + m[15];
         if (w < 1.f || fabsf(x) > w || fabsf(y) > w) continue;
-        out[n].x = (x / w * 0.5f + 0.5f) * OSK_HUD_W;
-        out[n].y = (0.5f - y / w * 0.5f) * OSK_HUD_H;
+        out[n].x = (x / w / OSK_PART_X * 0.5f + 0.5f) * OSK_HUD_W;
+        out[n].y = (0.5f - y / w / OSK_PART_Y * 0.5f) * OSK_HUD_H;
         out[n++].alpha = a > 1.f ? 1.f : a;
     }
     return n;
