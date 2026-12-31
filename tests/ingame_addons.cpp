@@ -203,6 +203,17 @@ void statistics() {
              line_of(2, "Favorite Weapon").c_str(), line_of(3, "Favorite School").c_str());
     ig_menus_close(), ig_idle(10);
 }
+// What the carpenter's workbench made stays with him as long as he stands at it, and goes when he leaves (BYOHHouseCraftingTrigger).
+void bench() {
+    static const u32 MADE[2] = {0x03005A1C, 0x03005A1D}; // a round and a square table with chairs
+    for (int i = 0; i < 90; i++) { // (the hall has no floor yet)
+        ig_stand({-142.f, 566.f, 80.f}, 0.f), ig_idle(1);
+        if (i == 45) for (const u32 f : MADE) osk_inv_add(osk_inv_player(), f, 1, 0);
+    }
+    for (const u32 f : MADE) IG_CHECK(osk_inv_count(osk_inv_player(), f) == 1, "%08X is there at the bench", (unsigned)f);
+    ig_stand({285.f, 560.f, 320.f}, 0.f), ig_idle(240);
+    for (const u32 f : MADE) IG_CHECK(!osk_inv_count(osk_inv_player(), f), "%08X is out of the bag (%d)", (unsigned)f, (int)osk_inv_count(osk_inv_player(), f));
+}
 }
 
 void ig_home(const std::string &data) {
@@ -213,6 +224,7 @@ void ig_home(const std::string &data) {
     IG_CHECK(ig_travel(0, MANOR, {285.f, 560.f, 320.f}, 0.f), "in Lakeview Manor");
     for (const u32 ref : {LIBRARY, GREENHOUSE, ARMORY, 0x03008830u, 0x0300C5B0u, 0x0300C5B1u}) say("%08x.enable", ref);
     ig_idle(60);
+    if (wanted("bench")) bench();
     if (wanted("shelf")) shelf();
     if (wanted("rack")) rack();
     if (wanted("garden")) garden();

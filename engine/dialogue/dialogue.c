@@ -719,13 +719,14 @@ static void speech_update(f32 dt) {
         else s->left -= dt;
         if (s->left > 0.f) continue;
         if (!s->started) osk_fid_note("fallback", s->voice ? "dialogue.voice_never_started" : "dialogue.line_unvoiced");
-        if (++s->i < s->n) { speech_say(s); continue; }
+        const int gone = !s->scene && osk_quest_ref_disabled(D.qs, s->speaker) == 1; /* (sent away by the line's own script: the rest stays unsaid) */
+        if (++s->i < s->n && !gone) { speech_say(s); continue; }
         const u32 speaker = s->speaker, info = s->info;
         const int bye = s->bye;
         s->speaker = 0;
         if (D.state == ST_IDLE || D.speaker != speaker) line_emotion(speaker, NULL);
         if (!s->scene) fragment(info, speaker, OSK_SCR_FK_END);
-        if (bye) osk_dialogue_bark(speaker, OSK_FOURCC('G', 'B', 'Y', 'E'), 1);
+        if (bye && !gone) osk_dialogue_bark(speaker, OSK_FOURCC('G', 'B', 'Y', 'E'), 1);
     }
 }
 /* The original's rule for general subtitles (0x892ab0, 0x893220): of everybody being heard, whatever makes them speak, one
