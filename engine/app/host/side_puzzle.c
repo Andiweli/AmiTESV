@@ -492,8 +492,8 @@ static const Step k_steps[] = {
     {"MG08", 30, 39, OSK_SIDE_CAST, 0x25224u, 0x35369u, 0}, {"MG08", 30, 39, OSK_SIDE_KILL, 0x1E7D8u, 0, 0},
     {"MGRArniel04", 0, 9, OSK_SIDE_TALK, AL(0), 0, 0}, {"MGRArniel04", 40, 199, OSK_SIDE_TALK, AL(0), 0, 0}, {"MGRArniel04", 40, 199, OSK_SIDE_WAIT, 0, 0, -120},
     {"MGRArniel03", 10, 39, OSK_SIDE_GIVE, 0x646BCu, 0x6A107u, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_CAST, 0x646BCu, 0x6A104u, 25}, {"MGRArniel03", 10, 39, OSK_SIDE_LOOT, 0x646BCu, 0x6A109u, 0},
-    {"MGRArniel03", 10, 39, OSK_SIDE_GIVE, 0xFB80Au, 0x6A109u, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_CAST, 0xFB80Au, 0x6A104u, 25}, {"MGRArniel03", 10, 39, OSK_SIDE_LOOT, 0xFB80Au, 0x6A108u, 0},
-    {"MGRArniel03", 10, 39, OSK_SIDE_GIVE, 0x109495u, 0x6A108u, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_CAST, 0x109495u, 0x6A104u, 25}, {"MGRArniel03", 10, 39, OSK_SIDE_LOOT, 0x109495u, 0x6A10Au, 0},
+    {"MGRArniel03", 10, 39, OSK_SIDE_GIVE, 0xFB80Au, 0x6A109u, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_VISIT, 0xFB80Au, 130, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_CAST, 0xFB80Au, 0x6A104u, 25}, {"MGRArniel03", 10, 39, OSK_SIDE_LOOT, 0xFB80Au, 0x6A108u, 0},
+    {"MGRArniel03", 10, 39, OSK_SIDE_GIVE, 0x109495u, 0x6A108u, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_VISIT, 0x109495u, 130, 0}, {"MGRArniel03", 10, 39, OSK_SIDE_CAST, 0x109495u, 0x6A104u, 25}, {"MGRArniel03", 10, 39, OSK_SIDE_LOOT, 0x109495u, 0x6A10Au, 0},
     /* The Forsworn Conspiracy: Margret's journal from the table in her room, Weylin's note from his chest, both read; then Nepos' and Thonar's */
     {"MS01", 20, 94, OSK_SIDE_LOOT, 0xD3E6Cu, 0xD3E6Bu, 0}, {"MS01", 20, 94, OSK_SIDE_WEAR, 0, 0xD3E6Bu, 0},
     {"MS01", 20, 94, OSK_SIDE_LOOT, 0xD670Eu, 0xD670Fu, 0}, {"MS01", 20, 94, OSK_SIDE_WEAR, 0, 0xD670Fu, 0},

@@ -14,9 +14,9 @@ Every quest with a journal entry outside the main quest has its row. No stage is
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**339 of 360 are played to the end**, 13 more with a hand, 8 are not; 25 are cut.
+**344 of 360 are played to the end**, 13 more with a hand, 3 are not; 25 are cut.
 
-## Companions: 20 of 22
+## Companions: 21 of 22
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -34,7 +34,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CR05 | yes |  |  |
 | CR06 | yes | 20 |  |
 | CR07 | yes | 20 |  |
-| CR08 | no | 1 | stage 1, running: no way on, at (19289 -7425 -3600) cell 00000000 world 0000003c |
+| CR08 | yes | 25 |  |
 | CR09 | yes | 20 |  |
 | CR10 | yes |  |  |
 | CR11 | yes |  |  |
@@ -46,7 +46,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | CompanionsRadiantMiscObjective | cut |  | nothing in the game's data sets another stage of it |
 | C00VilkasTrainingQuest | yes | 200 |  |
 
-## College of Winterhold: 24 of 31
+## College of Winterhold: 27 of 31
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -63,11 +63,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MGRAppOnmund01 | yes | 200 |  |
 | MGRArniel01 | yes | 200 |  |
 | MGRArniel02 | yes | 200 |  |
-| MGRArniel03 | no |  | did not begin: stage 0, not running: no way on, at (-411 505 0) cell 000cab91 world 0000003c |
-| MGRArniel04 | no |  | did not begin |
+| MGRArniel03 | yes | 255 |  |
+| MGRArniel04 | yes | 200 |  |
 | MGRRogue | cut |  | nothing in the game's data starts it |
 | MGRejoinQuest | yes | 200 |  |
-| MGRitual01 | no |  | did not begin: stage 0, running: 2400 s without a new stage, at (160 -493 -384) cell 0001380f world 0000003c |
+| MGRitual01 | yes | 200 |  |
 | MGRitual02 | yes | 200 |  |
 | MGRitual03 | yes | 200 |  |
 | MGRitual04 | helped | 200 | fifty blows and ff000b8c still stands: he strikes harder |
@@ -197,7 +197,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DA15Rumor | yes |  |  |
 | Da13Intro | yes | 100 |  |
 
-## Holds and towns: 32 of 37
+## Holds and towns: 33 of 37
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -239,7 +239,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | MS13 | yes | 100 |  |
 | MS14 | yes | 200 |  |
 | NN01 | yes | 200 |  |
-| VC01 | no |  | did not begin: stage 0, running: no way on, at (-35451 65876 -13913) cell 00000000 world 0000003c |
+| VC01 | yes | 200 |  |
 
 ## Dungeons: 23 of 25
 
@@ -315,7 +315,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | Favor109 | yes | 15 |  |
 | Favor110 | yes | 200 |  |
 | Favor151 | yes | 15 |  |
-| Favor153 | no | 200 | stopped at stage 200 without being completed |
+| Favor153 | no |  | stage 0, running: 2400 s without a new stage, at (32723 102716 -13264) cell 00000000 world 0000003c |
 | Favor154 | yes | 200 | set on along his way 2 times |
 | Favor157 | yes | 15 |  |
 | Favor158 | helped | 15 | set down behind the door 1596 units on: no way there on foot |

@@ -337,7 +337,7 @@ static void side_arm(void) {
  * (Isran, for one). */
 static void side_cured(void) {
     static u32 nth;
-    if (nth++ % 900u || (!app_magic_knows(0xB8780u) && !app_magic_knows(0x020037E9u))) return;
+    if (nth++ % 900u || SIDE.quest == 0x5C625u || (!app_magic_knows(0xB8780u) && !app_magic_knows(0x020037E9u))) return;
     osk_inv_add(osk_inv_player(), 0xAE723u, 1, 0);
     OSK_LOGI("side: is ill, drinks the cure: %d", osk_inv_use(0xAE723u) == OSK_OK);
 }

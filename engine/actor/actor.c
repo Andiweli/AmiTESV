@@ -704,7 +704,7 @@ typedef struct JobBatch {
     u32 animated, bones;
 } JobBatch;
 
-typedef struct Remember { u32 ref; f32 pos[3], heading; u8 stood, place; } Remember; /* stood: as OSK_SIM_F_STOOD */
+typedef struct Remember { u32 ref, world, cell; f32 pos[3], heading; u8 stood, place; } Remember; /* world, cell: 0 0 not known (older saves); stood: as OSK_SIM_F_STOOD */
 
 static struct {
     int ok;
@@ -2905,14 +2905,23 @@ static void sever_drop(Actor *a) {
     a->sever = 0;
 }
 /* Where an unscheduled actor was: one slot each, a new one takes the oldest slot. */
-static void remember(u32 ref, const f32 pos[3], f32 heading) {
+static void remember(u32 ref, u32 world, u32 cell, const f32 pos[3], f32 heading) {
     for (u32 k = 0; k < REMEMBER; k++)
         if (G.remember[k].ref == ref) G.remember[k].ref = 0;
     Remember *r = &G.remember[G.remember_next++ % REMEMBER];
-    r->ref = ref;
+    r->ref = ref, r->world = cell ? 0 : world, r->cell = cell;
     memcpy(r->pos, pos, sizeof r->pos);
     r->heading = heading;
     r->stood = r->place = 0;
+}
+/* Whether that place is one here. Who has been out in the hold and was sent home since then is not at those coordinates in the
+ * room: Faralda, back from the bridge, stood 150,000 units outside the Hall of Countenance and nobody could talk to her. */
+static int remembered_here(const Remember *r, const f32 placed[3]) {
+    if (r->cell || r->world) {
+        if (r->cell != G.loc.cell) return 0;
+        if (r->cell || r->world == G.loc.world) return 1;
+    }
+    return hypotf(r->pos[0] - placed[0], r->pos[1] - placed[1]) < (G.loc.cell ? 16000.f : 60000.f); /* (a town's own world has the hold's coordinates) */
 }
 
 static void ref_state(u32 ref_id, OskActorRefState *st);
@@ -2959,7 +2968,7 @@ static void actor_release(Actor *a) {
         sm->slot = 0;
         if (a->active && G.last_eval_hour >= 0.f) sm->last_hour = G.hour; /* (his time out there begins now) */
     } else if (a->active) {
-        remember(a->ref_id, a->pos, a->heading);
+        remember(a->ref_id, G.loc.world, G.loc.cell, a->pos, a->heading);
     }
     OskAnimMat34 *model = a->model;
     OskAnimMat34 *pal_cache = a->pal_cache;
@@ -3397,9 +3406,11 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     } else {
         for (u32 k = 0; k < REMEMBER; k++)
             if (G.remember[k].ref == ref_id) {
-                memcpy(a->pos, G.remember[k].pos, sizeof a->pos);
-                a->heading = G.remember[k].heading;
-                if (G.remember[k].stood) stood = G.remember[k].place;
+                if (remembered_here(&G.remember[k], a->pos)) {
+                    memcpy(a->pos, G.remember[k].pos, sizeof a->pos);
+                    a->heading = G.remember[k].heading;
+                    if (G.remember[k].stood) stood = G.remember[k].place;
+                }
                 G.remember[k].ref = 0;
                 break;
             }
@@ -12870,6 +12881,8 @@ u32 osk_actors_save_bound(void) {
     return (u32)(sizeof(ActrHeader) + DEAD_MAX * 4 + ACTR_MAX_POS * sizeof(ActrPos) + ACTR_TRAILER_BOUND + 2u * (12u + MAX_ACTORS * sizeof(ActrPos)));
 }
 
+/* In the world or cell of a position: who is not loaded any more, and was there (older saves have 0 for both). */
+#define ACTR_LEFT 0x80000000u
 static void actr_add(ActrPos *p, u32 *n, u32 ref, u32 world, u32 cell, const f32 pos[3], f32 heading) {
     if (!ref || *n >= ACTR_MAX_POS) return;
     for (u32 k = 0; k < *n; k++)
@@ -12921,7 +12934,7 @@ u32 osk_actors_save(void *buf, u32 cap) {
         }
         for (u32 k = 0; k < REMEMBER; k++) {
             const Remember *r = &G.remember[(G.remember_next + k) % REMEMBER]; /* oldest first */
-            if (r->ref) actr_add(pos, &np, r->ref, 0, 0, r->pos, r->heading);
+            if (r->ref) actr_add(pos, &np, r->ref, r->world ? r->world | ACTR_LEFT : 0, r->cell ? r->cell | ACTR_LEFT : 0, r->pos, r->heading);
         }
         for (u32 k = 0; k < nd; k++) { /* dead scheduled actors not loaded: their low state */
             s16 si = sim_index(dead[k]);
@@ -13006,7 +13019,9 @@ OskResult osk_actors_load(const void *data, u32 size) {
     for (u32 i = 0; i < h.pos_count * 2u; i++) {
         ActrPos e;
         memcpy(&e, p + (i % h.pos_count) * sizeof(ActrPos), sizeof e);
-        if (!e.ref || (e.world || e.cell) != (i >= h.pos_count)) continue;
+        const int left = !(e.world || e.cell) || (e.world | e.cell) & ACTR_LEFT;
+        if (!e.ref || left == (i >= h.pos_count)) continue;
+        e.world &= ~ACTR_LEFT, e.cell &= ~ACTR_LEFT;
         s16 si = G.ok ? sim_index(e.ref) : -1;
         if (si >= 0) { /* a dead scheduled actor: lies where it fell (sim_update skips the dead) */
             OskSimActor *sm = &G.sims[si];
@@ -13015,8 +13030,8 @@ OskResult osk_actors_load(const void *data, u32 size) {
             memcpy(sm->pos, e.pos, sizeof sm->pos);
             sm->heading = e.heading;
         } else {
-            remember(e.ref, e.pos, e.heading);
-            if (e.world || e.cell) { /* one of those about the player */
+            remember(e.ref, e.world, e.cell, e.pos, e.heading);
+            if (!left) { /* one of those about the player */
                 OskActorRefState qst;
                 ref_state(e.ref, &qst);
                 Remember *r = &G.remember[(G.remember_next - 1u) % REMEMBER];
