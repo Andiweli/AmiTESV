@@ -16,7 +16,7 @@ constexpr Hold HOLDS[] = {
     {OSK_HOLD_FALKREATH, 0x10107B, IG_TAMRIEL, {-33936, -89301, -3055}, {-49000, -86000, 0}, 0xEF324, {-29493, -87831, -2980}, "Falkreath"},
     {OSK_HOLD_HJAALMARCH, 0x604FF, IG_TAMRIEL, {-37900, 62696, -13883}, {-37900, 58000, -13800}, 0x5D010, {-36905, 63138, -13802}, "Hjaalmarch"},
     {OSK_HOLD_PALE, 0x8756D, IG_TAMRIEL, {31944, 105827, -13909}, {26000, 98000, -13000}, 0xEB440, {33024, 102838, -13136}, "the Pale"},
-    {OSK_HOLD_WINTERHOLD, 0xFCEE5, IG_TAMRIEL, {110079, 100343, -9032}, {127491, 76279, -8008}, 0x961FF, {109243, 101453, -8950}, "Winterhold"},
+    {OSK_HOLD_WINTERHOLD, 0x24B63, IG_TAMRIEL, {110079, 100343, -9032}, {127491, 76279, -8008}, 0x961FF, {109243, 101453, -8950}, "Winterhold"},
     {OSK_HOLD_REACH, 0xFDA39, 0x16D71, {-179095, 4564, -2178}, {-148273, 15188, -5955}, 0x16203, {-174520, 1557, -3612}, "the Reach"}, // (last: out of Cidhna Mine leads a quest only)
 };
 u32 owes(const Hold &h) { return ig_crime().holds[h.hold].bounty; }
