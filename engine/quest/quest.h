@@ -393,6 +393,7 @@ typedef struct OskSceneLook { u32 actor, target; u8 face, speaking, pad[2]; } Os
 u32 osk_quest_scene_looks(const OskQuestSys *qs, OskSceneLook *out, u32 cap);
 int osk_quest_scene_action_done(const OskQuestSys *qs, u32 scene, u32 action_index);
 int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref);
+int osk_quest_scene_no_activation(const OskQuestSys *qs, u32 ref); /* its scene keeps the player's hands off it: no talk, no prompt */
 /* Advances scenes by dt (called from osk_quest_sys_update). */
 void osk_quest_scenes_update(OskQuestSys *qs, f32 dt);
 /* Records that `actor` talked to the player (GetTalkedToPC) and the say-once state of `info`. */

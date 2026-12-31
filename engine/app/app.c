@@ -11426,6 +11426,7 @@ static u32 talk_pick(const f32 eye[3], const f32 fwd[3], OskActorPick *out) {
     if (out) *out = pk;
     if (ref && beast_barred(ref)) return 0;
     if (!ref || !osk_actors_get(ref, &as)) return ref;
+    if (!as.dead && osk_quest_scene_no_activation(osk_quest_app_sys(), ref)) return 0;
     if (as.dragon && (as.dragon != 255 || as.combat || ref == 0x00032db7u)) return 0; /* a dragon in a fight, Alduin at Helgen */
     const OskCombatant *fc = as.dead ? NULL : osk_combatant_get(ref);
     if (fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & OSK_CBT_F_HOSTILE) && (fc->flags & OSK_CBT_F_IN_COMBAT) && fc->target == 1) return 0; /* who is at him with a sword has no word for him */
@@ -13235,9 +13236,6 @@ static void quest_step(f32 dt, const OskInput *in) {
             pickpocket_begin(best);
             best = 0;
         }
-        OskQuestAiDirective qd;
-        if (best && osk_quest_ai_directive(osk_quest_app_sys(), best, &qd) && qd.walking && osk_quest_actor_in_scene(osk_quest_app_sys(), best))
-            best = 0; /* on its way somewhere in a scene: it does not stop for a chat */
         if (best && osk_actors_get(best, &as) && !as.dead && osk_actors_is_getting_up(best)) best = 0; /* on the ground */
         if (best && osk_dialogue_begin(best)) OSK_LOGI("app: talking to %08x", (unsigned)best);
         di.confirm = 0;
@@ -18118,10 +18116,8 @@ static void bot_frame(f32 dt) {
                     OSK_LOGI("mq: %08x: a minute of talk and the stage where it was: talked out", (unsigned)BOT.t.alias_ref);
                 }
             }
-            /* as the player's own press does: in a scene, only one walking somewhere does not stop for a chat (Brynjolf
-             * selling his elixir in Riften's market stood in TG00's scene for good) */
-            OskQuestAiDirective qd;
-            const int scene = loaded && osk_quest_actor_in_scene(qs, BOT.t.alias_ref) && osk_quest_ai_directive(qs, BOT.t.alias_ref, &qd) && qd.walking;
+            /* as the player's own press does: in a scene, only one it keeps the player's hands off has no word for him */
+            const int scene = loaded && osk_quest_scene_no_activation(qs, BOT.t.alias_ref);
             if (loaded && !as.dead && !as.combat && !scene && person_talk(BOT.t.alias_ref))
                 s_bot_press = 0;
             else {

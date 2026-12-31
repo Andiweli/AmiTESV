@@ -121,6 +121,22 @@ int osk_quest_actor_in_scene(const OskQuestSys *qs, u32 ref) {
     return 0;
 }
 
+/* A scene says of each of its actors whether the player may activate them meanwhile ("No Player Activation": the funeral guests
+ * at the Skyforge, the prisoners breaking out of Cidhna Mine). All others can be talked to whatever they are doing, on the way
+ * somewhere too: they stop, and the scene waits if it says so (scene_upset). */
+int osk_quest_scene_no_activation(const OskQuestSys *qs, u32 ref) {
+    if (!qs || !ref) return 0;
+    for (u32 k = 0; k < OSK_Q_MAX_SCENES; k++) {
+        const SceneRun *r = &qs->scenes[k];
+        const OskRecScen *s = r->scene ? scen(qs, r->scene) : NULL;
+        if (!s || SCENE_WAITS(r)) continue;
+        const u32 *act = osk_rec_list(qs->t.scen, s->actors, 2);
+        for (u32 i = 0; act && i < s->actors.count; i++)
+            if (act[2 * i + 1] & OSK_SCEN_ACTOR_NO_ACTIVATION && osk_quest_alias_ref(qs, s->quest, act[2 * i]) == ref) return 1;
+    }
+    return 0;
+}
+
 /* First INFO of `topic` whose conditions pass for speaker; handles OSK_INFO_F_RANDOM / RANDOM_END groups
  * and avoids repeating `avoid_info` back-to-back in looping scene dialogue when another candidate passes. */
 static u32 pick_info(OskQuestSys *qs, u32 quest, u32 topic, u32 speaker, u32 avoid_info) {
