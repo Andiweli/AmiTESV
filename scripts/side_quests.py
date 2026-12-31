@@ -160,7 +160,7 @@ if DLC:
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
         "ravenrock": ("", "DLC2RR01 DLC2RR03Intro DLC2RR03 DLC2RR02"),
         "florentius": ("", "DLC1HunterBaseStage2 DLC1RH06 DLC1RH08"),  # (he gives the last two, whom the first brings in)
-        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
+        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2BlackBook07Quest DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01 DLC2ThirskFFElmusBack DLC2ThirskFFHalbarn DLC2ThirskFFHilund"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01 DLC2SkaalVillageFreeform1 DLC2SkaalVillageFreeform2 DLC2WB01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"), "ancarion": ("", "DLC2SV02 DLC2SV02AncarionMerchant"), "glover": ("", "TG02B DLC2TGQuest"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "raids": ("", "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),

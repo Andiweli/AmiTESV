@@ -1624,7 +1624,7 @@ static void test_mq101_triggers_and_scenes() {
         TRIG_192 = 0x1140, TRIG_158 = 0x1141, TRIG_ONLOAD = 0x1142, TRIG_KW = 0x1143, TRIG_ALL = 0x1144, KW_ONLY = 0x1158, ACTI_TRIG_KW = 0x1159,
         ACTI_TRIG = 0x1150, ACTI_TRIG_LOAD = 0x1152, STAT_M = 0x1151, WCELL_M = 0x1160,
         PK_ESCORT = 0x1170, PK_HADVAR_F = 0x1171, PK_RALOF_F = 0x1172, PK_FGRAB = 0x1173,
-        SC_DKEEP = 0x1180, SC_FGRAB = 0x1181, SC_AWAIT = 0x1182, SC_EITHER = 0x1183,
+        SC_DKEEP = 0x1180, SC_FGRAB = 0x1181, SC_AWAIT = 0x1182, SC_EITHER = 0x1183, SC_SEAL = 0x1184,
         D_H4 = 0x1190, D_R5 = 0x1191, D_H6 = 0x1192, D_HLOOP = 0x1193, D_RLOOP = 0x1194,
         I_H4 = 0x11A0, I_R5 = 0x11A1, I_H6 = 0x11A2,
         I_HL1 = 0x11A3, I_HL2 = 0x11A4, I_RL1 = 0x11A5, I_RL2 = 0x11A6
@@ -1876,7 +1876,14 @@ static void test_mq101_triggers_and_scenes() {
         sub("ALID", pod((u32)0)), sub("LNAM", pod((u32)0)),
         sub("PNAM", pod((u32)Q_DA))
     }));
-    Bytes sgroup = group(label_tag("SCEN"), 0, cat({sc_dkeep, sc_fgrab, sc_await, sc_either}));
+    // waits for what a thing's script says of it (Nchardak's sealed door): that is the player's doing too
+    Bytes sc_seal = record("SCEN", 0, SC_SEAL, cat({
+        sub("EDID", zs("TestSceneSealedDoor")), sub("FNAM", pod((u32)0)),
+        phase("P0", {}, cat({ctda(OSK_COND_EQ, 0, 0.f, OSK_CF_GET_VM_SCRIPT_VARIABLE, TRIG_ONLOAD, 0), sub("CIS2", zs("loaded"))})),
+        sub("ALID", pod((u32)0)), sub("LNAM", pod((u32)0)),
+        sub("PNAM", pod((u32)Q_DA))
+    }));
+    Bytes sgroup = group(label_tag("SCEN"), 0, cat({sc_dkeep, sc_fgrab, sc_await, sc_either, sc_seal}));
 
     // World: exact Helgen coordinates for Hadvar failsafe, Stage 192 rotated box, Escort goal, MarkerF, Ralof!
     Bytes pcell = record("CELL", esm::REC_PERSISTENT, WCELL_M, cat({sub("DATA", pod((u16)0))}));
@@ -2186,6 +2193,10 @@ static void test_mq101_triggers_and_scenes() {
         osk_quest_sys_set_player(qs, back, 0x3C, 0);
         step(30);
         CHECK(!osk_quest_scene_playing(qs, SC_AWAIT));
+        CHECK(osk_quest_scene_start(qs, SC_SEAL) == 1);
+        step(60 * 90);
+        CHECK(osk_quest_scene_playing(qs, SC_SEAL));
+        osk_quest_scene_stop(qs, SC_SEAL);
     }
 
     // Subtest E: Zero VM errors across the entire MQ101 sequence!

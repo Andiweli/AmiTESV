@@ -178,7 +178,9 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define TORKILD(trig) {"DLC2WB01", 10, 10, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_WAIT, 0, 0, -5}, {"DLC2WB01", 10, 10, OSK_SIDE_TALK, AL(3), 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_KILL, AL(3), 0, 0}
 #define HEWS {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_USE, 0x040377EBu, 0, 0}, {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_WAIT, 0, 0, -4}
 #define CULTISTS(trig) {"DLC2WE09", 0, 0, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_WAIT, 0, 0, -10}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(17), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(25), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(30), 0, 0}
-#define READS(q, book) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -12}
+#define READS(q, book, base) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WEAR, 0, base, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -60} /* (he takes it, and reads it from his bag) */
+/* An eye of Apocrypha opens the gate to the next one */
+#define SCRYE(q, ref) {q, 10, 19, OSK_SIDE_USE, ref, 0, 16}
 #define GEM(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_USE, ref, 0, 0}
 #define GEM_WAIT(s) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_WAIT, 0, 0, -(s)}
 #define GEM_FOE(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_KILL, ref, 0, 0}
@@ -194,7 +196,8 @@ static const Step k_steps[] = {
     {"DLC2RRFavor05", 20, 29, OSK_SIDE_LOOT, 0x04033D16u, 0x04024FA4u, 0}, /* (one of thirty strongboxes, in Crescius' house) */
     {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
     WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
-    WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), WAVE(0x04033CDDu, WAVE_UPRIGHT),
+    WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), {"DLC2RR03", 30, 49, OSK_SIDE_VISIT, 0x04037513u, 200, 1}, /* (a few steps back: from right below it he shoots past) */
+    WAVE(0x04033CDDu, WAVE_UPRIGHT),
     HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
@@ -227,8 +230,12 @@ static const Step k_steps[] = {
     {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
     {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x74429u, 1, 0}, {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x2C9A0u, 1, 0}, /* (a Briarheart warrior in the Reach, once he is dead: "Examine") */
     /* (Nchardak's workshop: a cube lets the water down, the one switch puts out the bridge, the other the stairs) */
+    {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
+    /* (the aqueduct: the first and the third switch put out all three bridges, a cube beyond them lets the water down, another opens the door below) */
+    {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401D486u, 0, 16}, {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401D485u, 0, 16},
+    {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 410, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
@@ -244,13 +251,17 @@ static const Step k_steps[] = {
     GEM_FOE(0x04027524u), GEM_FOE(0x0402751Fu), GEM_WAIT(12),
     /* (the Black Books where they lie: read there) */
     {"DLC2TGQuest", 0, 5, OSK_SIDE_TALK, 0x0401828Fu, 0, 0}, /* (Glover Mallory, the guild's man in Raven Rock) */
-    READS("DLC2BlackBook03Quest", 0x04016FE9u), READS("DLC2BlackBook04Quest", 0x0401EE1Au), 
-    {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
-    READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
+    SCRYE("DLC2BlackBook03Quest", 0x0403CF40u), SCRYE("DLC2BlackBook03Quest", 0x0403CF41u), SCRYE("DLC2BlackBook03Quest", 0x0403CF42u), SCRYE("DLC2BlackBook03Quest", 0x0403CF43u),
+    SCRYE("DLC2BlackBook03Quest", 0x04037256u), SCRYE("DLC2BlackBook03Quest", 0x04034B00u),
+    SCRYE("DLC2BlackBook04Quest", 0x04038974u), SCRYE("DLC2BlackBook04Quest", 0x040389B2u), SCRYE("DLC2BlackBook04Quest", 0x040389BDu), SCRYE("DLC2BlackBook04Quest", 0x040376BCu), SCRYE("DLC2BlackBook04Quest", 0x040389C5u),
+    READS("DLC2BlackBook03Quest", 0x04016FE9u, 0x04016E2Du), READS("DLC2BlackBook04Quest", 0x0401EE1Au, 0x0401E99Cu), 
+    {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu, 0x0401E99Du), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
+    READS("DLC2BlackBook06Quest", 0x04017FF1u, 0x0401E99Eu), READS("DLC2BlackBook07Quest", 0x0401EE1Eu, 0x0401E99Fu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
     {"DLC2RR02", 40, 40, OSK_SIDE_VISIT, 0x04018287u, 110, 0}, /* (he must be within 200 of her to know her) */
     HEWS, HEWS, /* (Stalhrim closes the barrow's first hall: three pieces, two strokes each) */
     CULTISTS(0x0402A60Du), CULTISTS(0x0402A5F5u), CULTISTS(0x0402A5DDu), CULTISTS(0x0402A5D5u), CULTISTS(0x04027E94u),
+    {"DLC2MQ02", 40, 40, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ02", 40, 40, OSK_SIDE_WAIT, 0, 0, -15}, /* (he reads "Waking Dreams", which Miraak's temple keeps) */
     {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Epistolary Acumen", once he has it) */
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
     {"DLC2MQ06", 100, 100, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ06", 100, 100, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Waking Dreams") */
@@ -684,7 +695,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     s_far = 0;
     g->how = s->how, g->ref = ref, g->item = s->item;
     g->pass = s->how >= OSK_SIDE_USE && s->how <= OSK_SIDE_LOOT && s->amount == 8.f;
-    g->more = s->how == OSK_SIDE_CAST || (s->how == OSK_SIDE_USE && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
+    g->more = s->how == OSK_SIDE_CAST || ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_VISIT) && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
     if (s->how == OSK_SIDE_SHOUT) g->tries = (u8)s->amount;
     if (s->how == OSK_SIDE_CAST && s->amount >= 300.f) g->from = s->amount;
     else if (s->how == OSK_SIDE_CAST) g->secs = s->amount > 0.f ? s->amount : 0.f; /* (who may be a moment in coming) */

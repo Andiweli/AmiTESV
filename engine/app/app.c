@@ -7972,7 +7972,8 @@ static u32 s_auto_far;
 static int bot_brink(f32 yaw);
 static int auto_skipped(u32 i) {
     const f32 dx = CB.caps[i].feet[0] - A.player.pos[0], dy = CB.caps[i].feet[1] - A.player.pos[1];
-    const int here = dx * dx + dy * dy < 200.f * 200.f && fabsf(CB.caps[i].feet[2] - A.player.pos[2]) < 100.f;
+    int here = dx * dx + dy * dy < 200.f * 200.f && fabsf(CB.caps[i].feet[2] - A.player.pos[2]) < 100.f;
+    if (here && s_auto_far) here = !cb_walled(A.player.pos, 128.f, CB.caps[i].feet, CB.caps[i].height); /* (behind bars: not yet) */
     int skip = 0;
     for (u32 k = 0; k < 8; k++) {
         if (CB.auto_skip[k] != CB.cap_ref[i]) continue;
@@ -17550,6 +17551,8 @@ static void mq_frame(f32 dt) {
          * Thalmor dossier in Elenwen's solar: the run stood in the embassy courtyard for nine stages) */
         MQ_HOLD(!side_on() && go->alias_ref && !past && osk_quest_ref_is_actor(qs, go->alias_ref) && osk_quest_ref_disabled(qs, go->alias_ref) > 0, "the target is disabled");
     }
+    /* (Neloth walks to Nchardak and opens its doors, one after the other) */
+    MQ_HOLD(side_on() && go->door && s_door_barred.ref == go->door && s_door_barred.n > 5u && MQ.since < 900.f && osk_quest_scene_of(qs, go->quest), "a scene of the quest opens the door");
     f32 p[3];
     u32 w = 0, c = 0;
     /* on the way (a door in this space): to that; no way at all: to the target itself */

@@ -398,6 +398,7 @@ int osk_quest_scene_start(OskQuestSys *qs, u32 scene);       /* waits for actors
 int osk_quest_scene_force_start(OskQuestSys *qs, u32 scene); /* ends the scenes its actors are in */
 void osk_quest_scene_stop(OskQuestSys *qs, u32 scene);
 int osk_quest_scene_playing(const OskQuestSys *qs, u32 scene);
+u32 osk_quest_scene_of(const OskQuestSys *qs, u32 quest); /* a scene of this quest that plays now, 0 = none */
 /* "Interruptible" scenes (FNAM 0x10) pause (1) / go on (0); they also pause by themselves while the player talks to one
  * of their actors. Returns 0 for scenes that are not playing or not interruptible. */
 int osk_quest_scene_pause(OskQuestSys *qs, u32 scene, int paused);
