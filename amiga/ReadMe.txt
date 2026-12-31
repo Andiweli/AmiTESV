@@ -25,6 +25,11 @@ New in 1.4.0d
     fastest. Before, the game took the mode of the Workbench, however
     large. If a tool like NewMode asks as well, tell it to leave AmiTESV
     alone.
+  - The start should be much quicker, above all with a slow card: the
+    lines of Trace.txt go to the drive every two seconds now, no longer
+    one by one. After a start that did not come to its end, the next one
+    writes each line at once again and takes longer. That start's
+    Trace.txt is the one to send.
   - Without V-Sync everything moves evenly now. At about 40 pictures a
     second the world went on too far and too short by turns, and that
     looked like half as many pictures. With V-Sync the game now follows

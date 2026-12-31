@@ -12,6 +12,8 @@ Test version. Copy the whole package over the old folder, `shaders` and `libs` a
 
 - During the game nothing is written to the drive any more unless you save. The log was written every second until now. The driver of the PiStorm's microSD card keeps the processor busy while it waits for the card, so the whole Amiga stands still for as long as the card takes. This may be why the frame rate dropped to 1 for a moment now and then
 - The log is written when a menu or a loading screen comes, after an error, and when the game crashes or hangs. `log = 1` in `Settings.txt` writes it every second as before
+- `Trace.txt` is written every two seconds during the start instead of line by line, so the start should be much quicker with a slow card. A crash or a standstill still writes all of it. After a start that did not come to its end, the next one writes every line at once again and takes longer
+- Graphics programs that an older version noted and nothing asks for any more are no longer compiled at every start (about four seconds on the test Amiga)
 
 ### Movement
 

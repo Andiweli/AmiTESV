@@ -751,9 +751,12 @@ int osk_os_file_create(const char *path) {
 }
 int osk_os_file_write(int fd, const void *data, u32 size) { return fd >= 0 && fd < 4 && s_log_path[fd][0] ? append(s_log_path[fd], data, size) : -1; }
 void osk_os_file_close(int fd) { if (fd >= 0 && fd < 4) s_log_path[fd][0] = 0; }
-static void log_rescue(void) { /* the lines the log still holds in memory */
+static u32 trace_take(char *b, u32 cap);
+static void trace_write(const char *b, u32 n);
+static void log_rescue(void) { /* the lines the log and Trace.txt still hold in memory */
     static char b[65536];
-    u32 n;
+    u32 n = trace_take(b, sizeof b);
+    trace_write(b, n);
     for (int i = 0; i < 4; i++) {
         Forbid();
         n = osk_log_take(b, sizeof b);
@@ -762,11 +765,63 @@ static void log_rescue(void) { /* the lines the log still holds in memory */
         if (s_log_path[0][0]) append(s_log_path[0], b, n);
     }
 }
-/* Trace.txt: every line of the start, on the disk before the program goes on */
-static void am_trace(const char *line) {
+/* Trace.txt: every line of the start. Each by itself on the card took the start most of its time (a card is busy for a while after
+ * a write, and everything waits for it): they go there together, every two seconds, and at once when the game crashes or stands
+ * still. Only a machine that stops altogether takes the last two seconds with it: Trace.txt then lacks its last line, and the
+ * next start puts every line on the card before it goes on, as it does with "log = 1". */
+#define TRACE_HEAD "AmiTESV, the start line by line\n"
+#define TRACE_END "The start is over.\n"
+static char s_trace[32768];
+static u32 s_trace_n;
+static int s_trace_each;
+static u32 trace_take(char *b, u32 cap) {
+    Forbid();
+    const u32 n = s_trace_n < cap ? s_trace_n : cap;
+    memcpy(b, s_trace, n);
+    s_trace_n = 0;
+    Permit();
+    return n;
+}
+static void trace_write(const char *b, u32 n) {
     char p[300];
     snprintf(p, sizeof p, "%sTrace.txt", s_home);
-    append(p, line, (u32)strlen(line));
+    if (n) append(p, b, n);
+}
+static void am_trace(const char *line) {
+    static char b[sizeof s_trace];
+    static volatile int busy;
+    static u64 last;
+    const u32 n = (u32)strlen(line);
+    const u64 now = osk_os_time_us();
+    Forbid();
+    const int fits = s_trace_n + n <= sizeof s_trace;
+    if (fits) memcpy(s_trace + s_trace_n, line, n), s_trace_n += n;
+    const int go = !busy && (s_trace_each || !fits || s_trace_n > sizeof s_trace / 2 || now - last >= 2000000u);
+    if (go) busy = 1, last = now;
+    Permit();
+    if (!go) return;
+    trace_write(b, trace_take(b, sizeof b));
+    if (!fits) trace_write(line, n);
+    busy = 0;
+}
+static void trace_end(void) { /* the start is over, or the program is */
+    static char b[sizeof s_trace];
+    static int once;
+    if (once++) return;
+    trace_write(b, trace_take(b, sizeof b));
+    trace_write(TRACE_END, sizeof TRACE_END - 1);
+}
+static void trace_begin(void) {
+    char p[300], b[64];
+    snprintf(p, sizeof p, "%sTrace.txt", s_home);
+    const BPTR h = Open((STRPTR)p, MODE_OLDFILE);
+    if (h) {
+        const LONG nh = sizeof TRACE_HEAD - 1, ne = sizeof TRACE_END - 1;
+        if (Read(h, b, nh) == nh && !memcmp(b, TRACE_HEAD, (size_t)nh)) /* (not one of a version before 1.4.0d) */
+            s_trace_each = Seek(h, -ne, OFFSET_END) < 0 || Read(h, b, ne) != ne || memcmp(b, TRACE_END, (size_t)ne) != 0;
+        Close(h);
+    }
+    write_file(p, TRACE_HEAD, sizeof TRACE_HEAD - 1);
 }
 static volatile int s_console = -1; /* "log = 1" in Settings.txt: every line into the shell window at once */
 void osk_os_console(int level, const char *line) {
@@ -922,7 +977,10 @@ static void refresh_look(void) {
     osk_am_refresh_hz = hz > 20.f && hz < 250.f ? hz : 0.f;
     if (us > 10000000u) t_from = t, n = 0;
 }
-void am_picture(void) { s_pictures++, refresh_look(); }
+void am_picture(void) {
+    if (++s_pictures == 4) trace_end();
+    refresh_look();
+}
 static ULONG s_code, s_code_end;
 static int stalled_task(char *b, int cap, const struct Task *t, const char *name) {
     int n = snprintf(b, (size_t)cap, "\n%s: state %d, waits for %08lx, has %08lx\n", name, t->tc_State, (unsigned long)t->tc_SigWait, (unsigned long)t->tc_SigRecvd);
@@ -1028,8 +1086,7 @@ int am_os_open(void) {
     char p[300];
     snprintf(p, sizeof p, "%sStart.txt", s_home);
     write_file(p, "", 0);
-    snprintf(p, sizeof p, "%sTrace.txt", s_home);
-    write_file(p, "", 0);
+    trace_begin();
     rename_old();
     if (OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, (struct IORequest *)&s_treq, 0)) { am_fail("timer.device cannot be opened."); return 0; }
     s_timer = (struct Library *)s_treq.tr_node.io_Device;
@@ -1040,6 +1097,8 @@ int am_os_open(void) {
     pi_clock(f);
     me->pr_Task.tc_TrapCode = (APTR)am_trap;
     s_console = am_setting("log", 0);
+    if (s_trace_each) am_say("The last start did not come to its end: this one writes down every step at once and takes longer\n");
+    s_trace_each |= s_console > 0;
     return 1;
 }
 static int running(void) {
@@ -1061,6 +1120,7 @@ void am_os_close(void) {
             Wait(0); /* its code must stay loaded */
         }
     }
+    trace_end();
     osk_audio_device_close();
     ((struct Process *)s_main)->pr_WindowPtr = s_window;
     s_main->tc_TrapCode = SysBase->TaskTrapCode;
