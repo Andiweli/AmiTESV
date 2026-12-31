@@ -559,6 +559,11 @@ static int cond_on_player(OskQuestSys *qs, u32 quest, const OskRecCond *c) {
     switch (c->func) {
     case OSK_CF_GET_STAGE: case OSK_CF_GET_STAGE_DONE: case OSK_CF_GET_VM_QUEST_VARIABLE: return osk_quest_is_running(qs, c->param1);
     case OSK_CF_GET_CURRENT_TIME: return 1;
+    case OSK_CF_GET_DEAD: { /* a fight goes on until it is won (Jyrik under Saarthal: Tolfdir went to the Eye after 20 s of it) */
+        const u32 who = c->run_on == OSK_COND_RUN_ALIAS ? (c->param3 >= 0 ? osk_quest_alias_ref(qs, quest, (u32)c->param3) : 0)
+                        : c->run_on == OSK_COND_RUN_REFERENCE ? c->reference : 0;
+        return who && osk_quest_ref_disabled(qs, who) <= 0 && c->op == OSK_COND_EQ && c->value.f == 1.f && !(c->flags & OSK_COND_F_USE_GLOBAL);
+    }
     case OSK_CF_GET_GLOBAL_VALUE: return c->param1 >= 0x35u && c->param1 <= 0x39u; /* GameYear .. GameDaysPassed */
     case OSK_CF_GET_DISTANCE: case OSK_CF_GET_IN_SAME_CELL:
         if (!(c->flags & OSK_COND_F_USE_ALIASES) && c->param1 == OSK_PLAYER_REF) { /* somebody who is there to be come to */

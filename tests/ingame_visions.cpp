@@ -33,7 +33,7 @@ void tell(const char *what) {
     OskActorState t{};
     osk_actors_get(TOLFDIR, &t);
     const OskCombatant *c = osk_combatant_get(TOLFDIR);
-    ig_note("  he fights %d, Tolfdir fights %08X flags %X (quest: %08X)", osk_app_combat_info()->in_combat, c ? (unsigned)c->foe : 0, c ? (unsigned)c->flags : 0, (unsigned)osk_quest_combat_target(ig_qs(), TOLFDIR));
+    ig_note("he fights %d, Tolfdir fights %08X flags %X (quest: %08X)", osk_app_combat_info()->in_combat, c ? (unsigned)c->foe : 0, c ? (unsigned)c->flags : 0, (unsigned)osk_quest_combat_target(ig_qs(), TOLFDIR));
     ig_note("%s: stage %d, update %d, toggle %d, ready %d, me %.0f %.0f %.0f, Tolfdir %.0f %.0f %.0f, monks %d", what, stage(), ig_var(QUEST, "TolfdirUpdate"), ig_var(QUEST, "TrapCollisionToggle"),
             ig_var(QUEST, "PlayerVisionReady"), (double)p.x, (double)p.y, (double)p.z, (double)t.pos[0], (double)t.pos[1], (double)t.pos[2], osk_quest_is_running(ig_qs(), MONKS));
 }
@@ -149,13 +149,12 @@ void ig_visions(const std::string &data) {
     ways.push_back({"saved every second", [&] { take(), again(), burn(), again(), seen(); return ends(150, [](int) { again(1); }); }});
     for (const auto &w : ways) {
         if (std::getenv("IG_ONLY") && w.name.find(std::getenv("IG_ONLY")) == std::string::npos) continue;
-        if (std::getenv("IG_PART") && (int)(&w - ways.data()) % 3 != std::atoi(std::getenv("IG_PART"))) continue; // a third of them
         if (!back(before, 60)) { IG_CHECK(false, "loads"); break; }
         const bool ok = w.play();
         if (!ok) tell(w.name.c_str());
         IG_CHECK(ok, "%s: the vision is over (stage %d)", w.name.c_str(), stage());
     }
-    if (!std::getenv("IG_STOP")) for (int from : {10, 20, 25}) { // past Tolfdir and his lecture, straight to the amulet
+    if (!std::getenv("IG_ONLY")) for (int from : {10, 20, 25}) { // past Tolfdir and his lecture, straight to the amulet
         if (!back(first, 30)) { IG_CHECK(false, "loads"); break; }
         for (int st : {20, 25}) if (from >= st) ig_console(("setstage MG02 " + std::to_string(st)).c_str());
         IG_CHECK(ig_travel(0, SAARTHAL, BEFORE, 0.f), "into Saarthal");
@@ -168,7 +167,6 @@ void ig_visions(const std::string &data) {
         if (!ok) tell(a.c_str());
         IG_CHECK(ok, "%s: the vision is over (stage %d)", a.c_str(), stage());
     }
-    if (std::getenv("IG_STOP")) return;
     // Jyrik cannot be hurt until Tolfdir has turned to the Eye
     if (!back(before, 60)) return;
     for (int s : {40, 50, 60}) ig_console(("setstage MG02 " + std::to_string(s)).c_str()), ig_idle(60);
@@ -177,6 +175,7 @@ void ig_visions(const std::string &data) {
     const std::vector<u8> eye = ig_save();
     const auto ghost = [] { const OskCombatant *c = osk_combatant_get(JYRIK); return !c || (c->flags & OSK_CBT_F_UNHURT) != 0; };
     const auto fight = [&](int seconds, const std::function<void(int)> &each) {
+        ig_stand({3424.f, -7392.f, 60.f}, 0.f), ig_idle(20); // the trigger that wakes him (000E1346)
         ig_stand({2300.f, -7250.f, -370.f}, 2.f);
         int hurt = -1;
         for (int k = 0; k < seconds && hurt < 0; k++) {
@@ -186,9 +185,11 @@ void ig_visions(const std::string &data) {
         }
         return hurt;
     };
-    std::vector<std::pair<std::string, std::function<void(int)>>> eyes = {{"Jyrik as told", nullptr}, {"Jyrik, saved every fifth second", [](int k) { if (k % 5 == 4) again(1); }}};
+    std::vector<std::pair<std::string, std::function<void(int)>>> eyes = {{"Jyrik as told", nullptr}, };
+    for (int n : {3, 5, 8}) eyes.push_back({"Jyrik, saved every " + std::to_string(n) + " s", [n](int k) { if (k % n == n - 1) again(1); }});
     for (int at : {3, 9, 12, 15, 18, 22, 26, 30}) eyes.push_back({"Jyrik, saved after " + std::to_string(at) + " s", [at](int k) { if (k == at) again(1); }});
     for (const auto &e : eyes) {
+        if (std::getenv("IG_ONLY") && e.first.find(std::getenv("IG_ONLY")) == std::string::npos) continue;
         if (!back(eye, 60)) { IG_CHECK(false, "loads"); break; }
         const int s = fight(150, e.second);
         IG_CHECK(s >= 0, "%s: he can be hurt after %d s (stage %d)", e.first.c_str(), s, stage());

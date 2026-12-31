@@ -8489,9 +8489,9 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         if (alive && !c->regen_done && ((CB.frame + i) % 15u) == 7) cb_npc_regen(c);
         if (alive && ((CB.frame + i) % 15u) == 3) cb_brawls(c, CB.caps[i].id);
         osk_actors_set_speed_mult(c->ref_id, osk_combat_speed_mult(c->speed_mult + app_magic_av_bonus(c->ref_id, 30)));
+        if (alive && ((CB.frame + i) % 15u) == 0) cb_essential(c); /* a script may make a ghost of him, or no ghost, at any time */
         if (alive && ((c->flags & OSK_CBT_F_IN_COMBAT) || c->av.cur[0] <= 1.f) && ((CB.frame + i) % 15u) == 0) { /* T-QUEST7: beaten: bleedout */
             OskQuestSys *qs = osk_quest_app_sys();
-            cb_essential(c);
             if (qs && (c->flags & OSK_CBT_F_ESSENTIAL) && c->av.cur[0] <= 1.f && !osk_quest_actor_bleeding(qs, c->ref_id)) {
                 c->av.cur[0] = c->av.base[0] * 0.35f; /* up again with this, as when another actor beat it (cb_npc_strikes) */
                 app_bleedout(qs, c->ref_id);
