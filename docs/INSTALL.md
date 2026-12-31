@@ -57,11 +57,11 @@ ffmpeg comes from the distribution (`apt install ffmpeg`), and the installer fin
    more than one language, the installer asks once which one the game shall have; Settings changes it later, and
    the parts with texts in them are then converted again. On Windows, if ffmpeg is
    missing, Convert offers to install it with winget. Converting reads your Skyrim files and never changes them.
-   Everything the game needs takes about 10–15 minutes on an Apple silicon Mac or a recent PC. The last stage,
-   the walled cities' precomputed visibility, is optional and takes about 1–2 hours more (Settings: City visibility;
-   the game runs without it, a little slower in the cities). Press `q` to stop; choosing Convert again continues
-   where it stopped. Once the last stage has started you can stop and copy to the Vita, and let it finish another
-   time.
+   It takes a few minutes: 3 on an M4 Pro Mac, more on older computers. Several parts run at the same time, on all
+   processor cores. The walled cities' precomputed visibility ends last and is optional (Settings: City visibility;
+   the game runs without it, a little slower in the cities). It is computed on the graphics card; without one that
+   has Vulkan it takes an hour or more. Press `q` to stop; choosing Convert again continues where it stopped. Once
+   only the visibility is left you can stop and copy to the Vita, and let it finish another time.
 5. **Connect the Vita**: open VitaShell, press **SELECT**, choose **ux0:** and plug the USB cable into the computer.
    The Vita's memory card shows up in Finder (Mac) or as a drive such as `E:` in File Explorer (Windows).
 6. **Copy to the Vita** (menu 5). The VPK goes to `ux0:OpenSKVita.vpk`, the converted files (about 6.5 GB) to
