@@ -101,6 +101,9 @@ static const Step k_steps[] = {
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
     /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
     {"DLC1VampireTutorial", 30, 40, OSK_SIDE_SHOUT, 0, 0x0200283Bu, 0}, {"DLC1VampireTutorial", 30, 40, OSK_SIDE_WAIT, 0, 0, -120}, {"DLC1VampireTutorial", 50, 50, OSK_SIDE_SHOUT, 0, 0x0200CD5Cu, 0},
+    /* Castle Volkihar's moondial: the three crests lie about the courtyard */
+    {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011722u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011721u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011720u, 0, 0},
+    {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
     {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
     {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
     {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */

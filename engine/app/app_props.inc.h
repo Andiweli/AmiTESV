@@ -997,8 +997,11 @@ static f32 app_prop_world_play(void *user, u32 ref, u32 base, u32 cell_id, u32 r
     u32 swung = 0;
     if (base && ui_row("DRAN", base, &da, sizeof da)) {
         if (!(da.flags & OSK_DOORF_SCRIPTED) || da.flags & (OSK_DOORF_PIECES | OSK_DOORF_WALL)) return 0.f;
-        if (!(anim = prop_swing_anim(ref, base, &da, anim))) return 0.f;
-        swung = WPROP_SWUNG;
+        PropGraph own; /* a gate with a graph of its own in 'PGRF' (the DLCs'): that knows the word, and what stands where */
+        if (!(prop_graph_src(base, &own) && prop_graph_knows(&own, anim))) {
+            if (!(anim = prop_swing_anim(ref, base, &da, anim))) return 0.f;
+            swung = WPROP_SWUNG;
+        }
     }
     if (prop_broken(ref)) return 0.f; /* what broke moves no more */
     const int now = prop_cell_fresh(cell_id);

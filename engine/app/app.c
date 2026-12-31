@@ -16131,7 +16131,9 @@ void osk_app_test_stance(int *sneaks, int *drawn) { *sneaks = A.player.sneaking 
 u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden, f32 (*m)[12]) {
     OskWorldPropState st;
     u32 i = 0, size = 0, n = 0;
-    if (play) prop_anim_play(ref, 0.f, play);
+    void osk_quest_test_play_anim(OskQuestSys *qs, u32 ref, const char *name);
+    if (play && osk_quest_app_sys()) osk_quest_test_play_anim(osk_quest_app_sys(), ref, play);
+    else if (play) prop_anim_play(ref, 0.f, play);
     const OskWorldCell *c = osk_world_prop_state(ref, &st) ? prop_cell(ref, &i) : NULL;
     const void *mem = c ? app_prop_clip(NULL, 0, c->refs[i].base_form_id, &size) : NULL;
     const OskPropAnimHeader *h = mem ? osk_prop_anim_bind(mem, size) : NULL;

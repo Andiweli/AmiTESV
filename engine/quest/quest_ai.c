@@ -8379,6 +8379,9 @@ static int n_play_anim(OskScriptCall *c, void *u) { /* PlayIdle / PlayAnimation(
     c->ret = osk_script_bool(1);
     return OSK_SCRIPT_DONE;
 }
+#ifndef __vita__
+void osk_quest_test_play_anim(OskQuestSys *qs, u32 ref, const char *name) { anim_swing(qs, ref, name), osk_q_prop_anim(qs, ref, name, NULL); } /* PlayAnimation, for the picture scripts */
+#endif
 static int n_send_anim_event(OskScriptCall *c, void *u) { /* Debug.SendAnimationEvent(ref, name) */
     if (getenv("OSK_QG_TRACE"))
         OSK_LOGI("QG idle %08x event %s", (unsigned)arg_ref(QS(u), c, 0), c->argc > 1 ? osk_script_string_get(c->vm, c->args[1]) : "");

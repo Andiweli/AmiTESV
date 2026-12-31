@@ -963,6 +963,10 @@ static void av_set(OskQuestSys *qs, u32 actor, int av, const char *name, int op,
     } else if (op == OSK_QAV_MOD) f += av_kept(qs, actor, av, name, 0);
     u32 *v = osk_q_kv(qs, KV_AV, actor, av_hash(av, name), 1);
     if (v) memcpy(v, &f, 4);
+    /* who is not about dies of it too (Miraak heals himself by the death of a dragon, wherever that is) */
+    if (op == OSK_QAV_MOD && av == OSK_AV_IDX_HEALTH && f <= 0.f && actor != OSK_PLAYER_REF && av_kept(qs, actor, av, name, 1) > 0.f &&
+        !(osk_quest_actor_protection(qs, actor) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED | OSK_QACT_INVULNERABLE)))
+        osk_quest_actor_killed(qs, actor, 0);
 }
 /* RestoreActorValue: heals damage only, never above the base / maximum */
 static void av_restore(OskQuestSys *qs, u32 actor, int av, const char *name, f32 amount) {
