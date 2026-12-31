@@ -599,7 +599,7 @@ static int house(OskQuestSys *qs, u32 quest, OskSideGoal *g) {
     static u32 at, any, n, of;
     const u32 h = quest == 0x0300305Eu ? 0 : quest == 0x0300BE09u ? 1 : 2;
     if (of != quest) of = quest, at = any = n = 0;
-    else if (side_craft_last()) any = 1;
+    else if (side_craft_last()) any = 1, at += side_craft_last() == 2;
     else at++;
     for (; n < 600; at++) {
         if (at >= 17) { if (!any) return s_built = quest, 0; at = any = 0; }
