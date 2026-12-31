@@ -2233,6 +2233,13 @@ no marker tells are in `engine/app/host/side_puzzle.c`. "By hand" means that he 
 **Known and left for later:** finishing moves for each creature of the add-ons with each weapon; the clips of vampire coffins and of rieklings at
 their furniture; crossbows on horseback; Karstaag's own spell; armour that fades in over a second is there at once; two objectives joined by "or"
 are shown without the word; a few bodies (spriggan matron, Wrathman, magic anomaly) have parts in a lighter colour than the original.
+- **OnLoad after loading a save** (measured in the original, DA04's lenses and the Aetherium Forge's battle): what was loaded when the game was saved
+  hears no OnLoad, OnCellLoad or OnCellAttach as the save is read. Here it still does, for sounds and effects that the save does not hold, except a
+  script which the event would set back (`undoes`, script_vm.c): a fixed value for a variable that has another by now, or a state it has left.
+- **Claw doors** (#264): 1.4 lost the opening when the game was saved while the claw turned. Fixed since; `wprops_lock_opens` opens such a door of an
+  old save. Test: scenario 1, `OSK_INGAME_ONLY=claws` (`OSK_CLAW=` for all nine doors).
+- **"Near a person"** in a package is where the person is now (`osk_quest_ref_gone_to`), not where the game's files put them.
+- **Heap on the Vita: 200 MB** (was 160, full from the start with all add-ons; quest data alone is 39 MB). 25 add-on places in a row leave 33 MB.
 
 ## 1.4 (first meant as 1.3.1) (2026-12-29; branch lead/1.3.1): the speed of 1.2 back, with the picture of 1.3
 

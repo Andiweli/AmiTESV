@@ -1976,8 +1976,39 @@ void osk_script_send_event_handled(OskScriptVM *vm, OskScriptValue target, u32 n
     }
 }
 
+/* Would this load event take back what the script has come to since? It gives a variable a fixed value (or another variable's)
+ * that it has no longer, or sends the script to a state it has left. */
+static int undoes(OskScriptVM *vm, const Instance *in, const ClassRT *k, const OskScrFunc *f) {
+    const u32 *ip = code(k) + f->code_start, *end = ip + f->code_words;
+    for (; ip < end; ip += 1 + ((ip[0] >> 8) & 0xFF)) {
+        const u32 op = ip[0] & 0xFF, argc = (ip[0] >> 8) & 0xFF;
+        if (op == OSK_SCR_OP_ASSIGN && argc > 1 && OSK_SCR_OPERAND_KIND(ip[1]) == OSK_SCR_OPK_VAR && OSK_SCR_OPERAND_INDEX(ip[1]) < in->cls->total_vars) {
+            const u32 i = OSK_SCR_OPERAND_INDEX(ip[2]);
+            const OskScriptValue is = in->vars[OSK_SCR_OPERAND_INDEX(ip[1])];
+            OskScriptValue to;
+            switch (OSK_SCR_OPERAND_KIND(ip[2])) {
+            case OSK_SCR_OPK_VAR: if (i >= in->cls->total_vars) continue; to = in->vars[i]; break;
+            case OSK_SCR_OPK_CONST: to = ((const OskScrValue *)(k->base + k->h->const_off))[i]; break;
+            case OSK_SCR_OPK_IMM: to = osk_script_int(osk_scr_operand_imm(ip[2])); break;
+            case OSK_SCR_OPK_BOOL: to = osk_script_bool((int)i); break;
+            default: continue;
+            }
+            if (is.type == to.type && (is.type == OSK_SCR_T_INT || is.type == OSK_SCR_T_BOOL || is.type == OSK_SCR_T_FLOAT) && is.v.u != to.v.u) return 1;
+        } else if (op == OSK_SCR_OP_CALLMETHOD && argc > 3 && OSK_SCR_OPERAND_KIND(ip[2]) == OSK_SCR_OPK_SELF && OSK_SCR_OPERAND_KIND(ip[4]) == OSK_SCR_OPK_STR &&
+                   !strcasecmp(osk_script_name_str(vm, OSK_SCR_OPERAND_INDEX(ip[1])), "GotoState")) {
+            const u32 i = OSK_SCR_OPERAND_INDEX(ip[4]);
+            const char *to = str_of(vm, vstr(i < k->h->str_count ? k->lit[i] : 0)), *is = in->state ? osk_script_name_str(vm, in->state) : "";
+            if (strcasecmp(to ? to : "", is ? is : "")) return 1;
+        }
+    }
+    return 0;
+}
+
 /* An event for things that load again as a saved game is read: a script whose thread from the save is still in that very
- * event (a dust emitter's OnLoad is a loop until it unloads) goes on with it and gets no second one. */
+ * event (a dust emitter's OnLoad is a loop until it unloads) goes on with it and gets no second one.
+ * The original sends none at all to what was there already when the game was saved (Mzark's lenses keep their place, the forge's
+ * battle goes on). Here most things still hear it, for sounds and effects that the save does not hold; but nobody whom it would
+ * set back (undoes). */
 void osk_script_send_event_again(OskScriptVM *vm, OskScriptValue target, u32 name) {
     if (target.type != OSK_SCR_T_OBJECT || !target.v.u || name == OSK_SCR_NONE) return;
     u32 *head = objmap_slot(vm, target.v.u, target.aux, 0);
@@ -1988,7 +2019,10 @@ void osk_script_send_event_again(OskScriptVM *vm, OskScriptValue target, u32 nam
             const Stack *st = &vm->stacks[i];
             busy = st->state != ST_FREE && st->nframes && st->frames[0].inst == h && st->frames[0].fn->name == name;
         }
-        if (!busy) osk_script_send_event_to(vm, h, name, NULL, 0);
+        ClassRT *owner = NULL;
+        const OskScrFunc *f = busy ? NULL : find_method(vm->inst[h - 1].cls, vm->inst[h - 1].state, name, &owner);
+        if (busy || (f && owner && !(f->flags & OSK_SCR_FF_NATIVE) && undoes(vm, &vm->inst[h - 1], owner, f))) continue;
+        osk_script_send_event_to(vm, h, name, NULL, 0);
     }
 }
 

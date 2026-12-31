@@ -967,6 +967,20 @@ static void test_use_waits_for_load() {
     osk_script_run(e.vm, 0, 0, 0);
     CHECK(osk_script_instance_state(e.vm, in) == nm(e, "ready") && osk_script_instance_state(e.vm, other) == nm(e, "ready"));
     CHECK(e.reports.size() == 2);
+    // loaded again as a save is read: who is where the event leaves him hears it, whom it would set back does not
+    const OskScriptValue done = osk_script_string(e.vm, "done");
+    osk_script_call(e.vm, other, nm(e, "GotoState"), &done, 1);
+    osk_script_run(e.vm, 0, 0, 0);
+    OskScriptStats was, is;
+    osk_script_stats(e.vm, &was);
+    osk_script_send_event_again(e.vm, osk_script_obj(0x7001, 0), nm(e, "OnLoad"));
+    osk_script_run(e.vm, 0, 0, 0);
+    osk_script_stats(e.vm, &is);
+    CHECK(is.events_dispatched == was.events_dispatched);
+    osk_script_send_event_again(e.vm, osk_script_obj(0x7000, 0), nm(e, "OnLoad"));
+    osk_script_run(e.vm, 0, 0, 0);
+    osk_script_stats(e.vm, &is);
+    CHECK(is.events_dispatched == was.events_dispatched + 1);
     CHECK(n && osk_script_load(e.vm, save.data(), n) == OSK_OK);
     osk_script_vm_destroy(e.vm);
 }

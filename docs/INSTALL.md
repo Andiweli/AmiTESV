@@ -14,8 +14,8 @@ are for your own use and must never be shared.
 | | |
 |---|---|
 | A PS Vita | that runs homebrew (HENkaku, h-encore or Enso) with [VitaShell](https://github.com/TheOfficialFloW/VitaShell) |
-| Memory card | about **7 GB free** (5 GB without the extra voices: then most people outside Riverwood and Whiterun are silent) |
-| A computer | a **Mac** (macOS 12 or newer, Apple silicon or Intel) or a **Windows PC** (Windows 10 or 11, 64-bit), with about **17 GB free** while converting (about 7 GB after) |
+| Memory card | about **7 GB free**, or **9 GB** with the add-ons (2 GB less without the extra voices: then most people outside Riverwood and Whiterun are silent) |
+| A computer | a **Mac** (macOS 12 or newer, Apple silicon or Intel) or a **Windows PC** (Windows 10 or 11, 64-bit), with about **17 GB free** while converting, 20 GB with the add-ons (7 to 9 GB after) |
 | Skyrim | installed with Steam: the **2011** game (with or without its DLCs, or the Legendary Edition), the **Special Edition** or the Anniversary Edition ([what to know](#special-edition)) |
 | ffmpeg | for Skyrim's music, voices and the logo film before the title. Mac: `brew install ffmpeg` ([Homebrew](https://brew.sh)). Windows: the installer offers to install it (`winget install Gyan.FFmpeg`) |
 | Python 3 | Mac: comes with the Xcode command line tools (`xcode-select --install`). Windows: included in the download |
@@ -127,6 +127,16 @@ signature that few people have run so far. Don't take our word for it:
 
 You can also build the converters yourself from the source: the README says how. They read your Skyrim folder, write the
 output folder, need no administrator rights and don't use the network.
+
+## Dawnguard, Hearthfire and Dragonborn
+
+The installer converts the add-ons it finds in your Skyrim's Data folder and lists them under **Add-ons** on its first screen.
+There is nothing to choose, and the game plays the same without them.
+
+- A saved game made without the add-ons goes on with them: they begin in it as they do in Skyrim. A saved game made with an
+  add-on needs it from then on.
+- Bought them later? Install them in Steam, then convert and copy again.
+- `--dlc none` leaves them out.
 
 ## Special Edition
 

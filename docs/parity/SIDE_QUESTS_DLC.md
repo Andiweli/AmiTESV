@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**33 of 112 are played to the end**, 10 more with a hand, 69 are not; 1 are cut.
+**35 of 112 are played to the end**, 10 more with a hand, 67 are not; 1 are cut.
 
 ## Dawnguard: 10 of 14
 
@@ -57,7 +57,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RH07 | yes | 255 |  |
 | DLC1RH08 | yes | 255 |  |
 
-## Dawnguard, the vampires' work: 6 of 10
+## Dawnguard, the vampires' work: 8 of 10
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -67,8 +67,8 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RV03 | helped | 200 | set down behind the door 1897 units on: no way there on foot |
 | DLC1RV04 | yes | 100 |  |
 | DLC1RV05 | yes | 100 |  |
-| DLC1RV06 | no | 10 | stage 10, running: 2400 s without a new stage, at (-723 2200 -16) cell 000165a3 world 0001a26f; open objective: 10 "Mesmerize and turn Lydia into a vampire." |
-| DLC1RV07 | no | 10 | stage 10, running: no way on, at (1770 2544 172) cell 0009ccdd world 00016bb4; open objective: 10 "Turn Valindor into a vampire" |
+| DLC1RV06 | yes | 255 |  |
+| DLC1RV07 | yes | 100 |  |
 | DLC1RV08 | helped | 255 | set down behind the door 3121 units on: no way there on foot |
 | DLC1RV09 | yes | 255 |  |
 | DLC1RV10 | yes | 255 |  |

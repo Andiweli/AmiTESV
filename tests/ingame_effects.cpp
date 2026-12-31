@@ -449,11 +449,11 @@ static void mzark() { // the machine of the elder scroll: its rings and its hub 
     push(0x1BA5Du, RINGS, "Pos02", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos03", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos04", 3.f, "the rings");
     push(0x1BA5Bu, RINGS, "Rev03", 3.f, "the rings back"), push(0x1BA5Du, RINGS, "Pos04", 3.f, "the rings"), push(0x1BA5Du, RINGS, "Pos05", 3.f, "the rings");
     push(0x1BA5Cu, HUB, "Trigger01", 4.f, "the hub");
-    const std::vector<u8> img = ig_save(); // its script counts from one again (OnLoad), so it stands as at first; the rings stay
+    const std::vector<u8> img = ig_save(); // no OnLoad for what was there when the game was saved: all stays as it is
     const u32 done = ig_frame()->transitions_done;
-    IG_CHECK(osk_app_load_state(img.data(), (u32)img.size()) == OSK_OK && ig_settle(done) && (ig_idle(60), plays(HUB).empty() || plays(HUB) == "@rest") && plays(RINGS) == "Pos05",
+    IG_CHECK(osk_app_load_state(img.data(), (u32)img.size()) == OSK_OK && ig_settle(done) && (ig_idle(60), plays(HUB) == "Trigger01") && plays(RINGS) == "Pos05",
              "after a load: the hub %s, the rings %s", plays(HUB).c_str(), plays(RINGS).c_str());
-    push(0x1BA5Cu, HUB, "Trigger01", 4.f, "the hub"), push(0x1BA5Cu, HUB, "Trigger02", 7.23f, "the hub");
+    push(0x1BA5Cu, HUB, "Trigger02", 7.23f, "the hub");
     push(0x1BA5Eu, HUB, "Complete", 3.3f, "the hub opens");
     IG_CHECK(ig_until(1200, [&] { return plays(LENS) == "Lower"; }), "the lens comes down (%s)", plays(LENS).c_str());
 }

@@ -813,6 +813,8 @@ def status(conf):
     ok, msg = check_skyrim(conf["data"])
     rows.append(("Skyrim data", ok, with_edition(msg) if ok else msg))
     if ok:
+        there = [name for _, name in convert_all.dlcs_there(conf["data"])]
+        rows.append(("Add-ons", True, ", ".join(there) if there else "none found (the game plays without them)"))
         lang, found = language(conf)
         others = [x for x in found if x != lang]
         if not found:
@@ -858,7 +860,8 @@ What you need
   - Skyrim on this {HOST} (Steam): the 2011 game, the Special Edition or the Anniversary Edition. All give the same
     game on the Vita; the Creation Club's additions are left out.
   - ffmpeg ({FFMPEG_HOW}) for music and voices.
-  - About 17 GB free on the {HOST} while converting, about 7 GB free on the Vita's memory card.
+  - About 17 GB free on the {HOST} while converting, about 7 GB free on the Vita's memory card
+    (9 GB with Dawnguard, Hearthfire and Dragonborn).
 
 Steps
   1. Convert the game (menu 4). It reads your Skyrim files and never changes them. Everything the game needs takes
@@ -1141,7 +1144,7 @@ class UI:
         free = shutil.disk_usage(os.path.dirname(self.conf["out"].rstrip("/")) or "/").free
         lines.append("")
         lines.append(f"Free space for the converted files: {human(free)} (a full conversion needs about 17 GB while it "
-                     "runs, about 7 GB after)")
+                     "runs, about 7 GB after; 20 GB and 9 GB with the add-ons)")
         cands = skyrim_candidates()
         if cands:
             lines.append("")
@@ -1188,8 +1191,8 @@ class UI:
         return True
 
     def do_out(self):
-        p = self.ask("Converted files", "Where should the converted files go? About 7 GB (17 GB free needed while "
-                     "converting). Not inside the Skyrim folder.", self.conf["out"])
+        p = self.ask("Converted files", "Where should the converted files go? About 7 GB, 9 GB with the add-ons "
+                     "(17 to 20 GB free needed while converting). Not inside the Skyrim folder.", self.conf["out"])
         if not p:
             return
         p = clean_path(p)

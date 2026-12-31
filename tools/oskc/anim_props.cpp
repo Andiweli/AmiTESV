@@ -3,6 +3,7 @@
 
 #include "hkx_bsa.h"
 #include "nif.h"
+#include "skin.h"
 
 #include <osk/anim.h>
 #include <osk/hash.h>
@@ -199,16 +200,7 @@ bool graph_props(const HkxPack &pk, std::vector<GraphClip> &out) {
 std::string prop_node(const std::vector<u8> &nif) {
     oska::NifFile f;
     std::string err;
-    if (!oska::nif_parse(nif.data(), nif.size(), f, err)) return std::string();
-    const auto &b = f.blocks;
-    for (size_t i = 0; i < b.type_of.size(); i++) {
-        if (b.type((s32)i) != "NiStringExtraData" || b.offs[i] + 8 > nif.size()) continue;
-        u32 name = 0, value = 0;
-        std::memcpy(&name, nif.data() + b.offs[i], 4);
-        std::memcpy(&value, nif.data() + b.offs[i] + 4, 4);
-        if (name < b.strings.size() && value < b.strings.size() && b.strings[name] == "Prn") return b.strings[value];
-    }
-    return std::string();
+    return oska::nif_parse(nif.data(), nif.size(), f, err) ? oska::hung_on(f, nif.data(), nif.size()) : std::string();
 }
 
 void convert_props(const std::vector<std::string> &files, const ReadFile &read, const std::map<std::string, std::string> &anio,

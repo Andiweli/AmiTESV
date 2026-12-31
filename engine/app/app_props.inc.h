@@ -1435,6 +1435,7 @@ static void wsta_load(const OskSaveImage *img) {
     }
 }
 static void wprops_rings_down(void);
+static void wprops_lock_opens(void);
 /* What a save says of the things in the cells that have come in since. */
 static void wprops_restore(void) {
     if (!(s_wp.pending || s_late.n) || !s_scol_came) return;
@@ -1467,7 +1468,7 @@ static void wprops_restore(void) {
             if (c) {
                 const u32 mi = c->refs[k].mesh_index, base = c->refs[k].base_form_id;
                 PropGraph g;
-                if (prop_forgets(base, anim)) { p->flags &= ~(u32)WPROP_ANIM; continue; }
+                if (prop_forgets(base, anim)) p->flags |= WPROP_FORGETS; /* (not now: no OnLoad sets its script back as a save is read; once he has left) */
                 const int rest = prop_graph_src(base, &g) ? prop_graph_rest(&g, anim) : -1;
                 if (rest >= 0) anim = g.pool + g.state[rest].clip, snprintf(p->anim, sizeof p->anim, "%s", anim);
                 if (rest >= 0 && (g.state[rest].flags & (OSK_PROPS_START | OSK_PROPS_PLAYS)) == OSK_PROPS_START && !(p->flags & WPROP_HELD)) { p->flags &= ~(u32)WPROP_ANIM; continue; }
@@ -1482,6 +1483,32 @@ static void wprops_restore(void) {
     }
     if (s_late.n && s_prop_fns.play) prop_late_play();
     wprops_rings_down();
+    wprops_lock_opens();
+}
+/* Saved in 1.4 and before as the claw turned in the keyhole, a puzzle door came back up and its lock was used up for good (#264):
+ * the lock knows that it is solved and nothing of the door is down. Its script is asked to open once more. */
+static void wprops_lock_opens(void) {
+    OskScriptVM *vm = osk_quest_app_vm();
+    const u32 cls = vm ? osk_script_name(vm, "HallofStoriesKeyholeScript") : OSK_SCR_NONE, ring = vm ? osk_script_name(vm, "HallofStoriesDiskScript") : OSK_SCR_NONE;
+    u32 done[4], n = 0;
+    for (u32 i = 0; cls != OSK_SCR_NONE && i < s_wp.n; i++) {
+        const WProp *p = &s_wp.e[i];
+        f32 m[12];
+        if (p->flags & WPROP_PENDING || strncasecmp(p->anim, "Trigger0", 8) || !osk_world_ref_matrix(p->ref, m)) continue;
+        /* the lock itself, or the lock of a ring that has been turned */
+        OskScriptValue v = osk_script_none();
+        u32 ref = p->ref;
+        const OskScriptInst disk = ring != OSK_SCR_NONE ? osk_script_instance_find(vm, ref, 0, ring) : 0;
+        if (disk && osk_script_instance_get_var(vm, disk, osk_script_name(vm, "myLinkedRef"), &v) == OSK_OK && v.type == OSK_SCR_T_OBJECT) ref = v.v.u;
+        const OskScriptInst lock = osk_script_instance_find(vm, ref, 0, cls);
+        OskWorldPropState st;
+        int known = !lock || (osk_world_prop_state(ref, &st) && st.anim && !strncasecmp(st.anim, "Open", 4));
+        for (u32 k = 0; k < n; k++) known |= done[k] == ref;
+        if (known || n == OSK_ARRAY_COUNT(done) || osk_script_instance_get_var(vm, lock, osk_script_name(vm, "::puzzleSolved_var"), &v) != OSK_OK || !v.v.i) continue;
+        OSK_LOGI("props: the puzzle door of %08X is solved and shut: it opens", ref);
+        osk_script_call(vm, lock, osk_script_name(vm, "openDoor"), NULL, 0);
+        done[n++] = ref;
+    }
 }
 /* 1.0 let a ring of a puzzle door turn while the door went down: it came back up and stood in the way for good. In such a
  * save the keyhole (or the base) is down and the ring about it is not: it goes where they are. */
