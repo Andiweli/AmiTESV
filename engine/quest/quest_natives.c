@@ -1976,6 +1976,7 @@ static int r_world_space(OskScriptCall *c, void *u) {
     osk_q_ref_loc(QS(u), sref(QS(u), c), NULL, NULL, &w, &cl);
     return ret_o(c, cl ? 0 : w);
 }
+/* (0 = the reference itself: the first of dunProgressiveCombatScript's enemies hangs on the battle manager) */
 static int r_nth_linked_ref(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 r = sref(qs, c);
@@ -1989,7 +1990,7 @@ static int r_nth_linked_ref(OskScriptCall *c, void *u) {
         }
         r = next;
     }
-    return ret_o(c, n > 0 ? r : 0);
+    return ret_o(c, n >= 0 ? r : 0);
 }
 /* Quest.ModObjectiveGlobal(afModValue, aModGlobal, aiObjective, afTargetValue = -1, abCountingUp = true,
  * abCompleteObjective = true, abRedisplayObjective = true): true when the global reached the target (and then the

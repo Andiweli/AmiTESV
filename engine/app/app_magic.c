@@ -915,6 +915,8 @@ int app_magic_equip_shout(u32 form) {
             if (M.cur_shout != i) shout_equip_i(i, 1);
             return M.cur_shout == i;
         }
+    for (u32 i = 0; i < M.power_n; i++)
+        if (M.powers[i] == form) return (power_equip(form), power_on()); /* (a power does as well) */
     return 0;
 }
 static void h_skill(void *user, s16 skill_av, f32 base_xp) {
