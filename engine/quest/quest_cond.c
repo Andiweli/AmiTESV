@@ -716,7 +716,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_PC_EXPELLED: RET(osk_q_faction_stat(qs, p1, OSK_QC_EXPELLED) != 0);
     case CF_GET_PC_FACTION_MURDER: RET(osk_q_faction_stat(qs, p1, OSK_QC_MURDER) != 0);
-    case CF_GET_PC_ENEMY_OF_FACTION: RET(p1 && osk_q_faction_reaction(qs, p1, OSK_PLAYER_FACTION) == 1);
+    case CF_GET_PC_ENEMY_OF_FACTION: RET(p1 && (osk_q_is_player_enemy(qs, p1) || osk_q_faction_reaction(qs, p1, OSK_PLAYER_FACTION) == 1));
     case CF_GET_PC_FACTION_ATTACK: RET(osk_q_faction_stat(qs, p1, OSK_QC_ATTACK) != 0);
     case CF_GET_DEFAULT_OPEN: RET(subj && qs->t.drop && osk_rec_find(qs->t.drop, subj) != NULL);
     case CF_GET_IS_CLASS_DEFAULT: RET(p1 && class_of(qs, OSK_PLAYER_REF) == p1);
@@ -813,7 +813,7 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
     }
     case CF_GET_ACTOR_CRIME_PLAYER_ENEMY: {
         const u32 f = is_actor(qs, subj) ? osk_q_crime_faction(qs, subj) : 0;
-        RET(f && osk_q_bounty(qs, f, 0) + osk_q_bounty(qs, f, 1) > 0);
+        RET(f && (osk_q_is_player_enemy(qs, f) || osk_q_bounty(qs, f, 0) + osk_q_bounty(qs, f, 1) > 0));
     }
     case CF_IS_PLAYER_GRABBED_REF: { const u32 o = RP(p1); RET(o && ask_form(qs, OSK_QASK_GRABBED_REF, 0, 0) == o); }
     case CF_GET_KEYWORD_ITEM_COUNT: {

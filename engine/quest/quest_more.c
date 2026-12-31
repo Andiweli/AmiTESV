@@ -148,11 +148,22 @@ static int fa_jail(OskScriptCall *c, void *u) {
     if (r) place_at(qs, OSK_PLAYER_REF, r->jail_marker);
     return done(c);
 }
+/* No reaction between the two factions but a mark with a time (TESV.exe 0x55cfb0, 0x55d010): it is over after
+ * iCrimeEnemyCoolDownTimer (24) game hours. While he is one to be attacked on sight (a vampire who shows it) it goes on: the
+ * scripts say it once. */
+#define ENEMY_COOLS_H 24u
 void osk_q_player_enemy(OskQuestSys *qs, u32 f, int on) {
-    u32 *a = osk_q_kv(qs, KV_REACTION, f, OSK_PLAYER_FACTION, 1);
-    if (a) *a = on ? 2u : 1u;
-    a = osk_q_kv(qs, KV_REACTION, OSK_PLAYER_FACTION, f, 1);
-    if (a) *a = on ? 2u : 1u;
+    if (!f) return;
+    if (!on) { osk_q_kv_remove(qs, KV_CRIME, f, OSK_QC_PLAYER_ENEMY); return; }
+    for (int i = 0; i < 2; i++) {
+        u32 *k = osk_q_kv(qs, KV_CRIME, i ? 0u : f, OSK_QC_PLAYER_ENEMY, 1);
+        if (k) *k = (u32)(qs->game_days * 24.0) + 1u;
+    }
+}
+int osk_q_is_player_enemy(OskQuestSys *qs, u32 f) {
+    const u32 *k = f && osk_q_kv(qs, KV_CRIME, 0, OSK_QC_PLAYER_ENEMY, 0) ? osk_q_kv(qs, KV_CRIME, f, OSK_QC_PLAYER_ENEMY, 0) : NULL;
+    if (!k || !*k) return 0;
+    return (u32)(qs->game_days * 24.0) + 1u < *k + ENEMY_COOLS_H || (osk_quest_actor_state(qs, OSK_PLAYER_REF) & OSK_QAS_ATTACK_ON_SIGHT) != 0;
 }
 static int fa_player_enemy(OskScriptCall *c, void *u) {
     osk_q_player_enemy(QS(u), self_of(QS(u), c), ab(c, 0, 1));

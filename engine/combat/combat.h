@@ -441,6 +441,7 @@ typedef struct OskCombatant {
     f32 reach;               /* melee reach in units */
     f32 stagger_t;           /* seconds of stagger lockout left */
     f32 last_hit_t;          /* seconds since last hit taken (combat timeout) */
+    f32 anger_t;             /* ... since the player last gave a reason to fight, a blow or another (not saved: long ago) */
     u32 hits_taken;
     u32 foe, watch;          /* someone else this one fights; a dragon overhead it has its weapon out for (refs, 0 none) */
     u8 ranged, sees, target, close; /* a bow; what it shoots at is in view; whom it goes for now: 0 nobody 1 the player 2 foe 3 watch 4 the player, whom it warns off;

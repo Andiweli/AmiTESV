@@ -77,8 +77,8 @@ typedef enum OskCrimeKind {
 typedef enum OskGuardReaction {
     OSK_GUARD_IGNORE = 0, /* bounty == 0 */
     OSK_GUARD_WARN = 1,   /* small non-violent bounty (1..39): "Wait... I know you." */
-    OSK_GUARD_ARREST = 2, /* bounty >= 40 or violent (< 1000): force-greet arrest dialog */
-    OSK_GUARD_ATTACK = 3  /* bounty >= 1000, active murder, or resisted arrest: hostile on sight */
+    OSK_GUARD_ARREST = 2, /* bounty >= 40 or violent, however much it is: force-greet arrest dialog */
+    OSK_GUARD_ATTACK = 3  /* resisting arrest (osk_crime_time): hostile on sight */
 } OskGuardReaction;
 
 typedef struct OskHoldCrime {
@@ -90,11 +90,14 @@ typedef struct OskHoldCrime {
     u32 assaults;
     u32 trespasses;
     u32 horse_thefts;
-    u8 resisted_arrest;  /* 1 = player chose to resist arrest; guards attack until yield/jail/fine */
-    u8 has_active_murder;/* 1 = active murder in current bounty (guards refuse yield) */
+    u8 resisted_arrest;  /* the player resists arrest: guards attack until yield/jail/fine, or until this runs out: how much is left,
+                          * in OSK_RESIST_UNIT_S (0 = over). Saves up to 1.4 have a 1 there that never ran out */
+    u8 has_active_murder;/* 1 = active murder in current bounty */
     u8 is_thane;         /* 1 = player is Thane of this Hold */
     u8 thane_used;       /* 1 = once-per-hold Thane immunity already spent */
 } OskHoldCrime;
+
+#define OSK_RESIST_UNIT_S 2.f
 
 #define OSK_CRIME_MAX_INCIDENTS 32u
 #define OSK_CRIME_MAX_WITNESSES 8u
@@ -126,6 +129,8 @@ typedef struct OskCrimeGmst {
     f32 pick_amount_base, pick_amount_mult; /* fPickPocketAmountBase (0) / Mult (-0.1), x gold value */
     f32 pick_weight_base, pick_weight_mult; /* fPickPocketWeightBase (0) / Mult (-4), x weight */
     f32 pick_detected;                      /* fPickPocketDetected (25), off when the target sees the thief */
+    f32 resist_timer;         /* fResistArrestTimer (300): so long guards take the player for one who resists */
+    f32 yield_retry;          /* fCombatYieldRetryTime (600): so long after giving up it does not work again */
     u32 loaded;
 } OskCrimeGmst;
 
@@ -215,6 +220,8 @@ typedef struct OskCrimeSys {
     OskConfiscatedItem belongings_chest[OSK_HOLD_COUNT][OSK_CRIME_CHEST_CAP];
     u32 belongings_count[OSK_HOLD_COUNT];
     u8 jail_resume; /* 1 = a loaded save was made in jail_hold's cell: osk_crime_jail_resume */
+    f32 resist_t[OSK_HOLD_COUNT]; /* seconds of resisted_arrest's running unit gone */
+    f32 yield_t[OSK_HOLD_COUNT];  /* seconds until the guards believe him again that he gives up (0: they do) */
 } OskCrimeSys;
 
 /* ---- Hold metadata helpers ---- */
@@ -299,8 +306,11 @@ u32 osk_crime_witness_killed(OskCrimeSys *c, u32 witness_ref, char *out_msg, siz
 /* ---- Guard Arrest, Yield, Fine & Jail ---- */
 OskGuardReaction osk_crime_guard_check(const OskCrimeSys *c, OskHold hold);
 void osk_crime_resist_arrest(OskCrimeSys *c, OskHold hold);
-/* Player sheathes weapon while guards attack: accepted (returns 1, offers arrest dialog) when bounty > 0 and no
- * active murder bounty; refused (returns 0, guards fight to the death) on active murder bounty or 0 bounty. */
+/* TESV.exe 0x55d250: resisting arrest is over after fResistArrestTimer, but not while guards still fight him (`fighting`: a bit
+ * per hold). Then they stop him for the arrest again. */
+void osk_crime_time(OskCrimeSys *c, f32 seconds, u32 fighting);
+/* The player sheathes his weapon while guards attack (TESV.exe 0x73ba00): accepted (1, the arrest is offered) whatever he owes,
+ * murder too; 0 when he owes nothing, or did it already within fCombatYieldRetryTime and has done nothing new since. */
 int osk_crime_yield(OskCrimeSys *c, OskHold hold);
 /* Pays active Hold bounty if `player_gold >= bounty`. Clears Hold bounty, sets *out_gold_paid and
  * *out_confiscate_stolen = 1 (Skyrim LE confiscates stolen items to Evidence Chest). Returns 1 on success. */

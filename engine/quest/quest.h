@@ -1498,6 +1498,11 @@ typedef struct OskQuestFightOrder { u8 kind, back /* the game's: on its way back
 OskQuestFightOrder *osk_quest_fight_order(OskQuestSys *qs, u32 ref, u32 target);
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
+/* ... the player, and it was a script that set it on them (StartCombat): such a fight does not end by itself. */
+int osk_quest_combat_sent(OskQuestSys *qs, u32 actor);
+/* Those who fight the player but were not sent, do not go for them by nature and are in no brawl, also who is far off and has no
+ * body in the game: up to `cap` of them into `out`. Their fights are the caller's to end (osk_quest_actor_combat_state). */
+u32 osk_quest_combat_provoked(OskQuestSys *qs, u32 *out, u32 cap);
 /* One of those who fight the player just now, 0 nobody: he is in combat as long as anybody is with him (every frame). */
 void osk_quest_player_fights(OskQuestSys *qs, u32 whom);
 /* What it is doing has the Ignore Combat flag: it fights nobody meanwhile (Alduin on his rounds over Helgen's keep). */

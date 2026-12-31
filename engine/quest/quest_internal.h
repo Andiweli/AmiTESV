@@ -125,7 +125,9 @@ enum { OSK_QX_FLAGS = 0 /* OSK_QAS_* */, OSK_QX_SCALE, OSK_QX_LANDING, OSK_QX_EX
        OSK_QX_LAST_HORSE = 64, OSK_QX_CHARGEN, OSK_QX_GAMEFLAGS /* OSK_QG_* */, OSK_QX_PERK_POINTS, OSK_QX_CAMERA_TARGET,
        OSK_QX_SEED /* this game's own: whom the levelled lists of people give in it (quest_level.c) */ };
 enum { OSK_QG_GOD = 1u, OSK_QG_NO_FAST_TRAVEL = 2u, OSK_QG_BEAST = 4u, OSK_QG_NO_REPORT = 8u, OSK_QG_NO_LANDING = 32u };
-enum { OSK_QC_EXPELLED = 0, OSK_QC_INFAMY, OSK_QC_INFAMY_VIOLENT, OSK_QC_STOLEN, OSK_QC_STOLEN_NOCRIME, OSK_QC_MURDER, OSK_QC_ATTACK };
+enum { OSK_QC_EXPELLED = 0, OSK_QC_INFAMY, OSK_QC_INFAMY_VIOLENT, OSK_QC_STOLEN, OSK_QC_STOLEN_NOCRIME, OSK_QC_MURDER, OSK_QC_ATTACK,
+       OSK_QC_PLAYER_ENEMY /* the game hour + 1 of SetPlayerEnemy(true) (faction 0: of the last one of all) */ };
+#define OSK_Q_FIGHT_SENT 15u /* KV_COMBAT (actor, this) = 1: a script set it on the player (StartCombat), it did not come to it by itself */
 #define osk_q_bribe_amount osk_quest_bribe_cost
 s32 osk_q_actor_level(OskQuestSys *qs, u32 actor);
 int osk_q_detects(const OskQuestSys *qs, u32 who, u32 whom);
@@ -616,7 +618,7 @@ struct OskQuestSys {
     u32 player_controls;
     u32 player_foe;         /* osk_quest_player_fights */
     u8 player_ai_driven, race_menu_open, camera, game_fights; /* (osk_quest_game_fights) */
-    u32 fights_real;         /* saved: who has KV_COMBAT = the player noticed him or was sent by a script (osk_q_ai_after_load) */
+    u32 fights_real;         /* saved: 1 who has KV_COMBAT = the player noticed him or was sent by a script; 2 which of the two (osk_q_ai_after_load) */
     u32 n_onpackagestart, n_onpackageend, n_onpackagechange, n_ontriggerenter, n_ontriggerleave, n_ontrigger, n_onanimationevent;
     u32 n_oncombatstatechanged, n_onhit, n_ontraphit, n_ontraphitstart, n_ontraphitstop;
     OskQuestAiStats ai_st;
@@ -709,6 +711,7 @@ void osk_q_scripts_anew(OskQuestSys *qs, u32 ref);
 void osk_q_visual(OskQuestSys *qs, u32 rfct, u32 ref, u32 target, f32 seconds); /* VisualEffect.Play (< 0 until stopped), 0 Stop */
 void osk_q_faction_set(OskQuestSys *qs, u32 actor, u32 faction, s32 rank); /* -1: out of it */
 void osk_q_player_enemy(OskQuestSys *qs, u32 faction, int on);         /* Faction.SetPlayerEnemy */
+int osk_q_is_player_enemy(OskQuestSys *qs, u32 faction);               /* ... and whether it still is */
 void osk_q_ashes_gone(OskQuestSys *qs, u32 actor); /* he lives again */
 void osk_q_kv_remove(OskQuestSys *qs, u32 kind, u32 a, u32 b); /* frees the slot (and a version 1 slot of the key) */
 /* T-QUEST3 form lists ('FLST' table + FormList.AddForm): `form` (or a reference's base) is in `list`, nested lists
