@@ -969,7 +969,10 @@ static void side_frame(OskQuestSys *qs, f32 dt) {
     static u32 in_cell;
     static OskSideGoal first;
     const u32 now_in = DR.interior ? DR.interior_cell : 0;
-    if (now_in != in_cell && (in_cell = now_in) && osk_side_brain->first(qs, now_in, &first)) {
+    static u32 first_did; /* (and the next of them when that one is pulled: Volkihar's two bridges) */
+    if (now_in != in_cell) first_did = ~0u;
+    if ((now_in != in_cell || (first_did && first_did != ~0u && !SIDE.have)) && (in_cell = now_in) && (first.ref = 0, 1) &&
+        (osk_side_brain->first(qs, now_in, &first) && first.ref != first_did ? (first_did = first.ref, 1) : (first_did = 0, 0))) {
         SIDE.g = first;
         OSK_LOGI("side: first the lever %08x here", (unsigned)SIDE.g.ref);
         side_begin();

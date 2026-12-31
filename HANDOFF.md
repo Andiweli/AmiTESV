@@ -2710,3 +2710,19 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   `must_redo`, not against what the programs really open. `OSKC_JOBS` and `OSKC_MB` try a smaller computer.
 - **Not measured**: a hard disk (many programs reading at once may cost it more than it gains), and a whole conversion on Windows
   (CI builds and tests there, without the game's files).
+
+## What hides things in caves, and menus after hours (2027-01-01, lead/1.5)
+- **Occlusion test on its own thread** (`world/occ_async.c`): a cave's wall is one mesh all around, so three quarters of the triangles it
+  drew lay outside the picture, and 12 to 17 shapes used up what there is time for while 400 more waited. A shape now comes in parts of
+  at most 40 triangles (`OskMeshOccluderPart`: ball, sum of normals), each picked by how much of the picture it takes for its triangles;
+  what the last picture had behind something is passed over; what hides others is itself tested. The shapes are no longer copied (room for
+  some 34 of them): `osk_res_keep_shapes` keeps them while the job runs. Hidden draws with the oracle (`/tmp/sc/oc*`): Darkfall 39 -> 60 %,
+  Karthspire 24 -> 32 %, Tribune 46 -> 100 things a frame on the Vita.
+- **What it is worth**: 0.15 ms of 18 a frame on the Vita (56 places in 35 small worlds). Hidden walls cost only their vertices there. What
+  puts these places at 40 to 57 fps is what is seen through: Sovngarde's fog 12.9 ms (49 sheets of cloud), Apocrypha's `fxslowdustmist`
+  9.2 ms (8), the mists of Frostmere and Volkihar's courtyard. Those shaders are 17 and 21 instructions; fewer pixels would show.
+- **Tried without gain**: simpler shapes (the holes between them let everything through), other weights for size against triangles, a list
+  of what hides what by drawing all of it first (Darkfall 55 %, but 3 ms on the Mac).
+- **#275, built-in menus after 2.7 hours**: a menu needs up to 2.8 MB of the C heap in one piece. 1.4 had 160 MB and some 10 to spare; now
+  200 MB with 33 to spare, and a piece of 3.4 MB is held for the menus while none is open (`ui_swf.c`, SPARE). Two runs of 3.5 hours on the
+  Mac show no leak (`OSK_SOAK`); the quest system's references and strings grow and are cleared when their tables fill.

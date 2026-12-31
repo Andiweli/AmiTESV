@@ -3451,6 +3451,7 @@ static void oa_begin(const OskFrameView *v) {
             oa_take_results();
             osk_occ_neon_publish();
         }
+        osk_res_keep_shapes(0);
         if (W.hdr && W.hdr->lod_count > OA.lod_cap) {
             u32 *p = (u32 *)oskshim_alloc((size_t)W.hdr->lod_count * sizeof(u32)); /* zeroed */
             if (p) {
@@ -3475,7 +3476,7 @@ static void oa_begin(const OskFrameView *v) {
         f32 near_w = W.mode == MODE_INTERIOR ? (96.0f + step_d * 14.0f) : (160.0f + step_d * 16.0f);
         if (near_w > OA_NEAR) near_w = OA_NEAR;
         if (v->z_near > near_w) near_w = v->z_near;
-        if (OA.fill) osk_occ_async_reset(OA.buf, OA.buf_vp, OA.buf_cam, near_w, OA_PAD);
+        if (OA.fill) osk_occ_async_reset(OA.buf, OA.buf_vp, OA.buf_cam, near_w, OA_PAD), osk_res_keep_shapes(1);
     }
     memcpy(OA.prev_cam, v->cam_pos, sizeof OA.prev_cam);
     if (OA.id && (OA.rest || OA.age++ < OA_AGE)) {
@@ -3491,35 +3492,6 @@ static void oa_begin(const OskFrameView *v) {
         OA.use = dx * dx + dy * dy + dz * dz <= OA_MOVE * OA_MOVE;
         OA.use_edge = OA.use && d2 < 0.008f * 0.008f;
     }
-}
-
-/* Copy or reuse a runtime-built mesh occluder inside OA.buf's owned arena (100% safe across mesh eviction on Core 3). */
-static int oa_copy_dyn_occ(OskOccAsync *b, OskResMesh mh, const OskResMeshOcc *mo, const f32 **verts_out, const u16 **tris_out) {
-    for (u32 k = 0; k < b->dyn_cn; k++) {
-        if (b->dyn_h[k] == mh && b->dyn_nv[k] == mo->vert_count && b->dyn_nt[k] == mo->tri_count) {
-            *verts_out = b->dyn_verts + b->dyn_voff[k] * 3u;
-            *tris_out = b->dyn_tris + b->dyn_toff[k] * 3u;
-            return 1;
-        }
-    }
-    if (b->dyn_cn >= OSK_OCC_ASYNC_DYN_CACHE || b->dyn_vc + mo->vert_count > OSK_OCC_ASYNC_DYN_VERTS ||
-        b->dyn_tc + mo->tri_count > OSK_OCC_ASYNC_DYN_TRIS) {
-        b->dyn_full = 1;
-        return 0;
-    }
-    const u32 vo = b->dyn_vc, to = b->dyn_tc, cn = b->dyn_cn++;
-    memcpy(b->dyn_verts + vo * 3u, mo->verts, (size_t)mo->vert_count * 3u * sizeof(f32));
-    memcpy(b->dyn_tris + to * 3u, mo->tris, (size_t)mo->tri_count * 3u * sizeof(u16));
-    b->dyn_h[cn] = mh;
-    b->dyn_voff[cn] = vo;
-    b->dyn_toff[cn] = to;
-    b->dyn_nv[cn] = mo->vert_count;
-    b->dyn_nt[cn] = mo->tri_count;
-    b->dyn_vc += mo->vert_count;
-    b->dyn_tc += mo->tri_count;
-    *verts_out = b->dyn_verts + vo * 3u;
-    *tris_out = b->dyn_tris + to * 3u;
-    return 1;
 }
 
 /* Its own shape, up to some hundred triangles, or the table's of at most 96: which one, by how much of the picture it hides. */
@@ -3541,6 +3513,8 @@ static void oa_add_ref_bounds(u32 ci, u32 i, u32 mi, OskResMesh m, const f32 bmi
     o->index = i;
     o->lod = o->hidden = 0;
     o->score = 0.0f;
+    o->parts = NULL;
+    o->part_count = 0;
     const OskCellRef *r = &s->refs[s->ref_src[i]];
     const u16 oi = s->mesh_occ ? s->mesh_occ[mi] : 0xFFFFu;
     if (full && !(r->flags & bad_flags)) {
@@ -3562,8 +3536,12 @@ static void oa_add_ref_bounds(u32 ci, u32 i, u32 mi, OskResMesh m, const f32 bmi
             OskResMeshOcc mo;
             if (osk_res_mesh_occ(m, &mo)) {
                 const f32 score = mo.area_score * sc * sc / (dist * dist + 2500.0f);
-                if (score >= 0.008f && oa_copy_dyn_occ(OA.buf, m, &mo, &o->verts, &o->tris)) {
+                if (score >= 0.008f) {
                     o->score = score;
+                    o->verts = mo.verts;
+                    o->tris = mo.tris;
+                    o->parts = mo.parts;
+                    o->part_count = mo.part_count;
                     o->vert_count = mo.vert_count;
                     o->tri_count = mo.tri_count;
                 }
@@ -3653,13 +3631,14 @@ static void occ_neon_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 
     u64 t0 = oskshim_time_us();
     osk_occ_neon_begin(v->view_proj, v->cam_pos, v->z_near > 0.0f ? v->z_near : 1.0f);
 
-    static u8 s_used_occ[OCC_CAND_MAX];
-    static OccNeonPick s_picks[512];
+    /* (the test on the game's own thread is for the Mac: this list is not made on the Vita) */
+    static OskOccAsyncObj *s_obj;
+    if (!s_obj) s_obj = (OskOccAsyncObj *)oskshim_alloc(OCC_CAND_MAX * sizeof *s_obj);
+    if (!s_obj) return;
     if (ncand > OCC_CAND_MAX) ncand = OCC_CAND_MAX;
-    memset(s_used_occ, 0, ncand);
 
     const u16 bad_flags = OSK_REFF_MARKER | OSK_REFF_FLORA | OSK_REFF_LIGHT | OSK_REFF_DISABLED | OSK_REFF_BATCHED | OSK_REFF_DOOR; /* (as in oa_add_ref_bounds) */
-    u32 npicks = 0;
+    u32 nobj = 0;
     for (u32 k = 0; k < ncand; k++) {
         const OccCand *c = &WO.cand[k];
         const CellSlot *s = &W.cells[c->slot];
@@ -3667,61 +3646,26 @@ static void occ_neon_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 
         u32 ri = s->ref_src[c->i];
         if (s->ref_stamp[ri] != WO.build) continue; /* not drawn at full scale */
         if (s->refs[ri].flags & bad_flags) continue;
-        u16 oi = s->mesh_occ ? s->mesh_occ[s->ref_mesh[c->i]] : 0xFFFFu;
-        f32 sc = s->refs[ri].scale > 0.0f ? s->refs[ri].scale : 1.0f;
-        f32 area = 0.0f;
+        const u16 oi = s->mesh_occ ? s->mesh_occ[s->ref_mesh[c->i]] : 0xFFFFu;
+        const f32 sc = s->refs[ri].scale > 0.0f ? s->refs[ri].scale : 1.0f;
         OskResMeshOcc own;
-        if (oi < WO.nm_mesh_count && !(c->m && osk_res_mesh_occ(c->m, &own) && occ_own(own.area_score * sc * sc, c->dist))) {
-            area = WO.nm_meshes[oi].area_score;
-        } else if (c->m) {
-            OskResMeshOcc mo;
-            if (!osk_res_mesh_occ(c->m, &mo)) continue;
-            oi = 0xFFFFu;
-            area = mo.area_score;
-        } else {
-            continue;
-        }
-        f32 score = (area * sc * sc) / (c->dist * c->dist + 2500.0f);
-        if (score < 0.008f) continue;
-        if (npicks < 512u) {
-            s_picks[npicks].cand_idx = k;
-            s_picks[npicks].occ_idx = oi;
-            s_picks[npicks].score = score;
-            npicks++;
-        }
+        const int have = c->m && osk_res_mesh_occ(c->m, &own);
+        OskOccAsyncObj *o = &s_obj[nobj];
+        memset(o, 0, sizeof *o);
+        memcpy(o->world, c->wm, sizeof o->world);
+        if (oi < WO.nm_mesh_count && !(have && occ_own(own.area_score * sc * sc, c->dist))) {
+            const OskOccMeshEntry *oe = &WO.nm_meshes[oi];
+            o->score = oe->area_score, o->verts = WO.nm_verts + oe->first_vert * 3u, o->tris = WO.nm_tris + oe->first_tri * 3u;
+            o->vert_count = (u16)oe->vert_count, o->tri_count = (u16)oe->tri_count;
+        } else if (have) {
+            o->score = own.area_score, o->verts = own.verts, o->tris = own.tris, o->parts = own.parts;
+            o->vert_count = own.vert_count, o->tri_count = own.tri_count, o->part_count = own.part_count;
+        } else continue;
+        o->score *= sc * sc / (c->dist * c->dist + 2500.0f);
+        nobj += o->score >= 0.008f;
     }
-    if (npicks > 1u) qsort(s_picks, npicks, sizeof(OccNeonPick), cmp_occ_pick);
-
-    u32 tri_budget = OSK_OCC_ASYNC_TRIS_MOST, tris_used = 0, meshes_used = 0;
-    for (u32 p = 0; p < npicks && meshes_used < 80u && tris_used < tri_budget; p++) {
-        const OccCand *c = &WO.cand[s_picks[p].cand_idx];
-        const f32 *verts;
-        const u16 *tris;
-        u16 vc, tc;
-        if (s_picks[p].occ_idx < WO.nm_mesh_count) {
-            const OskOccMeshEntry *oe = &WO.nm_meshes[s_picks[p].occ_idx];
-            verts = WO.nm_verts + oe->first_vert * 3u;
-            tris = WO.nm_tris + oe->first_tri * 3u;
-            vc = oe->vert_count;
-            tc = oe->tri_count;
-        } else {
-            OskResMeshOcc mo;
-            if (!c->m || !osk_res_mesh_occ(c->m, &mo)) continue;
-            verts = mo.verts;
-            tris = mo.tris;
-            vc = mo.vert_count;
-            tc = mo.tri_count;
-        }
-        if (tris_used + tc > tri_budget && meshes_used >= 8u) continue;
-        st->occ_boxes_considered++;
-        u32 drawn = osk_occ_neon_add_mesh(c->wm, verts, vc, tris, tc);
-        if (drawn) {
-            s_used_occ[s_picks[p].cand_idx] = 1;
-            tris_used += tc;
-            meshes_used++;
-            st->occ_boxes_used++;
-        }
-    }
+    st->occ_boxes_considered = nobj;
+    st->occ_boxes_used = osk_occ_draw_best(s_obj, nobj, v->cam_pos, v->z_near > 0.0f ? v->z_near : 1.0f, OSK_OCC_ASYNC_TRIS_MOST, NULL);
 
     /* Conservative coarse 5x5 terrain cells (closest in-frustum loaded cells with terrain; dynamic fallback covers
      * non-Tamriel worldspaces like Karthspire, WhiterunWorld, SolitudeWorld, RiftenWorld, Sovngarde, SkuldafnWorld). */
@@ -3756,12 +3700,13 @@ static void occ_neon_cull_and_emit(const OskFrameView *v, OskDrawList *out, u32 
     }
 
     osk_occ_neon_finish();
+    osk_occ_neon_publish();
     WO.neon_ready = st->occ_boxes_used > 0;
 
     int measure = W.cfg.occlusion_measure != 0;
     for (u32 k = 0; k < ncand; k++) {
         const OccCand *c = &WO.cand[k];
-        if (WO.neon_ready && !s_used_occ[k] && c->m) {
+        if (WO.neon_ready && c->m) {
             const OskResSubmeshInfo *subs;
             u32 n;
             OskGpuMesh g = osk_res_mesh_draw_info(c->m, &subs, &n, NULL);
@@ -5002,6 +4947,7 @@ void osk_world_shutdown(void) {
     oskshim_free(WO.mem);
     oa_drop();
     if (osk_occ_async_stop()) { /* 0 = its thread is stuck with the table: leave both */
+        osk_res_keep_shapes(0);
         oskshim_free(WO.nm_mem);
         if (WO.nm_mem) osk_occ_neon_shutdown();
     }
