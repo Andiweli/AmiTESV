@@ -107,8 +107,10 @@ const char *ui_say(const char *en) {
     }
     return own_say(en);
 }
+static u32 s_list;
 void ui_data_reset(void) {
     s_own_lang = -1;
+    s_list = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_tab); i++) {
         if (s_tab[i].open) osk_rec_lookup_close(&s_tab[i].t);
     }
@@ -154,12 +156,21 @@ int ui_cond_player(const struct OskQuestSys *qs, const u32 c[8]) {
     return osk_quest_cond_ctda((struct OskQuestSys *)qs, c, name[0] ? name : NULL);
 }
 static u32 forms_in(const OskRecLookup *t, OskRecList l, u32 *out, u32 cap) { return t ? osk_rec_lookup_list(t, l, 1, out, cap) : 0; }
+/* The last list asked for: the gift menu asks one for everything the player carries, and what an adopted child likes is 615 long
+ * (64 were read once: of all daggers only the Daedric one was among them). */
+#define LIST_MAX 1024u
+static u32 s_list_of[LIST_MAX], s_list_n, s_list;
 int ui_item_in_list(u32 item, const char type[5], u32 flst) {
     OskRecItem it;
     OskRecList l;
-    u32 kw[16], of[64];
-    if (!ui_row("FLST", flst, &l, sizeof l)) return 0;
-    const u32 n = forms_in(ui_tab("FLST"), l, of, 64);
+    u32 kw[16];
+    if (!flst) return 0;
+    if (s_list != flst) {
+        if (!ui_row("FLST", flst, &l, sizeof l)) return 0;
+        s_list = flst;
+        s_list_n = forms_in(ui_tab("FLST"), l, s_list_of, LIST_MAX);
+    }
+    const u32 n = s_list_n, *of = s_list_of;
     u8 row[96];
     if (!ui_row(type, item, row, sizeof row)) return 0;
     memcpy(&it, row, sizeof it);
