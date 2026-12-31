@@ -53,10 +53,11 @@ static struct {
     char choice_text[OSK_DIALOGUE_MAX_CHOICES][256];
     u32 choice_info[OSK_DIALOGUE_MAX_CHOICES]; /* INFO picked when the choice was listed (fallback if re-pick fails) */
     char line_text[512];                /* the response with its text tags filled in (<Alias=...>, <Global=...>) */
-    /* scene subtitle */
+    /* the subtitle outside a conversation (subtitle_update): whose line it is, and its text */
     char sub_speaker[OSK_NAME_LEN];
     char sub_text[512];
-    f32 sub_left;
+    u32 sub_ref, sub_info, sub_resp;
+    struct { u32 speaker, info; f32 left; } far; /* a line told to show however far its speaker is */
     struct { u32 speaker; f32 seconds; } said[8]; /* T-CHARS3: scene lines spoken since the last drain (head tracking) */
     u32 said_n;
     OskDialogueStats st;
@@ -80,6 +81,7 @@ static struct {
     /* issue #4: a shout's words (VoicePowers): the topics by OSK_SHOUT_* (DIAL rows, -1 none) and the shouts under way */
     s32 vp_row[4];
     struct { u32 speaker, shout; f32 left; u8 out; } shouting[4]; /* out: let out (kept for a moment: no second release) */
+    struct { u32 speaker, info; f32 left; OskVoice voice; } called[4]; /* shouts to be read: they have subtitles like any line */
     struct { OskVoice voice; u32 speaker; f32 up; } heard[16]; /* voices under way: each stays with its speaker */
     /* Q3: listener for scene lines */
     int have_listener;
@@ -101,6 +103,7 @@ void osk_dialogue_default_config(OskDialogueConfig *cfg) {
     cfg->min_line_seconds = 1.5f;
     cfg->voice_pad_seconds = 0.5f; /* Skyrim GMST fGameplayVoiceFilePadding */
     cfg->scene_hearing_radius = 2800.f;
+    cfg->subtitle_distance = 1250.f; /* fMaxSubtitleDistance:Interface */
 }
 
 void osk_dialogue_set_listener(const f32 pos[3], u32 world, u32 cell) {
@@ -118,21 +121,24 @@ void osk_dialogue_set_listener(const f32 pos[3], u32 world, u32 cell) {
  * stays set while the fight scene itself never runs), and its sparring was heard in every house and barrow after one
  * visit to Jorrvaskr. The quest system reports the player's own place for an actor that really is loaded, so this
  * turns nobody away who is standing there. */
-static int scene_audible(u32 speaker) {
-    if (!D.have_listener) return 1;
-    if (!speaker || speaker == PLAYER_REF) return speaker == PLAYER_REF;
+static f32 listener_dist2(u32 speaker) { /* -1: elsewhere, or not there at all */
+    if (!D.have_listener || speaker == PLAYER_REF) return 0.f;
     f32 p[3], at[3];
     u32 w = 0, c = 0;
+    if (!speaker) return -1.f;
     if (D.cfg.actor_position) {
-        if (!D.cfg.actor_position(D.cfg.user, speaker, p)) return 0; /* neither loaded nor scheduled */
-        if (!osk_quest_ref_position(D.qs, speaker, at, &w, &c)) return 0;
+        if (!D.cfg.actor_position(D.cfg.user, speaker, p)) return -1.f; /* neither loaded nor scheduled */
+        if (!osk_quest_ref_position(D.qs, speaker, at, &w, &c)) return -1.f;
     } else if (!osk_quest_ref_position(D.qs, speaker, p, &w, &c)) {
-        return 0;
+        return -1.f;
     }
-    if (D.listener_cell ? c != D.listener_cell : (c || w != D.listener_world)) return 0;
-    f32 r = D.cfg.scene_hearing_radius > 0 ? D.cfg.scene_hearing_radius : 2800.f;
+    if (D.listener_cell ? c != D.listener_cell : (c || w != D.listener_world)) return -1.f;
     f32 dx = p[0] - D.listener[0], dy = p[1] - D.listener[1], dz = p[2] - D.listener[2];
-    return dx * dx + dy * dy + dz * dz <= r * r;
+    return dx * dx + dy * dy + dz * dz;
+}
+static int scene_audible(u32 speaker) {
+    const f32 r = D.cfg.scene_hearing_radius > 0 ? D.cfg.scene_hearing_radius : 2800.f, d2 = listener_dist2(speaker);
+    return d2 >= 0.f && d2 <= r * r;
 }
 
 static f32 scene_line_hook(void *user, u32 speaker, u32 topic, u32 info);
@@ -548,7 +554,16 @@ static OskVoice shout_say(int k, u32 speaker, u32 shout) {
     u32 info = shout_line(k, speaker, shout);
     if (!info) info = shout_line(k ^ 1, speaker, shout); /* the short / long one */
     const OskRecInfo *in = info ? info_of(info) : NULL;
-    if (!in || !D.cfg.use_audio) return 0;
+    if (!in || !in->responses.count) return 0;
+    u32 row = 0;
+    if (speaker != PLAYER_REF) {
+        for (u32 i = 0; i < OSK_ARRAY_COUNT(D.called); i++) {
+            if (D.called[i].speaker == speaker) { row = i; break; }
+            if (!D.called[i].speaker || D.called[i].left < D.called[row].left) row = i;
+        }
+        D.called[row].speaker = speaker, D.called[row].info = info, D.called[row].left = 2.f, D.called[row].voice = 0;
+    }
+    if (!D.cfg.use_audio) return 0;
     const OskRecInfoResponse *r = (const OskRecInfoResponse *)osk_rec_list(D.t->info, in->responses, 4);
     char path[256];
     const u64 key = osk_dialogue_voice_key(info, r->number, speaker, path, sizeof path);
@@ -567,6 +582,7 @@ static OskVoice shout_say(int k, u32 speaker, u32 shout) {
     voice_pos(speaker, 110.f, p.pos);
     const OskVoice v = osk_audio_play(key, &p);
     voice_follow(v, speaker, 110.f);
+    if (speaker != PLAYER_REF) D.called[row].voice = v;
     if (v) D.st.voiced_lines++;
     else D.st.voice_missing++;
     static u64 missed[8]; /* a missing one once (a dragon shouts every few seconds: 87 lines a fight) */
@@ -609,6 +625,11 @@ int osk_dialogue_shout_say(u32 speaker, u32 shout, int topic) {
     return shout_say(topic, speaker, shout) != 0;
 }
 static void shouts_update(f32 dt) { /* a shout whose clip has no release event is let out after a moment */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(D.called); i++) {
+        const int vs = D.called[i].speaker && D.called[i].voice ? osk_audio_voice_state(D.called[i].voice) : OSK_VOICE_NONE;
+        if (vs == OSK_VOICE_PLAYING) D.called[i].left = 0.1f;
+        else if ((D.called[i].left -= dt) <= 0.f) D.called[i].speaker = 0;
+    }
     for (u32 i = 0; i < OSK_ARRAY_COUNT(D.shouting); i++) {
         if (!D.shouting[i].speaker || (D.shouting[i].left -= dt) > 0.f) continue;
         if (D.shouting[i].out) D.shouting[i].speaker = 0;
@@ -664,11 +685,6 @@ static void speech_say(struct Speech *s) {
     s->left = response_seconds(s->info, r, s->speaker, NULL, 1);
     s->wait = 0.f;
     s->started = 0;
-    if (s->scene) {
-        subst(s->info, s->speaker, osk_quest_strd(D.qs, r->text), D.sub_text, sizeof D.sub_text);
-        snprintf(D.sub_speaker, sizeof D.sub_speaker, "%s", osk_quest_ref_name(D.qs, s->speaker));
-        D.sub_left = s->left;
-    }
     s->voice = D.state != ST_IDLE ? 0
              : r->sound ? play_sound(r->sound, s->speaker) : play_voice(s->info, r->number, s->speaker, NULL, 1);
 }
@@ -691,7 +707,6 @@ static void speech_update(f32 dt) {
             const f32 clip = osk_audio_clip_duration_cached(osk_dialogue_voice_key(s->info, s->r[s->i].number, s->speaker, NULL, 0));
             if (clip > 0.f) {
                 s->left = clip + D.cfg.voice_pad_seconds;
-                if (s->scene) D.sub_left = s->left;
                 osk_trace("voice", "%08X info %08X response %u clip %.2fs", (unsigned)s->speaker, (unsigned)s->info, s->i, (double)clip);
             } else osk_fid_note("fallback", "dialogue.line_text_estimate");
         }
@@ -708,6 +723,39 @@ static void speech_update(f32 dt) {
         if (!s->scene) fragment(info, speaker, OSK_SCR_FK_END);
         if (bye) osk_dialogue_bark(speaker, OSK_FOURCC('G', 'B', 'Y', 'E'), 1);
     }
+}
+/* The original's rule for general subtitles (0x892ab0, 0x893220): of everybody being heard, whatever makes them speak, one
+ * line shows: one that is told to show (Force Subtitle) before the others, then the nearest speaker's, and that one only
+ * within fMaxSubtitleDistance. The player's own voice has none. */
+struct Sub { u32 who, info, resp; const OskRecInfoResponse *r; f32 d2; int forced; };
+static void subtitle_try(struct Sub *b, u32 who, u32 info, const OskRecInfoResponse *r, u32 resp, int called) {
+    const char *text = who && who != PLAYER_REF ? osk_quest_strd(D.qs, r[resp].text) : "";
+    if (!text[strspn(text, " ")]) return; /* nobody, or a cough, a sigh */
+    const OskRecInfo *in = info_of(info);
+    const int forced = in && (in->flags & OSK_INFO_F_FORCE_SUBTITLE);
+    const f32 d2 = listener_dist2(who), reach = D.cfg.subtitle_distance > 0 ? D.cfg.subtitle_distance : 1250.f;
+    if (!forced && (d2 < 0.f || d2 > reach * reach)) return;
+    /* (a shout goes over what its speaker was saying) */
+    if (b->who && !(called && b->who == who) && (forced < b->forced || (forced == b->forced && d2 >= b->d2))) return;
+    *b = (struct Sub){who, info, resp, r + resp, d2, forced};
+}
+static void subtitle_update(void) {
+    struct Sub b = {0};
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(D.speech); i++)
+        if (D.speech[i].speaker) subtitle_try(&b, D.speech[i].speaker, D.speech[i].info, D.speech[i].r, D.speech[i].i, 0);
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(D.called); i++)
+        if (D.called[i].speaker) subtitle_try(&b, D.called[i].speaker, D.called[i].info, (const OskRecInfoResponse *)osk_rec_list(D.t->info, info_of(D.called[i].info)->responses, 4), 0, 1);
+    if (D.far.speaker && !b.forced) {
+        const OskRecInfo *in = info_of(D.far.info);
+        if (in && !in->responses.count && in->shared) in = info_of(in->shared);
+        if (in && in->responses.count) b.who = D.far.speaker, b.info = D.far.info, b.resp = 0, b.r = (const OskRecInfoResponse *)osk_rec_list(D.t->info, in->responses, 4);
+    }
+    if (b.who == D.sub_ref && b.info == D.sub_info && b.resp == D.sub_resp) return;
+    D.sub_ref = b.who, D.sub_info = b.info, D.sub_resp = b.resp;
+    D.sub_text[0] = 0, D.sub_speaker[0] = 0;
+    if (!b.who) return;
+    subst(b.info, b.who, osk_quest_strd(D.qs, b.r->text), D.sub_text, sizeof D.sub_text);
+    snprintf(D.sub_speaker, sizeof D.sub_speaker, "%s", osk_quest_ref_short_name(D.qs, b.who));
 }
 int osk_dialogue_speaking(u32 ref) { return speech_of(ref) != NULL; }
 int osk_dialogue_emotion(u32 ref, int *type, int *value) { return D.ok && ref && osk_quest_line_emotion(D.qs, ref, type, value); }
@@ -1196,14 +1244,12 @@ void osk_dialogue_skip(void) {
 }
 
 void osk_dialogue_update(f32 dt, const OskDialogueInput *in) {
-    if (D.sub_left > 0) {
-        D.sub_left -= dt;
-        if (D.sub_left <= 0) { D.sub_text[0] = 0; D.sub_speaker[0] = 0; }
-    }
+    if (D.far.speaker && (D.far.left -= dt) <= 0.f) D.far.speaker = 0;
     speech_update(dt);
     shouts_update(dt);
     voices_update();
     bark_look();
+    if (D.ok) subtitle_update();
     if (D.state == ST_SAYING) {
         int vs = D.voice ? osk_audio_voice_state(D.voice) : OSK_VOICE_NONE;
         D.view.voice_state = vs;
@@ -1290,11 +1336,7 @@ static f32 scene_line_hook(void *user, u32 speaker, u32 topic, u32 info) {
      * voiced. */
     if (!heard) {
         D.st.scene_unheard++;
-        if (iflags & OSK_INFO_F_FORCE_SUBTITLE) { /* Force Subtitle: shown however far the speaker is */
-            subst(info, speaker, osk_quest_strd(D.qs, r[0].text), D.sub_text, sizeof D.sub_text);
-            snprintf(D.sub_speaker, sizeof D.sub_speaker, "%s", osk_quest_ref_name(D.qs, speaker));
-            D.sub_left = total;
-        }
+        if (iflags & OSK_INFO_F_FORCE_SUBTITLE) D.far.speaker = speaker, D.far.info = info, D.far.left = total; /* shown however far the speaker is */
         return total;
     }
     D.st.scene_heard++;
@@ -1361,5 +1403,6 @@ void osk_dialogue_reset_memory(void) {
     D.rumor_next = 0;
     D.nask = 0;
     D.look.on = 0;
-    D.sub_text[0] = 0, D.sub_speaker[0] = 0, D.sub_left = 0.f;
+    D.sub_text[0] = 0, D.sub_speaker[0] = 0, D.sub_ref = 0, D.far.speaker = 0;
+    memset(D.called, 0, sizeof D.called);
 }

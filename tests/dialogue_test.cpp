@@ -410,12 +410,17 @@ int main() {
         CHECK(play_scene("near"));
         osk_dialogue_stats(&ds);
         CHECK(ds.scene_heard == ds0.scene_heard + 1);
+        const f32 hall_pos[3] = {100.f + 1500.f, 0, 0};  // heard, but too far for a subtitle (fMaxSubtitleDistance 1250)
+        osk_dialogue_set_listener(hall_pos, 0x3C, 0);
+        CHECK(!play_scene("down the hall"));
+        osk_dialogue_stats(&ds);
+        CHECK(ds.scene_heard == ds0.scene_heard + 2);
         osk_dialogue_set_listener(near_pos, 0x99, 0);  // same coordinates, another worldspace
         CHECK(!play_scene("other world"));
         osk_dialogue_set_listener(near_pos, 0, 0xCE11);  // in an interior
         CHECK(!play_scene("interior"));
         osk_dialogue_stats(&ds);
-        CHECK(ds.scene_unheard == ds0.scene_unheard + 3 && ds.scene_heard == ds0.scene_heard + 1);
+        CHECK(ds.scene_unheard == ds0.scene_unheard + 3 && ds.scene_heard == ds0.scene_heard + 2);
     }
     // T-QSPIKE: time-sliced story-manager start. The slice is set without an update since, so no start time is left in
     // this update period: the walk still decides (returns 1, quest running), the fills wait for the next updates.

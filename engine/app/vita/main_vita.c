@@ -2517,9 +2517,9 @@ int main(void) {
                         osk_gfx_debug_text(16, y, (int)i == dv->selected ? 0xff40ffffu : 0xffc0c0c0u, "%s %s",
                                            (int)i == dv->selected ? ">" : " ", dv->choices[i]);
                 } else if (dv->subtitle && osk_ui_settings()->subtitles_general) {
-                    /* T-HUD: subtitles in the original font and box (no speaker name, as in the original) */
+                    /* T-HUD: subtitles in the original font and box, the speaker's name before it (bShowSubtitleSpeakerName) */
                     s_text_list.quad_count = 0;
-                    if (osk_hud_subtitle(&s_text_list, dv->subtitle) >= 0) /* T-HUD2: wrapped, bottom aligned */
+                    if (osk_hud_subtitle(&s_text_list, dv->subtitle_speaker, dv->subtitle) >= 0) /* T-HUD2: wrapped, bottom aligned */
                         flush_text_list();
                     else
                         osk_gfx_debug_text(16, 500, 0xffffffffu, "%s: %.70s", dv->subtitle_speaker, dv->subtitle);

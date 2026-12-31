@@ -156,6 +156,12 @@ const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref) {
     return "";
 }
 
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref) {
+    const OskRecNpc *n = osk_quest_display_name(qs, ref)[0] ? NULL : npc_of(qs, ref);
+    const char *s = n && n->short_name ? osk_q_str(qs, n->short_name) : "";
+    return s[0] ? s : osk_quest_ref_name(qs, ref);
+}
+
 static int is_lctn(const OskQuestSys *qs, u32 f);
 /* Where a reference is; a location (a location alias's) is where it is itself. */
 static u32 ref_location(const OskQuestSys *qs, u32 ref) {

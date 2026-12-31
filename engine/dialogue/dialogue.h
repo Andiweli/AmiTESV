@@ -41,9 +41,10 @@ typedef struct OskDialogueConfig {
     void *user;
     /* Q3: scene lines (scene_line hook) show their subtitle and play their voice only when the speaker is loaded
      * (actor_position answers, when set) and within this distance of the listener (osk_dialogue_set_listener) in the
-     * same worldspace / interior. Other scene lines still run (fragments, timing) silently. Default 1500 units: an
-     * engine choice (Skyrim.esm has no subtitle distance GMST; fAIInDialogueModeWithPlayerDistance is 500). */
+     * same worldspace / interior. Other scene lines still run (fragments, timing) silently. Default 2800 units: an
+     * engine choice. */
     f32 scene_hearing_radius;
+    f32 subtitle_distance; /* how near a speaker outside a conversation gets a subtitle: fMaxSubtitleDistance, 1250 */
     /* The player took a line with a speech check (OSK_QSPEECH_*, osk_dialogue_check): kind, whether it works, with whom,
      * the INFO answering. The speech skill gain is the line's script (FavorDialogueScript); do not give it again.
      * What it leads to (bribed, gift, favour, investment, brawl) is OskQuestCallbacks.service. Optional. */
@@ -87,7 +88,8 @@ typedef struct OskDialogueView {
     u8 choice_script[OSK_DIALOGUE_MAX_CHOICES]; /* the line it leads to runs a script ("I'm ready." sets MQ301 120; "Not quite yet." does not) */
     u32 turn;                    /* counts up with every line and every list of choices */
     int selected;
-    /* subtitle of a scene line (shown while no conversation is active) */
+    /* subtitle of a line heard outside a conversation: scenes, remarks, warnings (shown while no conversation is active);
+     * the speaker's name goes before it */
     const char *subtitle_speaker, *subtitle;
     /* OSK_INFO_F_* of the line being said: CAN_MOVE (the player may walk while it plays), WALK_AWAY_INVIS, FORCE_SUBTITLE,
      * NO_LIP, SPENDS_FAVOR (a follower's favour is used up: the caller ends the favour state) */

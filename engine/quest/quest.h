@@ -294,6 +294,8 @@ const char *osk_quest_location_name(const OskQuestSys *qs, u32 location);
 u32 osk_quest_voice_type(const OskQuestSys *qs, u32 ref);
 /* Name of a reference's base (NPC_ FULL), "" if unknown. */
 const char *osk_quest_ref_name(const OskQuestSys *qs, u32 ref);
+/* What subtitles call it: the name a quest gives it, else the short name (NPC_ SHRT: "Ulfric"), else the name. */
+const char *osk_quest_ref_short_name(const OskQuestSys *qs, u32 ref);
 /* The name a running quest gives it (ALDN: "Halldir", "Jarl ...", the player's horse), "" = its own. Good until the 4th call after it. */
 const char *osk_quest_display_name(const OskQuestSys *qs, u32 ref);
 

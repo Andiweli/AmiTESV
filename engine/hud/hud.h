@@ -212,9 +212,9 @@ int osk_hud_message(OskHud *h, const char *text);
 void osk_hud_on_message(void (*said)(const char *text)); /* (tests) hears each one */
 /* Only those messages (they stay up over the menus), added to the list. */
 void osk_hud_messages(OskHud *h, f32 dt, OskHudList *o);
-/* T-HUD2: subtitle in the original box (text_subtitle): words wrapped to the box, the block bottom-aligned
+/* T-HUD2: subtitle in the original box (text_subtitle), the speaker's name in grey before it (who, NULL = none): words wrapped to the box, the block bottom-aligned
  * (SubtitleText.verticalAutoSize "bottom"). Returns the lines drawn, -1 without art. */
-int osk_hud_subtitle(OskHudList *o, const char *s);
+int osk_hud_subtitle(OskHudList *o, const char *who, const char *s);
 /* Issue #4: the HUD's size (compass, enemy bar, prompt, notes, messages; the meters stop at 1.3, where they would meet)
  * and the subtitles' (a larger baked font, wrapped to a box as much wider, up to 760 px), 1 = the original's. Process-wide. */
 #define OSK_HUD_SCALE_MAX 1.6f
