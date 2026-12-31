@@ -14288,7 +14288,8 @@ static void items_target(const OskFrameView *v) {
     OskActorPick pk;
     u32 ref = osk_actors_pick(eye, fwd, reach, OSK_ACTOR_PICK_DEAD, &pk);
     /* what lies on the body (the skill book in a dead mage's lap) is met first; the limbs are picked a little larger than they are */
-    const f32 on = (IT.target.type == OSK_WTARGET_ITEM || IT.target.type == OSK_WTARGET_DROPPED) && IT.target.met >= 0.f ? IT.target.met - 12.f : IT.target.dist;
+    const int lies = (IT.target.type == OSK_WTARGET_ITEM || IT.target.type == OSK_WTARGET_DROPPED) && IT.target.met >= 0.f;
+    const f32 on = !lies ? IT.target.dist : ref && (pk.bare < 0.f || pk.bare > IT.target.met) ? -1.f : IT.target.met - 12.f;
     if (ref && osk_actors_is_dead(ref) && !(summon_find(ref) && summon_find(ref)->fading) && pk.dist <= occluder + 16.f &&
         (IT.target.type == OSK_WTARGET_NONE || pk.dist < on)) {
         memset(&IT.target, 0, sizeof IT.target);

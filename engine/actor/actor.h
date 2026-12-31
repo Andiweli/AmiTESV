@@ -876,6 +876,7 @@ enum { OSK_ACTOR_PICK_CONE = 1u << 0, OSK_ACTOR_PICK_DEAD = 1u << 1 };
 typedef struct OskActorPick {
     u32 ref_id, npc_id;
     f32 dist;                /* along the ray (cone matches: horizontal distance) */
+    f32 bare;                /* somebody who lies: to the limbs themselves (dist: to a little more), -1 = past them */
     f32 pos[3];              /* feet */
     f32 heading;
 } OskActorPick;

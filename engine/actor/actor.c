@@ -11800,6 +11800,7 @@ u32 osk_actors_pick(const f32 o[3], const f32 dir[3], f32 range, u32 flags, OskA
         out->ref_id = best->ref_id;
         out->npc_id = best->npc_id;
         out->dist = best_t;
+        out->bare = (best->combat_dead || best->knocked_down) && best->model_valid ? lying_met(best, o, d, range, 0.f) : best_t;
         memcpy(out->pos, best->pos, sizeof out->pos);
         out->heading = best->heading;
     }
