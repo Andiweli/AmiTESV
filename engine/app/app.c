@@ -6990,6 +6990,14 @@ static void cb_gather(void) { /* A1: capsules come from engine/actor (osk_actors
     }
 }
 
+/* The test player on a quest line is a middling fighter: whoever heals faster than he strikes (Haknir's sword drinks
+ * health) feels his blows more and more after the fiftieth. 1 for everybody else. */
+static f32 side_blow(u32 ref) {
+    static u32 foe, blows;
+    if (foe != ref) foe = ref, blows = 0;
+    if (++blows == 50) OSK_LOGW("side: BY HAND: fifty blows and %08x still stands: he strikes harder", (unsigned)ref);
+    return blows < 50 ? 1.f : fminf(1.f + (f32)(blows - 50) * 0.1f, 20.f);
+}
 /* A friend the player struck by mistake lets it go: a few times within a while (osk_combat_slip), or always when its
  * scripts say so. */
 #define OSK_FIGHT_OVER_S 3.f /* [ASSUMED] so long is it still a fight: the blow for the foe a friend has just felled lands on him */
@@ -7082,6 +7090,7 @@ static int cb_player_strikes(u32 i, OskHit h, int power) {
     s_blow_kind = !power || CB.by_arrow ? 0u : s_beast_blow ? s_beast_blow->type : h.kind == OSK_HIT_BASH ? KW_BASH_POWER : app_attack_kind(osk_pcombat_power_mode(&CB.pc));
     osk_cperk_prepare_hit(&blow, &h, &d, &CB.gmst);
     d.armor_rating = osk_cperk_armor_rating(blow.target, 0, d.armor_rating); /* (Custom Fit: nobody says which piece) */
+    if (osk_side_brain) d.health_mult *= side_blow(c->ref_id);
     OskHitResult r = osk_combat_resolve(&h, &d, &c->av, &CB.gmst);
     if (osk_combat_brawl_with(&s_brawl, c->ref_id)) {
         const int how = CB.by_arrow ? OSK_BRAWL_HIT_PROJECTILE : (h.unarmed ? OSK_BRAWL_HIT_FISTS : OSK_BRAWL_HIT_WEAPON);

@@ -157,13 +157,14 @@ if DLC:
         "aetherium": ("", "DLC1LD_Misc DLC1LD"),
         "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
         "ravenrock": ("", "DLC2RR01 DLC2RR02 DLC2RR03Intro DLC2RR03"),
-        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TT2"), "neloth": ("", "DLC2TTR1 DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR5 DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"),
-        "thirsk": ("", "DLC2MHMisc DLC2MH01 DLC2MH02"), "skaal": ("", "DLC2SV01 DLC2SV02Misc DLC2SV02"),
+        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"), "blackbooks": ("", "DLC2TTR1"),
+        "thirsk": ("", "DLC2MH01 DLC2MHMisc DLC2MH02"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
-    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201",
-              "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}  # (land for who has helped the jarl)  # (the cultists come once the Greybeards have spoken)
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
+              "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
+    # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
              ("dragonborn/DLC2MQ02", "DLC2")]
