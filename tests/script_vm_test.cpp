@@ -7,6 +7,7 @@
 #include "script/script_check.h"
 #include "script/script_vm.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1885,6 +1886,47 @@ static void test_damaged(const Env &e) {
     CHECK(refused > rounds / 4 && ran && bound);
 }
 
+// A save made before a DLC came: the scripts the data gives its forms since are attached and begin, properties the saved scripts
+// did not have get their values, and what is saved stays.
+static void test_scripts_since() {
+    struct Bind {
+        OskScrBindHeader h;
+        OskScrBindForm f;
+        OskScrBindAttach a[2];
+        OskScrBindProp p;
+    };
+    Env e;
+    CHECK(setup(e));
+    const OskScriptInst in = osk_script_instance_create(e.vm, 0x2000, 0, nm(e, "TestScript"));
+    osk_script_instance_set_property(e.vm, in, nm(e, "Count"), osk_script_int(9));
+    std::vector<u8> save(64 * 1024);
+    save.resize(osk_script_save(e.vm, save.data(), (u32)save.size()));
+    for (int grown = 0; grown < 2; grown++) {
+        if (grown) {  // its class had no such property then
+            const std::string name = "::count_var";
+            const auto at = std::search(save.begin(), save.end(), name.begin(), name.end());
+            CHECK(at != save.end());
+            if (at != save.end()) at[2] = 'x';
+        }
+        Env n;
+        CHECK(setup(n));
+        Bind b{};
+        b.h.magic = OSK_SCR_MAGIC_BIND, b.h.version = OSK_SCR_VERSION, b.h.size = sizeof b;
+        b.h.form_count = 1, b.h.form_off = offsetof(Bind, f);
+        b.f.form_id = 0x2000, b.f.kind = OSK_SCR_BK_REFR, b.f.attach_count = 2, b.f.attach_off = offsetof(Bind, a);
+        b.a[0].class_name = nm(n, "TestScript"), b.a[1].class_name = nm(n, "ChildScript");
+        b.a[0].prop_count = 1, b.a[0].prop_off = offsetof(Bind, p);
+        b.p.name = nm(n, "Count"), b.p.value = osk_script_int(5);
+        CHECK(osk_script_load(n.vm, save.data(), (u32)save.size()) == OSK_OK);
+        CHECK(osk_script_unsaved(n.vm) == (u32)grown);
+        CHECK(osk_script_attach_missing(n.vm, &b, 0x2000, 0x2000, OSK_SCR_NONE) == 1);
+        const OskScriptInst old = osk_script_instance_find(n.vm, 0x2000, 0, nm(n, "TestScript"));
+        CHECK(old && var_i(n, old, "::count_var") == (grown ? 5 : 9));
+        CHECK(osk_script_instance_find(n.vm, 0x2000, 0, nm(n, "ChildScript")) != 0);
+        CHECK(osk_script_attach_missing(n.vm, &b, 0x2000, 0x2000, OSK_SCR_NONE) == 0);
+    }
+}
+
 int main() {
     test_reader();
     Env e;
@@ -1902,6 +1944,7 @@ int main() {
     test_use_waits_for_load();
     test_long_events();
     test_bound_setters();
+    test_scripts_since();
     test_none_from_data();
     test_start_order();
     test_audit_fixes();

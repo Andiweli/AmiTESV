@@ -189,6 +189,7 @@ struct OskScriptVM {
     void *trace_user;
     u32 bn[OSK_SCR_BN_COUNT];
     u32 ev_load[3], ev_use[3];   /* names: OnLoad .., OnActivate .. (event_held) */
+    u32 *unsaved, nunsaved, unsaved_cap; /* osk_script_load: the variables its save did not know, instance and slot in turn */
     int no_gc; /* Q3: set while osk_script_load restores values (half-built stacks are not GC roots yet) */
     /* T-P4 async classes */
     int async;          /* class loads go through cfg.class_request */
@@ -3242,6 +3243,7 @@ OskResult osk_script_save_check(const void *data, u32 size) {
 }
 
 static void r_skip_value(R *r, int depth);
+static void note_unsaved(OskScriptVM *vm, OskScriptInst inst, const Instance *in, const u8 *seen);
 OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
     R r = {(const u8 *)data, size, 0, 0, NULL};
     OskScrSaveHeader h;
@@ -3250,6 +3252,7 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
     char name[256];
     r.strs = (u32 *)calloc(SEEN, sizeof(u32));
     vm->no_gc = 1;
+    vm->nunsaved = 0;
     int async = vm->async; /* T-P4: a load is a loading screen: classes load synchronously */
     vm->async = 0;
     for (u32 s = 0; s < h.section_count && !r.bad; s++) {
@@ -3269,7 +3272,8 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
                 Instance *in = inst_get(vm, inst);
                 if (in) in->state = state == OSK_SCR_NONE ? 0xFFFFFFF0u : state;
                 ClassRT *vc = in ? in->cls : NULL;
-                u32 vk = 0;
+                u32 vk = 0, known = 0;
+                u8 seen[1024] = {0};
                 for (u16 k = 0; k < nv && !r.bad; k++) {
                     const char *vn = r_str(names.p ? &names : &r, &l);
                     OskScriptValue v = r_value(&r, vm);
@@ -3288,8 +3292,11 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
                         }
                     }
                     if (slot < 0 && vid != OSK_SCR_NONE) slot = var_slot_by_name(in->cls, vid);
-                    if (slot >= 0) in->vars[slot] = v;
+                    if (slot < 0) continue;
+                    in->vars[slot] = v;
+                    if ((u32)slot < sizeof seen * 8 && !(seen[slot >> 3] >> (slot & 7) & 1)) seen[slot >> 3] |= (u8)(1u << (slot & 7)), known++;
                 }
+                if (in && known < in->cls->total_vars && in->cls->total_vars <= sizeof seen * 8) note_unsaved(vm, inst, in, seen);
             } else if (tag == OSK_FOURCC('T', 'I', 'M', 'R') || tag == OSK_FOURCC('T', 'I', 'M', 'G')) {
                 u32 form = r_u32(&r);
                 u16 alias = r_u16(&r), l;
@@ -3351,6 +3358,50 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
     vm->async = async;
     return r.bad ? OSK_ERR_FORMAT : OSK_OK;
 }
+
+/* Variables of `in` that the save just read did not have (`seen`, one bit each): its class has grown since. */
+static void note_unsaved(OskScriptVM *vm, OskScriptInst inst, const Instance *in, const u8 *seen) {
+    for (u32 k = 0; k < in->cls->total_vars; k++) {
+        if (seen[k >> 3] >> (k & 7) & 1) continue;
+        if (vm->nunsaved + 2 > vm->unsaved_cap) {
+            const u32 cap = vm->unsaved_cap ? vm->unsaved_cap * 2 : 256;
+            u32 *n = (u32 *)realloc(vm->unsaved, cap * sizeof *n);
+            if (!n) return;
+            vm->unsaved = n, vm->unsaved_cap = cap;
+        }
+        vm->unsaved[vm->nunsaved++] = inst;
+        vm->unsaved[vm->nunsaved++] = k;
+    }
+}
+
+u32 osk_script_attach_missing(OskScriptVM *vm, const void *bindings, u32 src_form, u32 form_id, u32 oninit) {
+    const OskScrBindForm *f = osk_script_bindings_find(bindings, src_form);
+    if (!f) return 0;
+    const u8 *b = (const u8 *)bindings;
+    const OskScrBindAttach *at = (const OskScrBindAttach *)(b + f->attach_off);
+    const int async = vm->async;
+    u32 made = 0;
+    vm->async = 0; /* (part of a load) */
+    for (u32 i = 0; i < f->attach_count; i++) {
+        if (at[i].alias == OSK_SCR_ATTACH_REMOVED || (src_form != form_id && bound_removed(bindings, form_id, at[i].class_name))) continue;
+        OskScriptInst inst = find_instance(vm, form_id, at[i].alias, at[i].class_name);
+        const int anew = !inst;
+        if (anew && !(inst = osk_script_instance_create(vm, form_id, at[i].alias, at[i].class_name))) continue;
+        const OskScrBindProp *p = (const OskScrBindProp *)(b + at[i].prop_off);
+        for (u32 k = 0; k < at[i].prop_count && (anew || vm->nunsaved); k++) {
+            ClassRT *owner;
+            const OskScrProp *pr = anew ? NULL : find_prop(inst_get(vm, inst)->cls, p[k].name, &owner);
+            int set = anew;
+            for (u32 u = 0; pr && u < vm->nunsaved && !set; u += 2) set = vm->unsaved[u] == inst && vm->unsaved[u + 1] == pr->var_slot;
+            if (set) osk_script_instance_set_property(vm, inst, p[k].name, bind_value(vm, b, p[k].value));
+        }
+        if (anew && oninit != OSK_SCR_NONE) osk_script_send_event_to(vm, inst, oninit, NULL, 0);
+        made += (u32)anew;
+    }
+    vm->async = async;
+    return made;
+}
+u32 osk_script_unsaved(const OskScriptVM *vm) { return vm->nunsaved / 2; }
 
 /* Q3: back to the state right after create + binds (classes, literal maps, natives and the clock stay): every
  * instance (variables freed), the object map, all stacks (generation bumped so old stack ids die), queued events and
@@ -3474,6 +3525,7 @@ void osk_script_vm_destroy(OskScriptVM *vm) {
     osk_mem_track(OSK_MEM_SCRIPT, -(ptrdiff_t)vm->mem_total);
     if (vm->inst_own) free(vm->inst), free(vm->objmap_key), free(vm->objmap_val);
     if (vm->strs_own) free(vm->strs);
+    free(vm->unsaved);
     if (vm->arrs_own) free(vm->arrs);
     if (vm->timers_own) free(vm->timers);
     if (vm->events_own) free(vm->events);

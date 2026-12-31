@@ -2724,6 +2724,28 @@ OskResult osk_quest_save_check(const void *data, u32 size) {
     return osk_script_save_check(r.p + r.pos, vm_bytes);
 }
 
+/* The scripts and properties the data has given to forms since the save was made. Hearthfire adds a script to the quest of the
+ * town houses and properties to others that run from the start of a game: with a save of the game without it, no children's
+ * room could be bought and no child knew of the house. The original keeps what is saved, attaches the rest and lets it begin
+ * (a save of TESV.exe without DLCs, loaded with them). */
+static void scripts_since(OskQuestSys *qs) {
+    u32 n = 0, now = 0;
+    if (!qs->bind) return;
+    for (u32 i = 0; i < qs->nquest; i++) {
+        now |= qs->qkeys[i] >> 24 < 32u ? 1u << (qs->qkeys[i] >> 24) : 0;
+        if (qs->qstate[i].flags & QS_ATTACHED) n += osk_script_attach_missing(qs->vm, qs->bind, qs->qkeys[i], qs->qkeys[i], qs->n_oninit);
+    }
+    const u32 grown = osk_script_unsaved(qs->vm);
+    for (u32 i = 0; i < qs->ref_cap && (grown || now & ~qs->save_plugins); i++) {
+        const u32 ref = qs->refs[i].form;
+        if (!ref || !(qs->refs[i].flags & (1u << 31))) continue; /* (the others get theirs when something first touches them) */
+        const u32 base = osk_q_scripts_base(qs, ref);
+        if (base) n += osk_script_attach_missing(qs->vm, qs->bind, base, ref, qs->n_oninit);
+        n += osk_script_attach_missing(qs->vm, qs->bind, ref, ref, qs->n_oninit);
+    }
+    if (n || grown) OSK_LOGI("quest: scripts this save did not have: %u, variables: %u", (unsigned)n, (unsigned)grown);
+}
+
 OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     const OskResult whole = osk_quest_save_check(data, size); /* before anything of the running game is dropped */
     if (whole != OSK_OK) return whole;
@@ -2867,7 +2889,9 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     /* script instances of running quests come back from the VM blob */
     for (u32 i = 0; i < qs->nquest; i++) if (qs->qstate[i].flags & QS_STARTED) qs->qstate[i].flags |= QS_ATTACHED;
     osk_script_set_game_hours(qs->vm, qs->game_days * 24.0); /* T-QUEST2: game-time timers restore against the saved clock */
-    return osk_script_load(qs->vm, r.p + r.pos, vm_bytes);
+    const OskResult read = osk_script_load(qs->vm, r.p + r.pos, vm_bytes);
+    if (read == OSK_OK) scripts_since(qs);
+    return read;
 }
 
 const char *osk_quest_location_name(const OskQuestSys *qs, u32 location) {
