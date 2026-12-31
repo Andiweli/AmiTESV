@@ -914,6 +914,31 @@ static void test_world_items() {
     CHECK_EQ(osk_loot_stored(), 1); // unchanged after failed loads
     CHECK(osk_witems_is_taken(0x7000));
 
+    // a script puts one of the player's down as a reference (a weapon on its rack): the very one comes back, also after a save
+    {
+        OskInventory *me = osk_inv_player();
+        osk_witems_set_taken(0x7000, 0);
+        CHECK(osk_inv_count(me, GEM) > 0);
+        OskItemExtra x{}, y{};
+        x.has = OSK_XD_NAME;
+        std::snprintf(x.name, sizeof x.name, "My Gem");
+        const s32 had = osk_inv_count(me, GEM);
+        CHECK(osk_inv_set_extra(me, (u32)osk_inv_find(me, GEM), &x) >= 0);
+        for (u32 i = 0; i < me->n; i++) me->s[i].flags &= (u16)~(OSK_INVF_EQUIP_R | OSK_INVF_EQUIP_L);
+        for (u32 i = 0; i < me->n; i++) if (osk_inv_stack_extra(&me->s[i], &y) == OSK_XD_NAME) me->s[i].flags |= OSK_INVF_EQUIP_R; // the one in his hand
+        CHECK(osk_witems_put_ref(0x7000, GEM) && osk_inv_count(me, GEM) == had - 1);
+        CHECK(!osk_witems_put_ref(0x7002, 0xDEAD)); // he has none
+        wn = osk_witems_save(w.data(), (u32)w.size());
+        osk_witems_reset();
+        CHECK_EQ(osk_witems_load(w.data(), wn), OSK_OK);
+        CHECK(osk_witems_pick(eye, fx, 150.f, 1e9f, &t) && t.ref == 0x7000);
+        CHECK(osk_witems_take(&t) >= 1 && osk_inv_count(me, GEM) == had);
+        bool same = false;
+        for (u32 i = 0; i < me->n; i++) same = same || (osk_inv_stack_extra(&me->s[i], &y) == OSK_XD_NAME && !std::strcmp(y.name, "My Gem"));
+        CHECK(same);
+        osk_witems_set_taken(0x7000, 1);
+    }
+
     // taken set ordering / capacity semantics
     for (u32 r = 0x20000; r > 0x1FF00; r--) osk_witems_set_taken(r, 1);
     CHECK_EQ(osk_witems_taken_count(), 257);
