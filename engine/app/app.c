@@ -8111,7 +8111,12 @@ static void cb_autoplay(OskInput *in, f32 dt) {
         aside = fmaxf(0.f, aside - dt * 0.5f);
         narrow = aside > 6.f || (narrow && aside > 1.f);
         const f32 arc = narrow ? 0.45f : 1.5f, behind = narrow ? 0.f : 110.f;
-        for (u32 j = 0; j < CB.cap_n; j++) {
+        static u32 foe; /* (no blow for a while, and the friend stands there still, Neloth in the doorway of Nchardak: he strikes all the same, two or three times) */
+        static f32 foe_hp, idle_t;
+        const f32 left = osk_combatant_get(CB.cap_ref[best])->av.cur[OSK_AV_HEALTH];
+        idle_t = foe != CB.cap_ref[best] || left < foe_hp ? 0.f : idle_t + dt;
+        foe = CB.cap_ref[best], foe_hp = left;
+        for (u32 j = 0; j < CB.cap_n && (idle_t < 8.f || fmodf(idle_t, 8.f) > 3.f); j++) {
             const OskCombatant *o = osk_combatant_get(CB.cap_ref[j]);
             if ((int)j == best || !o || (o->flags & OSK_CBT_F_DEAD) || ((o->flags & OSK_CBT_F_HOSTILE) && !side_friend(CB.cap_ref[j]))) continue;
             const f32 ox = CB.caps[j].feet[0] - A.player.pos[0], oy = CB.caps[j].feet[1] - A.player.pos[1], od = sqrtf(ox * ox + oy * oy);
@@ -18877,7 +18882,9 @@ static void bot_frame(f32 dt) {
     if (side_on() && A.player.swimming && BOT.n && dx * dx + dy * dy < 900.f * 900.f && fabsf(BOT.pts[0][2] + 50.f - A.player.pos[2]) > 50.f &&
         BOT.pts[0][2] < A.player.pos[2] + A.player.water_depth - 150.f) { /* his way leads through a flooded tunnel (Forelhost's well): down, along its ground, up */
         QG.walk = 2, QG.walk_yaw = atan2f(dx, dy), s_bot_jump = 0;
-        A.camera.yaw = QG.walk_yaw, A.camera.pitch = fmaxf(fminf(atan2f(BOT.pts[0][2] + 50.f - A.player.pos[2], hypotf(dx, dy)), 1.2f), -1.4f);
+        f32 l = hypotf(dx, dy), z = BOT.pts[0][2], floor_z;
+        if (l > 300.f && osk_nav_locate(A.player.pos, &floor_z) && floor_z < A.player.pos[2]) z = floor_z + (z - floor_z) * 150.f / l, l = 150.f; /* (a long way on: under the lintel first, Nchardak's flooded ramp) */
+        A.camera.yaw = QG.walk_yaw, A.camera.pitch = fmaxf(fminf(atan2f(z + 50.f - A.player.pos[2], l), 1.2f), -1.4f);
         return;
     }
     if (side_on() && A.player.swimming && BOT.t.in_player_space && !BOT.t.door) { /* what lies on the ground of a lake: he dives for it */
