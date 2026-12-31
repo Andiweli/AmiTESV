@@ -747,7 +747,8 @@ enum {
     OSK_QASK_KNOCK_STATE /* OSK_QKNOCK_* of an actor */,
     OSK_QASK_FIRST_PERSON /* 1 = the camera is the player's eyes */,
     OSK_QASK_PROP_LAST /* 1 = a prop in the last its model does (a claw door that goes down): nobody uses it any more */,
-    OSK_QASK_FRIEND_HITS /* the player's blows a friend of his has let go lately */
+    OSK_QASK_FRIEND_HITS /* the player's blows a friend of his has let go lately */,
+    OSK_QASK_HAND_SPELL /* the player's spell or power, a = 0 left, 1 right, 2 voice: form bits */
 };
 /* RELA record between two actor bases. rank: -4 archnemesis .. 4 lover. assoc: ASTP form; parent: `a` is the association's
  * parent side (ASTP "parent" title); family: ASTP "family association" flag. */
@@ -1473,6 +1474,7 @@ u32 osk_quest_prop_anim_end(OskQuestSys *qs, u32 ref, const char *event);
 u32 osk_quest_anim_event(OskQuestSys *qs, u32 sender, const char *name);
 /* An event that comes of fighting: it is sent as the animation gets there (osk_quest_anim_event), and never made up. */
 int osk_quest_anim_of_fight(const char *name);
+int osk_quest_hushed(const OskQuestSys *qs); /* a script gives or takes something right now, and does it silently (abSilent) */
 typedef struct OskQuestAiStats {
     u32 tracked, tracked_peak, packages_started, packages_completed, package_changes, fragments_run;
     u32 evals, cond_evals, moves_logical, moves_live, door_hops;

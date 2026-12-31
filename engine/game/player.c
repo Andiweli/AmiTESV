@@ -663,7 +663,15 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
     p->water_depth = (has_water && depth > 0.f) ? depth : 0.f;
     p->submersion = cap.height > 0.f ? p->water_depth / cap.height : 0.f;
     f32 swim_depth = s->swim_depth * p->height_scale;
-    if (!p->swimming && depth > swim_depth) {
+    if (p->water_walk && has_water && depth > -8.f && p->swimming) { /* it lifts him out */
+        p->pos[2] += gm_minf(gm_maxf(depth, 0.f), 300.f * dt);
+        p->fall_peak_z = p->pos[2];
+        if (water - p->pos[2] < 1.f) {
+            p->swimming = 0;
+            p->vel[2] = 0;
+            set_grounded(p);
+        }
+    } else if (!p->swimming && depth > swim_depth) {
         p->swimming = 1;
         p->grounded = 0;
         p->in_jump = 0;
@@ -743,6 +751,13 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
             ground_move(p, w, move, walk_cos);
         } else {
             air_move(p, w, dt, walk_cos);
+        }
+        if (p->water_walk && !(p->jumped && p->vel[2] > 0.f)) { /* the water is ground to him, whatever lies below it */
+            f32 top;
+            if (osk_collision_water_height_in(w, p->pos, has_water ? water : -1e30f, &top) && p->pos[2] < top && (p->prev_pos[2] > top - 48.f || p->grounded)) {
+                p->pos[2] = gm_minf(top, p->pos[2] + (p->prev_pos[2] >= top - 1.f ? 1e30f : 300.f * dt));
+                if (!p->grounded) set_grounded(p);
+            }
         }
     }
 

@@ -229,6 +229,10 @@ typedef struct OskBodyMagicHand {
 
 void osk_body_set_magic_hands(int left, int right);
 void osk_body_set_magic_state(const OskBodyMagicHand hands[2]);
+void osk_body_magic_state(OskBodyMagicHand out[2]); /* what was set last; no spell there: state OSK_BODY_MAG_NONE */
+/* Another body stands in for his (a beast form): fn says where its bones are, by name (hand -1) or as the hand spells leave from
+ * (0 left, 1 right); returns 0 while that body is not to be seen, then his own answers as ever. */
+void osk_body_stand_in(int (*fn)(u32 node, int hand, f32 out[12]));
 /* issue #4: the player's weapon struck flesh: its weapon-blood submeshes draw from now, fading (game/scabbard.h
  * osk_weapon_blood_alpha); a weapon change cleans it. */
 void osk_body_weapon_blood(void);

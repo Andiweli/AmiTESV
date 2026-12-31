@@ -695,6 +695,7 @@ static void ui_context(OskUiContext *c, const OskAppFrame *F) {
     c->in_faction = osk_app_player_in_faction;
     c->get_av = osk_app_player_get_av;
     c->perks = osk_app_player_perks();
+    osk_app_form_menus(c);
 }
 
 static OskQuality Q; /* what this console draws */
@@ -2230,13 +2231,20 @@ int main(void) {
             shortcut = OSK_MENU_SHORTCUT_NONE;
             if (!osk_ui_active()) in.pressed &= ~(u32)OSK_BTN_UP;
         }
-        if (osk_app_beast_form() && !osk_ui_active()) { /* a werewolf has no bag, spells or favorites: it waits, looks and pauses */
+        if (osk_app_beast_form() && !osk_ui_active()) { /* a werewolf has no bag, spells or favorites: it waits, looks and pauses.
+             * A vampire lord has favorites, his powers; and what opens the character menu opens the form's perks (Dawnguard) */
+            if (ctx.form_tree && (shortcut == OSK_MENU_SHORTCUT_TWEEN || shortcut == OSK_MENU_SHORTCUT_SKILLS)) {
+                osk_ui_open(OSK_UI_SKILLS);
+                osk_app_pause(1);
+                shortcut = OSK_MENU_SHORTCUT_NONE;
+            }
             const int menu = shortcut == OSK_MENU_SHORTCUT_MAGIC || shortcut == OSK_MENU_SHORTCUT_INVENTORY ||
                              shortcut == OSK_MENU_SHORTCUT_TWEEN || shortcut == OSK_MENU_SHORTCUT_KEY1 || shortcut == OSK_MENU_SHORTCUT_KEY2 ||
                              shortcut == OSK_MENU_SHORTCUT_MAP || shortcut == OSK_MENU_SHORTCUT_SKILLS;
-            if (menu || (in.pressed & OSK_BTN_UP)) osk_app_beast_refuses();
+            const int favs = ctx.form_powers != NULL;
+            if (menu || (!favs && in.pressed & OSK_BTN_UP)) osk_app_beast_refuses();
             if (menu) shortcut = OSK_MENU_SHORTCUT_NONE;
-            in.pressed &= ~(u32)OSK_BTN_UP;
+            if (!favs) in.pressed &= ~(u32)OSK_BTN_UP;
         }
         if (rm_frame(&in, dt)) {
             memset(&in, 0, sizeof in); /* T-CHARGEN: the race menu owns the pad; the world keeps running */

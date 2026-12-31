@@ -523,7 +523,13 @@ static const char *cond_str(const OskQuestSys *qs, const OskRecCond *c) {
     if (c->str & OSK_AI_STR) return osk_q_aist(qs, c->str & ~OSK_AI_STR);
     return c->str ? osk_quest_strd(qs, c->str) : "";
 }
-static u32 hand_spell(OskQuestSys *qs, u32 actor, u32 source) { /* casting source 0 left, 1 right, 2 voice, 3 instant */
+u32 osk_q_hand_spell(OskQuestSys *qs, u32 actor, u32 source) { /* casting source 0 left, 1 right, 2 voice, 3 instant */
+    f32 v = 0.f;
+    if (actor == OSK_PLAYER_REF && source <= 2u && qs->cb.query && qs->cb.query(qs->cb.user, OSK_QASK_HAND_SPELL, actor, source, 0, NULL, &v)) { /* (what he has there himself) */
+        u32 f;
+        memcpy(&f, &v, sizeof f);
+        return f;
+    }
     if (source == 2) {
         const u32 sh = osk_quest_equipped_shout(qs, actor);
         if (sh) return sh;
@@ -829,9 +835,9 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
         const s32 all = osk_q_faction_stat(qs, f, OSK_QC_INFAMY), vi = osk_q_faction_stat(qs, f, OSK_QC_INFAMY_VIOLENT);
         RET(func == CF_GET_INFAMY ? all + vi : func == CF_GET_INFAMY_VIOLENT ? vi : all);
     }
-    case CF_HAS_EQUIPPED_SPELL: RET(subj && hand_spell(qs, subj, p1) != 0);
-    case CF_GET_CURRENT_DELIVERY_TYPE: { const OskQuestSpellRow *r = spell_info(qs, subj ? hand_spell(qs, subj, p1) : 0); RET(r ? r->delivery : 0); }
-    case CF_IS_CURRENT_SPELL: RET(subj && p1 && hand_spell(qs, subj, p2) == p1);
+    case CF_HAS_EQUIPPED_SPELL: RET(subj && osk_q_hand_spell(qs, subj, p1) != 0);
+    case CF_GET_CURRENT_DELIVERY_TYPE: { const OskQuestSpellRow *r = spell_info(qs, subj ? osk_q_hand_spell(qs, subj, p1) : 0); RET(r ? r->delivery : 0); }
+    case CF_IS_CURRENT_SPELL: RET(subj && p1 && osk_q_hand_spell(qs, subj, p2) == p1);
     case CF_IS_CLOSER_TO_A_THAN_B: {
         f32 p[3], a[3], b[3];
         const u32 ra = RP(p1), rb = RP(p2);
@@ -993,10 +999,10 @@ static int parity_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const Os
         for (u32 i = 0; i < OSK_Q_AI_MAX; i++) n += qs->ai_ref[i] && !ref_dead(qs, qs->ai_ref[i]) && osk_q_ref_loaded(qs, qs->ai_ref[i]) && !osk_quest_ref_disabled(qs, qs->ai_ref[i]);
         RET(n);
     }
-    case CF_GET_CURRENT_CASTING_TYPE: { OskRecSpel s; RET(subj && spell_row(qs, hand_spell(qs, subj, p1), &s) ? s.cast_type : 0); } /* 1 fire and forget, 2 concentration */
+    case CF_GET_CURRENT_CASTING_TYPE: { OskRecSpel s; RET(subj && spell_row(qs, osk_q_hand_spell(qs, subj, p1), &s) ? s.cast_type : 0); } /* 1 fire and forget, 2 concentration */
     case CF_SPELL_HAS_CASTING_PERK: { /* the perk that halves the cost of the spell: the subject, or what it has in hand */
         OskRecSpel s;
-        RET(p1 && (spell_row(qs, subj, &s) || spell_row(qs, hand_spell(qs, subj, 1), &s)) && s.half_cost_perk == p1);
+        RET(p1 && (spell_row(qs, subj, &s) || spell_row(qs, osk_q_hand_spell(qs, subj, 1), &s)) && s.half_cost_perk == p1);
     }
     case CF_EP_MAGIC_SPELL_HAS_KEYWORD: { /* the entry point's spell: of itself or of its effects */
         const u32 *k = NULL;
@@ -1192,7 +1198,7 @@ static int more_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
         return 1;
     }
     case OSK_CF_SPELL_HAS_KEYWORD: { /* (casting source, keyword) */
-        const u32 sp = subj ? hand_spell(qs, subj, p1) : 0, *k = NULL;
+        const u32 sp = subj ? osk_q_hand_spell(qs, subj, p1) : 0, *k = NULL;
         u32 n = 0;
         *v = 0.f;
         if (sp && osk_q_form_keywords_magic(qs, sp, &k, &n)) for (u32 i = 0; i < n; i++) if (k[i] == p2) *v = 1.f;

@@ -771,10 +771,12 @@ void osk_quest_item_moves(OskQuestSys *qs, u32 item, s32 count, u32 from, u32 to
 }
 static int r_add_item(OskScriptCall *c, void *u) {
     s32 n = ai(c, 1, 1);
+    QS(u)->hush = (u8)ab(c, 2, 0);
     if (n > 0 && sref(QS(u), c) && aform(c, 0)) osk_q_item_move(QS(u), aform(c, 0), n, 0, sref(QS(u), c)); /* T-QUEST8: OnContainerChanged, OnItemAdded */
+    QS(u)->hush = 0;
     return done(c);
 }
-static int r_remove_item(OskScriptCall *c, void *u) {
+static int remove_item(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 self = sref(qs, c), item = aform(c, 0);
     s32 n = ai(c, 1, 1), have = osk_q_item_count(qs, self, item);
@@ -795,6 +797,13 @@ static int r_remove_item(OskScriptCall *c, void *u) {
     }
     return done(c);
 }
+static int r_remove_item(OskScriptCall *c, void *u) {
+    QS(u)->hush = (u8)ab(c, 2, 0);
+    const int r = remove_item(c, u);
+    QS(u)->hush = 0;
+    return r;
+}
+int osk_quest_hushed(const OskQuestSys *qs) { return qs && qs->hush; }
 /* T-INTROVIS: MQ101 strips the player (RemoveAllItems) and dresses them in the prisoner rags (EquipItem). */
 void osk_quest_equip(OskQuestSys *qs, u32 actor, u32 item, int on) {
     if (!qs || !item) return;
@@ -809,7 +818,9 @@ static int a_equip_item(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 self = sref(qs, c), item = aform(c, 0);
     if (getenv("OSK_QG_TRACE")) OSK_LOGI("native EquipItem %08x on %08x", (unsigned)item, (unsigned)self);
+    qs->hush = (u8)ab(c, 2, 0);
     osk_quest_equip(qs, self, item, 1);
+    qs->hush = 0;
     return done(c);
 }
 static int a_unequip_item(OskScriptCall *c, void *u) {

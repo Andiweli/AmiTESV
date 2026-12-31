@@ -798,14 +798,15 @@ static int a_eq_weapon(OskScriptCall *c, void *u) {
     return ret_o(c, equipped_of_type(QS(u), self_of(QS(u), c), OSK_FOURCC('W', 'E', 'A', 'P'), ab(c, 0, 0)));
 }
 static int a_eq_spell(OskScriptCall *c, void *u) { /* GetEquippedSpell(source 0 left, 1 right, 2 other, 3 instant) */
-    const u32 *k = osk_q_kv(QS(u), KV_EQSPELL, self_of(QS(u), c), (u32)ai(c, 0, 0) + 1u, 0);
-    return ret_o(c, k ? *k : 0);
+    const u32 a = self_of(QS(u), c), sp = a ? osk_q_hand_spell(QS(u), a, (u32)ai(c, 0, 0)) : 0;
+    return ret_o(c, sp && osk_q_magic_form_type(QS(u), sp) != OSK_FOURCC('S', 'H', 'O', 'U') ? sp : 0); /* (a shout is none) */
 }
 static int a_equip_spell(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 a = self_of(qs, c), sp = arg_of(qs, c, 0);
     u32 *k = a ? osk_q_kv(qs, KV_EQSPELL, a, (u32)ai(c, 1, 0) + 1u, 1) : NULL;
     if (k) *k = sp;
+    if (a == OSK_PLAYER_REF && sp) act(qs, OSK_QDO_EQUIP_SPELL, a, sp, ai(c, 1, 0), NULL, 0, NULL);
     return done(c);
 }
 static int a_unequip_spell(OskScriptCall *c, void *u) {
@@ -813,6 +814,7 @@ static int a_unequip_spell(OskScriptCall *c, void *u) {
     const u32 a = self_of(qs, c), sp = arg_of(qs, c, 0), src = (u32)ai(c, 1, 0) + 1u;
     const u32 *k = a ? osk_q_kv(qs, KV_EQSPELL, a, src, 0) : NULL;
     if (k && (!sp || *k == sp)) osk_q_kv_remove(qs, KV_EQSPELL, a, src);
+    if (a == OSK_PLAYER_REF) act(qs, OSK_QDO_UNEQUIP_SPELL, a, sp, ai(c, 1, 0), NULL, 0, NULL);
     return done(c);
 }
 static int a_set_race(OskScriptCall *c, void *u) { /* SetRace(race): None = back to its own; OnRaceSwitchComplete */

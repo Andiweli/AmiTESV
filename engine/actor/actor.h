@@ -1019,11 +1019,12 @@ typedef struct OskActorDirective {
     const struct OskRidePose *ride; /* kind 4 (game/ride.h); copied */
     const struct OskBeastPose *beast; /* kind 5 (game/beast.h); copied */
 } OskActorDirective;
-/* Actor `ref` is the player's own body as a werewolf (0: nobody is any more, its clips go): posed by directive kind 5, and not
+/* Actor `ref` is the player's own body as a werewolf or vampire lord (0: nobody is any more, its clips go): posed by directive kind 5, and not
  * among those osk_actors_list and osk_actors_pick find. */
 void osk_actors_beast(u32 ref);
 /* Reads its skeleton and clips; call it until it returns 1: every clip there is is there. */
-int osk_actors_beast_load(void);
+int osk_actors_beast_load(u32 kind); /* OskBeastKind */
+int osk_actors_beast_want(u32 clip); /* one from OSK_BEAST_LATE / OSK_VLORD_LATE on, as long as the form lasts: 1 there, 0 being read, -1 none */
 /* Somebody is about to get on horse `ref`: reads the clips it needs, 1 once they are there. */
 int osk_actors_ride_load(u32 ref);
 /* Its saddle as drawn this frame: a 3x4 matrix in the horse's own space (x right, y ahead, z up, from where it stands and the way

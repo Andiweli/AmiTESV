@@ -316,18 +316,20 @@ u32 ui_ench_effects(u32 ench, UiEffect *out, u32 cap) {
     return n;
 }
 
-static u32 perk_prev_rank(u32 perk) {
+/* The tree a perk is in (0 none) and the rank before it. */
+static u32 perk_tree(u32 perk, u32 *before) {
     const OskRecLookup *pt = ui_tab("PTRE");
     if (!pt || !perk) return 0;
-    for (u32 k = 0; k < OSK_SKILL_COUNT; k++) {
+    for (u32 k = 0; k < OSK_SKILL_COUNT + 2u; k++) {
         OskRecTree row;
         u32 raw[24][6];
-        if (!ui_row("PTRE", 0x44Cu + k, &row, sizeof row)) continue;
+        const u32 tree = k < OSK_SKILL_COUNT ? 0x44Cu + k : k == OSK_SKILL_COUNT ? UI_TREE_WEREWOLF : UI_TREE_VLORD;
+        if (!ui_row("PTRE", tree, &row, sizeof row)) continue;
         const u32 n = osk_rec_lookup_list(pt, row.nodes, 6, raw[0], 24);
         for (u32 i = 0; i < n; i++) {
             u32 cur = raw[i][1], prev = 0;
             for (int r = 0; cur && r < 8; r++) {
-                if (cur == perk) return prev;
+                if (cur == perk) { *before = prev; return tree; }
                 OskRecPerk p;
                 if (!ui_row("PERK", cur, &p, sizeof p)) break;
                 prev = cur;
@@ -338,6 +340,8 @@ static u32 perk_prev_rank(u32 perk) {
     return 0;
 }
 
+u32 ui_perk_tree(u32 perk) { u32 before; return perk_tree(perk, &before); }
+
 int ui_perk_check(u32 perk, const OskPlayerSkills *skills, int (*has_perk)(u32), f32 *need_skill, u32 *need_perk) {
     if (need_skill) *need_skill = 0.f;
     if (need_perk) *need_perk = 0u;
@@ -346,7 +350,8 @@ int ui_perk_check(u32 perk, const OskPlayerSkills *skills, int (*has_perk)(u32),
     OskRecPerk p;
     if (!perk || !ui_row("PERK", perk, &p, sizeof p)) return 0;
     /* Enforce multi-rank NNAM chain order (fixes Skyrim.esm quirks like Experimenter Rank 3 checking Rank 1). */
-    const u32 prev = perk_prev_rank(perk);
+    u32 prev = 0;
+    (void)perk_tree(perk, &prev);
     int ok = 1;
     if (prev && !(has_perk && has_perk(prev))) {
         ok = 0;

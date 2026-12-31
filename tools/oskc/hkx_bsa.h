@@ -26,7 +26,9 @@ class HkxBsa {
 public:
     // The archive, and over it the .hkx and .txt files of the plugins' archives beside it (oska::plugin_archives); with any of those
     // also Update.bsa's tables of the clips' own movement, which know the DLCs' projects.
-    bool open(const std::string &path, std::string *err);
+    // patched: all of Update.bsa over the first archive too, as the game has it (its behaviour graphs know the finishing moves of
+    // the 1.5 patch and of the DLCs).
+    bool open(const std::string &path, std::string *err, bool patched = false);
     const std::vector<HkxBsaFile> &files() const { return files_; }
     const HkxBsaFile *find(const std::string &path) const;  // any case / slash spelling
     bool extract(const HkxBsaFile &f, std::vector<u8> &out, std::string *err) const;

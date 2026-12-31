@@ -2430,6 +2430,14 @@ void osk_body_set_magic_hands(int left, int right) {
     }
     body_magic_ensure_loaded();
 }
+static int (*s_stand_in)(u32 node, int hand, f32 out[12]);
+void osk_body_stand_in(int (*fn)(u32 node, int hand, f32 out[12])) { s_stand_in = fn; }
+void osk_body_magic_state(OskBodyMagicHand out[2]) {
+    for (int h = 0; h < 2; h++) {
+        out[h] = BH.hand[h];
+        if (!BH.magic[h]) out[h].state = OSK_BODY_MAG_NONE;
+    }
+}
 void osk_body_set_magic_state(const OskBodyMagicHand hands[2]) {
     if (!hands) return;
     for (int h = 0; h < 2; h++) {
@@ -2440,7 +2448,10 @@ void osk_body_set_magic_state(const OskBodyMagicHand hands[2]) {
 }
 
 int osk_body_hand_pos(int hand, f32 out[3]) {
-    if (hand < 0 || hand > 1 || !BH.ok[hand]) return 0;
+    f32 m[12];
+    if (hand < 0 || hand > 1) return 0;
+    if (s_stand_in && s_stand_in(0, hand, m)) { out[0] = m[3], out[1] = m[7], out[2] = m[11]; return 1; }
+    if (!BH.ok[hand]) return 0;
     memcpy(out, BH.pos[hand], sizeof BH.pos[hand]);
     return 1;
 }
@@ -2452,7 +2463,9 @@ int osk_body_arrow_pos(f32 out[3]) {
 }
 
 int osk_body_hand_xform(int hand, f32 out[12]) {
-    if (hand < 0 || hand > 1 || !BH.ok[hand]) return 0;
+    if (hand < 0 || hand > 1) return 0;
+    if (s_stand_in && s_stand_in(0, hand, out)) return 1;
+    if (!BH.ok[hand]) return 0;
     memcpy(out, BH.xform[hand], sizeof BH.xform[hand]);
     return 1;
 }
@@ -2489,6 +2502,7 @@ int osk_body_effects_xform(f32 out[12]) {
 }
 
 int osk_body_node_xform(u32 node, f32 out[12]) {
+    if (s_stand_in && s_stand_in(node, -1, out)) return 1;
     const BRig *r = BH.rig;
     const int b = r && r->ok && r->model_valid && node ? osk_anim_skeleton_find(&r->skel, node) : -1;
     if (b >= 0) mat34_mul(r->world, r->model[b], out);

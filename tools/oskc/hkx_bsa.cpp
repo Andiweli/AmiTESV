@@ -30,7 +30,7 @@ std::string hkx_norm_path(const std::string &p) {
 
 static u32 rd32(const u8 *p) { u32 v; std::memcpy(&v, p, 4); return v; }
 
-bool HkxBsa::open(const std::string &path, std::string *err) {
+bool HkxBsa::open(const std::string &path, std::string *err, bool patched) {
     auto fail = [&](const char *m) { if (err) *err = path + ": " + m; return false; };
     FILE *f = std::fopen(path.c_str(), "rb");
     if (!f) return fail("cannot open");
@@ -82,14 +82,14 @@ bool HkxBsa::open(const std::string &path, std::string *err) {
     const size_t cut = path.find_last_of("/\\");
     const std::string dir = cut == std::string::npos ? "." : path.substr(0, cut);
     std::vector<std::string> more = oska::plugin_archives(dir);
-    if (!more.empty()) more.insert(more.begin(), dir + "/Update.bsa");
+    if (patched || !more.empty()) more.insert(more.begin(), dir + "/Update.bsa");
     for (size_t i = 0; i < more.size(); i++) {
         auto a = std::make_shared<oska::BsaArchive>();
         if (!a->open(more[i])) return fail(a->error().c_str());
         for (const oska::BsaFile &x : a->files()) {
             const bool hkx = x.path.size() > 4 && !x.path.compare(x.path.size() - 4, 4, ".hkx");
             const bool table = x.path.find("singlefile.txt") != std::string::npos;
-            if (!table && !(hkx && i)) continue;
+            if (!table && !(hkx && (i || patched))) continue;
             HkxBsaFile e;
             e.path = hkx_norm_path(x.path), e.offset = x.offset, e.size = x.size, e.compressed = x.compressed, e.over = (int)over_.size();
             if (auto it = index_.find(e.path); it != index_.end()) files_[it->second] = e;

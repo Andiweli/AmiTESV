@@ -239,7 +239,7 @@ static int usage() {
                  "usage: osk-anim list <bsa> [prefix]\n"
                  "       osk-anim dump <bsa> <path.hkx>\n"
                  "       osk-anim convert <bsa> <out.osk> <report.txt> [list.txt] [--meshes <Meshes.bsa>] [--skip-pak <base.osk>]\n"
-                 "           [--base <bsa the skeletons are in>]\n"
+                 "           [--base <bsa the skeletons are in>] [--patched]\n"
                  "       osk-anim tails <bsa> <out.osk> <pak with the body clips>...\n"
                  "       osk-anim builtin-list [all|sets]\n");
     return 2;
@@ -318,7 +318,8 @@ int main(int argc, char **argv) {
     if (!std::strcmp(argv[1], "killcam") && argc >= 5) return cmd_killcam(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     HkxBsa bsa;
     std::string err;
-    if (!bsa.open(argv[2], &err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    const bool patched = std::any_of(argv + 2, argv + argc, [](const char *a) { return !std::strcmp(a, "--patched"); });
+    if (!bsa.open(argv[2], &err, patched)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     if (cmd == "list") {
         std::string prefix = argc > 3 ? hkx_norm_path(argv[3]) : std::string();
         for (auto &f : bsa.files())
@@ -401,6 +402,7 @@ int main(int argc, char **argv) {
             if (a == "--meshes" && i + 1 < argc) ex.meshes_bsa = argv[++i];
             else if (a == "--skip-pak" && i + 1 < argc) ex.skip_pak = argv[++i];
             else if (a == "--base" && i + 1 < argc) ex.base_bsa = argv[++i];
+            else if (a == "--patched") continue;
             else if (!list && a.compare(0, 2, "--") != 0) list = argv[i];
             else return usage();
         }

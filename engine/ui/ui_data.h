@@ -44,6 +44,12 @@ u32 ui_ench_effects(u32 ench, UiEffect *out, u32 cap);
 void ui_spell_name(const OskUiSpell *s, char *out, u32 cap);
 void ui_mgef_name(u32 mgef, char *out, u32 cap);
 
+/* Dawnguard's trees of the two forms: AVIF AVHealRatePowerMod "Werewolf" and AVMagickaRateMod "Vampire Lord" */
+#define UI_TREE_WEREWOLF 0x645u
+#define UI_TREE_VLORD 0x646u
+#define FORM_POINTS_WEREWOLF 0x02006939u /* GLOB DLC1WerewolfPerkPoints */
+#define FORM_POINTS_VLORD 0x02006938u    /* GLOB DLC1VampirePerkPoints */
+u32 ui_perk_tree(u32 perk); /* the tree (AVIF) a perk is in, 0 = none */
 /* Authoritative Skyrim perk requirement check (used by both the Skills UI and osk_app_take_perk):
  * evaluates PERK CTDA conditions (GetBaseActorValue, GetActorValue, HasPerk, GetLevel; AND/OR chaining)
  * AND enforces multi-rank NNAM chain order via PTRE.

@@ -1251,6 +1251,7 @@ int main(int argc, char **argv) {
             c.pick_broke = osk_app_pick_broke;
             c.take_book = osk_app_take_book;
             c.magic = osk_app_ui_magic();
+            osk_app_form_menus(&c);
             const OskAppCombatInfo *ci = osk_app_combat_info();
             memcpy(c.av, ci->av, sizeof c.av);
             memcpy(c.av_max, ci->av_max, sizeof c.av_max);

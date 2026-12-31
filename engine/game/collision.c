@@ -1394,6 +1394,17 @@ static const struct { const char *dir; u8 cls; f32 x, y, h; } kBodies[] = {
     {"hare", OSK_BODY_SMALL, 5.6f, 18.5f, 26.4f},
     {"slaughterfish", OSK_BODY_SMALL, 35.3f, 35.3f, 22.4f},
     {"dragon", OSK_BODY_DRAGON, 320.f, 352.f, 384.f},
+    /* Dawnguard and Dragonborn */
+    {"vampirelord", OSK_BODY_HUMANOID, 22.f, 14.f, 145.f},
+    {"vampirebrute", OSK_BODY_HUMANOID, 27.5f, 27.5f, 140.f},
+    {"chaurusflyer", OSK_BODY_HUMANOID, 58.f, 57.1f, 198.6f},
+    {"benthiclurker", OSK_BODY_LARGE, 35.8f, 25.3f, 268.8f},
+    {"boarriekling", OSK_BODY_QUADRUPED, 40.9f, 99.3f, 141.4f},
+    {"dwarvenballistacenturion", OSK_BODY_SPIDER, 32.3f, 35.1f, 127.8f},
+    {"hmdaedra", OSK_BODY_HUMANOID, 32.f, 44.f, 177.2f},
+    {"netch", OSK_BODY_LARGE, 79.4f, 109.7f, 432.4f},
+    {"riekling", OSK_BODY_HUMANOID, 22.1f, 18.2f, 94.f},
+    {"scrib", OSK_BODY_SPIDER, 57.1f, 77.4f, 79.4f},
 };
 
 static int path_char(char c) { return c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? c + 32 : c; }
@@ -1409,8 +1420,8 @@ int osk_body_shape(const char *skeleton, OskBodyShape *out) {
             if (*d || path_char(*a) != '/') continue;
             /* ... right above "character assets..." (the dogs', wolves' and women's have names behind it) */
             static const char tail[] = "/character assets";
-            u32 k = 0;
-            while (tail[k] && path_char(a[k]) == tail[k]) k++;
+            u32 k = 0, j = 0;
+            while (tail[k] && (path_char(a[j]) == tail[k] || tail[k] == ' ')) j += path_char(a[j]) == tail[k], k++; /* (the netch's has no space) */
             if (!tail[k]) found = i, known = 1;
         }
     memset(out, 0, sizeof *out);

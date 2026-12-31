@@ -249,7 +249,7 @@ static const OskAnimSetDesc kOskAnimSets[] = {
     {OSK_AS_A "dlc01/chaurusflyer/character assets/skeleton.hkx", 0, "ChaurusFlyer.txt", OSK_AS_A "dlc01/chaurusflyer", 0, 0,
      OSK_AS_CR("dlc01/chaurusflyer", "idle.hkx", "slowf.hkx", OSK_AS_P("dlc01/chaurusflyer", "runf.hkx"), 0,
                0, OSK_AS_P("dlc01/chaurusflyer", "attack_new.hkx"), OSK_AS_P("dlc01/chaurusflyer", "attack_power.hkx"),
-               OSK_AS_P("dlc01/chaurusflyer", "stagger.hkx"), OSK_AS_P("dlc01/chaurusflyer", "recoil.hkx"), OSK_AS_P("dlc01/chaurusflyer", "deathpose.hkx")), OSK_ASET_FLOAT},
+               OSK_AS_P("dlc01/chaurusflyer", "stagger.hkx"), OSK_AS_P("dlc01/chaurusflyer", "recoil.hkx"), OSK_AS_P("dlc01/chaurusflyer", "deathpose.hkx")), 0},
     {OSK_AS_A "dlc02/benthiclurker/character assets/skeleton.hkx", 0, "BenthicLurkerProject.txt", OSK_AS_A "dlc02/benthiclurker", 0, 0,
      OSK_AS_CR("dlc02/benthiclurker", "idle.hkx", "walkforward.hkx", OSK_AS_P("dlc02/benthiclurker", "runforward.hkx"), OSK_AS_P("dlc02/benthiclurker", "turnl_90.hkx"),
                OSK_AS_P("dlc02/benthiclurker", "turnr_90.hkx"), OSK_AS_P("dlc02/benthiclurker", "attack1.hkx"), OSK_AS_P("dlc02/benthiclurker", "attack_swipe.hkx"),
@@ -269,11 +269,11 @@ static const OskAnimSetDesc kOskAnimSets[] = {
     {OSK_AS_A "dlc02/hmdaedra/character assets/skeleton.hkx", 0, "HMDaedra.txt", OSK_AS_A "dlc02/hmdaedra", 0, 0,
      OSK_AS_CR("dlc02/hmdaedra", "mt_idle.hkx", "mt_forward.hkx", OSK_AS_P("dlc02/hmdaedra", "mt_fastforward.hkx"), OSK_AS_P("dlc02/hmdaedra", "mt_turnleft90.hkx"),
                OSK_AS_P("dlc02/hmdaedra", "mt_turnright90.hkx"), OSK_AS_P("dlc02/hmdaedra", "magic_rcastff.hkx"), OSK_AS_P("dlc02/hmdaedra", "magic_lcastff.hkx"),
-               OSK_AS_P("dlc02/hmdaedra", "mt_staggerlight.hkx"), OSK_AS_P("dlc02/hmdaedra", "mt_staggermedium.hkx"), OSK_AS_P("dlc02/hmdaedra", "mt_death.hkx")), OSK_ASET_FLOAT},
+               OSK_AS_P("dlc02/hmdaedra", "mt_staggerlight.hkx"), OSK_AS_P("dlc02/hmdaedra", "mt_staggermedium.hkx"), OSK_AS_P("dlc02/hmdaedra", "mt_death.hkx")), 0},
     {OSK_AS_A "dlc02/netch/characterassets/skeleton.hkx", 0, "NetchProject.txt", OSK_AS_A "dlc02/netch", 0, 0,
      OSK_AS_CR("dlc02/netch", "netch_idle.hkx", "netch_runforward.hkx", OSK_AS_P("dlc02/netch", "netch_sprintforward.hkx"), 0,
                0, OSK_AS_P("dlc02/netch", "netch_attackright.hkx"), OSK_AS_P("dlc02/netch", "netch_attackpowerstanding.hkx"),
-               OSK_AS_P("dlc02/netch", "netch_staggersmall.hkx"), OSK_AS_P("dlc02/netch", "netch_recoilright.hkx"), 0), OSK_ASET_FLOAT},
+               OSK_AS_P("dlc02/netch", "netch_staggersmall.hkx"), OSK_AS_P("dlc02/netch", "netch_recoilright.hkx"), 0), 0},
     {OSK_AS_A "dlc02/riekling/character assets/skeleton.hkx", 0, "RieklingProject.txt", OSK_AS_A "dlc02/riekling", 0, 0,
      OSK_AS_CR("dlc02/riekling", "mt_idle.hkx", "mt_walkf.hkx", OSK_AS_P("dlc02/riekling", "mt_runf.hkx"), OSK_AS_P("dlc02/riekling", "mt_turnl.hkx"),
                OSK_AS_P("dlc02/riekling", "mt_turnr.hkx"), OSK_AS_P("dlc02/riekling", "mt_attack1.hkx"), 0,
@@ -339,6 +339,18 @@ static const OskArmSetDesc kOskArmSets[] = {
       OSK_AS_P("dwarvenspherecenturion", "ranged_drawnidle.hkx"), OSK_AS_P("dwarvenspherecenturion", "ranged_drawnforward.hkx"), 0,
       OSK_AS_P("dwarvenspherecenturion", "ranged_draw.hkx"), OSK_AS_P("dwarvenspherecenturion", "ranged_release.hkx"),
       OSK_AS_P("dwarvenspherecenturion", "ranged_equip.hkx")}, 1},
+    {OSK_AS_A "dlc02/dwarvenballistacenturion/", /* its own ballista */
+     {0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0,
+      OSK_AS_P("dlc02/dwarvenballistacenturion", "ranged_drawnidle.hkx"), OSK_AS_P("dlc02/dwarvenballistacenturion", "combat_forward.hkx"), OSK_AS_P("dlc02/dwarvenballistacenturion", "combat_fastforward.hkx"),
+      OSK_AS_P("dlc02/dwarvenballistacenturion", "ranged_draw.hkx"), OSK_AS_P("dlc02/dwarvenballistacenturion", "ranged_release.hkx"), OSK_AS_P("dlc02/dwarvenballistacenturion", "combat_equip.hkx")}, 1},
+    {OSK_AS_A "dlc02/riekling/", /* a spear is held like a greatsword; who throws them has a bow */
+     {OSK_AS_P("dlc02/riekling", "mt_combatidle.hkx"), OSK_AS_P("dlc02/riekling", "mt_walkf.hkx"), OSK_AS_P("dlc02/riekling", "mt_runf.hkx"),
+      OSK_AS_P("dlc02/riekling", "mt_attack1.hkx"), 0, OSK_AS_P("dlc02/riekling", "mt_equip.hkx"),
+      OSK_AS_P("dlc02/riekling", "spear_combatidle.hkx"), OSK_AS_P("dlc02/riekling", "spear_walkf.hkx"), OSK_AS_P("dlc02/riekling", "spear_runf.hkx"),
+      OSK_AS_P("dlc02/riekling", "spear_attack1.hkx"), 0, OSK_AS_P("dlc02/riekling", "mt_equip.hkx"),
+      OSK_AS_P("dlc02/riekling", "crossbow_combatidle.hkx"), OSK_AS_P("dlc02/riekling", "crossbow_walkf.hkx"), OSK_AS_P("dlc02/riekling", "crossbow_runf.hkx"),
+      OSK_AS_P("dlc02/riekling", "crossbow_drawspear.hkx"), OSK_AS_P("dlc02/riekling", "crossbow_attack1.hkx"), OSK_AS_P("dlc02/riekling", "mt_equip.hkx")}, 0},
 };
 #define OSK_ARM_SET_COUNT ((unsigned)(sizeof kOskArmSets / sizeof kOskArmSets[0]))
 /* The row for a skeleton, NULL = it fights without a weapon in hand. */

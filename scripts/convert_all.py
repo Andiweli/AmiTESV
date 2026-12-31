@@ -649,7 +649,7 @@ class Converter:
                  self.data + "/Skyrim - Meshes.bsa")
         self.publish("anims.osk")
         self.run(self.t("osk-anim"), "convert", A, self.o("anims_turn.osk.tmp"), self.o("logs/anims_turn_report.md"),
-                 self.lists + "/anims_turn.txt", "--meshes", self.data + "/Skyrim - Meshes.bsa") # (its skeletons are the same ones)
+                 self.list_of("anims_turn.txt", self.o("logs")), "--meshes", self.data + "/Skyrim - Meshes.bsa") # (its skeletons are the same ones)
         self.publish("anims_turn.osk")
         self.run(self.t("osk-ragdoll"), "--data", self.data, "--out", self.o("ragdoll.osk.tmp"))
         self.publish("ragdoll.osk")
@@ -668,7 +668,7 @@ class Converter:
     def stage_werewolf(self): # (a stage of its own: an install that lacks only this file makes only this file)
         S = self.scratch("werewolf")
         self.run(self.t("osk-anim"), "convert", self.data + "/Skyrim - Animations.bsa", S + "/clips.osk",
-                 self.o("logs/werewolf_report.md"), self.lists + "/werewolf.txt")
+                 self.o("logs/werewolf_report.md"), self.list_of("werewolf.txt", S))
         # the fur that comes through while he changes, with its material's animation
         self.run(self.t("osk-skin"), "--outdir", S, "--data", self.data, "--anims", self.o("anims.osk"), "--matanim", "--out", S + "/fur.osk",
                  "meshes/effects/fxwerewolftransitionskin.nif")
@@ -679,7 +679,7 @@ class Converter:
     def stage_killmoves(self): # (a stage of its own: an install that lacks only this file makes only this file)
         S = self.scratch("killmoves")
         self.run(self.t("osk-anim"), "convert", self.data + "/Skyrim - Animations.bsa", S + "/clips.osk",
-                 self.o("logs/killmoves_report.md"), self.lists + "/killmoves.txt", "--meshes", self.data + "/Skyrim - Meshes.bsa")
+                 self.o("logs/killmoves_report.md"), self.list_of("killmoves.txt", S), "--meshes", self.data + "/Skyrim - Meshes.bsa", "--patched")
         cams = [a + b for a in ("playeractioncam01", "playeractioncam02", "playerfacecam01") for b in "rl"]
         cams += [s + c for s in "rl" for c in ("sidecam01", "sidecam02", "sidebackcam01", "sidebackcam02")]
         cams += ["killcam_frontsidecloseup", "killcam_frontsidefara", "killcam_leftsidecloseupa", "killcam_leftsidefara",
@@ -1048,6 +1048,9 @@ class Converter:
                 replace(S + "/" + m + ext, self.o(m + ext))
         self.run(self.t("osk-skillsky"), "--data", D, "--out", self.o("skillsky.osk.tmp"))
         self.publish("skillsky.osk")
+        if "dawnguard.esm" in os.environ.get("OSKC_PLUGINS", "").lower().split(","):  # the werewolf's and vampire lord's perks have a sky of their own
+            self.run(self.t("osk-skillsky"), "--data", D, "--dome", "meshes/dlc01/interface/intvampireperkskydome.nif", "--out", self.o("skillsky_forms.osk.tmp"))
+            self.publish("skillsky_forms.osk")
         self.run(self.t("osk-map"), "--lang", self.lang, "--data", D, "--out", self.o("map.osk.tmp"))
         self.publish("map.osk")
         # what the menus read from the plugins, and the models only they show (items in the inventory, spells, loading
@@ -1511,8 +1514,8 @@ def main(argv):
                         files[f] = os.path.getsize(os.path.join(out, f))
                     except OSError:
                         files[f] = 0
-            # only some languages have the first, only the DLCs the second
-            for stage, f in (("ui", "letters.osk"), ("voices", "voices_dlc.osk")):
+            # only some languages have the first, only the DLCs the others
+            for stage, f in (("ui", "letters.osk"), ("ui", "skillsky_forms.osk"), ("voices", "voices_dlc.osk")):
                 if s == stage and os.path.isfile(os.path.join(out, f)):
                     files[f] = os.path.getsize(os.path.join(out, f))
         tmp = os.path.join(out, "opensk_manifest.txt.tmp")

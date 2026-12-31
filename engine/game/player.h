@@ -51,6 +51,7 @@ typedef struct OskPlayer {
     u8 dragging;          /* 1 = holds something heavy (a body): forced walk */
     u8 underwater;        /* 1 = eyes below water surface */
     u8 waterbreathing;    /* 1 = Argonian / Waterbreathing effect: no breath loss or drowning */
+    u8 water_walk;        /* 1 = Waterwalking: the surface carries him */
     u8 blocking;          /* 1 = currently blocking */
     u8 attacking;         /* 1 = mid melee swing, 2 = a two-handed weapon's plain one */
     u8 driven;            /* the clip of a power attack carries him, not the stick ... */

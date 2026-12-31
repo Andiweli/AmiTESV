@@ -21,10 +21,9 @@ static AtkSet *atk_set(AnimSet *S) {
     if (!(S->atk = (AtkSet *)calloc(1, sizeof(AtkSet)))) return NULL;
     track((ptrdiff_t)sizeof(AtkSet));
     AtkSet *k = S->atk;
-    const char *sk = S->desc ? S->desc->skeleton : NULL, *d = sk ? strstr(sk, "actors/") : NULL, *e = d ? strchr(d + 7, '/') : NULL;
-    for (u32 i = 0; e && i < OSK_ATTACK_CLIP_ROWS && k->n < ATK_CLIPS; i++) {
+    for (u32 i = 0; i < OSK_ATTACK_CLIP_ROWS && k->n < ATK_CLIPS; i++) {
         const OskAttackClip *t = &kOskAttackClips[i];
-        if (strlen(t->dir) != (size_t)(e - d - 7) || strncmp(d + 7, t->dir, (size_t)(e - d - 7))) continue;
+        if (!set_of(S, t->dir)) continue;
         char path[160];
         snprintf(path, sizeof path, "meshes/actors/%s/animations/%s%s.hkx", t->dir, t->clip, t->flags & OSK_ATKC_MIRRORED ? OSK_ATKC_MIRROR_SUFFIX : "");
         const u64 key = osk_path_key(path);

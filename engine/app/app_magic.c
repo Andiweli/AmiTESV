@@ -168,6 +168,7 @@ static struct {
     const OskCollisionWorld *col;
     /* input */
     u8 held[OSK_MAGIC_HANDS], shout_held, sq_down;
+    u32 lent[2]; /* a spell a script put in that hand without his knowing it */
     u8 howls, howl_held, howl_asked, howl_go; /* app_magic_howls */
     u8 shout_long_said;      /* issue #4: the held shout's "Fus..." was said */
     f32 sq_t;
@@ -1800,7 +1801,8 @@ static void spell_select(u32 form, int left) {
             }
             return;
         }
-    const int i = spell_index(form), hand = left ? 0 : 1;
+    const int i = spell_index(form), e = i >= 0 ? (int)M.spells[i].equip : 0;
+    const int hand = e == OSK_EQUP_LEFT_HAND ? 0 : e == OSK_EQUP_RIGHT_HAND ? 1 : left ? 0 : 1; /* (a vampire lord's go into one hand only) */
     if (i >= 0) equip(hand, M.equipped[hand] == i ? -1 : i);
 }
 
@@ -1846,11 +1848,16 @@ int app_magic_hold(u32 form, int slot, int on) {
     }
     if (!on) {
         const int i = M.equipped[slot];
+        const u32 lent = M.lent[slot];
         if (i >= 0 && (!form || M.spells[i].form_id == form)) equip(slot, -1);
+        if (lent && (!form || form == lent)) M.lent[slot] = 0, app_magic_unlearn(lent);
         return 1;
     }
+    int known = 0;
+    for (u32 k = 0; k < M.spell_n && !known; k++) known = M.spells[k].form_id == form;
     const int i = spell_index(form);
     if (i < 0) return 0;
+    if (!known) M.lent[slot] = form; /* (EquipSpell gives him what he never learnt for as long as he holds it) */
     if (M.equipped[slot] != i) equip(slot, i);
     return M.equipped[slot] == i;
 }
@@ -2041,7 +2048,7 @@ void app_magic_hand_taken(int hand) {
     if (held >= 0) equip(hand, -1), M.taken[hand] = M.spells[held].form_id;
     else if (!M.item[hand] || M.item_ench[hand]) M.taken[hand] = 0; /* (another scroll: the spell from before stays) */
 }
-u32 app_magic_held(int hand) { return M.ok && hand >= 0 && hand < OSK_MAGIC_HANDS && M.equipped[hand] >= 0 ? M.spells[M.equipped[hand]].form_id : 0u; }
+u32 app_magic_held(int hand) { return hand == OSK_APP_HAND_VOICE ? (M.ok ? voice_form() : 0u) : M.ok && hand >= 0 && hand < OSK_MAGIC_HANDS && M.equipped[hand] >= 0 ? M.spells[M.equipped[hand]].form_id : 0u; }
 void app_magic_weapon_taken(void) { app_magic_hand_taken(1); }
 u32 app_magic_bound(u32 *spell, u32 *hands) {
     const OskMagicActive *best = NULL;
