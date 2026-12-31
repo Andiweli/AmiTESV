@@ -758,24 +758,40 @@ int main(int argc, char **argv) {
         return l;
     };
     {
+        const auto may_move = [&](const Record &r) {
+            return (r.type == tag("DOOR") || r.type == tag("ACTI") || r.type == tag("TACT") || r.type == tag("MSTT") ||
+                    r.type == tag("FURN") || r.type == tag("CONT") || r.type == tag("FLOR") || r.type == tag("LIGH") || r.type == tag("STAT")) &&
+                   lo.winner(r.form_id) == &r && !r.deleted() && lo.read(r, d);
+        };
+        // the models' clips, all read beforehand on every core
+        struct Read { oska::PropModel model; std::string err; bool there = false, ok = false; };
+        std::map<std::string, Read> ahead;
+        for (const Record &r : lo.records())
+            if (may_move(r)) ahead[esm::normalize_asset_path(std::string(d.zstring(tag("MODL"))), "meshes/")];
+        ahead.erase("");
+        std::vector<std::pair<const std::string, Read> *> todo;
+        for (auto &x : ahead) todo.push_back(&x);
+        oska::parallel_for(todo.size(), 0, [&](size_t i) {
+            Read &x = todo[i]->second;
+            std::vector<u8> nd;
+            x.there = bsa.find(todo[i]->first) && bsa.extract(todo[i]->first, nd, &x.err);
+            x.ok = x.there && oska::read_prop_model(nd, x.model, x.err);
+        });
         std::map<std::string, oska::PropModel> read;
         std::map<std::string, u32> unread, clip_names;
         u32 nclips = 0, nmodels = 0;
         for (const Record &r : lo.records()) {
-            if (r.type != tag("DOOR") && r.type != tag("ACTI") && r.type != tag("TACT") && r.type != tag("MSTT") &&
-                r.type != tag("FURN") && r.type != tag("CONT") && r.type != tag("FLOR") && r.type != tag("LIGH") && r.type != tag("STAT"))
-                continue;
-            if (lo.winner(r.form_id) != &r || r.deleted() || !lo.read(r, d)) continue;
+            if (!may_move(r)) continue;
             if (r.type == tag("CONT"))
                 if (const u32 snd[2] = {form_of(r, "SNAM"), form_of(r, "QNAM")}; snd[0] | snd[1]) noise.rows[r.form_id].assign((const u8 *)snd, (const u8 *)snd + 8);
             const std::string model = esm::normalize_asset_path(std::string(d.zstring(tag("MODL"))), "meshes/");
             if (model.empty()) continue;
             auto it = read.find(model);
             if (it == read.end()) {
-                it = read.emplace(model, oska::PropModel()).first;
-                std::vector<u8> nd;
-                if (!bsa.find(model) || !bsa.extract(model, nd, &err)) continue;
-                if (!oska::read_prop_model(nd, it->second, err)) { if (verbose) std::printf("clips: %s: %s\n", model.c_str(), err.c_str()); continue; }
+                Read &x = ahead[model];
+                it = read.emplace(model, std::move(x.model)).first;
+                if (!x.there) continue;
+                if (!x.ok) { if (verbose) std::printf("clips: %s: %s\n", model.c_str(), x.err.c_str()); continue; }
                 nmodels += !it->second.empty();
                 for (const oska::PropClip &c : it->second.clips) {
                     nclips++;
