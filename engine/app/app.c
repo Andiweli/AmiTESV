@@ -18067,7 +18067,7 @@ static void bot_frame(f32 dt) {
         OskInvEquipStats es0;
         osk_inv_equip_stats(&es0);
         OskItemInfo bow;
-        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && (bow.anim_type == 7 || bow.anim_type == 9)); /* (nor the bow he shot with) */
+        arm_t = 5.f, unarmed = !es0.weapon || (MQ.on && osk_items_get(es0.weapon, &bow) && (bow.anim_type == 7 || bow.anim_type == 9 || bow.damage <= 5.f)); /* (nor the bow he shot with, nor the pickaxe he has dug with) */
     }
     if (inv && !brawl && !s_bot_bow.ref && (inv->n != wore || unarmed)) { /* puts on what he has found */
         wore = inv->n;

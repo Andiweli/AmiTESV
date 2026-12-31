@@ -239,6 +239,7 @@ static const Step k_steps[] = {
     {"DLC2MQ04", 300, 319, OSK_SIDE_USE, 0x0401D4C2u, 0, 16}, {"DLC2MQ04", 400, 409, OSK_SIDE_USE, 0x0401793Au, 0, 16}, /* (a cube into the pedestal by each sealed door) */
     {"DLC2MQ04", 330, 349, OSK_SIDE_USE, 0x0401C7D3u, 0, 16}, {"DLC2MQ04", 350, 354, OSK_SIDE_USE, 0x0401D4C7u, 0, 16},
     {"DLC2MQ04", 355, 359, OSK_SIDE_USE, 0x0401C83Eu, 0, 16},
+    {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D434u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D485u, 0, -1}, {"@040173B2", 0, 0, OSK_SIDE_USE, 0x0401D486u, 0, -1}, /* (each switch turns two of the bridges: only in the order below) */
     /* (the aqueduct: the first and the third switch let all three bridges down, a cube beyond them lets the water down, another opens the door below) */
     {"DLC2MQ04", 410, 419, OSK_SIDE_VISIT, 0x0401D486u, 200, 0}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D486u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -8}, {"DLC2MQ04", 420, 429, OSK_SIDE_USE, 0x0401D485u, 0, 16 + 128}, {"DLC2MQ04", 420, 429, OSK_SIDE_WAIT, 0, 0, -30},
     {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x04017905u, 0, 16}, {"DLC2MQ04", 430, 439, OSK_SIDE_USE, 0x0401790Au, 0, 16},
