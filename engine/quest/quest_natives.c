@@ -728,7 +728,9 @@ static int r_activate(OskScriptCall *c, void *u) {
     const int seat = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_is_furniture(qs, f);
     /* a load door a script uses for the player takes them through: Nocturnal's portals out of the Twilight Sepulcher */
     const int gate = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_quest_door_partner(qs, f) != 0;
-    if (f && (ab(c, 1, 0) || (person && !blocked) || seat || gate) && qs->cb.default_activate) qs->cb.default_activate(qs->cb.user, f, aref(qs, c, 0));
+    /* a container he reaches through something else: the bookshelves and potion racks of his homes, a planter's soil */
+    const int box = !blocked && aref(qs, c, 0) == OSK_PLAYER_REF && osk_q_fdir(qs, osk_q_ref_base(qs, f)) == OSK_FOURCC('C', 'O', 'N', 'T');
+    if (f && (ab(c, 1, 0) || (person && !blocked) || seat || gate || box) && qs->cb.default_activate) qs->cb.default_activate(qs->cb.user, f, aref(qs, c, 0));
     if (f && (!blocked || ab(c, 1, 0))) {
         osk_q_activate_children(qs, f); /* T-QUEST7 */
         osk_q_door_swing(qs, f);

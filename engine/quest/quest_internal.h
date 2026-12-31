@@ -869,6 +869,7 @@ void osk_q_weather_note(OskQuestSys *qs, OskScriptCall *c, int mode); /* Weather
 int osk_quest_cond_eval_list(OskQuestSys *qs, const OskRecCond *c, u32 n, const OskCondCtx *ctx);
 void osk_q_ai_bind_natives(OskQuestSys *qs);
 /* An event to `ref`'s own scripts and to the alias scripts of every running quest holding it (quest_ai.c). */
+void osk_q_thing_taken(OskQuestSys *qs, u32 ref);
 void osk_q_ref_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue *args, u32 argc);
 OskScriptValue osk_q_fx_object(const OskQuestSys *qs, u32 slot);            /* the script object of the effect in fx_recent[slot] */
 void osk_q_effect_event(OskQuestSys *qs, u32 ref, u32 name, const OskScriptValue *args, u32 argc); /* the scripts of the effects on `ref` */

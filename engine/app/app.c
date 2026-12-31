@@ -13235,6 +13235,7 @@ static u32 qcb_find_weather(void *user, s32 kind) {
     return A.env_ok && kind >= 0 ? osk_env_weather_of(&A.env, (u32)kind) : 0;
 }
 static u32 s_default_act;
+static void items_open_by_script(u32 ref, u32 base);
 static void qcb_default_activate(void *user, u32 ref, u32 actor) {
     (void)user;
     if (actor == 0x14u) s_default_act = ref; /* quest_step takes it: no travel from inside the script VM */
@@ -13523,6 +13524,8 @@ static void quest_step(f32 dt, const OskInput *in) {
         s_door_default = 0;
     } else if (s_default_act && DR.phase == OSK_APP_TRANSITION_NONE) door_by_script(s_default_act);
     OskActorState person;
+    const u32 box = s_default_act && DR.phase == OSK_APP_TRANSITION_NONE ? osk_quest_ref_base(osk_quest_app_sys(), s_default_act) : 0;
+    if (box && osk_items_is_container(box)) items_open_by_script(s_default_act, box), s_default_act = 0;
     if (s_default_act && !osk_dialogue_active() && DR.phase == OSK_APP_TRANSITION_NONE &&
         (osk_actors_get(s_default_act, &person) ? !person.dead && !person.combat && may_talk(s_default_act, person.npc_id) /* (dungeons wake their draugr this way) */
                                                 : osk_quest_is_talking_activator(osk_quest_app_sys(), s_default_act)) &&
@@ -13716,6 +13719,27 @@ static void items_request_pickpocket(u32 ref, u32 npc_id, const char *name) {
     IT.req.owned = 1;
     snprintf(IT.req.name, sizeof IT.req.name, "%s", name && name[0] ? name : "Target");
     IT.have_req = 1;
+}
+
+static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap);
+/* A script opens a container for him (Activate): the shelf he put his hand on names it. */
+static void items_open_by_script(u32 ref, u32 base) {
+    OskWorldItemTarget t;
+    memset(&t, 0, sizeof t);
+    t.type = OSK_WTARGET_CONTAINER, t.ref = ref, t.base = base;
+    const u32 lv = ref_lock(ref);
+    if (IT.have_req || (lv && !unlock(ref, lv))) return;
+    osk_ui_set_pickpocket(0, 0, 0, 0, 0);
+    IT.looted = 0;
+    memset(&IT.req, 0, sizeof IT.req);
+    IT.req.ref = ref;
+    IT.req.base = base;
+    IT.req.kind = OSK_CONT_KIND_CONTAINER;
+    IT.req.owned = (u8)is_owned(ref, DR.interior ? DR.interior_cell : 0);
+    items_target_name(&t, IT.req.name, sizeof IT.req.name);
+    IT.req.auto_close_s = s_bot ? 1.f : 0.f;
+    IT.have_req = 1;
+    OSK_LOGI("items: a script opens %s (ref %08x base %08x)", IT.req.name, (unsigned)ref, (unsigned)base);
 }
 
 static void items_sanitize(char *s) { /* debug font: no ',' / '\'' glyphs (as engine/ui) */
@@ -14658,7 +14682,7 @@ static void items_target(const OskFrameView *v) {
     f32 occluder = osk_collision_raycast(A.col, eye, fwd, reach + 64.f, &hit) ? hit.distance : 1e9f;
     osk_witems_pick(eye, fwd, reach, occluder, &IT.target);
     spl_pick(eye, fwd, reach, occluder, &IT.target);
-    if (IT.target.ref && parent_only(IT.target.ref)) memset(&IT.target, 0, sizeof IT.target);
+    if (IT.target.ref && (parent_only(IT.target.ref) || osk_quest_ref_destroyed(osk_quest_app_sys(), IT.target.ref))) memset(&IT.target, 0, sizeof IT.target);
     if (IT.target.type == OSK_WTARGET_ITEM || IT.target.type == OSK_WTARGET_CONTAINER || (IT.target.type == OSK_WTARGET_USE && IT.target.kind != OSK_WUSE_BENCH))
         IT.target.owned = (u8)is_owned(IT.target.ref, IT.target.cell);
     OskActorPick pk;

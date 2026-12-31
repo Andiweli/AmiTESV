@@ -2,7 +2,8 @@
  * trophies, notes, critters, summoning lights, campfires. The quest system knows where each is; here the near ones are
  * drawn, with their particles, items lie on what is below, and the crosshair finds them. Actors, explosions and hazards have
  * their own ways in. Part of app.c (its statics). */
-#define SPL_MAX 96
+#define SPL_MAX 400            /* Hearthfire's library takes 362 books */
+#define SPL_SPECK 0.006f       /* so small a part of its distance: a book across the hall, three pixels */
 #define SPL_LOOK 128           /* looked at in a frame: many are markers */
 #define SPL_ARTS 12            /* of them with a model that has particles or lights: fx_art has 48 for everything */
 #define SPL_RANGE 4096.f
@@ -145,7 +146,12 @@ static void spl_frame(OskAppFrame *F, u32 world, u32 cell) {
         const OskGpuMesh g = osk_res_mesh_draw_info(p->res, &subs, &n, NULL);
         osk_res_touch(p->res, 1e5f);
         f32 b[4];
-        if (!g || (spl_sphere(p, b) && (b[0] - F->view.cam_pos[0]) * F->view.view[8] + (b[1] - F->view.cam_pos[1]) * F->view.view[9] + (b[2] - F->view.cam_pos[2]) * F->view.view[10] > b[3] + 64.f)) continue; /* behind the camera */
+        if (!g) continue;
+        if (spl_sphere(p, b)) {
+            const f32 c[3] = {b[0] - F->view.cam_pos[0], b[1] - F->view.cam_pos[1], b[2] - F->view.cam_pos[2]};
+            if (c[0] * F->view.view[8] + c[1] * F->view.view[9] + c[2] * F->view.view[10] > b[3] + 64.f) continue; /* behind the camera */
+            if (b[3] * b[3] < SPL_SPECK * SPL_SPECK * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2])) continue;
+        }
         f32 *w = F->draws.items ? (f32 *)osk_frame_alloc(12 * sizeof(f32), 16) : NULL;
         if (!w) continue;
         memcpy(w, p->m, sizeof p->m);

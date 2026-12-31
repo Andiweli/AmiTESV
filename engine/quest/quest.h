@@ -332,6 +332,7 @@ u32 osk_quest_story_cast(OskQuestSys *qs, u32 caster, u32 target, u32 spell);
 /* The bed or workbench the player uses and its base form: most are in none of the quests' tables, and the lessons ask what
  * kind of bench a thing was made at (HasKeyword). */
 void osk_quest_ref_used(OskQuestSys *qs, u32 ref, u32 base);
+int osk_quest_ref_destroyed(const OskQuestSys *qs, u32 ref); /* nothing to use any more (SetDestroyed: a trophy base with its trophy on it) */
 u32 osk_quest_story_craft(OskQuestSys *qs, u32 bench, u32 item);
 u32 osk_quest_story_assault(OskQuestSys *qs, u32 victim, u32 attacker, int crime);
 u32 osk_quest_story_dead_body(OskQuestSys *qs, u32 finder, u32 body);

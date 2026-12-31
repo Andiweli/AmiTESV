@@ -47,6 +47,26 @@ static struct {
     f32 spin, spun; /* the camera turns: degrees a second, and where it is */
 } SC;
 
+static struct { u32 form[16], n[16], count; } s_put; /* `put`: what goes into the next container he opens */
+int osk_app_script_put(u32 ref, u32 base, int kind) {
+    if (!s_put.count) return 0;
+    OskInventory *c = osk_loot_open(ref, base, kind), *bag = osk_inv_player();
+    for (u32 k = 0; c && k < s_put.count; k++)
+        for (u32 i = 0, left = s_put.n[k]; i < bag->n && left; i++) {
+            if (osk_item_base(bag->s[i].form) != s_put.form[k]) continue;
+            const u32 form = bag->s[i].form;
+            const s32 had = bag->s[i].count, n = osk_inv_transfer(bag, i, had < (s32)left ? had : (s32)left, c, 0);
+            printf("script: puts %d x %08x into %08x\n", (int)n, form, ref);
+            if (n <= 0) continue;
+            osk_loot_touch(ref);
+            osk_app_item_stored(form, n, ref);
+            left -= (u32)n;
+            if (n == had) i--;
+        }
+    s_put.count = 0;
+    return 1;
+}
+
 static u32 buttons(const char *s) {
     static const char *const nm[] = {"up", "down", "left", "right", "cross", "circle", "square", "triangle", "start", "select", "l", "r"};
     static const u32 bit[] = {OSK_BTN_UP, OSK_BTN_DOWN, OSK_BTN_LEFT, OSK_BTN_RIGHT, OSK_BTN_CROSS, OSK_BTN_CIRCLE, OSK_BTN_SQUARE,
@@ -771,7 +791,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             }
         } else if (!strcmp(cmd, "state")) { /* REF ...: is it there, or disabled? */
             int used = 0;
-            for (const char *p = a; sscanf(p, "%x%n", &q, &used) == 1; p += used) printf("script: STATE %08x %s%s\n", q, osk_quest_ref_disabled(qs, q) ? "disabled" : "enabled", osk_quest_actor_restrained(qs, q) ? " held" : "");
+            for (const char *p = a; sscanf(p, "%x%n", &q, &used) == 1; p += used) printf("script: STATE %08x %s%s%s\n", q, osk_quest_ref_disabled(qs, q) ? "disabled" : "enabled", osk_quest_actor_restrained(qs, q) ? " held" : "", osk_quest_actor_state(qs, q) & OSK_QAS_DESTROYED ? " destroyed" : "");
         } else if (!strcmp(cmd, "hire")) { /* REF: he comes along, as after "Follow me, I need your help." */
             if (sscanf(a, "%x", &q) != 1) q = living_body(F->player_pos).ref_id;
             OskScriptVM *vm = osk_quest_app_vm();
@@ -932,6 +952,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             const int there = osk_ui_screen() == is && (is == OSK_UI_MAP ? took > 0.1f && osk_world_map_whole() : is == OSK_UI_BOOK ? osk_ui_book_shown() : osk_ui_model_draws(&mv, &ml));
             if (!there && took < 10.f) return 0;
             printf("script: MENU %s: %s after %.2f s\n", a, there ? "there" : "NOT THERE", (double)took);
+        }
+        else if (!strcmp(cmd, "put")) { /* FORM [N]: goes into the next container he opens, and nothing comes out of that; 0 0: only that */
+            u32 n = 1;
+            if (sscanf(a, "%x %u", &q, &n) >= 1 && s_put.count < 16) s_put.form[s_put.count] = q, s_put.n[s_put.count++] = n;
         }
         else if (!strcmp(cmd, "read")) { /* FORM: opens the book or note he carries, as from the bag ("close" after it) */
             sscanf(a, "%x", &q);

@@ -4126,6 +4126,22 @@ static void trig_event(OskQuestSys *qs, u32 trig, u32 who, u32 name) {
     /* T-QUEST8: the scripts on quest aliases the volume fills as well (DA02's shrine, DA09's statue, DA11's shrine room) */
     osk_q_ref_event(qs, trig, name, &arg, 1);
 }
+/* What the player takes from where it stood leaves the volumes there. Only the shelves of his homes go by things (a book taken from the shelf
+ * is no longer in the container behind it): PlayerBookShelfTrigger, PlayerPotionRackTrigger. */
+void osk_q_thing_taken(OskQuestSys *qs, u32 ref) {
+    Spot s;
+    u32 first, form;
+    if (!qs->t.trig || !ref_spot(qs, ref, &s) || !s.cell) return;
+    const u32 n = trig_grid_find(qs, space_key(s.world, s.cell), 0, 0, &first);
+    for (u32 k = 0; k < n; k++) {
+        const OskRecTrig *t = trig_at(qs, qs->trig_grid[first + k].row, &form);
+        if (t->base != 0x000DC9E9u && t->base != 0x000F1463u) continue;
+        const f32 d[3] = {s.pos[0] - t->pos[0], s.pos[1] - t->pos[1], s.pos[2] - t->pos[2]};
+        int in = 1;
+        for (int j = 0; j < 3 && in; j++) in = fabsf(t->rot[j] * d[0] + t->rot[3 + j] * d[1] + t->rot[6 + j] * d[2]) <= t->half[j] + 4.f;
+        if (in && !osk_quest_ref_disabled(qs, form)) { trig_event(qs, form, ref, qs->n_ontriggerleave); return; }
+    }
+}
 static int ref_in_running_alias(const OskQuestSys *qs, u32 ref);
 /* a script of the volume, or of a running quest's alias it fills, has OnTrigger */
 static int trig_wants_inside(OskQuestSys *qs, u32 trig) {
@@ -6272,6 +6288,7 @@ int osk_q_destroyed(const OskQuestSys *qs, u32 ref) { /* its stage is one that d
     if (k < OSK_Q_BREAK && qs->breaks[k].stage != 0xFF && (d->stage[qs->breaks[k].stage].flags & OSK_DESTF_DESTROY)) return 1;
     return (osk_quest_actor_state(qs, ref) & OSK_QAS_DESTROYED) != 0;
 }
+int osk_quest_ref_destroyed(const OskQuestSys *qs, u32 ref) { return qs && ref ? osk_q_destroyed(qs, ref) : 0; }
 void osk_q_clear_destruction(OskQuestSys *qs, u32 ref) {
     const u32 k = ref ? break_slot(qs, ref) : OSK_Q_BREAK;
     if (k == OSK_Q_BREAK) return;
