@@ -18,6 +18,7 @@
 #include "quest/quest.h"
 #include "script/script_vm.h"
 #include "ui/ui_console.h"
+#include "ui/ui_internal.h"
 #include "ui/ui_model.h"
 #include "world/world.h"
 #include "world/world_prop.h"
@@ -710,11 +711,28 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                 if (v->speaking && v->turn != turn && v->line[0]) printf("script: THEY %08x: %s\n", v->info, v->line), turn = v->turn;
                 return 0;
             }
-            const u32 pick = osk_dialogue_active() ? choice_with(v->choices, v->nchoices, a) : 0;
-            for (u32 i = 0; osk_dialogue_active() && i < v->nchoices; i++) printf("script: %s%s\n", i == pick ? "SAYS " : "     ", v->choices[i]);
+            const u32 pick = osk_dialogue_active() ? strcmp(a, "-") ? choice_with(v->choices, v->nchoices, a) : v->nchoices : 0;
+            for (u32 i = 0; osk_dialogue_active() && i < v->nchoices; i++) printf("script: %s%s\n", i == pick ? "SAYS " : "MAY  ", v->choices[i]);
             if (!osk_dialogue_active()) printf("script: no talk (any more) to say \"%s\" in\n", a);
             else if (pick < v->nchoices) osk_dialogue_choose(pick);
             else if (a[0] != '-') printf("script: NOT offered: \"%s\"\n", a);
+        } else if (!strcmp(cmd, "gift")) { /* FORM [N] | - : in the gift menu, and out of it; "-" prints what it would take */
+            const OskInventory *p = osk_inv_player();
+            s32 n = 1, gone = 0;
+            u32 i = 0;
+            if (!osk_ui_active() && SC.waited < SC.limit) return 0;
+            sscanf(a, "%x %d", &q, &n);
+            for (u32 k = 0; k < p->n; k++) {
+                OskItemInfo it;
+                if (!ui_gift_takes(&p->s[k])) continue;
+                osk_items_get(p->s[k].form, &it);
+                if (a[0] == '-') printf("script: TAKES %08x \"%s\"\n", osk_item_base(p->s[k].form), it.name);
+                if (q && osk_item_base(p->s[k].form) == q) i = k + 1u;
+            }
+            if (i) gone = ui_inv_give_gift(i - 1u, n);
+            printf("script: GIVES %08x x%d%s\n", q, gone, osk_ui_active() ? "" : " (no menu)");
+            osk_ui_open(OSK_UI_NONE);
+            osk_app_pause(0);
         } else if (!strcmp(cmd, "listen")) { /* until the talk is over */
             static u32 turn;
             const OskDialogueView *v = osk_dialogue_view();
