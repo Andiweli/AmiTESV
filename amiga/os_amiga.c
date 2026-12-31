@@ -906,7 +906,23 @@ int am_crash_elsewhere(void) { return s_quit == 2; }
 
 /* A picture every now and then, or something waits for ever: then Hang.txt says where each task stands. The stack words that
  * point into the program are given relative to main(). */
-void am_picture(void) { s_pictures++; }
+/* How many pictures a second the monitor shows: the Pi 4's display counts them (HVS, SCALER_DISPSTAT1, bits 17:12; ogles3 waits
+ * for V-Sync with the same counter). Only read, once a picture of ours. 0: not known (yet). */
+float osk_am_refresh_hz;
+static void refresh_look(void) {
+    static u32 t_from, t_last, f_last, n;
+    if (!s_pi) return;
+    const u32 f = __builtin_bswap32(*(volatile u32 *)0xF2400058u) >> 12 & 63u, t = PI_CLOCK;
+    if (!t_last || t - t_last > 250000u) t_from = t, n = 0; /* it may have gone round since */
+    else n += (f - f_last) & 63u;
+    f_last = f, t_last = t;
+    const u32 us = t - t_from;
+    if (us < 2000000u) return;
+    const float hz = (float)n * 1e6f / (float)us;
+    osk_am_refresh_hz = hz > 20.f && hz < 250.f ? hz : 0.f;
+    if (us > 10000000u) t_from = t, n = 0;
+}
+void am_picture(void) { s_pictures++, refresh_look(); }
 static ULONG s_code, s_code_end;
 static int stalled_task(char *b, int cap, const struct Task *t, const char *name) {
     int n = snprintf(b, (size_t)cap, "\n%s: state %d, waits for %08lx, has %08lx\n", name, t->tc_State, (unsigned long)t->tc_SigWait, (unsigned long)t->tc_SigRecvd);

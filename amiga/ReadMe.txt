@@ -8,8 +8,6 @@ This is the real game. What is in it depends on the folder "Data":
     and an invisible border around it.
 
 New in 1.4.0d
-  - Coming from any 1.4.0 version, replace the program (and
-    AmiTESV.info if you come from before 1.4.0c).
   - During the game nothing is written to the drive any more unless you
     save. The log was written every second. While the microSD card in the
     PiStorm is busy, the whole Amiga waits for it, and that may be why
@@ -18,9 +16,19 @@ New in 1.4.0d
   - When a picture takes longer than 0.4 seconds, Saves/log.txt says
     what the drive, the screen and the memory had to do with it: look
     for lines with "still:".
+  - Coming from any other version, copy the whole package over the old
+    folder, "shaders" and "libs" as well.
+  - AmiTESV asks for the screen mode at the first start. The list has
+    the P96 modes with 32 bits from 640x360 to 1920x1200. The choice is
+    kept in Saves/screen.txt. Hold down a Shift key while AmiTESV starts
+    to choose again. A small mode like 854x480 or 1280x720 is the
+    fastest. Before, the game took the mode of the Workbench, however
+    large. If a tool like NewMode asks as well, tell it to leave AmiTESV
+    alone.
   - Without V-Sync everything moves evenly now. At about 40 pictures a
     second the world went on too far and too short by turns, and that
-    looked like half as many pictures.
+    looked like half as many pictures. With V-Sync the game now follows
+    monitors that do not run at 60 Hz, too.
 
 New in 1.4.0c
   - Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and
@@ -424,6 +432,7 @@ Settings.txt (change it with a text editor)
   intro = 1      0 leaves out the film before the title menu
   bars = 0       1 brings back the black bars on screens that are not
                  16:9, the picture is then 16:9 as before 1.4.0b
+  screen = 0     1 asks for the screen mode at every start
   log = 0        1 shows the log in the shell and writes it to
                  Saves/log.txt every second, during the game too
   profile = 0    1 measures where the time goes and writes the file

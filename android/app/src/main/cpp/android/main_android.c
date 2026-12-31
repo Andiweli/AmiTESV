@@ -1644,7 +1644,8 @@ static void still_tick(int playing) {
  * not at the next refresh: steps of whole refreshes, as in the main loop below, let everything go too far and too short by
  * turns (at 40 pictures a second 16.7 and 33.3 ms for 25), which looks like half as many. So: what a picture takes on average,
  * and a quarter of what is still owed, for the game's time never to drift from the real one. */
-extern int osk_am_vsync; /* amiga/screen_amiga.c */
+extern int osk_am_vsync;         /* amiga/screen_amiga.c */
+extern float osk_am_refresh_hz;  /* amiga/os_amiga.c: of the monitor, 0 = not known */
 static f32 even_step(f32 dt) {
     static f32 mean, owed;
     if (dt >= 0.1f || !(mean > 0.f)) { /* a stop: from here on anew */
@@ -1665,8 +1666,8 @@ static void pace_tick(f32 real, f32 step) {
     if (real < 0.1f && last_real < 0.1f) sum += real, d_real += fabsf(real - last_real), d_step += fabsf(step - last_step), n++;
     last_real = real, last_step = step;
     if (sum < 10.f) return;
-    OSK_LOGI("pace: V-Sync %s, %.1f pictures a second, from one to the next %.1f ms more or less, the world's steps %.1f ms", osk_am_vsync ? "on" : "off",
-             (double)((f32)n / sum), (double)(d_real * 1000.f / (f32)n), (double)(d_step * 1000.f / (f32)n));
+    OSK_LOGI("pace: monitor %.1f Hz, V-Sync %s, %.1f pictures a second, from one to the next %.1f ms more or less, the world's steps %.1f ms", (double)osk_am_refresh_hz,
+             osk_am_vsync ? "on" : "off", (double)((f32)n / sum), (double)(d_real * 1000.f / (f32)n), (double)(d_step * 1000.f / (f32)n));
     sum = d_real = d_step = 0.f, n = 0;
 }
 #endif
@@ -2147,7 +2148,11 @@ int osk_android_main(void) {
             else
 #endif
             if (Q.pacing != OSK_QUALITY_PACING_40 && dt < 0.1f) {
+#ifdef OSK_AMIGA
+                const f32 vb = osk_am_refresh_hz > 0.f ? 1.f / osk_am_refresh_hz : 1.f / 59.94f; /* not every monitor has 60 */
+#else
                 const f32 vb = 1.f / 59.94f;
+#endif
                 f32 n = floorf((dt + carry) / vb + 0.5f);
                 if (n < 1.f) n = 1.f;
                 carry += dt - n * vb;
