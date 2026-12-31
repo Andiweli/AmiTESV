@@ -3222,6 +3222,7 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
     tmp.ref = actor;
     tmp.quest = p->quest;
     tmp.pkg = pack;
+    const int greets = pkg_greets(qs, pack);
     const OskRecPkaiLeaf *l = leaves_of(qs, p);
     const OskRecPkaiInput *in0 = inputs_of(qs, p);
     for (u32 i = 0; i < p->leaves.count; i++) {
@@ -3248,7 +3249,10 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
                     in[j].sub != 6 && in[j].sub != 8)
                     continue; /* near self / current location: no destination */
                 if (!input_spot(qs, &tmp, &in[j], &sp, &r, &rad)) continue;
-                if (r == actor) continue;
+                /* who is to speak to the player goes about at the place he waits at until the player comes by; the way over to
+                 * the player is greeters_want's (the guard of Markarth's museum came after him into Bleak Falls Barrow, #250).
+                 * Nor does who keeps an eye on him in the house go where he is (Alva and Hroggar) */
+                if (r == actor || (r == OSK_PLAYER_REF && (greets || pass))) continue;
                 if (world) *world = sp.cell ? 0u : sp.world;
                 if (cell) *cell = sp.cell;
                 if (pos) memcpy(pos, sp.pos, 12);

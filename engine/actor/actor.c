@@ -8119,6 +8119,8 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
              * into his house by Kolskeggr and walked out of it into the Forsworn he had fled from; the quest never went on */
             sm->entry = -1;
             sm->last_hour = -1.f;
+            /* (now, not when the simulation comes round to him in half a minute: the museum's guard was missing in Understone Keep) */
+            if (!sim_skip_cb(NULL, sm->ref)) osk_sched_sim_step(&G.sched, sm, G.hour, G.dow, sched_allow(), G.loc, sim_visible, NULL);
         }
     }
     new_body_update(col);

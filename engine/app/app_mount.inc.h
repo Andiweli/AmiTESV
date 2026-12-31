@@ -94,7 +94,7 @@ static void mount_wait(f32 dt) {
     cb_named_sound("NPCHorseMount", as.pos);
     if (steals) {
         osk_stat_add("Horses Stolen", 1);
-        app_crime_report_witnessed(app_current_hold(), OSK_CRIME_HORSE_THEFT, 0, 0);
+        app_crime_report_witnessed(OSK_CRIME_HORSE_THEFT, 0, 0u, 0);
     }
     OSK_LOGI("app: gets on horse %08x%s", (unsigned)horse, steals ? " (stolen)" : "");
 }

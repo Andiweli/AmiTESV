@@ -1267,6 +1267,33 @@ int osk_q_faction_rank(OskQuestSys *qs, u32 actor, u32 faction) { return faction
 int osk_quest_is_guard(const OskQuestSys *qs, u32 actor_ref) {
     return qs && actor_ref && faction_rank((OskQuestSys *)qs, actor_ref, osk_rec_dobj(OSK_DOBJ_GUARD_FACTION)) >= 0;
 }
+/* Whom somebody tells of a crime: his own crime faction (the hold's, as a rule), if it is the wronged one's (`wronged`, 0 = any
+ * will do) or shares crimes with it (FACT CRGR); 0 = nobody. (TESV.exe 0x6b2d80; Arvel belongs to none: no crime, #250.) A
+ * faction of his may have him look away (0x6b9720): from what its flag names, unless the victim is of it too, or from
+ * whatever its members suffer. `ignore`: that flag for the kind of crime, OSK_FACT_F_IGNORE_*. */
+static int looks_away(OskQuestSys *qs, u32 victim, u32 faction, u32 flags, u32 ignore) {
+    if (!(flags & (ignore | OSK_FACT_F_NO_REPORT_MEMBERS))) return 0;
+    return (victim && faction_rank(qs, victim, faction) >= 0 ? flags & OSK_FACT_F_NO_REPORT_MEMBERS : flags & ignore) != 0;
+}
+u32 osk_quest_crime_told(OskQuestSys *qs, u32 witness, u32 victim, u32 wronged, u32 ignore) {
+    const u32 own = qs && witness ? osk_q_crime_faction(qs, witness) : 0;
+    if (!own || !qs->t.fact) return 0;
+    if (wronged && own != wronged) {
+        const OskRecFacx *x = osk_rec_facx(own);
+        u32 n = 0, k = 0;
+        const u32 *e = x && x->crime_group ? osk_q_flst_entries(qs, x->crime_group, &n) : NULL;
+        while (e && k < n && e[k] != wronged) k++;
+        if (!e || k == n) return 0;
+    }
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.fact;
+    const u32 *keys = (const u32 *)((const u8 *)h + h->keys_offset);
+    const OskRecFact *f = (const OskRecFact *)((const u8 *)h + h->rows_offset);
+    for (u32 i = 0; i < h->count; i++)
+        if ((f[i].flags & (ignore | OSK_FACT_F_NO_REPORT_MEMBERS)) && (keys[i] == own || faction_rank(qs, witness, keys[i]) >= 0) &&
+            looks_away(qs, victim, keys[i], f[i].flags, ignore)) return 0;
+    return own;
+}
+u32 osk_quest_crime_faction(OskQuestSys *qs, u32 actor) { return qs && actor ? osk_q_crime_faction(qs, actor) : 0; }
 u32 osk_q_npc_part_form(const OskQuestSys *qs, u32 base, u32 tpl_flag) {
     const OskRecNpc *n = base && qs->t.npc ? (const OskRecNpc *)osk_rec_find(qs->t.npc, base) : NULL;
     for (int d = 0; n && d < 8 && n->template_form && (n->template_flags & tpl_flag); d++) {

@@ -4571,19 +4571,54 @@ static u32 app_crime_find_witnesses(u32 victim_ref, u32 *out, u32 cap) {
     return count;
 }
 
-static int app_crime_report_witnessed(OskHold hold, OskCrimeKind kind, u32 amount, u32 primary_ref) {
+/* A crime against `victim` (0 = nobody in particular), who tells of it himself if he can. Its bounty is the crime faction's of
+ * those who saw it, a guard's before others', and only if the victim is one of theirs (osk_quest_crime_told): an outlaw's death
+ * is no crime in the hold it happens in (Arvel the Swift, #250). Returns -1 when nobody tells. */
+static int app_crime_report_witnessed(OskCrimeKind kind, u32 amount, u32 victim, int can_tell) {
+    static const u32 ignores[OSK_CRIME_KIND_COUNT] = {
+        [OSK_CRIME_THEFT] = OSK_FACT_F_IGNORE_STEALING, [OSK_CRIME_HORSE_THEFT] = OSK_FACT_F_IGNORE_STEALING,
+        [OSK_CRIME_PICKPOCKET] = OSK_FACT_F_IGNORE_PICKPOCKET, [OSK_CRIME_TRESPASS] = OSK_FACT_F_IGNORE_TRESPASS,
+        [OSK_CRIME_ASSAULT] = OSK_FACT_F_IGNORE_ASSAULT, [OSK_CRIME_MURDER] = OSK_FACT_F_IGNORE_MURDER,
+        [OSK_CRIME_WEREWOLF_TRANSFORM] = OSK_FACT_F_IGNORE_WEREWOLF};
     if (s_no_report) return -1;
-    u32 wits[OSK_CRIME_MAX_WITNESSES];
-    u32 wn = 0;
-    if (primary_ref) wits[wn++] = primary_ref;
-    u32 extra[OSK_CRIME_MAX_WITNESSES];
-    const u32 en = app_crime_find_witnesses(primary_ref, extra, OSK_CRIME_MAX_WITNESSES);
-    for (u32 i = 0; i < en && wn < OSK_CRIME_MAX_WITNESSES; i++) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    const OskQuestTables *t = qs ? osk_quest_tables(qs) : NULL;
+    const int laws = t && t->fact && t->npc; /* (tools, unit tests: a crime is one of the hold the player is in) */
+    const u32 wronged = laws && victim ? osk_quest_crime_faction(qs, victim) : 0u;
+    if (laws && victim && !wronged) return -1;
+    u32 seen[OSK_CRIME_MAX_WITNESSES], wits[OSK_CRIME_MAX_WITNESSES], wn = 0, told = 0;
+    int by_guard = 0;
+    u32 n = 0;
+    if (victim && can_tell) seen[n++] = victim;
+    n += app_crime_find_witnesses(victim, seen + n, OSK_CRIME_MAX_WITNESSES - n);
+    for (u32 i = 0; i < n; i++) {
         int dup = 0;
-        for (u32 j = 0; j < wn; j++) if (wits[j] == extra[i]) { dup = 1; break; }
-        if (!dup) wits[wn++] = extra[i];
+        for (u32 j = 0; j < wn; j++) dup |= wits[j] == seen[i];
+        dup |= victim && !can_tell && seen[i] == victim;
+        const u32 to = dup || !laws ? 0u : osk_quest_crime_told(qs, seen[i], victim, wronged, ignores[kind]);
+        if (dup || (laws && !to)) continue;
+        const int guard = laws && osk_quest_is_guard(qs, seen[i]);
+        if (!told || (guard && !by_guard)) told = to, by_guard = guard;
+        wits[wn++] = seen[i];
     }
     if (!wn) return -1;
+    const int own = laws ? osk_crime_hold_from_faction(told) : (int)app_current_hold();
+    if (own < 0) { /* no hold's: the Orcs' strongholds, those the Dark Brotherhood is sent for */
+        const OskRecFacx *x = osk_rec_facx(told);
+        const u32 gold = amount && kind != OSK_CRIME_THEFT ? amount : !x ? 0u : kind == OSK_CRIME_MURDER ? x->murder : kind == OSK_CRIME_ASSAULT ? x->assault :
+                         kind == OSK_CRIME_TRESPASS ? x->trespass : kind == OSK_CRIME_PICKPOCKET ? x->pickpocket : kind == OSK_CRIME_WEREWOLF_TRANSFORM ? x->werewolf :
+                         kind == OSK_CRIME_THEFT ? (u32)((f32)amount * x->steal_mult) : 0u;
+        osk_quest_crime_gold(qs, victim, 0x14u, told, (s32)gold, osk_crime_kind_is_violent(kind), (s32)kind);
+        const OskRecFact *f = gold ? (const OskRecFact *)osk_rec_find(t->fact, told) : NULL;
+        char msg[96], name[56] = "";
+        if (f) ui_strp(f->name, name, sizeof name);
+        if (*name) {
+            snprintf(msg, sizeof msg, "%u bounty added to %s", (unsigned)gold, name);
+            osk_ui_notice(msg);
+        }
+        return 0;
+    }
+    const OskHold hold = (OskHold)own;
     const u32 prev_b = s_crime.holds[hold].bounty;
     const int inc = osk_crime_report(&s_crime, hold, kind, amount, wits[0]);
     if (inc >= 0) {
@@ -4602,7 +4637,7 @@ static int app_crime_report_witnessed(OskHold hold, OskCrimeKind kind, u32 amoun
  * the thieves' jobs ask for 500 gold in goods from a city). The unseen part is the original's (TESV.exe 0x6CC0D0). */
 static void app_crime_theft(u32 val) {
     const OskHold hold = app_current_hold();
-    const int seen = app_crime_report_witnessed(hold, OSK_CRIME_THEFT, val, 0u) >= 0;
+    const int seen = app_crime_report_witnessed(OSK_CRIME_THEFT, val, 0u, 0) >= 0;
     if (osk_quest_app_sys()) osk_quest_add_stolen_value(osk_quest_app_sys(), osk_crime_hold_faction(hold), (s32)val, seen);
 }
 
@@ -4788,7 +4823,7 @@ static struct { u32 cell; f32 t; } s_trespass; /* the place broken into; seconds
 static void app_crime_trespass(u32 victim) {
     OskQuestSys *qs = osk_quest_app_sys();
     world_sys_ensure();
-    app_crime_report_witnessed(app_current_hold(), OSK_CRIME_TRESPASS, 0, victim);
+    app_crime_report_witnessed(OSK_CRIME_TRESPASS, 0, victim, 1);
     osk_stat_add("Trespasses", 1);
     if (qs) osk_quest_story_trespass(qs, victim, 0x14u, osk_quest_player_location(qs), 3);
 }
@@ -7072,7 +7107,7 @@ static void cb_angers(OskCombatant *c) {
  * view of witnesses (not in a brawl). */
 static void crime_of_blow(OskCombatant *c, u32 npc, int dragon, int killed, int was_hostile) {
     if ((was_hostile && !(killed && c->wronged)) || c->brawls || osk_combat_brawl_with(&s_brawl, c->ref_id) || app_classify_kill(c->ref_id, npc, dragon) != OSK_STAT_KILL_PERSON) return;
-    const int seen = app_crime_report_witnessed(app_current_hold(), killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, killed ? 0u : c->ref_id) >= 0;
+    const int seen = app_crime_report_witnessed(killed ? OSK_CRIME_MURDER : OSK_CRIME_ASSAULT, 0, c->ref_id, !killed) >= 0;
     OSK_LOGI("crime: %08x is %s by the player, %s", (unsigned)c->ref_id, killed ? "murdered" : "attacked", seen ? "seen" : "unseen");
     if (killed || !c->wronged) osk_stat_add(killed ? "Murders" : "Assaults", 1); /* 0x6d10bd, 0x6d0d4b */
     c->wronged = 1;
@@ -12283,7 +12318,7 @@ static void script_spell_hit(u32 ref, u32 npc, const OskMagicHitEvent *e) {
 }
 static void script_crime_alarm(OskCrimeKind kind, u32 victim, u32 amount) {
     world_sys_ensure();
-    app_crime_report_witnessed(app_current_hold(), kind, amount, victim);
+    app_crime_report_witnessed(kind, amount, victim, 1);
 }
 /* Where a thing's spell leaves it: the ProjectileNode of its model (Skyrim's NonActorMagicCaster, 0x666e70), along the node's
  * y axis; one without it, its own place. */
@@ -12792,7 +12827,7 @@ static int qcb_action(void *user, int what, u32 ref, u32 a, u32 b, const f32 *f,
     }
     case OSK_QDO_WEREWOLF: /* Game.SendWereWolfTransformation: whoever sees it */
         world_sys_ensure();
-        app_crime_report_witnessed(app_current_hold(), OSK_CRIME_WEREWOLF_TRANSFORM, 0, 0u);
+        app_crime_report_witnessed(OSK_CRIME_WEREWOLF_TRANSFORM, 0, 0u, 0);
         return 1;
     case OSK_QDO_SCREEN_BLOOD: flash_blood((s32)a); return 1; /* Game.TriggerScreenBlood */
     case OSK_QDO_BEAST_FORM: return 1; /* (asked for where it matters: osk_quest_beast_form) */
@@ -14251,7 +14286,7 @@ static void app_on_pickpocket(u32 target_ref, int success, u32 item_form, s32 co
         return;
     }
     const OskHold hold = app_current_hold();
-    app_crime_report_witnessed(hold, OSK_CRIME_PICKPOCKET, 0, target_ref);
+    app_crime_report_witnessed(OSK_CRIME_PICKPOCKET, 0, target_ref, 1);
     OskCombatant *tc = target_ref ? osk_combatant_get(target_ref) : NULL;
     if (tc && !(tc->flags & OSK_CBT_F_DEAD) && !(app_is_guard(target_ref, osk_actors_traits_npc(target_ref), hold) && osk_crime_guard_check(&s_crime, hold) != OSK_GUARD_ATTACK)) cb_angers(tc); /* (a guard arrests) */
 }
