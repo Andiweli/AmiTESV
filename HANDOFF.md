@@ -2249,6 +2249,8 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   converted). In-game scenario 54.
 - Load doors (#274): once the player is on his way through one, its script's Activate for him sends no further OnActivate and makes
   no second trip (`osk_q_door_way`; the lifts of Blackreach). In-game scenario 53 rides all three both ways.
+- Someone whom a fight took under the open edge of a rock stood in it for good (Hern of Half-Moon Mill, his contract could not end):
+  after 3 s off the navmesh, something overhead and walls on nearly every side, he is put on the nearest ground of it (`shut_in`).
 - **Who guides somebody waits on the way.** The quest side decided it (`esc_waits`), but `d->exact` of a marker goal still sent the
   loaded person on to the marker, and once it looked again the player was so far behind that it ran. `OSK_AIPROC_ESCORT` with
   `esc_waits` is no longer `exact`; points of an earlier logical walk no longer count as "the player is ahead".

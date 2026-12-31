@@ -2909,12 +2909,26 @@ static void out_of_wall(Actor *a, const OskCollisionWorld *col) {
     memcpy(a->pos, at, sizeof at);
     a->on_terrain = 1;
 }
+/* Something overhead and walls on nearly every side, where the navmesh has nothing: inside a rock. A blow or a step in a fight took him under its open
+ * edge (Hern of Half-Moon Mill, in the cliff behind it, dead to the world and alive for the contract on him). */
+static int shut_in(const OskCollisionWorld *col, const f32 p[3]) {
+    const f32 o[3] = {p[0], p[1], p[2] + 90.f}, up[3] = {0.f, 0.f, 1.f};
+    OskRayHit hit;
+    if (!osk_collision_raycast(col, o, up, 1500.f, &hit)) return 0;
+    int open = 0;
+    for (int k = 0; k < 8 && open < 3; k++) {
+        const f32 d[3] = {sinf((f32)k * 0.7853982f), cosf((f32)k * 0.7853982f), 0.f};
+        open += !osk_collision_raycast(col, o, d, 900.f, &hit);
+    }
+    return open < 3;
+}
 /* Who fell off a bridge onto a beam above the floor gets down from it. The navmesh knows no way from there, and he stood out
  * of everybody's reach for good (Kolskeggr Mine's Briarheart, 217 above the floor). Asked four times a second in a fight. */
 static void off_perch(Actor *a, const OskCollisionWorld *col) {
-    f32 at[3];
+    f32 at[3], z;
     if (a->swimming || a->km_on || a->kb_t > 0.f || a->fall_v > 0.f || a->hover > 0.f || G.sets[a->set].set_flags & (OSK_ASET_FLOAT | OSK_ASET_SWIM | OSK_ASET_DRAGON) ||
-        osk_nav_over(a->pos, NULL) || !osk_nav_footing(a->pos, 320.f, bears, (void *)(uintptr_t)col, at) || at[2] > a->pos[2] - 130.f) {
+        osk_nav_over(a->pos, NULL) || !((osk_nav_footing(a->pos, 320.f, bears, (void *)(uintptr_t)col, at) && at[2] <= a->pos[2] - 130.f) ||
+                                        (!osk_nav_locate(a->pos, &z) && shut_in(col, a->pos) && osk_nav_footing(a->pos, 700.f, bears, (void *)(uintptr_t)col, at)))) {
         a->perch = 0;
         return;
     }
