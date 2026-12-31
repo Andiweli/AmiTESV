@@ -4310,6 +4310,13 @@ static void test_issue18_dragon_flight() {
         }
         if (g_fail) break;
     }
+    // on the ground in a fight, whatever its package does meanwhile (Odahviing in the trap, MQ301 150); in the air again once it is over
+    osk_quest_actor_combat_state(qs, REF_O, OSK_PLAYER_REF, 1), osk_quest_dragon_grounded(qs, REF_O, 1);
+    for (int f = 0; f < 30; f++) osk_quest_sys_update(qs, dt, 0);
+    CHECK(osk_quest_flying_state(qs, REF_O) == 0);
+    osk_quest_actor_combat_state(qs, REF_O, 0, 0);
+    for (int f = 0; f < 30; f++) osk_quest_sys_update(qs, dt, 0);
+    CHECK(osk_quest_flying_state(qs, REF_O) != 0);
     std::printf("issue #18: orbit %.0f..%.0f from its middle at %.0f..%.0f u/s, %.1f times round; %u shouts in the air, longest stop %.1f s; "
                 "%u on the ground at %.0f\n", nearest, farthest, slowest, fastest, std::fabs(round) / 6.28319, (unsigned)shouts[1], longest, (unsigned)shouts[2], landed_z);
     std::printf("issue #18: fly-past: %u shout at y %.0f, %.0f u/s\n", (unsigned)shouts[3], past_y, past_v);

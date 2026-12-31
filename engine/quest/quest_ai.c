@@ -1255,7 +1255,10 @@ static void fly_steer(OskQuestSys *qs, AiActor *a, Spot *cur, const f32 want[3],
     for (int i = 0; i < 3; i++) a->fly_v[i] += dv[i] * f, cur->pos[i] += a->fly_v[i] * dt;
     fly_clear_ground(qs, a, cur, clear, dt);
     set_logical(qs, a->ref, cur->pos, cur->world, cur->cell);
-    osk_quest_dragon_grounded(qs, a->ref, 0); /* (a fight that ended as it came down left it "landed") */
+    /* (a fight that ended as it came down left it "landed"; in a fight that goes on it may well be on the ground: Odahviing
+     * in Dragonsreach's trap) */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(qs->dragon_ground); i++)
+        if (qs->dragon_ground[i] == a->ref && osk_q_cond_value(qs, OSK_CF_IS_IN_COMBAT, a->ref, 0, 0) == 0.f) qs->dragon_ground[i] = 0;
     a->moving = a->fly_stepped = 1;
     qs->ai_st.moves_logical++;
 }

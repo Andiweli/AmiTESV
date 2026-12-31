@@ -8256,7 +8256,7 @@ static void bot_break(OskInput *in, f32 dt) {
     for (u32 i = 0; i < CB.cap_n; i++) { /* (not with people beside it or behind: the Skaal who build at Miraak's pillar) */
         const OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
         const f32 x = CB.caps[i].feet[0] - eye[0], y = CB.caps[i].feet[1] - eye[1], on = x * d[0] + y * d[1];
-        if (!c || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
+        if (!c || CB.cap_ref[i] == 0x00039655u /* (Arvel hangs in what he is to cut) */ || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
         if (fabsf(x * d[1] - y * d[0]) < 90.f + 0.1f * on) { s_bot_break.t = 0.f; return; }
     }
     A.camera.yaw = atan2f(d[0], d[1]), A.camera.pitch = asinf(d[2]);
