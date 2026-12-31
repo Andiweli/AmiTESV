@@ -44,7 +44,8 @@ void take(const Thing &t) {
     const s32 had = osk_inv_count(osk_inv_player(), base);
     ig_press(OSK_BTN_CROSS, 40);
     if (says.find("Read") != std::string::npos) ig_until(900, [] { return osk_ui_screen() == OSK_UI_BOOK; });
-    if (osk_ui_screen() == OSK_UI_BOOK) ig_menu_up(OSK_UI_BOOK), ig_idle(20), ig_press(OSK_BTN_CROSS, 40); // read, and taken out of the menu
+    if (osk_ui_screen() == OSK_UI_BOOK) ig_menu_up(OSK_UI_BOOK), ig_idle(20);
+    for (int k = 0; k < 6 && osk_ui_screen() == OSK_UI_BOOK; k++) ig_press(OSK_BTN_CROSS, 40); // read, and taken out of the menu (once its pages are there)
     ig_menus_close(), ig_idle(20);
     IG_CHECK(osk_inv_count(osk_inv_player(), base) > had && osk_witems_is_taken(t.ref), "%s is taken (\"%s\")", t.name, says.c_str());
 }

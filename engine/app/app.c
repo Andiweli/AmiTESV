@@ -8394,7 +8394,11 @@ static void bot_break(OskInput *in, f32 dt) {
         const OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
         const f32 x = CB.caps[i].feet[0] - eye[0], y = CB.caps[i].feet[1] - eye[1], on = x * d[0] + y * d[1];
         if (!c || hangs_in_web(CB.cap_ref[i]) || c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE) || on < 0.f || on > (CB.pc.ranged ? 1500.f : 200.f)) continue;
-        if (fabsf(x * d[1] - y * d[0]) < 90.f + 0.1f * on) { s_bot_break.t = 0.f; return; }
+        if (fabsf(x * d[1] - y * d[0]) < 90.f + 0.1f * on) {
+            OSK_LOGI("bot: no blow at %08x: %08x is %.0f away, %.0f beside it (ranged %d)", (unsigned)s_bot_break.ref, (unsigned)CB.cap_ref[i], (double)on, (double)fabsf(x * d[1] - y * d[0]), CB.pc.ranged);
+            s_bot_break.t = 0.f;
+            return;
+        }
     }
     A.camera.yaw = atan2f(d[0], d[1]), A.camera.pitch = asinf(d[2]);
     if (!CB.pc.weapon_drawn) {
@@ -9642,8 +9646,9 @@ static int q3_ref_position(void *user, u32 ref, f32 pos[3], u32 *world, u32 *cel
         loaded = osk_actors_get_loaded(ref, &as);
         /* (nor one at a seat, a bed or his work: the actor module took him there. Pelagius lay in his bed, and the quest had him
          * where he had stood before; nor one who fights or has been beaten to his knees: the fight took him there. The moth priest
-         * knelt some steps away from where he was looked for, and no power aimed at him reached him) */
-        if (qs && !(loaded && (as.at_furniture || as.combat || as.kneels || (as.dragon && as.dragon != 255))) && osk_quest_ai_current_package(qs, ref)) {
+         * knelt some steps away from where he was looked for, and no power aimed at him reached him; nor one whose package leaves it to
+         * him what he does about the place: Cairine sat 1200 away in the Warrens from where the marker and the vampire's power looked) */
+        if (qs && !(loaded && (as.at_furniture || as.combat || as.kneels || (as.dragon && as.dragon != 255) || osk_quest_ai_about(qs, ref))) && osk_quest_ai_current_package(qs, ref)) {
             /* (asked a hundred times a frame: the search through all the game's things comes last) */
             const OskRecRefLoc *home = loaded && !osk_quest_ref_moved(qs, ref, NULL, NULL, NULL, NULL) ? (const OskRecRefLoc *)osk_rec_find(osk_quest_tables(qs)->refl, ref) : NULL;
             const int away = home && (DR.interior ? home->cell != DR.interior_cell : home->cell || home->world != DR.cur_world);
@@ -20638,6 +20643,7 @@ u32 osk_app_save_state(void *buf, u32 cap, const OskSaveMeta *meta_in, OskAppSav
         osk_save_put(&w, OSK_SAVE_CHUNK_MOUNT, OSK_MOUNT_SAVE_VERSION, &ms, (u32)sizeof ms);
     }
     SAVE_LAP(7);
+    chase_save(&w); /* CHAS: who comes after him through a door */
     wsta_save(&w); /* WSTA: gates, pillars, what glides; the summoned creature; the seat */
     app_phys_save(&w); /* PHYS: loose things that lie elsewhere now */
     SAVE_LAP(8);
@@ -20822,7 +20828,7 @@ OskResult osk_app_load_state(const void *data, u32 size) {
         osk_mount_init(&s_mount);
         sit_forget();
         osk_sit_init(&s_sit);
-        grab_forget(), orders_forget(), chase_forget();
+        grab_forget(), orders_forget(), chase_load(&img);
         summon_reset();
         beast_forget();
         vampire_forget(1);

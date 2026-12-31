@@ -242,7 +242,7 @@ static void stats(SwfVal id) {
             char fav[OSK_NAME_LEN];
             s32 v = osk_stat_get(name);
             for (u32 t = 1; t < OSK_ARRAY_COUNT(by_type); t++)
-                if (!strcmp(name, by_type[t])) v = n_type[t];
+                if (!strcmp(name, by_type[t])) v = t == 6 && v > n_type[t] ? v : n_type[t]; /* (6: counted as they are done; saves from before 1.5 have only the quests) */
             for (u32 h = 0; h < OSK_ARRAY_COUNT(k_holds); h++)
                 if (!strcmp(name, k_holds[h].name)) v = hold_bounty[h];
             if (!strcmp(name, "Quests Completed")) v = quests;

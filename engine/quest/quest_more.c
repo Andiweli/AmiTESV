@@ -683,6 +683,25 @@ static const u32 *find_rows(const OskQuestSys *qs, const f32 at[3], f32 radius, 
     *n = k.n;
     return k.row;
 }
+/* The people the table has in the player's space, kept while he is there: whom to ask when only people are looked for, however far
+ * (Solstheim's pillars ask for somebody within reach of the player every 5 s, wherever he walks: 22 ms each time on the Vita). */
+static const u32 *find_people(const OskQuestSys *qs, u32 *n) {
+    static struct { const void *tab; const u32 *of; u32 world, cell, n; u32 row[FIND_ROWS]; } k;
+    const OskRecTableHeader *h = (const OskRecTableHeader *)qs->t.refl;
+    const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)h + h->rows_offset);
+    const u32 world = qs->player_world, cell = qs->player_cell;
+    if (k.tab != h || k.of != qs->actor_rows || k.world != world || k.cell != cell) {
+        k.tab = h, k.of = qs->actor_rows, k.world = world, k.cell = cell, k.n = 0;
+        for (u32 i = 0; i < qs->nactor_rows && k.n <= FIND_ROWS; i++) {
+            const OskRecRefLoc *l = &rows[qs->actor_rows[i]];
+            if (l->cell != cell || (!cell && l->world != world)) continue;
+            if (k.n < FIND_ROWS) k.row[k.n] = qs->actor_rows[i];
+            k.n++;
+        }
+    }
+    *n = k.n > FIND_ROWS ? qs->nactor_rows : k.n;
+    return k.n > FIND_ROWS ? qs->actor_rows : k.row;
+}
 /* what never moved and is nobody stands where the table has it */
 static int find_in_table(const RefState *r, const OskRecRefLoc *l) { return l && !(r->flags & (RS_MOVED | RS_DYNAMIC)) && !(l->flags & OSK_REFL_ACTOR); }
 /* A state with nothing to look at: a thing that never moved (the table has it), or one that was put into another space. That
@@ -730,7 +749,7 @@ static u32 find_ref(OskQuestSys *qs, int what, u32 form, const f32 at[3], f32 ra
         const u32 *keys = (const u32 *)((const u8 *)qs->t.refl + h->keys_offset);
         const OskRecRefLoc *rows = (const OskRecRefLoc *)((const u8 *)qs->t.refl + h->rows_offset);
         u32 n = h->count;
-        const u32 *near_ = find_rows(qs, at, radius, &n);
+        const u32 *near_ = what == FIND_ACTOR ? find_people(qs, &n) : find_rows(qs, at, radius, &n);
         for (u32 j = 0; j < n; j++) {
             const u32 i = near_ ? near_[j] : j;
             if (rows[i].cell != cell || (!cell && rows[i].world != world)) continue; /* placed elsewhere (moved refs: their RefState) */
@@ -1498,7 +1517,8 @@ static int a_end_defer_kill(OskScriptCall *c, void *u) {
 static int a_kill_silent(OskScriptCall *c, void *u) { /* OnDying / OnDeath without the story manager's kill event */
     OskQuestSys *qs = QS(u);
     const u32 a = self_of(qs, c);
-    if (a && !osk_q_ref_dead(qs, a)) osk_q_actor_died(qs, a, arg_of(qs, c, 0));
+    const u32 by = arg_of(qs, c, 0);
+    if (a && !osk_q_ref_dead(qs, a) && !osk_q_kill_spares(qs, a, by)) osk_q_actor_died(qs, a, by);
     return done(c);
 }
 static int a_killer(OskScriptCall *c, void *u) { const u32 a = self_of(QS(u), c); return ret_o(c, osk_q_ref_dead(QS(u), a) ? osk_quest_ref_killer(a) : 0); }

@@ -7053,6 +7053,13 @@ u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref) {
     const int i = ai_slot_of(qs, ref);
     return i >= 0 ? qs->ai[i].pkg : 0;
 }
+/* 1 = its package has it about a place (a sandbox, a stroll) and nothing moves it just now: where it really is, it chose itself */
+int osk_quest_ai_about(const OskQuestSys *qs, u32 ref) {
+    const int i = ai_slot_of(qs, ref);
+    if (i < 0) return 0;
+    const AiActor *a = &qs->ai[i];
+    return a->pkg && !a->moving && !a->walking && (a->proc == OSK_AIPROC_SANDBOX || a->proc == OSK_AIPROC_WANDER);
+}
 int osk_quest_actor_has_task(void *user, u32 ref) {
     OskQuestSys *qs = (OskQuestSys *)user;
     if (!qs || !qs->t.pkai || !ref) return 0;

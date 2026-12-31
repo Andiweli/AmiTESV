@@ -1206,11 +1206,26 @@ static int g_increment_skill_by(OskScriptCall *c, void *u) {
     return done(c);
 }
 static int a_is_dead(OskScriptCall *c, void *u) { return ret_b(c, osk_q_ref_dead(QS(u), sref(QS(u), c))); }
+/* Whom Actor.Kill does not kill (TESV.exe 0x8da960, 0x6d6b30, 0x6aadf0): the invulnerable, children, and who is essential, or
+ * protected unless it is the player who kills him: they go down and get up again (Neloth, in the water of Nchardak, whose
+ * trigger kills whoever touches it). KillEssential is the script's own: it takes the flag off the base of who is unique, first. */
+int osk_q_kill_spares(OskQuestSys *qs, u32 a, u32 killer) {
+    if (!a || a == OSK_PLAYER_REF || osk_q_ref_dead(qs, a) || osk_quest_actor_state(qs, a) & (OSK_QAS_DEFERRED_KILL | OSK_QAS_RAISED)) return 0;
+    const u32 p = osk_quest_actor_protection(qs, a);
+    if ((p & (OSK_QACT_INVULNERABLE | OSK_QACT_GHOST)) == OSK_QACT_INVULNERABLE || osk_q_is_child(qs, a)) return 1;
+    if (!(p & OSK_QACT_ESSENTIAL) && (!(p & OSK_QACT_PROTECTED) || killer == OSK_PLAYER_REF)) return 0;
+    f32 left = 0.f;
+    OSK_LOGI("quest: a script's Kill spares %08x (protection %x): he goes down", (unsigned)a, (unsigned)p);
+    if (osk_quest_actor_bleeding(qs, a)) return 1;
+    if (!qs->avf.get || !qs->avf.get(qs->avf.user, a, OSK_AV_IDX_HEALTH, 0, &left)) return 1; /* (not about) */
+    if (!qs->avf.set || !qs->avf.set(qs->avf.user, a, OSK_AV_IDX_HEALTH, OSK_QAV_MOD, -left - 1.f) || !osk_quest_actor_bleeding(qs, a)) osk_quest_actor_bleedout(qs, a);
+    return 1;
+}
 static int a_kill(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
-    u32 f = sref(qs, c);
+    const u32 f = sref(qs, c), by = aref(qs, c, 0);
     /* Q3: shared with combat kills (OnDeath on the ref + alias scripts); T-QUEST: + the story manager 'KILL' event */
-    osk_quest_actor_killed(qs, f, aref(qs, c, 0));
+    if (!osk_q_kill_spares(qs, f, by)) osk_quest_actor_killed(qs, f, by);
     return done(c);
 }
 int osk_quest_ref_resurrect(OskQuestSys *qs, u32 f) {
@@ -2208,7 +2223,7 @@ static const NativeDef kNatives[] = {
     {"Actor", "GetBaseActorValue", a_get_base_av}, {"Actor", "ForceActorValue", a_force_av},
     {"Actor", "GetLevel", a_get_level}, {"Game", "AdvanceSkill", g_advance_skill},
     {"Game", "IncrementSkill", g_increment_skill}, {"Game", "IncrementSkillBy", g_increment_skill_by}, {"Actor", "IsDead", a_is_dead}, {"Actor", "Kill", a_kill},
-    {"Actor", "KillEssential", a_kill}, {"Actor", "Resurrect", a_resurrect}, {"Actor", "GetActorBase", a_actor_base},
+    {"Actor", "Resurrect", a_resurrect}, {"Actor", "GetActorBase", a_actor_base},
     {"Actor", "GetLeveledActorBase", a_leveled_base}, {"Actor", "IsInFaction", a_in_faction},
     {"Actor", "GetFactionRank", a_faction_rank}, {"Actor", "AddToFaction", a_add_faction},
     {"Actor", "RemoveFromFaction", a_remove_faction}, {"Actor", "SetFactionRank", a_set_faction_rank},

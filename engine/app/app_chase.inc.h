@@ -10,12 +10,34 @@
 #define FLEE_DOOR_FOE 200.f    /* fCombatFleeDoorTargetCheckDistance */
 #define FLEE_DOOR_AGAIN_S 30.f /* fCombatFleeLastDoorRestrictTime */
 static struct {
-    struct { u32 ref; f32 t; u8 fled, put; } c[CHASE_MAX + 1u]; /* on the way to the door, there in t seconds; fled: was through it before him; put: is there, and its body comes */
+    struct { u32 ref; f32 t; u8 fled, put, saved; } c[CHASE_MAX + 1u]; /* on the way to the door, there in t seconds; fled: was through it before him; put: is there, and its body comes; saved: out of a save, which does not say that it fights */
     u32 n, door, world, cell;                /* the door, where it leads */
     f32 pos[3], heading;
     struct { u32 ref; f32 t; OskDoorLink l; f32 at[3]; u8 on, gone; } f[CHASE_MAX]; /* who runs: thought of a door t seconds ago, takes it, is through it */
 } s_chase;
 static void chase_forget(void) { memset(&s_chase, 0, sizeof s_chase); }
+/* In a save (one is made right behind a door): who is still on the way. */
+#define CHASE_CHUNK OSK_FOURCC('C', 'H', 'A', 'S')
+typedef struct { u32 n, door, world, cell; f32 pos[3], heading; struct { u32 ref; f32 t; u32 fled; } c[CHASE_MAX]; } ChaseSave;
+static void chase_save(OskSaveWriter *w) {
+    ChaseSave cs = {.door = s_chase.door, .world = s_chase.world, .cell = s_chase.cell, .heading = s_chase.heading};
+    memcpy(cs.pos, s_chase.pos, sizeof cs.pos);
+    for (u32 i = 0; i < s_chase.n; i++)
+        if (!s_chase.c[i].put) cs.c[cs.n].ref = s_chase.c[i].ref, cs.c[cs.n].t = s_chase.c[i].t, cs.c[cs.n++].fled = s_chase.c[i].fled;
+    if (cs.n) osk_save_put(w, CHASE_CHUNK, 1, &cs, (u32)sizeof cs);
+}
+static void chase_load(const OskSaveImage *img) {
+    u32 n = 0;
+    ChaseSave cs;
+    const void *p = osk_save_find(img, CHASE_CHUNK, &n, NULL);
+    chase_forget();
+    if (!p || n != sizeof cs) return;
+    memcpy(&cs, p, sizeof cs);
+    if (cs.n > CHASE_MAX || !(fabsf(cs.pos[0]) < 1e7f && fabsf(cs.pos[1]) < 1e7f && fabsf(cs.pos[2]) < 1e7f && fabsf(cs.heading) < 100.f)) return;
+    s_chase.door = cs.door, s_chase.world = cs.world, s_chase.cell = cs.cell, s_chase.heading = cs.heading;
+    memcpy(s_chase.pos, cs.pos, sizeof cs.pos);
+    for (; s_chase.n < cs.n; s_chase.n++) s_chase.c[s_chase.n].ref = cs.c[s_chase.n].ref, s_chase.c[s_chase.n].t = osk_f32_in(cs.c[s_chase.n].t, 0.f, 60.f), s_chase.c[s_chase.n].fled = cs.c[s_chase.n].fled != 0, s_chase.c[s_chase.n].saved = 1;
+}
 static int chase_on(u32 ref) {
     for (u32 i = 0; i < s_chase.n; i++) if (s_chase.c[i].ref == ref) return 1;
     return 0;
@@ -52,12 +74,12 @@ static void chase_leave(const OskDoorLink *l, const Travel *d) {
         if (c->lost_t + t >= OSK_LOST_AFTER_S) continue;
         u32 at = s_chase.n;
         for (; at && s_chase.c[at - 1u].t > t; at--) s_chase.c[at] = s_chase.c[at - 1u];
-        s_chase.c[at].ref = c->ref_id, s_chase.c[at].t = t, s_chase.c[at].fled = s_chase.c[at].put = 0;
+        s_chase.c[at].ref = c->ref_id, s_chase.c[at].t = t, s_chase.c[at].fled = s_chase.c[at].put = s_chase.c[at].saved = 0;
         if (s_chase.n < CHASE_MAX) s_chase.n++;
     }
     for (u32 i = 0; i < CHASE_MAX && s_chase.n < CHASE_MAX; i++) /* whom he follows has run on from there */
         if (s_chase.f[i].ref && s_chase.f[i].gone && s_chase.f[i].l.ref_form_id == l->ref_form_id)
-            s_chase.c[s_chase.n].ref = s_chase.f[i].ref, s_chase.c[s_chase.n].t = 0.f, s_chase.c[s_chase.n].put = 0, s_chase.c[s_chase.n++].fled = 1, s_chase.f[i].ref = 0;
+            s_chase.c[s_chase.n].ref = s_chase.f[i].ref, s_chase.c[s_chase.n].t = 0.f, s_chase.c[s_chase.n].put = s_chase.c[s_chase.n].saved = 0, s_chase.c[s_chase.n++].fled = 1, s_chase.f[i].ref = 0;
     for (u32 i = 0; i < s_chase.n; i++) if (!s_chase.c[i].fled) OSK_LOGI("combat: %08x comes after the player through door %08x, %.1f s behind", (unsigned)s_chase.c[i].ref, (unsigned)s_chase.door, (double)s_chase.c[i].t);
 }
 /* Out of the door, not into who stands there; so far from it at the least. */
@@ -89,7 +111,7 @@ static void chase_step(f32 dt) {
     for (u32 i = 0; i < s_chase.n; i++) {
         if ((s_chase.c[i].t -= dt) > 0.f || !here || DR.phase == OSK_APP_TRANSITION_FADE_OUT) continue;
         const u32 ref = s_chase.c[i].ref;
-        const int fled = s_chase.c[i].fled;
+        const int fled = s_chase.c[i].fled, saved = s_chase.c[i].saved;
         OskCombatant *c = osk_combatant_get(ref);
         if (s_chase.c[i].put) {
             if (cb_cap(ref) >= 0 || s_chase.c[i].t < -5.f) s_chase.c[i--] = s_chase.c[--s_chase.n];
@@ -97,14 +119,16 @@ static void chase_step(f32 dt) {
         }
         const u32 k = i;
         s_chase.c[i].put = 1;
-        if (!c || c->flags & OSK_CBT_F_DEAD || osk_actors_is_dead(ref)) continue;
-        if (!fled && ((c->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT)) != (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT) || CB.pc.dead ||
+        if (c ? c->flags & OSK_CBT_F_DEAD : !fled && !saved) continue;
+        if (osk_actors_is_dead(ref) || osk_quest_ref_disabled(qs, ref) == 1) continue;
+        if (!fled && ((!saved && (c->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT)) != (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT)) || CB.pc.dead ||
                       !passes_lock(qs, ref, s_chase.door))) continue; /* (the left-behind rule ends its fight) */
         f32 at[3];
         chase_spot(k, fled ? 400.f : 0.f, at);
         osk_quest_put_ref(qs, ref, at, s_chase.heading, s_chase.world, s_chase.cell);
         OSK_LOGI("combat: %08x %s the door, %.0f from it", (unsigned)ref, fled ? "has run on from" : "is through", (double)hypotf(at[0] - s_chase.pos[0], at[1] - s_chase.pos[1]));
-        if (fled) continue;
+        if (fled || !c) continue;
+        if (saved && c->flags & OSK_CBT_F_HOSTILE) c->flags |= OSK_CBT_F_IN_COMBAT;
         c->lost_t = c->far_t = 0.f, c->area_on = c->area_back = 0;
         memcpy(c->last_seen, A.player.pos, sizeof c->last_seen);
     }

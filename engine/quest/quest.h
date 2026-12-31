@@ -1122,6 +1122,7 @@ int osk_quest_ai_directive(const OskQuestSys *qs, u32 ref, OskQuestAiDirective *
 void osk_quest_ai_struck(OskQuestSys *qs, u32 ref); /* a blow or a shot of its UseWeapon package */
 int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit); /* who does that keeps from it: bit 0 hello to the player, 7 idle chatter */
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref);                       /* 0 = none */
+int osk_quest_ai_about(const OskQuestSys *qs, u32 ref); /* 1 = about a place by itself (a sandbox), not on a way of the package's */
 void osk_quest_ai_evaluate(OskQuestSys *qs, u32 ref);                                  /* EvaluatePackage */
 /* Advances packages, trigger volumes and emulated animation events by dt (called by osk_quest_sys_update). */
 void osk_quest_ai_update(OskQuestSys *qs, f32 dt);

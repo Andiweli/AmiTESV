@@ -328,7 +328,7 @@ static u32 pkg_ref(const OskQuestSys *qs, u32 actor, u32 index) {
     default: return in->a;
     }
 }
-static int is_child(OskQuestSys *qs, u32 ref) { /* the race says so (DATA 0x4); without race records, the voice */
+int osk_q_is_child(OskQuestSys *qs, u32 ref) { /* the race says so (DATA 0x4); without race records, the voice */
     const OskRecRace *r = qs->t.race ? (const OskRecRace *)osk_rec_find(qs->t.race, osk_q_race_of(qs, ref)) : NULL;
     if (r) return (r->flags & 4u) != 0;
     switch (osk_quest_voice_type(qs, ref)) { case 0x13ae8u: case 0x13ae9u: return 1; default: return 0; } /* MaleChild, FemaleChild */
@@ -1524,7 +1524,7 @@ static int func_value(OskQuestSys *qs, const OskRecCond *c, u32 subj, const OskC
     }
     case OSK_CF_IS_IN_COMBAT: *v = (f32)(fights(qs, subj) != 0); return 1; /* T-QUEST8 */
     case OSK_CF_GET_LOCKED: *v = (f32)(subj && osk_q_ref_is_locked(qs, subj)); return 1; /* T-QUEST8 */
-    case OSK_CF_IS_CHILD: *v = (f32)(subj && is_child(qs, subj)); return 1;
+    case OSK_CF_IS_CHILD: *v = (f32)(subj && osk_q_is_child(qs, subj)); return 1;
     default: return more_value(qs, c, subj, ctx, v);
     }
 #undef RP

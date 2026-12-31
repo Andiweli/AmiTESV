@@ -2764,3 +2764,16 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **Giving up** (weapon put away) counts only if a guard of a hold he owes fights him or is after him; only then does the ten-minute
   `fCombatYieldRetryTime` run (TESV.exe 0x73ba00). Before, putting the sword away anywhere with a bounty used it up. #278: while a guard
   talks about the bounty nobody strikes; `ingame_fines.cpp`, part `band`.
+- **Who comes after the player through a door is in the save** (chunk `CHAS`, only while somebody is on the way): the autosave behind a door
+  used to lose him. `ingame_doors.cpp`, `OSK_DOOR_CASE=8`.
+- **Statistics**: a quest reset takes its count back (0x6a5190, status 2), so quests are counted from their flags; "Misc Objectives Completed"
+  counts objectives of miscellaneous quests, each time (0x6a52f0).
+- **Actor.Kill spares** whom TESV.exe 0x6aadf0 spares (`osk_q_kill_spares`): essential people, protected ones unless the player is the killer, the
+  invulnerable and children. They go down and get up. `KillEssential` is the script's own function (SetEssential(false) on the unique, then Kill).
+  Before that Neloth died for good in the water of Nchardak, whose trigger kills whoever touches it (blackbooks, DLC2TTR1).
+- **Where people are who have a quest's package about a place** (`osk_quest_ai_about`): where they really are while loaded, not where the package began.
+- **FindRandomActor / FindClosestActor** go through the actors of the space only (`find_people`): 22 ms every 5 s at Solstheim's pillars before.
+- **Test player:** a quest line that "is not begun" on a save may just lack somebody he has killed himself (Deor, protected): `who REF` says "dead".
+- **Vahlok's tomb** (DLC2SV01 702): the test player strikes no statue while somebody stands behind it; Tharstan did, twice in a row, and he went
+  round and round ("bot: no blow at ..."). From the save made there he got on at once. Hakon's `Kill(None)` in MQ206 87 is meant to put him down only.
+- **Talking to someone asleep** is right (0x5672c0: only while they lie down or get up they can't be spoken to).

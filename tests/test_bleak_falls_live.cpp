@@ -370,7 +370,11 @@ static void arvel() {
         if (osk_actors_get(0x39655, &a) && std::hypot(a.pos[0] - F->player_pos[0], a.pos[1] - F->player_pos[1]) > 1500) walk(a.pos[0], a.pos[1], 60, 600.f);
     }
     for (int i = 0; i < 12 && !osk_quest_ref_dead(QS(), 0x39655); i++) { // (he gets away round corners)
-        if (osk_actors_get(0x39655, &a) && std::hypot(a.pos[0] - F->player_pos[0], a.pos[1] - F->player_pos[1]) > 400) go(a.pos[0], a.pos[1] + 120, a.pos[2] + 4);
+        if (osk_actors_get(0x39655, &a) && std::hypot(a.pos[0] - F->player_pos[0], a.pos[1] - F->player_pos[1]) > 400)
+            for (int k = 0; k < 4; k++) { // beside him, on whichever side there is a floor (where he waits, at MS13ArvelRun02MarkerREF, there is none to the north)
+                go(a.pos[0] + (k == 1 ? 90.f : k == 2 ? -90.f : 0.f), a.pos[1] + (k == 0 ? 120.f : k == 3 ? -90.f : 0.f), a.pos[2] + 4);
+                if (std::fabs(F->player_pos[2] - a.pos[2]) < 60.f) break;
+            }
         fight(0x39655, 25);
     }
     EXPECT(osk_quest_ref_dead(QS(), 0x39655));

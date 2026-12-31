@@ -684,6 +684,8 @@ int osk_q_ref_gone(const OskQuestSys *qs, u32 form);
 u32 osk_q_refs_reclaim(OskQuestSys *qs); /* frees rows that say nothing; returns how many */
 /* T-QUEST4: dead = killed / Kill() (RS_DEAD), or a placed body (ACHR "Starts Dead") not resurrected */
 int osk_q_ref_dead(OskQuestSys *qs, u32 form);
+int osk_q_is_child(OskQuestSys *qs, u32 ref);
+int osk_q_kill_spares(OskQuestSys *qs, u32 a, u32 killer); /* Actor.Kill does not kill him: he goes down, if anything */
 void osk_q_boss_state(OskQuestSys *qs, u32 ref); /* quest_reset.c: it died or got up: is its location cleared? */
 void osk_q_location_set_cleared(OskQuestSys *qs, u32 loc, int on);
 void osk_q_cell_crossed(OskQuestSys *qs, u32 ref, int was_loaded); /* quest_more.c: a script moved it; it may have left, or come into, the loaded cells */

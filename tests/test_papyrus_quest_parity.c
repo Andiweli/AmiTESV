@@ -1897,7 +1897,9 @@ static void town_factions_places(void) {
     EXPECT(Nb("location", "hascommonparent", TOWN, O(DEEP), O(0)) && Nb("location", "hascommonparent", TOWN, O(DEEP), O(KW_LINK)) && !Nb("location", "hascommonparent", TOWN, O(DEEP), O(KW_TOWN)) && !Nb("location", "hascommonparent", TOWN, O(FAR), O(0)));
     EXPECT(Nb("location", "hasreftype", TOWN, O(RT_BOSS)) && !Nb("location", "hasreftype", DEEP, O(RT_BOSS)) && N0b("location", "isloaded", TOWN) && !N0b("location", "isloaded", FAR));
     EXPECT(N("location", "getreftypealivecount", TOWN, O(RT_BOSS)).v.i == 2 && N("location", "getreftypedeadcount", TOWN, O(RT_BOSS)).v.i == 0);
-    N("actor", "kill", BORIS, O(0));
+    N("actor", "kill", BORIS, O(0)); /* protected: only the player kills him (TESV.exe 0x6aadf0) */
+    EXPECT(!N0b("actor", "isdead", BORIS) && N("location", "getreftypedeadcount", TOWN, O(RT_BOSS)).v.i == 0);
+    N("actor", "kill", BORIS, O(PLAYER));
     EXPECT(N("location", "getreftypealivecount", TOWN, O(RT_BOSS)).v.i == 1 && N("location", "getreftypedeadcount", TOWN, O(RT_BOSS)).v.i == 1);
     /* cells */
     EXPECT(N0b("cell", "isinterior", CELL) && N0b("cell", "isattached", CELL) && !N0b("cell", "isattached", CELL2));
@@ -2239,8 +2241,15 @@ static void town_people(void) {
     EXPECT(cond(361, 0, 0, BORIS, 0, OSK_COND_GE, 2.9f, NULL) && cond(361, 0, 0, BORIS, 0, OSK_COND_LE, 3.1f, NULL));
     CALL0("actor", "resurrect", BORIS);
     EXPECT(!N0b("actor", "isdead", BORIS) && is(46, 0, 0, BORIS, 0.f));
+    N("actor", "killsilent", WOLF, O(0)); /* (invulnerable, see above) */
+    EXPECT(!N0b("actor", "isdead", WOLF));
+    N("actorbase", "setinvulnerable", NPC_WOLF, B(0));
     N("actor", "killsilent", WOLF, O(0));
     EXPECT(N0b("actor", "isdead", WOLF));
+    N("actorbase", "setessential", NPC_ANNA, B(1));
+    N("actor", "kill", ANNA, O(PLAYER));
+    N("actor", "kill", CHILD, O(PLAYER));
+    EXPECT(!N0b("actor", "isdead", ANNA) && !N0b("actor", "isdead", CHILD));
     /* the encounter's level when the game does not say: the player's 20 by fLeveledActorMult*: easy a third, ... */
     static const s32 enc[5] = {6, 13, 20, 25, 20};
     for (s32 i = 0; i < 5; i++) EXPECT(N("objectreference", "calculateencounterlevel", CRATE, I(i)).v.i == enc[i]);

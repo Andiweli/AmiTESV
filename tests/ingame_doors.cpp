@@ -150,10 +150,10 @@ bool out_by(const OskDoorLink &l) { // the door, as he uses it
     ig_press(OSK_BTN_CROSS, 1);
     return ig_settle(done) && !ig_frame()->interior;
 }
-void enemy(u32 base, const char *who, bool comes) {
+void enemy(u32 base, const char *who, bool comes, bool saved = false) { // saved: saved right behind the door, and loaded
     if (!into_inn()) return;
     const OskDoorLink l = way_out();
-    const u32 r = near_front(base, l, 420.f);
+    const u32 r = near_front(base, l, saved ? 800.f : 420.f);
     OskCombatant *c = osk_combatant_get(r);
     if (!c) { IG_CHECK(false, "a %s", who); return; }
     c->flags |= OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT, c->lost_t = 0.f;
@@ -161,6 +161,14 @@ void enemy(u32 base, const char *who, bool comes) {
     c->last_seen[0] = p.x, c->last_seen[1] = p.y, c->last_seen[2] = p.z;
     ig_until(60, [&] { return c->target == 1; });
     IG_CHECK(fights(r) && out_by(l), "a %s fights the player, who goes out by the door", who);
+    if (saved) {
+        OskActorState s;
+        IG_CHECK(!here(r, &s), "the %s is not there yet", who);
+        const std::vector<u8> b = ig_save();
+        ig_travel(IG_TAMRIEL, 0, {4000.f, -20000.f, -5000.f}, 0.f), ig_idle(30); // (that fight is over)
+        const u32 done = ig_frame()->transitions_done;
+        IG_CHECK(!b.empty() && osk_app_load_state(b.data(), (u32)b.size()) == OSK_OK && ig_settle(done), "the save is loaded");
+    }
     const bool came = ig_until(300, [&] { OskActorState s; return here(r, &s); });
     const f32 d = off(r);
     if (!comes) { IG_CHECK(!came && !fights(r), "a %s can't open it and stays behind, the fight is over", who); return; }
@@ -308,6 +316,7 @@ void ig_doors(const std::string &data) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (!only || (u32)std::atoi(only) == i) follow(k[i], first);
     const auto one = [&](u32 i) { return !only || (u32)std::atoi(only) == OSK_ARRAY_COUNT(k) + i; };
     if (one(0)) back(first), enemy(BANDIT, "bandit", true);
+    if (one(0)) back(first), enemy(BANDIT, "bandit", true, true);
     if (one(1)) back(first), enemy(WOLF, "wolf", false);
     if (one(2)) back(first), runs();
     if (one(3)) back(first), company();

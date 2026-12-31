@@ -17,6 +17,7 @@
 #include "core/mem.h"
 #include "core/profile.h"
 #include "core/say.h"
+#include "game/stats.h"
 
 #define CELL_SIZE 4096.0f
 
@@ -1868,6 +1869,7 @@ const char *osk_q_objective_set(OskQuestSys *qs, u32 quest, u32 objective, u32 b
     } else if (before == OSK_QOBJ_DISPLAYED && on && (!(s->flags & QS_COMPLETED) || q->type == QUEST_MISC))
         news_add(qs, quest, bit == OSK_QOBJ_COMPLETED ? OSK_QNEWS_OBJECTIVE_DONE : OSK_QNEWS_OBJECTIVE_FAILED, objective);
     if (bit == OSK_QOBJ_COMPLETED && on) qs->st.objectives_done++;
+    if (*st == (OSK_QOBJ_COMPLETED | OSK_QOBJ_DISPLAYED) && *st != before && q->type == QUEST_MISC) osk_stat_add("Misc Objectives Completed", 1); /* each of them, and again (0x6a52f0) */
     if (qs->cfg.hooks.objective)
         qs->cfg.hooks.objective(qs->cfg.hooks.user, quest, objective, bit == OSK_QOBJ_DISPLAYED ? 1 : bit == OSK_QOBJ_COMPLETED ? 2 : 3, text);
     OSK_LOGI("quest %s: objective %u %s%s: %s", osk_quest_edid(qs, quest), objective,
