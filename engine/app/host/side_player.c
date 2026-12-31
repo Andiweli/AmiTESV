@@ -1148,6 +1148,10 @@ static void sp_next(OskQuestSys *qs, u32 q, const f32 pos[3], u32 world, u32 cel
     }
     if (!osk_quest_is_running(qs, q) && (sp_arrival_of(qs, q, g) || sp_level(qs, q, g))) return;
     if (replay_interact_pick(qs, q, st) || (osk_quest_is_running(qs, q) && bot_related_pick(qs, q))) goto act;
+    if (osk_quest_player_race(qs) == 0x0200283Au && q != 0x0201909Fu) { /* a Vampire Lord uses no levers and springs: himself again (Revert Form) */
+        static f32 since = -100.f;
+        if (qs->fx_clock - since > 30.f || qs->fx_clock < since) { since = qs->fx_clock, g->how = OSK_SIDE_SHOUT, g->item = 0x0200CD5Cu; return; }
+    }
     if (bot_plant(qs, q) || bot_wear(qs) || bot_fetch(qs, q, st)) { SP.ntalked = 0; if (!g->how) g->how = OSK_SIDE_DID; return; }
     if (bot_cast(qs, q)) { if (!g->how) g->how = OSK_SIDE_DID; return; }
     static u32 stood; /* (the Companions' farewell to Kodlak ends by itself, after ten minutes) */
