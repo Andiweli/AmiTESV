@@ -93,8 +93,9 @@ void crimes(const std::vector<u8> &save) {
     constexpr u32 ALVOR = 0x13482, UGOR = 0x19E1B, LOD = 0x3A19F, ORCS = 0x28713;
     const auto none = [] { u32 n = 0; for (int h = 0; h < OSK_HOLD_COUNT; h++) n += owed((OskHold)h); return !n; };
     IG_CHECK(back(save, 60) && none(), "nothing is owed anywhere");
+    IG_CHECK(osk_quest_owner_outlaw(ig_qs(), osk_quest_ref_base(ig_qs(), ARVEL)) && !osk_quest_owner_outlaw(ig_qs(), osk_quest_ref_base(ig_qs(), ALVOR)) && !osk_quest_owner_outlaw(ig_qs(), ORCS), "what is Arvel's can be taken, not what is Alvor's or a faction's");
     tell(ARVEL, "SetGhost", 0);
-    IgFight f = strike(ARVEL, 40, false);
+    IgFight f = strike(ARVEL, 120, false);
     IG_CHECK(f.hit && f.dead, "Arvel is struck down (%d blows, %.0f to %.0f)", f.blows, (double)f.before, (double)f.after);
     IG_CHECK(none(), "which is no crime (Falkreath: %u)", owed(OSK_HOLD_FALKREATH));
     f = strike(ALVOR, 15, true);

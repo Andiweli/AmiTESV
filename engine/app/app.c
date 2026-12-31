@@ -4636,9 +4636,9 @@ static int app_crime_report_witnessed(OskCrimeKind kind, u32 amount, u32 victim,
 
 /* Something was stolen: a crime where it was seen, and what it was worth adds up with the hold (Faction.GetStolenItemValue*:
  * the thieves' jobs ask for 500 gold in goods from a city). The unseen part is the original's (TESV.exe 0x6CC0D0). */
-static void app_crime_theft(u32 val) {
+static void app_crime_theft(u32 val, u32 owner) {
     const OskHold hold = app_current_hold();
-    const int seen = app_crime_report_witnessed(OSK_CRIME_THEFT, val, 0u, 0) >= 0;
+    const int seen = !osk_quest_owner_outlaw(osk_quest_app_sys(), owner) && app_crime_report_witnessed(OSK_CRIME_THEFT, val, 0u, 0) >= 0;
     if (osk_quest_app_sys()) osk_quest_add_stolen_value(osk_quest_app_sys(), osk_crime_hold_faction(hold), (s32)val, seen);
 }
 
@@ -14503,7 +14503,7 @@ static int take_item(const OskWorldItemTarget *t, const char *name) {
         osk_stat_add("Items Stolen", n);
         if (CB.ok) {
             const u32 val = (u32)((it.value > 0 ? it.value : 1) * (n > 0 ? n : 1));
-            app_crime_theft(val);
+            app_crime_theft(val, owner_of(t->ref, DR.interior ? DR.interior_cell : 0));
         }
     }
     if (t->owned) osk_quest_item_owner(osk_quest_app_sys(), owner_of(t->ref, DR.interior ? DR.interior_cell : 0));
@@ -14672,7 +14672,7 @@ void osk_app_item_acquired(u32 form, s32 count, u32 container_ref, int stolen) {
         osk_stat_add("Items Stolen", count);
         if (CB.ok) {
             const u32 val = (u32)((it.value > 0 ? it.value : 1) * (count > 0 ? count : 1));
-            app_crime_theft(val);
+            app_crime_theft(val, owner_of(container_ref, DR.interior ? DR.interior_cell : 0));
         }
     }
     if (it.kind == OSK_ITEM_GOLD) osk_stat_add("Gold Found", count);

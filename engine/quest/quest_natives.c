@@ -1293,6 +1293,10 @@ u32 osk_quest_crime_told(OskQuestSys *qs, u32 witness, u32 victim, u32 wronged, 
             looks_away(qs, victim, keys[i], f[i].flags, ignore)) return 0;
     return own;
 }
+int osk_quest_owner_outlaw(const OskQuestSys *qs, u32 owner) {
+    const OskRecNpc *n = qs && owner ? osk_q_npc_part(qs, owner, OSK_TPL_FACTIONS) : NULL;
+    return n && !n->crime_faction;
+}
 u32 osk_quest_crime_faction(OskQuestSys *qs, u32 actor) { return qs && actor ? osk_q_crime_faction(qs, actor) : 0; }
 u32 osk_q_npc_part_form(const OskQuestSys *qs, u32 base, u32 tpl_flag) {
     const OskRecNpc *n = base && qs->t.npc ? (const OskRecNpc *)osk_rec_find(qs->t.npc, base) : NULL;

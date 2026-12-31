@@ -349,6 +349,7 @@ int osk_quest_is_guard(const OskQuestSys *qs, u32 actor_ref);
  * 0 = he says nothing. `ignore` = OSK_FACT_F_IGNORE_* of that kind of crime. */
 u32 osk_quest_crime_told(OskQuestSys *qs, u32 witness, u32 victim, u32 wronged, u32 ignore);
 u32 osk_quest_crime_faction(OskQuestSys *qs, u32 actor); /* Actor.GetCrimeFaction */
+int osk_quest_owner_outlaw(const OskQuestSys *qs, u32 owner); /* the NPC_ something belongs to has no crime faction: taking it is no crime (TESV.exe 0x6cc0d0) */
 /* Marks an actor as alarmed about `criminal` (GetAlarmed condition, used during guard arrest force-greet). */
 void osk_quest_set_alarmed(OskQuestSys *qs, u32 actor, u32 criminal);
 u32 osk_quest_story_bribe(OskQuestSys *qs, u32 actor, s32 gold);                                           /* 'BRIB' */
