@@ -53,10 +53,10 @@ const Edition kPlugins[] = {{"skyrim.esm", RUNS(kSkyrim)}, {"update.esm", RUNS(k
 #undef RUNS
 
 // What the 2011 records of this edition name themselves: words and tastes for horses' manes and wolves' steps, the pictures
-// of rock faces, ways to walk that replace old ones, and what a pedlar's chest is.
+// of rock faces, ways to walk that replace old ones.
 bool named_by_2011(u32 type) {
     static const u32 kTypes[] = {tag("KYWD"), tag("NAVM"), tag("FSTP"), tag("IPDS"), tag("IPCT"), tag("ARMA"),
-                                 tag("IMGS"), tag("TXST"), tag("LVLI"), tag("CONT")};
+                                 tag("IMGS"), tag("TXST"), tag("LVLI")};
     return std::find(std::begin(kTypes), std::end(kTypes), type) != std::end(kTypes);
 }
 
@@ -87,7 +87,7 @@ bool special_edition_id(const std::string &plugin, u32 id) {
 
 bool special_edition_extra(const std::string &plugin, u32 id, u32 type) {
     if (!special_edition_id(plugin, id)) return false;
-    if (id == 0x327f && type == tag("REFR")) return false;  // the chest the hunting pedlars sell from
+    if ((id == 0x327e && type == tag("CONT")) || (id == 0x327f && type == tag("REFR"))) return false;  // the hunting pedlars' chest
     return !named_by_2011(type) || (type == tag("TXST") && special_edition_old(1u << 24 | id) >> 24 != 1);
 }
 

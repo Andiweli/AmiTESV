@@ -384,7 +384,14 @@ static bool even_shine(const std::string &path) {
 
 // The greatest side a picture has in the 2011 game, for the kinds that are smaller there than the converter's own limits
 // (tools/oskc/texture.cpp), which make most of the others the same again; 0 = as it is. (osk-editions textures)
+#include "dds_se_sizes.inc.h"
+
 static u32 want_size(const std::string &path, u32 side) {
+    if (starts_with(path, "textures/") && ends_with(path, ".dds")) {
+        const std::string name = path.substr(9, path.size() - 13);
+        const auto *e = std::end(kSides), *k = std::lower_bound(std::begin(kSides), e, name, [](const auto &a, const std::string &b) { return a.name < b; });
+        if (k != e && k->name == name) return k->side;
+    }
     if (starts_with(path, "textures/actors/character/facegendata/facetint/") || path.find("/tintmasks/") != std::string::npos) return 256;
     if (starts_with(path, "textures/actors/character/eyes/") || starts_with(path, "textures/actors/character/female/facedetails/") || path.find("brows/") != std::string::npos) return 128;
     // what is worn is just twice as large, from 1024 on; weapons are up to four times

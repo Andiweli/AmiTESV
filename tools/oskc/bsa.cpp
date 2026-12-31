@@ -201,6 +201,10 @@ bool BsaArchive::parse() {
             }
         }
         index_.clear();
+        // Creation Club's things in the Special Edition's archives stay out, as its records do (esm_se.cpp)
+        if (version_ == 105)
+            files_.erase(std::remove_if(files_.begin(), files_.end(), [](const BsaFile &f) {
+                return f.path.find("/creationclub/") != std::string::npos || f.path.find("/bgssse") != std::string::npos; }), files_.end());
         for (u32 i = 0; i < files_.size(); i++) index_[osk_path_key(files_[i].path.c_str())] = i;
     } catch (const std::exception &e) {
         err_ = path_ + ": " + e.what();
