@@ -125,6 +125,8 @@ typedef struct OskRayHit {
 /* dir need not be normalised; distance is in world units. Returns 1 on hit. */
 int osk_collision_raycast(const OskCollisionWorld *w, const f32 origin[3], const f32 dir[3], f32 max_dist,
                           OskRayHit *hit);
+/* Straight down, for feet: invisible boxes bear who is over them (the shrine Harkon stands at), as they stop a capsule. */
+int osk_collision_floor(const OskCollisionWorld *w, const f32 origin[3], f32 max_dist, OskRayHit *hit);
 
 /* Physics: every solid triangle (terrain and static instances, two-sided, world space) touching the box [mn, mx].
  * Writes up to `max`; returns how many it wrote (== max: there may be more). */
