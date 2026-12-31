@@ -5,7 +5,9 @@
  * Now the mesh is made simpler edge by edge (quadric error, a vertex goes where its neighbour is) and so stays closed. An edge
  * goes only when that cannot close a hole or join two sides (the "link condition"), so a gap between two posts stays one, and
  * only when the surface goes inwards there: stones lose their tips, hollows are never filled. So what it covers, the mesh
- * covers too, and it need not be made smaller by the error (a thin roof would come out at its underside). */
+ * covers too, and it need not be made smaller by the error (a thin roof would come out at its underside).
+ * A mesh that stays too big for that, or was read only in part, is its largest triangles: some of a wall hides what is behind
+ * those. (Until 1.5 it was none: Windhelm's outer wall, Riften's canals, the whole front of the Forgotten Vale's castle.) */
 #include "asset/mesh_occluder.h"
 
 #include <math.h>
@@ -13,7 +15,7 @@
 
 #include "asset/asset_shim.h"
 
-enum { MAX_SUBS = 64u, MAX_MATS = 256u, MAX_RAW = 8192u, MAX_POINTS = 4096u, MAX_TRIS = 8000u, MAX_OUT_POINTS = 1000u, MAX_OUT_TRIS = 1600u, HASH_SHIFT = 19u, HASH = 1u << (32u - HASH_SHIFT), GONE = 0xFFFFu };
+enum { MAX_SUBS = 64u, MAX_MATS = 256u, MAX_RAW = 40000u, MAX_POINTS = 8192u, MAX_TRIS = 14000u, MAX_OUT_POINTS = 1000u, MAX_OUT_TRIS = 1600u, HASH_SHIFT = 18u, HASH = 1u << (32u - HASH_SHIFT), GONE = 0xFFFFu };
 
 struct OskMeshOccluderReader {
     OskSubmesh subs[MAX_SUBS];
@@ -66,20 +68,28 @@ static f32 dot(const f32 *a, const f32 *b) { return a[0] * b[0] + a[1] * b[1] + 
 
 static u32 slot_of_key(u32 key) { return (key * 2654435761u) >> HASH_SHIFT; }
 
-/* The vertices, those at one place as one point. 0 = too many. */
+/* The vertices, those at one place as one point; the parts of the widest reach first, and those there is no more room for not. */
 static int read_points(OskMeshOccluderReader *w, const OskMeshHeader *h, const u8 *pl, u32 sz) {
     const u32 stride = h->vertex_stride, per = sizeof w->stage / stride;
     u32 n = 0;
+    u8 order[MAX_SUBS];
     w->np = 0;
     memset(w->hash, 0, sizeof w->hash);
     for (u32 s = 0; s < h->submesh_count; s++) {
-        const OskSubmesh *sm = &w->subs[s];
+        u32 at = s;
+        for (; at && w->subs[order[at - 1u]].sphere[3] < w->subs[s].sphere[3]; at--) order[at] = order[at - 1u];
+        order[at] = (u8)s;
         w->base[s] = ~0u;
+    }
+    for (u32 i = 0; i < h->submesh_count; i++) {
+        const u32 s = order[i];
+        const OskSubmesh *sm = &w->subs[s];
         if (sm->material >= h->material_count || !hides(&w->mats[sm->material], sm) || sm->index_count < 3u || !sm->vertex_count) continue;
         if ((u64)h->vertex_offset + ((u64)sm->vertex_first + sm->vertex_count) * stride > sz) continue;
-        if (sm->vertex_count > MAX_RAW - n) return 0;
+        if (sm->vertex_count > MAX_RAW - n) continue;
+        const u32 n0 = n;
         w->base[s] = n;
-        for (u32 v0 = 0; v0 < sm->vertex_count; v0 += per) { /* (it may be in the graphics memory: copied out in bursts) */
+        for (u32 v0 = 0; v0 < sm->vertex_count && w->base[s] != ~0u; v0 += per) { /* (it may be in the graphics memory: copied out in bursts) */
             const u32 cnt = sm->vertex_count - v0 < per ? sm->vertex_count - v0 : per;
             memcpy(w->stage, pl + h->vertex_offset + (size_t)(sm->vertex_first + v0) * stride, (size_t)(cnt - 1u) * stride + 6u);
             for (u32 j = 0; j < cnt; j++, n++) {
@@ -97,7 +107,10 @@ static int read_points(OskMeshOccluderReader *w, const OskMeshHeader *h, const u
                     if (fabsf(o[0] - p[0]) < 0.6f && fabsf(o[1] - p[1]) < 0.6f && fabsf(o[2] - p[2]) < 0.6f) break;
                 }
                 if (!w->hash[at]) {
-                    if (w->np == MAX_POINTS) return 0;
+                    if (w->np == MAX_POINTS) {
+                        w->base[s] = ~0u, n = n0;
+                        break;
+                    }
                     memcpy(w->p[w->np], p, sizeof p);
                     w->hash[at] = (u16)++w->np;
                 }
@@ -123,7 +136,7 @@ static int read_triangles(OskMeshOccluderReader *w, const OskMeshHeader *h, cons
                 if (ix[k] >= w->subs[s].vertex_count || ix[k + 1u] >= w->subs[s].vertex_count || ix[k + 2u] >= w->subs[s].vertex_count) return 0;
                 const u16 a = w->to[w->base[s] + ix[k]], b = w->to[w->base[s] + ix[k + 1u]], c = w->to[w->base[s] + ix[k + 2u]];
                 if (a == b || b == c || c == a) continue;
-                if (w->nt == MAX_TRIS) return 0;
+                if (w->nt == MAX_TRIS) return 1;
                 w->t[w->nt][0] = a, w->t[w->nt][1] = b, w->t[w->nt][2] = c, w->nt++;
             }
         }
@@ -286,6 +299,35 @@ static u32 one_pass(OskMeshOccluderWork *w, f32 err, u32 want) {
     return gone;
 }
 
+/* What is left of it: its `keep` largest triangles, fewer if they have too many points. */
+static void largest(OskMeshOccluderWork *w, u32 keep) {
+    f32 *size = w->ask, hi = 0.0f;
+    for (u32 t = 0; t < w->nt; t++) {
+        f32 c[3];
+        cross_of(w->p[w->t[t][0]], w->p[w->t[t][1]], w->p[w->t[t][2]], c);
+        size[t] = sqrtf(dot(c, c));
+        if (size[t] > hi) hi = size[t];
+    }
+    f32 lo = 0.0f; /* (more than `keep` are at least that large; at most that many are larger than `hi`) */
+    for (u32 i = 0; i < 24u; i++) {
+        const f32 mid = 0.5f * (lo + hi);
+        u32 n = 0, points = 0;
+        w->stamp++;
+        for (u32 t = 0; t < w->nt; t++) {
+            if (!(size[t] > mid)) continue;
+            n++;
+            for (u32 k = 0; k < 3u; k++)
+                if (w->mark[w->t[t][k]] != w->stamp) w->mark[w->t[t][k]] = w->stamp, points++;
+        }
+        if (n > keep || points > MAX_OUT_POINTS) lo = mid;
+        else hi = mid;
+    }
+    u32 n = 0;
+    for (u32 t = 0; t < w->nt; t++)
+        if (size[t] > hi) memmove(w->t[n++], w->t[t], sizeof w->t[0]);
+    w->nt = n;
+}
+
 static OskMeshOccluder *finish(OskMeshOccluderWork *w, f32 lod_err) {
     f32 (*n)[3] = w->n, (*mid)[3] = w->mid, *weight = w->weight;
     /* only the points still used */
@@ -419,6 +461,6 @@ OskMeshOccluder *osk_mesh_occluder_build(OskMeshOccluderWork *w, const OskMeshOc
     for (u32 i = 0; i < OSK_ARRAY_COUNT(step) && w->nt > want; i++)
         for (u32 k = 0; k < 12u && w->nt > want; k++)
             if (one_pass(w, step[i], want) * 25u < w->nt) break;
-    if (w->nt > want * 4u) return NULL;
+    if (w->nt > want * 4u) largest(w, want + want / 2u);
     return finish(w, in->lod_err);
 }

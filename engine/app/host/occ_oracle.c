@@ -464,6 +464,8 @@ void occ_oracle_frame(const OskDrawList *list, const OskFrameView *view, const f
             acc->rt_refs++, acc->rt_draws += draws, acc->rt_tris += tris;
             if (vis) {
                 acc->rt_false++, acc->rt_false_px += vis;
+                printf("occ oracle: hidden, and %u px of it to be seen: at (%.0f %.0f %.0f), box (%.0f %.0f %.0f) to (%.0f %.0f %.0f), %u triangles\n", vis, (double)gr[g].world[3], (double)gr[g].world[7],
+                       (double)gr[g].world[11], (double)h->bounds_min[0], (double)h->bounds_min[1], (double)h->bounds_min[2], (double)h->bounds_max[0], (double)h->bounds_max[1], (double)h->bounds_max[2], h->index_count / 3);
                 if (vis > acc->rt_false_px_max) acc->rt_false_px_max = vis;
                 const char *dd = getenv("OSK_OCC_DUMP");
                 if (dd && vis >= (u32)env_i("OSK_OCC_DUMP_MINPX", 60)) { /* debug images: ref visible px marked */
