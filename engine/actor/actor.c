@@ -439,8 +439,9 @@ typedef struct Actor {
     u8 shod;                       /* something on the feet */
     u8 dressed;                    /* by the game: G.persons */
     u8 rearmed;                    /* what it holds now is in G.persons' held, dressed or not (osk_actors_rearm) */
-    u8 arm_next_n;                 /* what it takes up instead once its weapon is away (0 = nothing waits) */
+    u8 arm_next_n, arm_waits;      /* what it takes up instead (nothing, maybe) once its weapon is away, if that waits */
     u32 arm_next[OSK_ACTOR_HELD][4];
+    u32 hangs[OSK_ACTOR_HELD];     /* the forms of what it holds or has at its side, whatever it ought to (osk_actors_hangs) */
     u32 race, weapon;              /* RACE; the weapon carried (WEAP) */
     const OskAnimClip *ev_clip;    /* the clip whose events were last given out, and up to where */
     f32 ev_t, hit_at;              /* ... the moment in the attack at which it lands (the next of its blows) */
@@ -3175,6 +3176,7 @@ static void worn_shield(Actor *a, const AnimSet *S, u64 key) {
 }
 /* What it holds (rows of 'ATTA') hung on it. */
 static void held_add(Actor *a, const AnimSet *S, const u32 *al, u32 held_n) {
+    for (u32 i = 0; i < OSK_ACTOR_HELD; i++) a->hangs[i] = i < held_n ? al[i * 4 + 3] : 0;
     const int hands = S->armed && !S->arm_built_in;
     for (u32 i = 0; i < held_n && a->attach_count < MAX_ATTACH; i++) {
         const int kind = arm_kind_of(al[i * 4 + 2]);
@@ -3257,7 +3259,7 @@ static void rearm(Actor *a, const AnimSet *S) {
     a->shield = a->shield_up = a->shield_att = 0;
     memcpy(p->held, a->arm_next, sizeof p->held);
     p->held_n = a->arm_next_n;
-    a->arm_next_n = 0, a->rearmed = 1;
+    a->arm_next_n = a->arm_waits = 0, a->rearmed = 1;
     if (!held_both(p->held[0], p->held_n)) {
         const OskRecActorRef *r = a->dressed ? NULL : achr_row(a->ref_id);
         const OskRecNpcLook *L = r ? look_or_body(r->npc) : NULL;
@@ -9289,7 +9291,7 @@ static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, on ? "weaponDraw" : "weaponSheathe", a->pos);
         return;
     }
-    const int want = !a->arm_next_n && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
+    const int want = !a->arm_waits && !a->swimming && !bare(a) && !(a->flees && !a->arm_st && !a->hides) && (a->combat_reach > 0.f || a->q_drawn); /* (who runs from the start draws nothing until it hides) */
     const f32 dur = S->have[ARM_CLIP(a->arm_kind, AC_EQUIP)] ? S->clip[ARM_CLIP(a->arm_kind, AC_EQUIP)].duration : 0.f;
     if (want) a->arm_rest = a->combat_reach > 0.f ? 0.f : fminf(a->arm_rest + dt, ARM_REST_S - 1.f); /* (out only because the player's is: it goes back as soon as that does) */
     else if (a->arm_rest < 100.f) a->arm_rest += dt;
@@ -9299,12 +9301,12 @@ static void arm_step(Actor *a, const AnimSet *S, f32 dt) {
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "weaponDraw", a->pos);
     }
     if (a->arm_st == 1 && (a->arm_t += dt * 1.2f) >= dur) a->arm_st = 2, a->arm_t = dur;
-    else if (a->arm_st == 2 && (a->swimming || ((a->arm_next_n || a->arm_rest > ARM_REST_S) && a->combat != 3))) {
+    else if (a->arm_st == 2 && (a->swimming || ((a->arm_waits || a->arm_rest > ARM_REST_S) && a->combat != 3))) {
         a->arm_st = 3, a->arm_t = dur;
         if (G.event_fn && a->dist < G.cfg.event_radius) G.event_fn(G.event_user, a->ref_id, "weaponSheathe", a->pos);
     }
     else if (a->arm_st == 3 && (a->arm_t -= dt * 1.2f) <= 0.f) a->arm_st = 0, a->arm_t = 0.f;
-    if (a->arm_next_n && a->arm_st == 0) { rearm(a, S); return; } /* (drawn from the next frame on) */
+    if (a->arm_waits && a->arm_st == 0) { rearm(a, S); return; } /* (drawn from the next frame on) */
     if (a->arm_st & 1) a->arm_out = a->arm_t > dur * 0.45f;
     else a->arm_out = a->arm_st == 2;
     /* what the outfit does not have is taken up for a fight and goes back with the weapon (Hadvar's shield) */
@@ -10736,23 +10738,30 @@ int osk_actors_has_bow(u32 ref) {
 }
 int osk_actors_arm(u32 ref) {
     const Actor *a = find_actor(ref);
-    if (!a || !a->arm_kind || a->combat_dead || a->disarmed || a->arm_next_n || bare(a) || G.sets[a->set].arm_built_in) return 0;
+    if (!a || !a->arm_kind || a->combat_dead || a->disarmed || a->arm_waits || bare(a) || G.sets[a->set].arm_built_in) return 0;
     return a->arm_kind == AK_BOW ? OSK_ACTOR_ARM_BOW : OSK_ACTOR_ARM_BLADE;
 }
 int osk_actors_rearm(u32 ref, const u32 (*held)[4], u32 n) {
     Actor *a = find_actor(ref);
     const AnimSet *S = a ? &G.sets[a->set] : NULL;
-    const int none = a && !a->arm_kind && !a->combat_dead && !a->disarmed && !a->arm_next_n && !bare(a) && S->armed && !S->arm_built_in; /* it had no weapon */
-    if ((!none && !osk_actors_arm(ref)) || !G.persons || !n || n > OSK_ACTOR_HELD || a->swimming || a->km_on) return 0;
+    if (!a || !G.persons || n > OSK_ACTOR_HELD || a->combat_dead || !S->armed || S->arm_built_in) return -1;
     int kind = 0;
     for (u32 i = 0; i < n && !kind; i++)
-        if ((kind = arm_kind_of(held[i][2])) != 0 && (!S->have[ARM_CLIP(kind, AC_IDLE)] || !osk_assets_find((u64)held[i][0] | ((u64)held[i][1] << 32), NULL))) return 0;
-    if (!kind) return 0;
+        if ((kind = arm_kind_of(held[i][2])) != 0 && (!S->have[ARM_CLIP(kind, AC_IDLE)] || !osk_assets_find((u64)held[i][0] | ((u64)held[i][1] << 32), NULL))) return -1;
+    if (a->disarmed || a->arm_waits || bare(a) || a->swimming || a->km_on) return 0;
     memset(a->arm_next, 0, sizeof a->arm_next);
-    memcpy(a->arm_next, held, n * sizeof held[0]);
-    a->arm_next_n = (u8)n;
-    if (none) rearm(a, S);
+    if (n) memcpy(a->arm_next, held, n * sizeof held[0]);
+    a->arm_next_n = (u8)n, a->arm_waits = 1;
+    if (!a->arm_kind) rearm(a, S); /* (it had no weapon) */
     return 1;
+}
+int osk_actors_rearming(u32 ref) {
+    const Actor *a = find_actor(ref);
+    return a && a->arm_waits;
+}
+const u32 *osk_actors_hangs(u32 ref) {
+    const Actor *a = find_actor(ref);
+    return a ? a->hangs : NULL;
 }
 void osk_actors_fists(u32 ref, int on) {
     Actor *a = find_actor(ref);

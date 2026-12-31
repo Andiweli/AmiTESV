@@ -6402,7 +6402,7 @@ static void cb_picks_arm(OskCombatant *c, u32 i, const f32 to[3], f32 to_radius,
     const f32 *p = CB.caps[i].feet, dx = to[0] - p[0], dy = to[1] - p[1], dz = to[2] - p[2];
     const int bow = osk_combat_arm_pick(c->arm_score, c->arm_reach, CB.caps[i].radius + to_radius, sqrtf(dx * dx + dy * dy + dz * dz), c->ranged);
     if (bow == c->ranged || !app_person_arm(c->ref_id, npc, bow, held, &n, &weapon, &ammo)) return;
-    if (!osk_actors_rearm(c->ref_id, held, n)) return;
+    if (osk_actors_rearm(c->ref_id, held, n) <= 0) return;
     OSK_LOGI("combat: %08x takes its %s (%.0f away)", (unsigned)c->ref_id, bow ? "bow" : "blade", (double)sqrtf(dx * dx + dy * dy + dz * dz));
 }
 /* What it has to strike with and how far off its target is (`at` among the capsules, -1 the player), for what it does with its spells. */
@@ -13501,7 +13501,7 @@ static int items_q_roll(void *u, u32 list, s32 count, u32 *form, s32 *n, u32 cap
 static u32 app_item_target_ref(void) { return IT.target.ref; }
 /* Whoever was given or lost something to wear or fight with: dressed anew and with the best weapon in hand, once the menu is
  * closed (engine/inventory/dress.c says what is best). */
-static struct { u32 ref; u8 rearms; } s_dress[8];
+static struct { u32 ref; u8 rearms; } s_dress[16];
 static void dress_later(u32 ref) {
     u32 at = OSK_ARRAY_COUNT(s_dress);
     for (u32 i = OSK_ARRAY_COUNT(s_dress); i-- > 0;) if (!s_dress[i].ref || s_dress[i].ref == ref) at = i;
@@ -13515,18 +13515,19 @@ static void dress_step(void) {
         if (!ref) continue;
         if (!osk_actors_get_loaded(ref, &as)) { s_dress[i].ref = 0; continue; } /* (dressed as it comes into sight) */
         if (!s_dress[i].rearms) {
-            const OskActorPerson *p;
-            u32 had[OSK_ACTOR_HELD][4], n = 0, same = 1;
-            const u32 *h = osk_actors_held(ref, as.npc_id, &n);
-            n = h ? (n < OSK_ACTOR_HELD ? n : OSK_ACTOR_HELD) : 0;
-            if (n) memcpy(had, h, n * sizeof had[0]);
             osk_actors_redress(ref);
-            if (as.dead || !osk_actors_person(ref, &p) || !p->held_n) { s_dress[i].ref = 0; continue; }
-            same = p->held_n == n;
-            for (u32 k = 0; same && k < n; k++) same = had[k][3] == p->held[k][3];
-            if (same || !osk_actors_rearm(ref, p->held, p->held_n)) { s_dress[i].ref = 0; continue; }
             s_dress[i].rearms = 1;
-        } else if (osk_actors_arm(ref) || as.dead) { /* the old weapon is away, the new one at its side */
+        }
+        if (s_dress[i].rearms == 1) { /* what it has in its hands against what it ought to have there */
+            const OskActorPerson *p;
+            const u32 *has = osk_actors_hangs(ref);
+            int same = 1;
+            if (as.dead || !has || !osk_actors_person(ref, &p)) { s_dress[i].ref = 0; continue; }
+            for (u32 k = 0; k < OSK_ACTOR_HELD; k++) same &= has[k] == (k < p->held_n ? p->held[k][3] : 0u);
+            const int does = same ? -1 : osk_actors_rearm(ref, p->held, p->held_n);
+            if (does < 0) s_dress[i].ref = 0;
+            else if (does) s_dress[i].rearms = 2; /* (0: it swims, or is at the changing already: a little later) */
+        } else if (!osk_actors_rearming(ref) || as.dead) { /* the old weapon is away, the new one at its side */
             OskCombatant *c = osk_combatant_get(ref);
             if (c && !as.dead) c->def.shield = 0, c->def.shield_base_ar = 0.f, cb_arm(c, 1), c->arms = 0, c->sees = 0;
             s_dress[i].ref = 0;

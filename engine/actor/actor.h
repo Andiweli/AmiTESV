@@ -338,8 +338,12 @@ int osk_actors_has_bow(u32 ref_id);
 enum { OSK_ACTOR_ARM_BLADE = 1, OSK_ACTOR_ARM_BOW };
 int osk_actors_arm(u32 ref_id);
 /* It puts its weapon away and takes up another of its own with what goes with that (rows as OskActorPerson.held, which
- * osk_actors_held has from then on). 0 = not now, or not with its animations. */
+ * osk_actors_held has from then on), or nothing (n 0: fists). 0 = not now, ask again; -1 = never: not with its animations. */
 int osk_actors_rearm(u32 ref_id, const u32 (*held)[4], u32 n);
+int osk_actors_rearming(u32 ref_id); /* it is still at that */
+/* The forms of what it has in its hands and at its side this moment (OSK_ACTOR_HELD of them, 0 = none), which is behind what it
+ * ought to have (osk_actors_held) from the time something is taken from it until it has changed. NULL: not loaded. */
+const u32 *osk_actors_hangs(u32 ref_id);
 /* Its target is near (on) or not any more: who has the thing it shoots with built in (a dwarven sphere) strikes instead, and
  * has no bow for osk_actors_has_bow meanwhile. Returns whether it strikes: never for someone with a bow in hand. */
 int osk_actors_by_hand(u32 ref_id, int on);
