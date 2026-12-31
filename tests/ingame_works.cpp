@@ -13,7 +13,11 @@ void tool(u32 form, bool on) {
     char t[48];
     std::snprintf(t, sizeof t, "player.%s %08x 1", on ? "additem" : "removeitem", (unsigned)form), ig_console(t), ig_idle(5);
 }
-bool at(u32 ref) { return ig_approach(ref) || ig_approach(ref, 60.f) || ig_approach(ref, -60.f); }
+bool at(u32 ref) {
+    for (f32 up : {0.f, 60.f, -60.f, 30.f}) // (and still on it when the view has come to rest: two cabbages stand side by side)
+        if (ig_approach(ref, up) && (ig_idle(10), ig_offered() == ref)) return true;
+    return false;
+}
 // A press on it, and what there is of `what` until nothing more comes.
 int works(u32 what, int seconds) {
     const s32 had = have(what);

@@ -61,7 +61,7 @@ bool make(u32 bench, u32 form, const char *step) {
     return did;
 }
 // what he has to say, and the topic if it is there
-bool ask(u32 who, u32 topic, bool rude = false) { // rude: he walks off while the answer is being said
+bool ask_once(u32 who, u32 topic, bool rude) { // rude: he walks off while the answer is being said
     bool found = false;
     int other = 0;
     if (!ig_talk_to(who)) { ig_note("%08X does not answer", (unsigned)who); return false; }
@@ -79,6 +79,14 @@ bool ask(u32 who, u32 topic, bool rude = false) { // rude: he walks off while th
     ig_menus_close();
     ig_idle(60);
     return found;
+}
+bool ask(u32 who, u32 topic, bool rude = false) {
+    for (int k = 0; k < 4; k++) { // (a smith on the way to his forge offers nothing yet: 256 units round it)
+        if (ask_once(who, topic, rude)) return true;
+        const IgV3 at = ig_player();
+        ig_stand({at.x + 150.f, at.y, at.z + 10.f}, 0.f), ig_idle(1200);
+    }
+    return false;
 }
 void smithing(const Smith &s, u32 who, int order, const char *name) {
     const auto at = [&](s32 want, const char *what) {
