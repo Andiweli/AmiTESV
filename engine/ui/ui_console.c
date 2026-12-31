@@ -86,6 +86,8 @@ static const ConCmd k_cmds[] = {
     {"pms", {"PlayMagicShaderVisuals"}, "<effect shader> [seconds] - Put a magic effect's look on the reference", c_app_form, 1},
     {"sms", {"StopMagicShaderVisuals"}, "<effect shader> - Take it off", c_app_form, 1},
     {"addspell", {"AddSpellToActor"}, "<form> - Teach a spell", c_spell, 1},
+    {"addfac", {"AddToFaction"}, "<faction> [rank] - Put the actor in a faction", c_app_form, 1},
+    {"removefac", {"RemoveFromFaction", "RemoveFac"}, "<faction> - Take the actor out of a faction", c_app_form, 1},
     {"removespell", {"RemoveSpellFromActor"}, "<form> - Take a spell away", c_app_form, 1},
     {"addshout", {"AddShoutToActor"}, "<form> - Teach a shout", c_app_form, 1},
     {"addperk", {"AddPerkToActor"}, "<form> - Add a perk", c_perk, 1},

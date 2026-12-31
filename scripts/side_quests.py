@@ -177,6 +177,12 @@ if DLC:
     ENDS_AT.update(DLC1VampireTutorial=200)  # (it stops there; no stage says it is complete)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     ENDS_AT.update({_q: 200 for _q in "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack".split()})  # (no objectives: they come and are over)
+    for _q in "03 04 05 07 08".split():  # (the court gives the one or the other, as it is drawn)
+        SETUP["DLC1RV" + _q] = f";startquest DLC1RV{_q}"
+    SETUP["DLC1RV06"] = ";a2c94.addfac c6472 1;startquest DLC1RV06"  # (it is about the player's spouse: Lydia)
+    SETUP["DLC1RV09"] = ";player.addperk 2016908;startquest DLC1RV09"  # (who can call a gargoyle)
+    CUT["DLC1Radiant"] = "hands out the errands (DLC1RH, DLC1RV) and never ends"
+    SETUP["DLC1RV10"] = ";set DLC1HarkonDead to 1;startquest DLC1RV10"
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"

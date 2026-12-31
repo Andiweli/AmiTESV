@@ -16436,6 +16436,15 @@ void osk_app_test_walls(void) { /* what stands before the player and under him, 
         if (i < 5u) printf("script: WALL %.0f up: %08x (base %08x) at %.0f\n", (double)kUp[i], (unsigned)ref, (unsigned)base, on ? (double)hit.distance : -1.);
         else printf("script: FLOOR %.0f ahead: %08x (base %08x) %.0f under his feet\n", (double)out, (unsigned)ref, (unsigned)base, on ? (double)hit.distance - 100. : -1.);
     }
+    for (u32 i = 0; i < 8u && A.col; i++) { /* and his body, all about him */
+        const f32 h = A.camera.yaw + 0.7853982f * (f32)i, way[3] = {60.f * sinf(h), 60.f * cosf(h), 0.f}, from[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + 10.f};
+        const OskCapsule cap = {22.f, 100.f};
+        OskSweepHit sh;
+        if (!osk_collision_sweep_capsule(A.col, &cap, from, way, 1.f, &sh)) continue;
+        const OskRayHit r = {.owner = sh.owner, .terrain = sh.terrain, .shape = sh.shape, .tri = sh.tri};
+        printf("script: BODY %u of 8 about: %08x after %.0f, at (%.0f %.0f %.0f), normal (%.2f %.2f %.2f)\n", (unsigned)i, (unsigned)hit_ref(&r, NULL), (double)(60.f * sh.t), (double)sh.point[0], (double)sh.point[1],
+               (double)sh.point[2], (double)sh.normal[0], (double)sh.normal[1], (double)sh.normal[2]);
+    }
 }
 #endif
 u32 osk_app_test_aim(const f32 at[3]) {
@@ -20937,6 +20946,11 @@ static int con_command(void *u, const char *cmd, u32 ref, int argc, const char *
         return 1;
     }
     if (!strcmp(cmd, "removespell")) return con_spell(ref, form, 0);
+    if (!strcmp(cmd, "addfac") || !strcmp(cmd, "removefac")) {
+        if (!qs || !form) return 0;
+        osk_quest_set_faction_rank(qs, con_is_player(ref) ? 0x14u : ref, form, *cmd == 'r' ? -1 : argc > 1 ? atoi(argv[1]) : 0);
+        return 1;
+    }
     if (!strcmp(cmd, "equipitem") || !strcmp(cmd, "unequipitem")) return osk_quest_equip(qs, con_is_player(ref) ? 0x14u : ref, form, *cmd == 'e'), qs != NULL;
     if (!strcmp(cmd, "pms")) {
         if (!osk_rec_efsh(form)) return 0;
