@@ -178,7 +178,8 @@ static void fight(u32 horse) {
     IG_CHECK(joins, "the horse goes for the wolf (there %d, its foe %08X)", hc != nullptr, hc ? (unsigned)hc->foe : 0u);
     const f32 w0 = ig_health(wolf);
     IG_CHECK(ig_until(30 * 20, [&] { return ig_health(wolf) < w0 - 0.5f; }), "and kicks it: %.0f of %.0f", (double)ig_health(wolf), (double)w0);
-    // three of them are too many for it: it runs
+    // three of them and a wound are too many for it: it runs (whole, it stands its ground: the game weighs both sides)
+    if (OskCombatant *hurt = osk_combatant_get(horse)) hurt->av.cur[0] = 0.15f * of_horse;
     const u32 more[2] = {put(0x0010FE05u, 300.f, 200.f, 3.14f), put(0x0010FE05u, 300.f, -200.f, 3.14f)};
     OskActorState hs{};
     state(horse, &hs);

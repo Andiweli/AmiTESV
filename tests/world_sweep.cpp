@@ -1217,7 +1217,7 @@ static void check_auto() {
         u32 i;
         if (!ig_ref(d.first, &pos, &cell, &i)) continue;
         const u32 base = cell->refs[i].base_form_id;
-        if ((base != 0x31897 && base != 0x180D8 && base != 0x351EB) || osk_quest_parent_only(ig_qs(), d.first)) continue; // AutoLoadDoor01, ..MinUse01, ..HiddenMinUse01
+        if (!osk_app_door_automatic(base) || osk_quest_parent_only(ig_qs(), d.first)) continue;
         const u32 done = ig_frame()->transitions_done;
         const auto goes = [&] { return ig_frame()->transition != OSK_APP_TRANSITION_NONE || ig_frame()->transitions_done != done; };
         const f32 at[3] = {d.second.x, d.second.y, d.second.z};
@@ -1229,11 +1229,18 @@ static void check_auto() {
         std::printf("AUTO %08X tried\n", d.first);
         if (open) problem("auto", d.first, pos, "it takes one back who has just come out of it at %.0f %.0f %.0f", (double)at[0], (double)at[1], (double)at[2]);
         f32 near = 1e9f;
-        for (int f = 0; f < 60 && !open; f++) {
+        if (!open && std::hypot(std::hypot(at[0] - pos.x, at[1] - pos.y), at[2] - pos.z) < 350.f) continue; // (let out inside its ring: he has to have been away from it first)
+        IgV3 last = ig_player();
+        for (int f = 0, round = 0; f < 90 && !open; f++) {
+            // held by a rock in the straight way: round it, farther each time, on one side and then the other
+            const f32 way = std::atan2(pos.x - ig_player().x, pos.y - ig_player().y) + (round & 1 ? 1.f : -1.f) * (round > 4 ? 2.f : 1.2f), far = 40.f + 40.f * (f32)round;
+            if (round) ig_walk_to({ig_player().x + std::sin(way) * far, ig_player().y + std::cos(way) * far, ig_player().z}, 10.f, 6 + 4 * round);
             ig_walk_to(pos, 20.f, 5);
+            if (std::hypot(ig_player().x - last.x, ig_player().y - last.y) < 6.f * (f32)(round + 1)) round = round < 8 ? round + 1 : 1;
+            else if (!round) last = ig_player();
             if ((open = goes())) break;
-            near = std::fmin(near, std::hypot(ig_player().x - pos.x, ig_player().y - pos.y));
-            if (near < 20.f && ig_until(30, goes)) { open = true; break; }
+            near = std::fmin(near, std::hypot(std::hypot(ig_player().x - pos.x, ig_player().y - pos.y), ig_player().z - pos.z));
+            if (std::hypot(ig_player().x - pos.x, ig_player().y - pos.y) < 20.f && ig_until(30, goes)) { open = true; break; }
         }
         if (!open && getenv("OSK_SWEEP_TRACE")) // what is right round him
             for (f32 up : {6.f, 30.f, 60.f, 100.f, 125.f})

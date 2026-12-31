@@ -35,11 +35,12 @@ static struct {
     u32 ntarget;
     int slot[OSK_SAVE_TOTAL_SLOTS]; /* save list row -> slot */
     u32 nslot;
-    int saving;
+    int saving, characters;
     f32 shot_t;
     /* Real interactive controls remapping state */
     int remapping;
     int remap_action;
+    int mapped; /* the controls' list has been filled */
     int performance; /* the settings' row that opens the page Performance; 0 = this movie has no place for it */
 } J_ = {.show_misc = 1};
 
@@ -528,34 +529,86 @@ static void display_options(SwfVal list) {
     ensure_opt(list, "Dialogue Text Size", 0, OPT_TALK_SIZE,
                (double)((OSK_DIALOGUE_FONT_SCALE_DEFAULT - OSK_DIALOGUE_FONT_SCALE_MIN) / TALK_SIZE_RANGE));
 }
+static const char *const k_stick[2] = {"Move", "Look"};
+static const char *stick_name(int i) { return i == (osk_ui_settings()->swap_sticks != 0) ? "PS3_LS" : "PS3_RS"; }
 static void mappings(SwfVal list) {
-    const OskUiSettings *st = osk_ui_settings();
-    /* the sticks first: they stay what they are. (The game has no words for them: only where it speaks English.) */
-    static const char *const stick[2][2] = {{"Move", "PS3_LS"}, {"Look", "PS3_RS"}};
+    /* the sticks first: they can only change places. (The game has no words for them: only where it speaks English.) */
     for (int i = 0; i < 2 && !strcmp(osk_say("Create"), "Create"); i++) {
         SwfVal e = swf_object(W.p);
-        swfm_sets(e, "text", stick[i][0]), swfm_sets(e, "buttonName", stick[i][1]), swfm_setn(e, "sortIndex", i);
+        swfm_sets(e, "text", k_stick[i]), swfm_sets(e, "buttonName", stick_name(i)), swfm_setn(e, "sortIndex", i);
         swf_push(W.p, list, e);
     }
-    for (int i = 0; i < OSK_ACT_COUNT; i++) {
+    for (int i = 0; i < OSK_ACT_ALL; i++) {
         SwfVal e = swf_object(W.p);
         swfm_sets(e, "text", osk_ui_controls_action_name(i));
-        swfm_sets(e, "buttonName", osk_ui_controls_button_name(st->keybinds[i]));
+        swfm_sets(e, "buttonName", osk_ui_controls_button_name(osk_ui_controls_button(i)));
         swfm_setn(e, "sortIndex", i + 2);
         swfm_setn(e, "actionID", i);
         swf_push(W.p, list, e);
     }
 }
 
+#define MAPPINGS SYSTEM ".InputMappingPanel.List_mc"
+/* The movie has pictures of buttons only: a touch half is written out beside its action, and an action without a button has none
+ * (the movie's own for a key it does not know is "???"). It makes a row's picture anew whenever the list moves. */
+static void mapping_rows(void) {
+    const SwfVal list = swf_path(W.p, MAPPINGS), entries = swf_get(W.p, list, "entryList");
+    for (int i = 0; i < 12; i++) {
+        char row[16], at[16];
+        snprintf(row, sizeof row, "Entry%d", i);
+        const SwfVal clip = swf_get(W.p, list, row);
+        if (clip.t != SWF_OBJ) return;
+        const SwfVal art = swf_get(W.p, clip, "ButtonArt"), label = swf_get(W.p, clip, "textField"), index = swf_get(W.p, clip, "itemIndex");
+        SwfVal said = swf_get(W.p, clip, "touchHalf");
+        const char *word = "";
+        if (index.t == SWF_NUM) {
+            snprintf(at, sizeof at, "%d", (int)index.n);
+            const SwfVal e = swf_get(W.p, entries, at), id = e.t == SWF_OBJ ? swf_get(W.p, e, "actionID") : swf_undef();
+            const u32 b = id.t == SWF_NUM ? osk_ui_controls_button((int)id.n) : 0;
+            if (id.t == SWF_NUM && (!b || (b & OSK_BTN_TOUCH)) && art.t == SWF_OBJ) swf_set(W.p, art, "_visible", swf_bool(0));
+            word = osk_ui_controls_touch_name(b);
+        }
+        if (said.t != SWF_OBJ) {
+            if (!word[0] || label.t != SWF_OBJ) continue;
+            const SwfVal a[6] = {swf_string(W.p, "touchHalf"), swf_method(W.p, clip, "getNextHighestDepth", 0, NULL), swf_num(208),
+                                 swf_get(W.p, label, "_y"), swf_num(300), swf_get(W.p, label, "_height")};
+            swf_method(W.p, clip, "createTextField", 6, a);
+            said = swf_get(W.p, clip, "touchHalf");
+            if (said.t != SWF_OBJ) continue;
+        }
+        const SwfVal f = swf_method(W.p, label, "getTextFormat", 0, NULL);
+        swf_set(W.p, said, "text", swf_string(W.p, word));
+        if (f.t == SWF_OBJ) swf_set(W.p, f, "align", swf_string(W.p, "left")), swf_method(W.p, said, "setTextFormat", 1, &f);
+        swf_set(W.p, said, "_alpha", swf_get(W.p, label, "_alpha"));
+    }
+}
+/* A button was given away, maybe swapped with another action: the list's entries are the game's to change. */
+static void mappings_changed(void) {
+    const SwfVal list = swf_path(W.p, MAPPINGS), entries = swf_get(W.p, list, "entryList");
+    for (int i = 0; i < OSK_ACT_ALL + 2; i++) {
+        char at[16];
+        snprintf(at, sizeof at, "%d", i);
+        const SwfVal e = entries.t == SWF_OBJ ? swf_get(W.p, entries, at) : swf_undef(), id = e.t == SWF_OBJ ? swf_get(W.p, e, "actionID") : swf_undef();
+        if (id.t == SWF_NUM) swfm_sets(e, "buttonName", osk_ui_controls_button_name(osk_ui_controls_button((int)id.n)));
+        else if (e.t == SWF_OBJ && i < 2) swfm_sets(e, "buttonName", stick_name(i));
+    }
+    if (list.t == SWF_OBJ) swf_method(W.p, list, "UpdateList", 0, NULL);
+}
+
 static int find_action_by_name(const char *name) {
     if (!name) return -1;
-    for (int i = 0; i < OSK_ACT_COUNT; i++)
+    for (int i = 0; i < OSK_ACT_ALL; i++)
         if (opt_name_eq(name, osk_ui_controls_action_name(i))) return i;
+    for (int i = 0; i < 2; i++)
+        if (opt_name_eq(name, k_stick[i])) return OSK_ACT_ALL + i;
     return -1;
 }
 
+int ui_journal_remapping(void) { return J_.remapping && ui_swf.menu == &swf_menu_journal; }
+
 /* ---- the menu ---- */
 static void journal_open(void) {
+    J_.mapped = 0;
     ui_swf_sound("UIJournalOpen");
     SwfVal plat[2] = {swf_num(3), swf_bool(0)};
     swfm_call(J ".SetPlatform", 2, plat);
@@ -600,13 +653,28 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
     } else if (!strcmp(n, "updateStats")) {
         stats(id);
     } else if (!strcmp(n, "SetVersionText")) {
-        SwfVal v = swfm_str("OpenSK-Vita");
-        if (a0.t == SWF_OBJ) swf_method(W.p, a0, "SetText", 1, &v);
+        SwfVal v = swfm_str(W.ctx && W.ctx->version ? W.ctx->version : "OpenSK-Vita");
+        if (a0.t == SWF_OBJ) { /* the movie has it dark grey, at a third and 8 pixels high: not to be read on a Vita */
+            swf_method(W.p, a0, "SetText", 1, &v);
+            swf_set(W.p, a0, "textColor", swf_num(0xB0B0B0));
+            swf_set(W.p, a0, "_alpha", swf_num(300));
+            swf_set(W.p, a0, "_xscale", swf_num(135)), swf_set(W.p, a0, "_yscale", swf_num(135));
+            swf_set(W.p, a0, "_y", swf_num(swf_tonum(W.p, swf_get(W.p, a0, "_y")) - 8));
+        }
     } else if (!strcmp(n, "SetSaveDisabled")) {
-        set_disabled(a0, W.ctx->io_busy);
-        if (argc > 1) set_disabled(argv[1], osk_save_io_latest() < 0);
+        for (int i = 0; i < argc; i++) { /* save and load; the Special Edition has a quicksave before them and its downloads after */
+            SwfVal t = argv[i].t == SWF_OBJ ? swf_get(W.p, argv[i], "text") : swf_undef();
+            const char *row = t.t == SWF_STR ? swf_tostr(W.p, t) : "";
+            if (!strcmp(row, "$SAVE") || !strcmp(row, "$QUICKSAVE")) set_disabled(argv[i], W.ctx->io_busy);
+            else if (!strcmp(row, "$LOAD")) set_disabled(argv[i], osk_save_io_latest() < 0);
+            else if (!strcmp(row, "$INSTALLED CONTENT")) set_disabled(argv[i], 1);
+        }
+    } else if (!strcmp(n, "QuickSave")) {
+        if (W.out) W.out->ev = (OskUiEvent){OSK_UI_ACT_SAVE, OSK_SAVE_SLOT_QUICK};
     } else if (!strcmp(n, "SAVE") || !strcmp(n, "LOAD")) {
         save_load(n[0] == 'S', a0);
+    } else if (!strcmp(n, "PopulateCharacterList")) {
+        J_.characters = 1;
     } else if (!strcmp(n, "PrepSaveGameScreenshot") && argc > 1) {
         const int s = row_slot((int)swf_tonum(W.p, a0));
         if (s >= 0) ui_swf_save_info(argv[1], s);
@@ -647,6 +715,7 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
         swf_delegate(W.p, "SettingsSaved", 0, NULL);
     } else if (!strcmp(n, "RequestInputMappings")) {
         mappings(a0);
+        J_.mapped = 1;
     } else if (!strcmp(n, "StartRemapMode")) {
         int act = -1;
         if (argc > 0) {
@@ -656,7 +725,7 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
                 act = idx >= 2 ? idx - 2 : idx;
             }
         }
-        if (act >= 0 && act < OSK_ACT_COUNT) {
+        if (act >= 0 && act < OSK_ACT_ALL + 2) {
             J_.remapping = 1;
             J_.remap_action = act;
         } else {
@@ -695,6 +764,19 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
 }
 static int journal_buttons(u32 pressed) {
     if (J_.remapping) {
+        const int stick = J_.remap_action - OSK_ACT_ALL; /* 0 = walking, 1 = looking: the stick that is pushed is the one for it */
+        if (stick >= 0 && W.in) {
+            const int left = W.in->lx * W.in->lx + W.in->ly * W.in->ly > 0.5f, right = W.in->rx * W.in->rx + W.in->ry * W.in->ry > 0.5f;
+            if (left != right) {
+                osk_ui_settings()->swap_sticks = stick == left;
+                J_.remapping = 0;
+                if (W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
+                const SwfVal a[2] = {swf_bool(1), swfm_str(stick_name(stick))};
+                mappings_changed();
+                swf_delegate(W.p, "FinishRemapMode", 2, a);
+                return 1;
+            }
+        }
         if (!pressed) return 1;
         if (pressed & OSK_BTN_START) {
             /* Cancel remap mode without changing binding */
@@ -703,10 +785,12 @@ static int journal_buttons(u32 pressed) {
             swf_delegate(W.p, "FinishRemapMode", 1, &no);
             return 1;
         }
+        if (stick >= 0) return 1;
         int ok = osk_ui_controls_remap(J_.remap_action, pressed);
         J_.remapping = 0;
         if (ok && W.out) W.out->ev.action = OSK_UI_ACT_OPTIONS_CHANGED;
-        SwfVal a[2] = {swf_bool(ok), swfm_str(ok ? osk_ui_controls_button_name(osk_ui_settings()->keybinds[J_.remap_action]) : "")};
+        SwfVal a[2] = {swf_bool(ok), swfm_str(ok ? osk_ui_controls_button_name(osk_ui_controls_button(J_.remap_action)) : "")};
+        if (ok) mappings_changed();
         swf_delegate(W.p, "FinishRemapMode", ok ? 2 : 1, a);
         return 1;
     }
@@ -717,6 +801,14 @@ static int journal_buttons(u32 pressed) {
     return 0;
 }
 static void journal_tick(f32 dt) {
+    if (J_.mapped) mapping_rows();
+    if (J_.characters) { /* the Special Edition's step of choosing whose saves: through it and back to all of them */
+        const int at = (int)swfm_getn(SYSTEM ".iCurrentState");
+        SwfVal yes = swf_bool(1);
+        if (J_.characters == 1 && at == 16) J_.characters = 2, swf_delegate(W.p, "onFillCharacterListComplete", 1, &yes);
+        else if (at == 17) J_.characters = 0, save_load(0, swf_path(W.p, SYSTEM ".SaveLoadListHolder.List_mc.entryList"));
+        else if (at == 0) J_.characters = 0; /* left */
+    }
     const f32 y = W.in ? W.in->ry : 0;
     if (y > -0.5f && y < 0.5f) J_.shot_t = 0;
     else if ((J_.shot_t -= dt) <= 0) {

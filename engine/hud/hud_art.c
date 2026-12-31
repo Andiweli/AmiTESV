@@ -920,6 +920,12 @@ void hud_art_build(OskHud *h, const OskHudInput *in, OskHudList *o, const f32 ba
             if (in->item_info) item_info(o, in->item_weight, in->item_value);
         }
     }
+    if (in->leads_to && !(in->prompt && in->prompt[0] == '~') && !in->dead) { /* SavedRolloverText: the text alone, no button */
+        const OskHudSprite *ra = sprite("text_rollover");
+        TextStyle ts = {0};
+        if (ra) ts = anchor_style(ra, MEDIUM, 0.f), ts.shadow = 1;
+        if (ts.f) line_box(o, &ts, ra->x, ra->y, ra->aux[0], 2, 0xFFFFFFFFu, in->leads_to, (u32)strlen(in->leads_to));
+    }
     {
         const OskHudSprite *ra = sprite("text_rollover");
         grow(o, g0, mid_x, ra ? ra->y : mid_y, hs);

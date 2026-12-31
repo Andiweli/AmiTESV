@@ -23,7 +23,8 @@
 enum { /* QState.flags */
     QS_RUNNING = 1, QS_COMPLETED = 2, QS_FAILED = 4, QS_ACTIVE = 8, QS_STARTED = 16, QS_TOUCHED = 32, QS_ATTACHED = 64,
     QS_STARTING = 128, /* T-QSPIKE: running, aliases still filling in a start job (no OnInit / startup stage yet) */
-    QS_CLEARING = 256  /* T-QUEST8: stopped, alias fills cleared in a moment (osk_q_stop_clear): not when it runs again */
+    QS_CLEARING = 256, /* T-QUEST8: stopped, alias fills cleared in a moment (osk_q_stop_clear): not when it runs again */
+    QS_TOLD = 512      /* its start has been told in the HUD */
 };
 
 typedef struct QState {
@@ -167,7 +168,7 @@ typedef struct SceneRun {
 #define OSK_Q_AI_WP 8          /* T-QUEST2: waypoints kept per logical walker */
 #define OSK_Q_TRIG_IN 128
 #define OSK_Q_SUMMONS 8 /* T-QUEST6: living conjured actors (one per caster) */
-#define OSK_Q_BREAK 24 /* T-QUEST8: damaged objects remembered (the oldest one is forgotten) */
+#define OSK_Q_BREAK 128 /* T-QUEST8: damaged objects remembered, the veins mined out among them (the oldest one is forgotten) */
 #define OSK_Q_XACT 256 /* T-QUEST7: pending activate-parent activations */
 #define OSK_Q_FX_OVER 16
 typedef struct OskQFxOver { OskScriptValue obj; u32 target, caster; } OskQFxOver;
@@ -180,7 +181,7 @@ typedef struct OskQFxOver { OskScriptValue obj; u32 target, caster; } OskQFxOver
 #define OSK_Q_QNPK 1024        /* alias actors with own quest-dependent packages (vanilla: see the init log) */
 #define OSK_Q_QAPK 6144        /* alias packages (QAPK) flattened with their alias slots (vanilla: 4125) */
 #define OSK_Q_QAFC 2048        /* alias factions (QAFC) indexed by faction (vanilla: 1215) */
-#define OSK_Q_TRIG_GRID 6144   /* trigger volume grid entries (a volume is listed in every 4096-unit cell it overlaps) */
+#define OSK_Q_TRIG_GRID 9216   /* trigger volume grid entries (a volume is listed in every 4096-unit cell it overlaps; base game 6100, with the DLCs 7418) */
 #define OSK_Q_ANIM_REGS 96
 enum { AI_SRC_NONE = 0, AI_SRC_NPC = 1, AI_SRC_ALIAS = 2, AI_SRC_SCENE = 3 };
 typedef struct AiActor {
@@ -201,7 +202,7 @@ typedef struct AiActor {
     f32 radius;
     u32 done_pkg;       /* last completed package (kept done while it stays selected) */
     u32 mount;          /* horse ridden for a "Ride Horse if Possible?" package (moves with the rider) */
-    u8 used, pad_u[3];  /* furniture / idle marker: OnActivate already sent to the target; force greet: greeted */
+    u8 used, strikes, pad_u[2];  /* used: furniture / idle marker: OnActivate already sent to the target; force greet: greeted; strikes: blows, shots of a UseWeapon */
     u32 topic;          /* force greet: DIAL to open with */
     u32 qapk_gen;       /* alias_gen the list below was built for (0 = never) */
     u16 qapk_n, qapk_idx[15]; /* qs->qapk entries whose alias this actor fills, ascending; n > 15 = scan them all */
@@ -363,6 +364,7 @@ enum { OSK_QLIVE_NONE = 0, OSK_QLIVE_DOOR /* v = 2 opening, 4 closing */, OSK_QL
 typedef struct QLive { u32 ref, a, b, src; f32 v, until; u32 kind; } QLive;
 
 struct OskQuestSys {
+    u8 hush; /* AddItem / RemoveItem / EquipItem with abSilent: the player is not told (osk_quest_hushed) */
     OskQuestConfig cfg;
     OskScriptVM *vm;
     const void *bind;
@@ -449,6 +451,8 @@ struct OskQuestSys {
     /* journal_gen changes with any quest's running / completed / active flag or objective; `open` lists the running
      * quests' open objectives (displayed, not done), rebuilt by osk_q_open_objectives when the count moved on. */
     u32 journal_gen, open_gen;
+    OskQuestNews news[OSK_QUEST_NEWS]; /* what the HUD has to tell */
+    u32 nnews;
     u32 done_again[8], ndone_again; /* quests that were completed and begin anew, latest last (a job that comes again and again) */
     u32 nopen;
     struct { u16 qi, obj; } open[OSK_Q_OPEN_OBJ];
@@ -513,6 +517,7 @@ struct OskQuestSys {
     u32 npending_trigs;
     AiTrigCell trig_grid[OSK_Q_TRIG_GRID];
     u32 ntrig_grid;
+    u32 save_plugins; /* the plugins (bit = load order) the loaded save has quests of; ~0: nothing to start (osk_quest_start_new_plugins) */
     struct { u32 faction, slot; u32 qi; } qafc[OSK_Q_QAFC]; /* QAFC by faction: alias slot (alias_fill index), quest */
     u32 nqafc;
     /* SetVehicle / TetherToHorse: offsets in the vehicle's frame at attach time (vehicle heading h0) */
@@ -647,7 +652,9 @@ enum { QCLK_YEAR = 0, QCLK_MONTH, QCLK_DAY, QCLK_HOUR, QCLK_DAYS_PASSED, QCLK_TI
 /* table helpers */
 static inline const u32 *osk_q_list(const void *tab, OskRecList l, u32 w) { return osk_rec_list(tab, l, w); }
 int osk_q_index(const OskQuestSys *qs, u32 quest);  /* row index or -1 */
-/* sets or clears one OSK_QOBJ_* bit of an objective (defined in quest.c) */
+/* An objective is displayed, completed or failed (one OSK_QOBJ_* bit; on = 2: even if it is displayed already, abForce), or
+ * dormant again (on = 0), by the original's rules (defined in quest.c). */
+void osk_q_quest_over(OskQuestSys *qs, u32 qi, int failed); /* completed or failed: flags and news */
 const char *osk_q_objective_set(OskQuestSys *qs, u32 quest, u32 objective, u32 bit, int on);
 const char *osk_q_str(const OskQuestSys *qs, u32 off);
 RefState *osk_q_ref(OskQuestSys *qs, u32 form, int create);
@@ -709,6 +716,7 @@ void osk_q_live_alarm(OskQuestSys *qs, u32 who, u32 criminal); /* they call for 
 void osk_q_live_reported(OskQuestSys *qs, u32 victim, u32 trespasser);
 void osk_q_ai_cond_state(const OskQuestSys *qs, u32 ref, int *moving, int *sitting, int *flying_state);
 u32 osk_q_fdir(const OskQuestSys *qs, u32 form); /* table fourcc or 0 */
+u32 osk_q_base_type(const OskQuestSys *qs, u32 base); /* record type or 0; doors, activators, furniture and plants too */
 void osk_q_bind_natives(OskQuestSys *qs);
 /* quest_cond.c: the value of condition function `func` (CTDA index) for `ref`, as a native sees it */
 f32 osk_q_cond_value(OskQuestSys *qs, u32 func, u32 ref, u32 p1, u32 p2);
@@ -887,6 +895,7 @@ void osk_q_ai_scene_end(OskQuestSys *qs, u32 scene);
 int osk_q_ai_quest_travelling(const OskQuestSys *qs, u32 quest);
 #define OSK_Q_SCENE_TRAVEL_CAP 15.f
 #define OSK_Q_SCENE_WALK_CAP 90.f /* x the timeout: an actor a phase waits on still walking there off-screen */
+u32 osk_q_hand_spell(OskQuestSys *qs, u32 actor, u32 source); /* what it has ready: 0 left, 1 right, 2 voice */
 void osk_q_ai_anim_sent(OskQuestSys *qs, u32 sender); /* PlayIdle / PlayAnimation / SendAnimationEvent on sender */
 void osk_q_stop_combat_alarm(OskQuestSys *qs, u32 actor);
 void osk_q_combat_over(OskQuestSys *qs, u32 actor);

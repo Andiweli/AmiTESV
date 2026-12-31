@@ -1,5 +1,6 @@
 // Actor placements + resolved NPC appearance. See actor_records.h and shared/include/osk/actors.h.
 #include "actor_records.h"
+#include "util.h"
 #include "alt_textures.h"
 
 #include <osk/hash.h>
@@ -798,6 +799,19 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
     // soldiers round him; the storm atronach): the ones a script property (any u32 of a VMAD), an alias (ALCO), a summoning
     // effect or a form list names. Their looks follow the placed
     // ones, in form order, seeded by their own form.
+    // Which records have something for this loop or for the one over what scripts put on creatures (below), looked up on every
+    // core: most of the plugins is compressed land and navigation meshes, which have nothing.
+    const std::vector<Record> &all = lo.records();
+    std::vector<u8> concerns(all.size(), 0);
+    oska::parallel_for((all.size() + 1023) / 1024, 0, [&](size_t part) {
+        RecordData pd;
+        for (size_t i = part * 1024; i < std::min(all.size(), (part + 1) * 1024); i++) {
+            if (lo.winner(all[i].form_id) != &all[i] || !lo.read(all[i], pd)) continue;
+            for (const auto &s : pd.subs())
+                if (s.type == tag("VMAD") || s.type == tag("ALCO") || (all[i].type == tag("MGEF") && s.type == tag("DATA")) ||
+                    (all[i].type == tag("FLST") && s.type == tag("LNAM"))) { concerns[i] = 1; break; }
+        }
+    });
     {
         std::set<u32> made;
         auto take = [&](const Record &r, u32 local) {
@@ -806,7 +820,7 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
             else if (f && db.lvln.count(f)) placed_bases.insert(f);
         };
         for (const Record &r : lo.records()) {
-            if (lo.winner(r.form_id) != &r || !lo.read(r, d)) continue;
+            if (!concerns[(size_t)(&r - all.data())] || !lo.read(r, d)) continue;
             for (const auto &s : d.subs()) {
                 if (s.type == tag("ALCO") && s.size >= 4) take(r, rd32(s.data));
                 else if (r.type == tag("MGEF") && s.type == tag("DATA") && s.size >= 12) take(r, rd32(s.data + 8)); // whom a spell summons
@@ -1044,7 +1058,7 @@ bool convert_actors(const esm::LoadOrder &lo, const esm::StringTables *st, const
         // what scripts put on creatures: the mist of a dragon priest, the smoke of an ice wraith, a burnt-out flame atronach
         size_t put_on = 0;
         for (const Record &r : lo.records()) {
-            if (lo.winner(r.form_id) != &r || !lo.read(r, d)) continue;
+            if (!concerns[(size_t)(&r - all.data())] || !lo.read(r, d)) continue;
             for (const auto &x : d.subs())
                 for (size_t o = 0; x.type == tag("VMAD") && o + 4 <= x.size; o++) {
                     const u32 v = rd32(x.data + o), f = v ? lo.resolve(r.plugin, v) : 0;

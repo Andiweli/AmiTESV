@@ -7,6 +7,8 @@
   scripts/side_quests.py --only companions,DA05   some lines or quests, again
   scripts/side_quests.py --stuck              again those that did not finish
   scripts/side_quests.py --table              only writes docs/parity/SIDE_QUESTS.md from the results
+  scripts/side_quests.py --dlc ...            the same for the quests of Dawnguard, Hearthfire and Dragonborn (data converted with them;
+                                              its own results in ~/.opensk/side-dlc and its own table, docs/parity/SIDE_QUESTS_DLC.md)
 
 A line of quests is one game: each goes on from the save its next quest began with (~/.opensk/side/saves), so nothing is played
 twice. Results: ~/.opensk/side/results.json, logs: ~/.opensk/side/logs. A run is about half a minute. The saves come from the
@@ -113,7 +115,10 @@ ROUNDS = {"CR13": 2}  # played more than once, and its last save kept for others
 
 def path_of(save):
     """a save of the main quest (scripts/mq_chapters.py), or of one of the lines here"""
-    return f"{os.path.dirname(START) if save.startswith('mq/') else SIDE + '/saves'}/{save}.sav"
+    d = os.path.dirname(START) if save.startswith("mq/") else SIDE + "/saves"
+    if DLC and not os.path.exists(f"{d}/{save}.sav") and os.path.exists(f"{BASE}/saves/{save}.sav"):
+        d = BASE + "/saves"  # (a line of the base game)
+    return f"{d}/{save}.sav"
 
 
 def start_of(q):
@@ -141,13 +146,47 @@ CUT = {  # (what the game itself can tell, that nothing starts a quest, the test
 
 ENDS_AT = {"CWFinale": 400, "C06PostQuest": 200, "MG03_dunFellglowKeepQST": 255, "WIGamesTag": 255}  # over, though the quest itself runs on
 
+# The quests of the three DLCs (--dlc): their lines, what they start from, and what is cut there
+DLC = "--dlc" in sys.argv
+if DLC:
+    BASE = SIDE
+    SIDE = os.path.expanduser("~/.opensk/side-dlc")
+    LINES = {
+        "dawnguard": ("Dawnguard", "DLC1VQ00 DLC1VQ01MiscObjective DLC1VQ01 DLC1VQ02 DLC1HunterBaseIntro DLC1VQ03Hunter DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
+        "volkihar": ("Dawnguard, the vampires' side", "DLC1VQ02 DLC1VampireTutorial DLC1VampireBaseIntro DLC1VQ03Vampire DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
+        "aetherium": ("", "DLC1LD_Misc DLC1LD"),
+        "dragonborn": ("Dragonborn", "DLC2MQ01 DLC2MQ02 DLC2MQ03 DLC2MQ03B DLC2MQ04 DLC2MQ05 DLC2MQ06"),
+        "ravenrock": ("", "DLC2RR01 DLC2RR02 DLC2RR03Intro DLC2RR03"),
+        "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"), "blackbooks": ("", "DLC2TTR1"),
+        "thirsk": ("", "DLC2MH01"), "rieklings": ("", "DLC2MHMisc DLC2MH02"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01"),
+        "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
+        "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
+    }
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
+              "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
+    # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
+    AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
+             ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
+             ("dragonborn/DLC2MQ02", "DLC2")]
+    HOME = {}
+    for _n, (_, _l) in LINES.items():
+        for _q in _l.split():
+            HOME.setdefault(_q, _n)
+    CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
+    ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
+    SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
+    for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
+        SETUP[_n] = ";player.setav attackdamagemult 3"
+    for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
+        SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 200), ("300306c", 200), ("3003043", 200), ("300300f", 500), ("3003011", 50), ("3003012", 50), ("3003035", 100), ("300303f", 20)))
+
 NO_END = set()  # quests that no stage completes: they just stop
 
 
 def quests():
     """[(quest, group)] of quests.txt: every quest with a journal entry that is not of the main quest"""
     out = []
-    for l in open(os.path.join(ROOT, "scripts", "side_quests.txt")):
+    for l in open(os.path.join(ROOT, "scripts", "side_quests_dlc.txt" if DLC else "side_quests.txt")):
         l = l.split("#")[0].strip()
         if l.endswith(":"):
             group = l[:-1]
@@ -239,7 +278,7 @@ def parse(log, line):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--sim", default=f"{ROOT}/build/host/engine/app/osk-sim")
-    a.add_argument("--data", default=os.environ.get("OSK_PLAY_DATA") or os.path.expanduser("~/OpenSK-Vita-data"))
+    a.add_argument("--data", default=os.environ.get("OSK_PLAY_DATA") or os.path.expanduser("~/OpenSK-Vita-data" + "-v25" * DLC))
     a.add_argument("--only", default="")
     a.add_argument("--stuck", action="store_true")
     a.add_argument("--helped", action="store_true", help="again those that were finished with a hand only")
@@ -250,6 +289,7 @@ def main():
     a.add_argument("--all", action="store_true", help="everything again from the beginning")
     a.add_argument("--fresh", action="store_true", help="a line from its beginning, not from the save of the quest it stopped in")
     a.add_argument("--from", dest="start", default="", help="a line on from this quest (its save), whatever the results say")
+    a.add_argument("--dlc", action="store_true", help="the quests of the three DLCs")
     a.add_argument("--jobs", type=int, default=2)
     a.add_argument("--frames", type=int, default=200000)
     a.add_argument("--tries", type=int, default=1, help="again when it did not finish by itself, from the same save")
@@ -420,9 +460,9 @@ def table(res, allq):
         g.setdefault(group, []).append(q)
     v = {q: verdict(q, res) for q, _ in allq}
     n = collections.Counter(x[0] for x in v.values())
-    out = ["# Side quests in the test player", "",
-           "Written by `scripts/side_quests.py` (osk-sim, the whole game code on the computer); `scripts/side_quests.py --all` plays the whole set again.",
-           "Every quest with a journal entry outside the main quest has its row. No stage is ever set and no quest started for the player.", "",
+    out = ["# Side quests in the test player" + ": Dawnguard, Hearthfire and Dragonborn" * DLC, "",
+           "Written by `scripts/side_quests.py` (osk-sim, the whole game code on the computer); `scripts/side_quests.py" + " --dlc" * DLC + " --all` plays the whole set again.",
+           "Every quest with a journal entry" + " outside the main quest" * (not DLC) + " has its row. No stage is ever set and no quest started for the player.", "",
            "- **yes**: played from its own start to its end, all by himself.",
            "- **helped**: from its own start to its end, but there was something he could not do himself (get a thing under the crosshair, find the way",
            "  on foot), so that one thing was done for him. The reason names it. Not counted as played.",
@@ -437,7 +477,7 @@ def table(res, allq):
         out += [f"## {group}: {sum(v[q][0] == 'yes' for q in qs)} of {sum(v[q][0] != 'cut' for q in qs)}", "", "| quest | played to the end | stage | reason |", "|---|---|---|---|"]
         out += [f"| {q} | {v[q][0]} | {v[q][1]} | {v[q][2].replace('|', '/')} |" for q in qs] + [""]
     os.makedirs(f"{ROOT}/docs/parity", exist_ok=True)
-    open(f"{ROOT}/docs/parity/SIDE_QUESTS.md", "w").write("\n".join(out))
+    open(f"{ROOT}/docs/parity/SIDE_QUESTS{'_DLC' * DLC}.md", "w").write("\n".join(out))
     print(next(x for x in out if "are played to the end" in x))
 
 

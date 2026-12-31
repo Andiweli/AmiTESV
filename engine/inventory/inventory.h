@@ -519,6 +519,7 @@ typedef void (*OskLootExtraFn)(u32 ref, OskInventory *inv, u32 *seed);
 void osk_loot_set_extra(OskLootExtraFn fn);
 /* The same in an encounter zone (kept with the contents). */
 OskInventory *osk_loot_open_zone(u32 ref, u32 base, u32 kind, u32 level, u32 zone);
+void osk_loot_peek(u32 ref, u32 base, u32 kind, OskInventory *out); /* what opening it now would find, without opening it */
 /* Encounter zones (ECZN) and levelled actors. The level that counts in a zone: the player's between the zone's minimum and
  * maximum (0 = none); below the minimum still the player's when the zone says so. zone 0 or unknown: player_level. */
 struct OskRecEczn;

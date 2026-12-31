@@ -789,6 +789,18 @@ static void test_arm_pick(void) { /* a guard: iron sword 7, hunting bow 7 with i
     const f32 brute[2] = {s[0], 0.f}; /* a style that has no use for bows */
     CHECK(!osk_combat_arm_pick(brute, 141.f, 60.f, 2000.f, 0));
 }
+static void test_flees(void) {
+    const OskNerveGmst g = {{1000.f, 0.375f, 0.15f, 0.0375f, 0.f}, -0.25f, 1.f};
+    CHECK(osk_combat_strength(10.f, 50.f, 0.5f) == 1000.f);
+    CHECK(osk_combat_flees(0, 1.f, 1e6f, 1.f, 1e9f, &g));    /* a coward always, on sight */
+    CHECK(!osk_combat_flees(1, 0.f, 1.f, 1e6f, 1e9f, &g));   /* nobody else before it is hurt */
+    CHECK(osk_combat_flees(1, -0.25f, 1e6f, 1.f, 1e9f, &g)); /* (but one nearly as timid) */
+    CHECK(!osk_combat_flees(1, 0.f, 40.f, 100.f, 1.f, &g));  /* a horse among a few bandits stands */
+    CHECK(osk_combat_flees(1, 0.f, 37.f, 100.f, 1.f, &g));   /* and runs when it has had enough */
+    CHECK(!osk_combat_flees(2, 0.f, 16.f, 100.f, 1.f, &g) && osk_combat_flees(2, 0.f, 14.f, 100.f, 1.f, &g));
+    CHECK(!osk_combat_flees(4, 0.f, 0.001f, 1e6f, 1.f, &g)); /* the foolhardy never */
+}
+
 static void test_stands_off(void) { /* who has a spell and a blade, or claws */
     OskCombatStand s = {23.5f, 18.f, 2000.f, 600.f, 141.f, 0.5f, 0.5f, 0, 1};
     CHECK(!osk_combat_stands_off(&s)); /* a spider: near enough to run in and bite */
@@ -888,6 +900,7 @@ int main(void) {
     test_registry();
     test_arm_pick();
     test_stands_off();
+    test_flees();
     bench();
     printf("combat ok\n");
     return 0;

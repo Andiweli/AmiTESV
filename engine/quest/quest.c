@@ -139,6 +139,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     if (qs->t.refl && !table_ok(qs->t.refl, OSK_FOURCC('R', 'E', 'F', 'L'), sizeof(OskRecRefLoc))) qs->t.refl = NULL;
     if (qs->t.lctn && !table_ok(qs->t.lctn, OSK_FOURCC('L', 'C', 'T', 'N'), sizeof(OskRecLctn))) qs->t.lctn = NULL;
     if (qs->t.fdir && !table_ok(qs->t.fdir, OSK_FOURCC('F', 'D', 'I', 'R'), 4)) qs->t.fdir = NULL;
+    if (qs->t.btyp && !table_ok(qs->t.btyp, OSK_FOURCC('B', 'T', 'Y', 'P'), 4)) qs->t.btyp = NULL;
     if (qs->t.npc && !table_ok(qs->t.npc, OSK_FOURCC('N', 'P', 'C', '_'), sizeof(OskRecNpc))) qs->t.npc = NULL;
     if (qs->t.agro && !table_ok(qs->t.agro, OSK_FOURCC('A', 'G', 'R', 'O'), sizeof(OskRecAggro))) qs->t.agro = NULL;
     if (qs->t.lvln && !table_ok(qs->t.lvln, OSK_FOURCC('L', 'V', 'L', 'N'), sizeof(OskRecLvl))) qs->t.lvln = NULL;
@@ -220,6 +221,7 @@ OskQuestSys *osk_quest_sys_create(const OskQuestConfig *cfg) {
     qs->enable_gen = 1u; /* T-NEON2: non-zero initial generation */
     osk_q_route_reset();
     qs->game_days = cfg->start_game_days;
+    qs->save_plugins = ~0u;
     qs->st.quests = qs->nquest;
     qs->n_oninit = osk_script_name(qs->vm, "oninit");
     qs->n_ondeath = osk_script_name(qs->vm, "ondeath");
@@ -271,6 +273,12 @@ u32 osk_q_fdir(const OskQuestSys *qs, u32 form) {
     if (!qs->t.fdir) return 0;
     const u32 *v = (const u32 *)osk_rec_find(qs->t.fdir, form);
     return v ? *v : 0;
+}
+
+u32 osk_q_base_type(const OskQuestSys *qs, u32 base) {
+    const u32 t = base ? osk_q_fdir(qs, base) : 0;
+    const u32 *v = !t && base && qs->t.btyp ? (const u32 *)osk_rec_find(qs->t.btyp, base) : NULL;
+    return v ? *v : t;
 }
 
 int g_osk_q_refl_cache_opt = 0; /* T-NEON2: default OFF (cpu_opt.txt / OSK_CPU_OPT) */
@@ -1082,6 +1090,7 @@ static int fill_aliases(OskQuestSys *qs, QStartJob *j, u64 deadline) {
                     if (j->pass == 1 && a[i].create_obj) {
                         s16 at = (s16)(a[i].create_at & 0xFFFF);
                         u32 at_ref = at >= 0 ? osk_quest_alias_ref(qs, quest, (u32)at) : 0;
+                        if (!osk_q2_alias_fits(qs, qi, &a[i], at_ref ? at_ref : OSK_PLAYER_REF)) break; /* (one of Sorine's six schematics a time: DLC1RH05RunCount) */
                         f = osk_q_place(qs, a[i].create_obj, at_ref ? at_ref : OSK_PLAYER_REF);
                         /* T-QUEST4: ALCA flag 0x8000 "In": created in the alias's inventory (C00's gear, the bard
                          * instruments, Favor quest items), not next to it */
@@ -1209,7 +1218,7 @@ static void restart_reset(OskQuestSys *qs, u32 qi, QStartUndo *un) {
     qs->journal_gen++;
     if (qs->qstate[qi].flags & QS_COMPLETED) qs->done_again[qs->ndone_again++ % 8] = qs->qkeys[qi];
     qs->qstate[qi].stage = 0;
-    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED);
+    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED | QS_TOLD);
 }
 /* ... and its scripts, once the start is certain: their variables could not be put back */
 static void restart_scripts(OskQuestSys *qs, u32 qi) {
@@ -1425,6 +1434,13 @@ int osk_quest_start(OskQuestSys *qs, u32 quest) {
     return 1;
 }
 
+int osk_quest_start_at(OskQuestSys *qs, u32 quest, u32 loc) {
+    const OskStoryEvent ev = {.type = OSK_FOURCC('C', 'L', 'O', 'C'), .ref1 = OSK_PLAYER_REF, .loc2 = loc}, *saved = qs->cur_event;
+    qs->cur_event = &ev;
+    const int r = osk_quest_start(qs, quest);
+    qs->cur_event = saved;
+    return r;
+}
 int osk_q_start_deferred(OskQuestSys *qs, u32 quest, const OskStoryEvent *ev) {
     int qi;
     const OskRecQust *q = qrow(qs, quest, &qi);
@@ -1619,8 +1635,8 @@ int osk_quest_set_stage(OskQuestSys *qs, u32 quest, u32 stage) {
     for (u32 lg = 0; lg < nlog && lg < 32; lg++) {
         if (!(pass_mask & (1u << lg))) continue;
         const OskRecQuestLog *e = (const OskRecQuestLog *)osk_q_list(qs->t.qust, q->logs, 4) + sg[k].log_first + lg;
-        if (e->flags & OSK_QLOG_F_COMPLETE_QUEST) s->flags = (u16)((s->flags | QS_COMPLETED) & ~QS_ACTIVE);
-        if (e->flags & OSK_QLOG_F_FAIL_QUEST) s->flags = (u16)((s->flags | QS_FAILED) & ~QS_ACTIVE);
+        if (e->flags & OSK_QLOG_F_COMPLETE_QUEST) osk_q_quest_over(qs, (u32)qi, 0);
+        if (e->flags & OSK_QLOG_F_FAIL_QUEST) osk_q_quest_over(qs, (u32)qi, 1);
     }
     if (qs->cfg.hooks.stage) qs->cfg.hooks.stage(qs->cfg.hooks.user, quest, stage);
     const int trace = getenv("OSK_QUEST_TRACE") != NULL;
@@ -1729,39 +1745,86 @@ int osk_quest_objective_state(const OskQuestSys *qs, u32 quest, u32 objective) {
     return i < 0 ? -1 : qs->obj_state[q->objectives.first + (u32)i];
 }
 
-/* Used by the natives: set/clear objective bits; returns the objective's display text. */
-const char *osk_q_objective_set(OskQuestSys *qs, u32 quest, u32 objective, u32 bit, int on);
+/* ---- news for the HUD ---- */
+#define QUEST_MISC 6u /* it has no name in the HUD, only objectives */
+static void news_add(OskQuestSys *qs, u32 quest, u32 kind, u32 objective) {
+    char t[sizeof qs->news[0].text] = "";
+    if (kind >= OSK_QNEWS_OBJECTIVE) osk_quest_objective_text(qs, quest, objective, t, sizeof t);
+    else if (qrow(qs, quest, NULL)->name) osk_quest_fill_text(qs, quest, osk_quest_name(qs, quest), t, sizeof t);
+    if (!t[0]) return;
+    if (qs->nnews == OSK_QUEST_NEWS) memmove(qs->news, qs->news + 1, --qs->nnews * sizeof qs->news[0]);
+    OskQuestNews *n = &qs->news[qs->nnews++];
+    n->quest = quest, n->kind = kind;
+    memcpy(n->text, t, sizeof t);
+}
+int osk_quest_news(OskQuestSys *qs, OskQuestNews *out) {
+    if (!qs || !qs->nnews) return 0;
+    *out = qs->news[0];
+    memmove(qs->news, qs->news + 1, --qs->nnews * sizeof qs->news[0]);
+    return 1;
+}
+/* TESV.exe 0x56eef0, 0x56bc90: once, a completed quest does not fail any more, and it is no longer the active one. */
+void osk_q_quest_over(OskQuestSys *qs, u32 qi, int failed) {
+    QState *s = &qs->qstate[qi];
+    const OskRecQust *q = &qs->qrows[qi];
+    if (s->flags & (failed ? QS_COMPLETED | QS_FAILED : QS_COMPLETED)) return;
+    s->flags = (u16)((s->flags | QS_TOUCHED | (failed ? QS_FAILED : QS_COMPLETED)) & ~QS_ACTIVE);
+    qs->journal_gen++;
+    int shown = 0; /* (helpers with a name and no objective, "Riften Scripted Scene North Gate", are not told) */
+    for (u32 i = 0; i < q->objectives.count; i++) shown |= qs->obj_state[q->objectives.first + i] & OSK_QOBJ_DISPLAYED;
+    if (q->type != QUEST_MISC && shown) news_add(qs, qs->qkeys[qi], failed ? OSK_QNEWS_FAILED : OSK_QNEWS_COMPLETED, 0);
+}
+/* TESV.exe 0x737100: does an active quest show the way already? Then a new one does not become active by itself. */
+static int follows_one(const OskQuestSys *qs) {
+    for (u32 i = 0; i < qs->nquest; i++) {
+        if ((qs->qstate[i].flags & (QS_RUNNING | QS_ACTIVE | QS_COMPLETED | QS_FAILED)) != (QS_RUNNING | QS_ACTIVE)) continue;
+        const OskRecQust *q = &qs->qrows[i];
+        int shown = 0, open = 0;
+        for (u32 k = 0; k < q->objectives.count; k++) {
+            const u8 o = qs->obj_state[q->objectives.first + k];
+            shown |= o != 0, open |= o == OSK_QOBJ_DISPLAYED;
+        }
+        if (q->type == QUEST_MISC ? open : shown) return 1;
+    }
+    return 0;
+}
+
+/* Quest.SetObjectiveDisplayed / Completed / Failed (0x9156a0, 0x915590, 0x9157b0 and 0x5521f0). An objective is dormant, displayed,
+ * completed or failed, and the last two whether it was displayed or not: one the player never got stays out of the journal.
+ * Taking any of them back makes it dormant. Completed and failed ones stay so until they are displayed again. */
 const char *osk_q_objective_set(OskQuestSys *qs, u32 quest, u32 objective, u32 bit, int on) {
     int qi;
     const OskRecQust *q = qrow(qs, quest, &qi);
     if (!q) return NULL;
     int i = obj_index(qs, q, objective);
     if (i < 0) return NULL;
+    QState *s = &qs->qstate[qi];
     u8 *st = &qs->obj_state[q->objectives.first + (u32)i];
-    u8 before = *st;
-    if (on) *st |= (u8)bit;
-    else *st &= (u8)~bit;
-    if (bit != OSK_QOBJ_DISPLAYED && on) *st |= OSK_QOBJ_DISPLAYED; /* completing/failing shows it */
+    const u8 before = *st, over = OSK_QOBJ_COMPLETED | OSK_QOBJ_FAILED;
     const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, q->objectives, 8) + i;
     const char *text = osk_q_str(qs, o->text);
-    if (*st != before) {
-        qs->journal_gen++;
-        qs->qstate[qi].flags |= QS_TOUCHED;
-        if (bit == OSK_QOBJ_DISPLAYED && on) {
-            int first = 1; /* a quest's first objective: Skyrim tracks a new quest (its markers show) */
-            for (u32 k = 0; k < q->objectives.count && first; k++)
-                if (k != (u32)i && (qs->obj_state[q->objectives.first + k] & OSK_QOBJ_DISPLAYED)) first = 0;
-            if (first) qs->qstate[qi].flags |= QS_ACTIVE;
-            qs->st.objectives_shown++;
-            qs->hud_quest = quest;
-            qs->hud_obj = objective;
+    if (bit != OSK_QOBJ_COMPLETED && (s->flags & QS_COMPLETED)) return text;
+    if (on && (bit == OSK_QOBJ_DISPLAYED ? (before & OSK_QOBJ_DISPLAYED) && on != 2 : (before & over) != 0)) return text;
+    *st = (u8)(!on ? 0u : bit == OSK_QOBJ_DISPLAYED ? bit : bit | (before & OSK_QOBJ_DISPLAYED));
+    if (*st == before && !on) return text;
+    qs->journal_gen++;
+    s->flags |= QS_TOUCHED;
+    if (*st == OSK_QOBJ_DISPLAYED) {
+        if (!(s->flags & QS_TOLD)) {
+            if (q->type != QUEST_MISC) news_add(qs, quest, OSK_QNEWS_STARTED, 0), s->flags |= QS_TOLD;
+            if (!follows_one(qs)) s->flags |= QS_ACTIVE;
         }
-        if (bit == OSK_QOBJ_COMPLETED && on) qs->st.objectives_done++;
-        if (qs->cfg.hooks.objective)
-            qs->cfg.hooks.objective(qs->cfg.hooks.user, quest, objective, bit == OSK_QOBJ_DISPLAYED ? 1 : bit == OSK_QOBJ_COMPLETED ? 2 : 3, text);
-        OSK_LOGI("quest %s: objective %u %s%s: %s", osk_quest_edid(qs, quest), objective,
-                 bit == OSK_QOBJ_DISPLAYED ? "displayed" : bit == OSK_QOBJ_COMPLETED ? "completed" : "failed", on ? "" : " (cleared)", text);
-    }
+        news_add(qs, quest, OSK_QNEWS_OBJECTIVE, objective);
+        qs->st.objectives_shown++;
+        qs->hud_quest = quest;
+        qs->hud_obj = objective;
+    } else if (before == OSK_QOBJ_DISPLAYED && on && (!(s->flags & QS_COMPLETED) || q->type == QUEST_MISC))
+        news_add(qs, quest, bit == OSK_QOBJ_COMPLETED ? OSK_QNEWS_OBJECTIVE_DONE : OSK_QNEWS_OBJECTIVE_FAILED, objective);
+    if (bit == OSK_QOBJ_COMPLETED && on) qs->st.objectives_done++;
+    if (qs->cfg.hooks.objective)
+        qs->cfg.hooks.objective(qs->cfg.hooks.user, quest, objective, bit == OSK_QOBJ_DISPLAYED ? 1 : bit == OSK_QOBJ_COMPLETED ? 2 : 3, text);
+    OSK_LOGI("quest %s: objective %u %s%s: %s", osk_quest_edid(qs, quest), objective,
+             bit == OSK_QOBJ_DISPLAYED ? "displayed" : bit == OSK_QOBJ_COMPLETED ? "completed" : "failed", !on ? " (cleared)" : *st & OSK_QOBJ_DISPLAYED ? "" : " (never displayed)", text);
     return text;
 }
 
@@ -2141,6 +2204,23 @@ u32 osk_quest_sys_start_game(OskQuestSys *qs, u32 new_game_quest) {
     return n;
 }
 
+/* A DLC that came after the save was made: none of its quests are in it, and those that run from the start of a game begin now,
+ * as they do in the original. */
+u32 osk_quest_start_new_plugins(OskQuestSys *qs) {
+    u32 n = 0;
+    const u32 seen = qs->save_plugins;
+    qs->save_plugins = ~0u;
+    for (u32 i = 0; i < qs->nquest && seen != ~0u; i++) {
+        const u32 plugin = qs->qkeys[i] >> 24;
+        const OskRecQust *q = &qs->qrows[i];
+        if (plugin >= 32u || (seen >> plugin & 1u) || !(q->flags & OSK_QUST_F_START_GAME_ENABLED) || q->event || (qs->qstate[i].flags & QS_STARTED)) continue;
+        n += osk_quest_start(qs, qs->qkeys[i]) != 0;
+        osk_script_run(qs->vm, 0.f, 0, 20000);
+    }
+    if (n) OSK_LOGI("quest: %u quests of DLCs this save has not seen yet started", (unsigned)n);
+    return n;
+}
+
 /* ---------------------------------------------------------------- VM hooks */
 #define FCC(s) OSK_FOURCC(s[0], s[1], s[2], s[3])
 static u32 table_has(const void *t, u32 form) { return t && osk_rec_find(t, form) != NULL; }
@@ -2173,6 +2253,7 @@ u32 osk_q_form_type(const OskQuestSys *qs, u32 form) {
     if (table_has(qs->t.race, form)) return FCC("RACE");
     if (table_has(qs->t.fact, form)) return FCC("FACT");
     if (table_has(qs->t.npc, form)) return FCC("NPC_");
+    if (table_has(qs->t.btyp, form)) return osk_q_base_type(qs, form);
     if (table_has(qs->t.door, form)) return FCC("DOOR");
     const OskScrBindForm *bf = qs->bind ? osk_script_bindings_find(qs->bind, form) : NULL; /* the converter's 'FDIR' leaves some bases out */
     if (bf && bf->kind == OSK_SCR_BK_ACTI) return FCC("ACTI");
@@ -2500,6 +2581,7 @@ static void load_ext(OskQuestSys *qs, const u8 *p, u32 n) {
             if (qs->xload) qs->xload(qs->xsave_user, d, k);
         }
 #define QEXT_GET(t, field) else if (tag == (t) && k == sizeof(field)) memcpy(&field, d, k);
+        else if (tag == OSK_FOURCC('B', 'R', 'K', 'S') && k < sizeof qs->breaks && k % sizeof qs->breaks[0] == 0) memcpy(qs->breaks, d, k); /* (a save from when it had fewer) */
         QEXT_TABLES(QEXT_GET)
 #undef QEXT_GET
     }
@@ -2696,12 +2778,15 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     qs->next_dyn = qr32(&r);
     qs->hud_quest = qr32(&r);
     qs->hud_obj = qr32(&r);
+    qs->nnews = 0;
     qs->journal_gen++;
     u32 nt = qr32(&r), clearing[OSK_Q_STOP_CLEARS], nclearing = 0;
+    qs->save_plugins = 1u;
     for (u32 i = 0; i < nt && !r.bad; i++) {
         u32 form = qr32(&r), flags = qr32(&r), stage = qr32(&r);
         int qi = osk_q_index(qs, form);
         const OskRecQust *q = qi >= 0 ? &qs->qrows[qi] : NULL;
+        if (form >> 24 < 32u) qs->save_plugins |= 1u << (form >> 24);
         if (q) {
             qs->qstate[qi].flags = (u16)(flags & ~(u32)QS_CLEARING);
             qs->qstate[qi].stage = (s32)stage;

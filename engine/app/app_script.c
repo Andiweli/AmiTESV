@@ -522,6 +522,33 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (SC.waited == 0.f) { osk_app_travel(in ? 0 : q, in ? q : 0, v, v[3]); return 0; }
             if (F->transition != OSK_APP_TRANSITION_NONE || SC.waited < 1.f) return 0;
         }
+        else if (!strcmp(cmd, "begin")) { /* QUST LCTN: as the story manager starts it when he comes there */
+            u32 loc = 0;
+            sscanf(a, "%x %x", &q, &loc);
+            printf("script: %s begins: %d\n", osk_quest_edid(qs, q), osk_quest_start_at(qs, q, loc));
+        }
+        else if (!strcmp(cmd, "there")) { /* QUEST [OFF]: where its open objectives lead, and nothing else done there */
+            static OskQuestTarget t[16];
+            char name[64] = "";
+            sscanf(a, "%63s %f", name, &v[3]);
+            if (SC.waited == 0.f) {
+                const u32 n = osk_quest_active_targets(qs, t, 16);
+                u32 k = 0;
+                while (k < n && strcasecmp(osk_quest_edid(qs, t[k].quest), name)) k++;
+                if (k == n) printf("script: %s leads nowhere\n", name);
+                else {
+                    const u32 to = t[k].container ? t[k].container : t[k].alias_ref;
+                    u32 w = t[k].world, c = t[k].cell;
+                    f32 p[3];
+                    memcpy(p, t[k].pos, 12);
+                    (void)osk_quest_ref_position(qs, to, p, &w, &c);
+                    printf("script: %s objective %u: to %08x (for %08x) at %.0f %.0f %.0f world %08x cell %08x\n", name, t[k].objective, to, t[k].alias_ref, (double)p[0], (double)p[1], (double)p[2], w, c);
+                    p[0] += v[3], p[2] += 20.f;
+                    osk_app_travel(c ? 0 : w, c, p, 0.f);
+                    return 0;
+                }
+            } else if (F->transition != OSK_APP_TRANSITION_NONE || SC.waited < 1.f) return 0;
+        }
         else if (!strcmp(cmd, "activate")) {
             if (a[0] == '@') q = nearest_body(F->player_pos).ref_id;
             else sscanf(a, "%x", &q);
@@ -582,7 +609,16 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
         } else if (!strcmp(cmd, "equip")) { /* FORM [hand: 0 right, 1 left] */
             int hand = 0;
             sscanf(a, "%x %d", &q, &hand);
-            printf("script: equip %08x into hand %d: %d\n", q, hand, osk_inv_equip_hand(q, hand, 1));
+            const int on = osk_inv_equip_hand(q, hand, 1);
+            if (on == OSK_OK) osk_app_test_equipped(q); /* (as the inventory menu: its scripts hear of it) */
+            printf("script: equip %08x into hand %d: %d\n", q, hand, on);
+        } else if (!strcmp(cmd, "spell")) { /* SPEL [hand: 0 left, 1 right]: into that hand; he learns it first */
+            int hand = 0;
+            char t[48];
+            sscanf(a, "%x %d", &q, &hand);
+            snprintf(t, sizeof t, "player.addspell %08x", q);
+            osk_console_exec(t);
+            printf("script: spell %08x into hand %d: %d\n", q, hand, app_magic_equip_spell(hand, q));
         } else if (!strcmp(cmd, "pair")) { /* A IDLE B: what a script has the two do together; @BASE: the nearest one of that NPC */
             char w[2][16] = {"", ""};
             u32 idle = 0;
@@ -594,8 +630,8 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             int cam = -1;
             sscanf(a, "%47s %d", move, &cam);
             osk_app_finish_with(move, cam);
-        } else if (!strcmp(cmd, "strike")) { /* goes up to the nearest living one and strikes, until a finishing move begins */
-            if (osk_app_finishing() || (SC.waited > (living_body(F->player_pos).dragon ? 60.f : 12.f))) printf("script: %s\n", osk_app_finishing() ? "struck" : "NO finishing move");
+        } else if (!strcmp(cmd, "strike")) { /* [left|both|power]: goes up to the nearest living one and strikes, until a finishing move begins */
+            if (osk_app_finishing() || (SC.waited > (living_body(F->player_pos).dragon ? 60.f : 20.f))) printf("script: %s\n", osk_app_finishing() ? "struck" : "NO finishing move");
             else {
                 const f32 t = fmodf(SC.waited, 1.f);
                 const OskActorState him = living_body(F->player_pos);
@@ -612,7 +648,7 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                     const f32 w = atan2f(F->player_pos[0] - him.pos[0], F->player_pos[1] - him.pos[1]);
                     osk_app_teleport((f32[3]){him.pos[0] + sinf(w) * 95.f, him.pos[1] + cosf(w) * 95.f, him.pos[2] + 10.f}, w + 3.14159265f);
                 } else if (him.ref_id && t < 0.4f) osk_app_test_aim((f32[3]){him.pos[0], him.pos[1], him.pos[2] + 60.f});
-                else if (t < 0.4f + dt) SC.press = OSK_BTN_R;
+                else if (t < 0.4f + (!strcmp(a, "power") || !strcmp(a, "both") ? 0.5f : dt)) SC.press = !strcmp(a, "left") ? OSK_BTN_L : !strcmp(a, "both") ? OSK_BTN_L | OSK_BTN_R : OSK_BTN_R;
                 return 0;
             }
         } else if (!strcmp(cmd, "spell")) { /* HAND (0 left, 1 right) SPEL, 0: none */
@@ -645,6 +681,10 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             osk_imod_reset();
         } else if (!strcmp(cmd, "particles")) { /* the emitters that are at work, in the log */
             osk_particles_log_slots(), osk_body_emit_log();
+        } else if (!strcmp(cmd, "walls")) {
+#ifndef __vita__
+            osk_app_test_walls();
+#endif
         } else if (!strcmp(cmd, "prop")) { /* REF [EVENT]: how a placed thing that moves stands, or that is played on it */
             OskWorldPropState st;
             u32 sets = 0, gone = 0;

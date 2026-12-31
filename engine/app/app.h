@@ -77,6 +77,7 @@ typedef struct OskAppFrame {
     OskSkyStaticDraw sky_statics[OSK_SKY_STATIC_DRAWS];
     /* Weather / precipitation / grass wind forwarded to osk_gfx_set_weather */
     f32 weather_wind_dir[2], weather_wind_speed, weather_cover;
+    const struct OskRoofMap *weather_roof; /* what keeps the rain off (env/roof_map.h), NULL = nothing does */
     /* the weather's SPGD particles: amount 0..1, type OSK_SPGD_* (-1 = no record), and its gravity,
      * size x, size y, box, density (records:SPGD) */
     f32 weather_precip;
@@ -124,11 +125,13 @@ void osk_app_test_cast(u32 ref, u32 spell); /* `ref` casts it on itself, as a sc
 int osk_app_test_explode(u32 expl, f32 ahead, f32 up); /* an explosion record (EXPL) goes off so far before him; 0: no such record */
 /* Tests: he looks at a point (0: only asks); returns what CROSS would use now (a lever, a chest), 0 = nothing. */
 u32 osk_app_test_aim(const f32 at[3]);
+void osk_app_test_walls(void); /* host: what is before the player and under him */
 u32 osk_app_test_swim(f32 *depth); /* one log line: where the player is in the water */
 struct OskMountState;
 const struct OskMountState *osk_app_test_mount(void); /* the horse under him (game/mount.h) */
 void osk_app_test_stance(int *sneaks, int *drawn); /* the player's */
 /* Plays that on it (NULL: nothing). Its parts in play now, and how many of them are not to be seen; m (NULL, or OSK_PROP_TRACKS of them): each one's place in the model. */
+void osk_app_test_equipped(u32 form); /* the player has put it on: its scripts hear of it */
 u32 osk_app_test_prop(u32 ref, const char *play, u32 *hidden, f32 (*m)[12]);
 int osk_app_test_gate(u32 ref, int *open, f32 *t, int *solid); /* a gate or door that swings: what the quests say, how far it is, whether it is bumped into; 0: none here */
 void osk_app_test_view(int person); /* 1 = first, 3 = third */
@@ -230,6 +233,7 @@ int osk_app_activate(void);
 /* Travel to a location through the loading state (fade, stream, place): interior_cell != 0 opens that
  * interior, else the exterior world `world_form_id` (0 = the current/default world). */
 OskResult osk_app_travel(u32 world_form_id, u32 interior_cell, const f32 pos[3], f32 heading);
+int osk_app_door_automatic(u32 base); /* a DOOR that is gone through by coming near it */
 void osk_app_arrival_hold(const f32 pos[3]); /* the automatic doors in reach of pos wait until the player has gone from it */
 /* Short multi-line HUD text (stats), valid until the next call. */
 const char *osk_app_hud_text(void);
@@ -264,10 +268,14 @@ int osk_app_is_paused(void);
  * the front end loads the last save (osk_save_reload_tick). A loaded save or a new game ends both. */
 int osk_app_player_dead(void);
 int osk_app_beast_form(void);     /* 1 = the player is a werewolf, or on the way there or back */
+struct OskUiContext;
+void osk_app_form_menus(struct OskUiContext *c); /* what the menus show the werewolf and the vampire lord */
+int osk_app_vampire_lord(void);    /* 1 = the player is one now */
 void osk_app_beast_refuses(void); /* the sound of a menu that stays shut in the form */
 const char *osk_app_place(void); /* the name of the location the player is in, "" none */
 int osk_app_death_over(void);
 u64 osk_app_playtime_ms(void);
+const char *osk_app_version(void); /* "OpenSK-Vita 1.5.0 (1a2b3c4d)" */
 /* Extra chunks (e.g. UI map discoveries) appended after the app's PLYR/LOCN/ENVT/QUST chunks. */
 typedef void (*OskAppSaveExtraFn)(void *user, OskSaveWriter *w);
 /* Serialises the game state into `buf` (game thread, no IO). meta: label/flags/save_index (the rest is filled

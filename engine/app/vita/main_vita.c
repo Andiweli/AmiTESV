@@ -671,6 +671,7 @@ static void ui_context(OskUiContext *c, const OskAppFrame *F) {
     c->day = F->day;
     c->race_name = race_name;
     c->playtime_ms = osk_app_playtime_ms();
+    c->version = osk_app_version();
     c->quests = osk_quest_app_sys();
     c->skills = osk_app_player_skills(); /* T-SKILLS */
     c->level_up = osk_app_level_up;
@@ -694,6 +695,7 @@ static void ui_context(OskUiContext *c, const OskAppFrame *F) {
     c->in_faction = osk_app_player_in_faction;
     c->get_av = osk_app_player_get_av;
     c->perks = osk_app_player_perks();
+    osk_app_form_menus(c);
 }
 
 static OskQuality Q; /* what this console draws */
@@ -2218,7 +2220,9 @@ int main(void) {
             in.pressed &= ~RM.drain_buttons;
         }
         /* the player's own buttons (settings, Controls), where the game listens and not a menu */
-        if (!route_owns_input && !osk_ui_active() && !osk_app_magic_menu_open() && !osk_app_race_menu_open() && !osk_dialogue_active()) osk_ui_controls_apply(&in);
+        const int playing = !route_owns_input && !osk_ui_active() && !osk_app_magic_menu_open() && !osk_app_race_menu_open() && !osk_dialogue_active();
+        if (playing) osk_ui_controls_apply(&in);
+        osk_input_touch(osk_ui_controls_touch(playing));
         OskMenuShortcut shortcut = osk_menu_input(&S.menu_input, &in, dt > .1f ? .1f : dt,
             !osk_ui_active() && !osk_app_magic_menu_open() && !osk_app_race_menu_open() && !osk_dialogue_active() && /* (Skyrim's
              * "Menu Mode" controls know neither the character menu nor the journal: a conversation is left with CIRCLE) */
@@ -2227,12 +2231,20 @@ int main(void) {
             shortcut = OSK_MENU_SHORTCUT_NONE;
             if (!osk_ui_active()) in.pressed &= ~(u32)OSK_BTN_UP;
         }
-        if (osk_app_beast_form() && !osk_ui_active()) { /* a werewolf has no bag, spells or favorites: it waits, looks and pauses */
+        if (osk_app_beast_form() && !osk_ui_active()) { /* a werewolf has no bag, spells or favorites: it waits, looks and pauses.
+             * A vampire lord has favorites, his powers; and what opens the character menu opens the form's perks (Dawnguard) */
+            if (ctx.form_tree && (shortcut == OSK_MENU_SHORTCUT_TWEEN || shortcut == OSK_MENU_SHORTCUT_SKILLS)) {
+                osk_ui_open(OSK_UI_SKILLS);
+                osk_app_pause(1);
+                shortcut = OSK_MENU_SHORTCUT_NONE;
+            }
             const int menu = shortcut == OSK_MENU_SHORTCUT_MAGIC || shortcut == OSK_MENU_SHORTCUT_INVENTORY ||
-                             shortcut == OSK_MENU_SHORTCUT_TWEEN || shortcut == OSK_MENU_SHORTCUT_KEY1 || shortcut == OSK_MENU_SHORTCUT_KEY2;
-            if (menu || (in.pressed & OSK_BTN_UP)) osk_app_beast_refuses();
+                             shortcut == OSK_MENU_SHORTCUT_TWEEN || shortcut == OSK_MENU_SHORTCUT_KEY1 || shortcut == OSK_MENU_SHORTCUT_KEY2 ||
+                             shortcut == OSK_MENU_SHORTCUT_MAP || shortcut == OSK_MENU_SHORTCUT_SKILLS;
+            const int favs = ctx.form_powers != NULL;
+            if (menu || (!favs && in.pressed & OSK_BTN_UP)) osk_app_beast_refuses();
             if (menu) shortcut = OSK_MENU_SHORTCUT_NONE;
-            in.pressed &= ~(u32)OSK_BTN_UP;
+            if (!favs) in.pressed &= ~(u32)OSK_BTN_UP;
         }
         if (rm_frame(&in, dt)) {
             memset(&in, 0, sizeof in); /* T-CHARGEN: the race menu owns the pad; the world keeps running */
@@ -2264,6 +2276,9 @@ int main(void) {
                 osk_ui_open_inventory(); osk_app_pause(1);
             } else if (shortcut == OSK_MENU_SHORTCUT_TWEEN) {
                 osk_ui_open(OSK_UI_TWEEN); osk_app_pause(1);
+            } else if (shortcut == OSK_MENU_SHORTCUT_MAP || shortcut == OSK_MENU_SHORTCUT_SKILLS) {
+                osk_ui_open(shortcut == OSK_MENU_SHORTCUT_MAP ? OSK_UI_MAP : OSK_UI_SKILLS);
+                osk_app_pause(1);
             }
             if (in.pressed & OSK_BTN_UP && !osk_dialogue_active() && F && F->transition == OSK_APP_TRANSITION_NONE && !free_cam) {
                 osk_ui_open(OSK_UI_FAVORITES);
@@ -2410,7 +2425,7 @@ int main(void) {
                                       map ? 0.f : seen->weather_precip, seen->weather_spgd_type,
                                       seen->weather_spgd[0], {seen->weather_spgd[1], seen->weather_spgd[2]},
                                       seen->weather_spgd[3], seen->weather_spgd[4], seen->weather_spgd_tex,
-                                      {seen->weather_spgd[5], seen->weather_spgd[6]}, {seen->weather_spgd[7], seen->weather_spgd[8]}, seen->weather_spgd[9]};
+                                      {seen->weather_spgd[5], seen->weather_spgd[6]}, {seen->weather_spgd[7], seen->weather_spgd[8]}, seen->weather_spgd[9], seen->weather_roof};
             osk_gfx_set_weather(&gw);
         }
         if (F->decal_clear) osk_gfx_decal_clear();

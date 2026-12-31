@@ -328,6 +328,7 @@ void osk_actors_set_combat_target(u32 ref_id, const f32 target[3], f32 reach);
 #define OSK_ACTOR_REACH_FAR 600.f /* no blade goes farther (a dragon's side is 380 from its middle): more is an archer's */
 /* After the above: the weapon is out and the target is faced (arrows are shot at it), but walking somewhere comes first. */
 void osk_actors_combat_soft(u32 ref_id);
+void osk_actors_combat_use(u32 ref_id); /* it strikes at what it is given without a fight: a guard at the dummy */
 /* After the above, for one that warns the target off instead of attacking: it stops, faces it with its weapon out and does nothing
  * more; now: it threatens this moment, with its kind's animation if there is one. */
 void osk_actors_threatens(u32 ref_id, int now);
@@ -404,7 +405,7 @@ int osk_actors_attack_clip(u32 ref_id, u32 event, int held, f32 *advance);
 /* 1 while it strikes: the clip of its attack (NULL its set's plain one) and how far in. */
 int osk_actors_attack_now(u32 ref_id, const char **clip, f32 *t);
 /* Who hunts somebody has run up against the collision `owner`: 0 no door, 1 a door and it opens to them, 2 one shut to
- * everybody, 3 only to them (an animal). */
+ * everybody, 3 only to them (an animal), 4 something else that shuts a way (a barrier). */
 typedef int (*OskActorDoorFn)(void *user, u32 ref_id, u32 owner);
 void osk_actors_set_door_callback(OskActorDoorFn fn, void *user);
 /* T-CHARS4 dragon fight events (OSK_ASET_DRAGON sets; see dragon_behave in actor.c). pos: BREATH_TICK = mouth (breath
@@ -1029,11 +1030,12 @@ typedef struct OskActorDirective {
     const struct OskRidePose *ride; /* kind 4 (game/ride.h); copied */
     const struct OskBeastPose *beast; /* kind 5 (game/beast.h); copied */
 } OskActorDirective;
-/* Actor `ref` is the player's own body as a werewolf (0: nobody is any more, its clips go): posed by directive kind 5, and not
+/* Actor `ref` is the player's own body as a werewolf or vampire lord (0: nobody is any more, its clips go): posed by directive kind 5, and not
  * among those osk_actors_list and osk_actors_pick find. */
 void osk_actors_beast(u32 ref);
 /* Reads its skeleton and clips; call it until it returns 1: every clip there is is there. */
-int osk_actors_beast_load(void);
+int osk_actors_beast_load(u32 kind); /* OskBeastKind */
+int osk_actors_beast_want(u32 clip); /* one from OSK_BEAST_LATE / OSK_VLORD_LATE on, as long as the form lasts: 1 there, 0 being read, -1 none */
 /* Somebody is about to get on horse `ref`: reads the clips it needs, 1 once they are there. */
 int osk_actors_ride_load(u32 ref);
 /* Its saddle as drawn this frame: a 3x4 matrix in the horse's own space (x right, y ahead, z up, from where it stands and the way

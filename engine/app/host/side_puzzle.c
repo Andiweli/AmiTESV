@@ -1,5 +1,6 @@
 /* The test player at puzzles (side_puzzle.h). What stands where is read from the puzzle's own scripts. */
 #include "app/host/side_puzzle.h"
+#include "app/host/side_craft.h"
 #include <math.h>
 
 #include <stdlib.h>
@@ -11,6 +12,7 @@
 
 #define FROSTBITE 0x2B96Bu
 #define FLAMES 0x12FCDu
+#define FIREBOLT 0x12FD0u
 
 static s32 var_of(OskQuestSys *qs, u32 ref, const char *name) {
     OskScriptValue v = {0};
@@ -43,6 +45,27 @@ static int oculory(OskQuestSys *qs, OskSideGoal *g) {
     for (int i = 0; i < 3; i++) if (var_of(qs, lens[i], "DomeReady") <= 0) return put(qs, g, OSK_SIDE_USE, button[i], 0);
     return 0;
 }
+/* Serana's tomb (DLC1VQ01 19): each brazier goes to one of two rings, away from the side he pushes on; the first one's line of
+ * light reaches the second, and so on round. */
+static int tomb(OskQuestSys *qs, OskSideGoal *g) {
+    static const struct { u32 brazier, from; } k[5] = {{0x02003E88u, 0x02003E8Du}, {0x02003E8Fu, 0x02003E93u}, {0x02003E90u, 0x02003E95u}, {0x02003E91u, 0x02003E98u}, {0x02003E92u, 0x02003E9Au}};
+    static u32 at[5], done; /* (when all five burn the ring sinks, and they are let go again) */
+    for (u32 i = 0; i < 5 && !done; i++) {
+        if (var_of(qs, k[i].brazier, "::solved_var") > 0) continue;
+        const u32 step = at[i]++ % 2u; /* beside it first, then the push, and until it has slid there */
+        if (!step) { const int r = put(qs, g, OSK_SIDE_VISIT, k[i].from, 90); g->more = 1; return r; }
+        f32 b[3], p[3];
+        u32 w, c;
+        /* (his hand only from there: the brazier hides half of its ring, and a step round it pushes it the other way) */
+        if (!osk_quest_ref_position(qs, k[i].from, b, &w, &c) || !osk_quest_ref_position(qs, OSK_PLAYER_REF, p, &w, &c)) return 0;
+        if (hypotf(b[0] - p[0], b[1] - p[1]) < 200.f) osk_quest_activate(qs, k[i].brazier, OSK_PLAYER_REF), OSK_LOGI("side: pushes brazier %08x from %08x, solved %d", (unsigned)k[i].brazier, (unsigned)k[i].from, (int)var_of(qs, k[i].brazier, "::solved_var"));
+        const int r = put(qs, g, OSK_SIDE_WAIT, k[i].from, 0);
+        g->secs = 5.f, g->ref = 0;
+        return r;
+    }
+    done = 1;
+    return 0;
+}
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
 #define AL(id) (0xA0000000u | (id))            /* whatever the quest's alias `id` holds */
@@ -63,7 +86,46 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define MZINCHALEFT(q, st) {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4C8u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4C8u, 0, 2}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CBu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CFu, 0, 3}, \
     {q, st, st, OSK_SIDE_USE, 0xBE4C7u, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xC061Cu, 0, 3}, {q, st, st, OSK_SIDE_USE, 0xBE4CAu, 0, 2}
+#define BEND_WILL 0x040179D8u
+/* Hearthfire: the plan at the drafting table, then the first house at the workbench, part by part in its own order. */
+#define PART(q, bench, form) {q, 110, 1000, OSK_SIDE_CRAFT, bench, form, 0}
+#define HOUSE(q, table, bench) PART(q, table, 0x03003060u), PART(q, bench, 0x03003014u), PART(q, bench, 0x0300307Cu), PART(q, bench, 0x0300307Du), \
+    PART(q, bench, 0x0300309Fu), PART(q, bench, 0x0300307Eu), PART(q, bench, 0x0300307Fu), PART(q, bench, 0x03003080u)
+#define APO(how, ref) {"DLC2MQ06", 200, 200, how, ref, 0, 0}
+#define CHIME(ref, far) {"DLC1LD_Arkngthamz", 88, 89, OSK_SIDE_CAST, ref, FIREBOLT, far}
+/* The Bloodskal Blade's door: the blade's waves, lying and upright, at its seven lines (a power attack with the blade sends them) */
+#define WAVE(ref, spell) {"DLC2RR03", 30, 49, OSK_SIDE_CAST, ref, spell, 600}, {"DLC2RR03", 30, 49, OSK_SIDE_WAIT, 0, 0, -4}
+#define WAVE_LYING 0x0401AEAEu
+#define WAVE_UPRIGHT 0x04033A27u
+/* Neloth's errands: one of them begins, by chance, whenever he steps into a house of Tel Mithryn from elsewhere */
+#define TELVANNI(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040177DAu, 700, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x040177D4u, 300, 0}
 static const Step k_steps[] = {
+    TELVANNI("DLC2TTR2"), TELVANNI("DLC2TTR3a"), TELVANNI("DLC2TTR3b"), TELVANNI("DLC2TTR4a"), TELVANNI("DLC2TTR4b"), TELVANNI("DLC2TTR7"),
+    {"DLC2RR03", 30, 49, OSK_SIDE_TAKE, 0x0401E201u, 0, 0},
+    WAVE(0x04033CCBu, WAVE_LYING), WAVE(0x04033CD8u, WAVE_UPRIGHT), WAVE(0x04033CD9u, WAVE_LYING),
+    WAVE(0x04033CDAu, WAVE_LYING), WAVE(0x04033CDBu, WAVE_UPRIGHT), WAVE(0x04033CDCu, WAVE_LYING), WAVE(0x04033CDDu, WAVE_UPRIGHT),
+    HOUSE("BYOHHouseFalkreath", 0x03003063u, 0x03003066u), HOUSE("BYOHHousePale", 0x0300C3B1u, 0x0300C3B0u), HOUSE("BYOHHouseHjaalmarch", 0x0300A535u, 0x0300A534u),
+    /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
+    {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
+    {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
+    CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
+    /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
+    {"DLC1VampireTutorial", 30, 40, OSK_SIDE_SHOUT, 0, 0x0200283Bu, 0}, {"DLC1VampireTutorial", 30, 40, OSK_SIDE_WAIT, 0, 0, -120}, {"DLC1VampireTutorial", 50, 50, OSK_SIDE_SHOUT, 0, 0x0200CD5Cu, 0},
+    /* Castle Volkihar's moondial: the three crests lie about the courtyard */
+    {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011722u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011721u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011720u, 0, 0},
+    {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
+    {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x74429u, 1, 0}, {"DLC2TTR5", 100, 199, OSK_SIDE_USE, 0x2C9A0u, 1, 0}, /* (a Briarheart warrior in the Reach, once he is dead: "Examine") */
+    {"DLC2MQ03", 50, 50, OSK_SIDE_VISIT, 0x0402866Bu, 500, 0}, {"DLC2MQ03", 50, 50, OSK_SIDE_SHOUT, 0x0402866Bu, BEND_WILL, 0}, /* (the Wind Stone) */
+    {"DLC2MQ03B", 5, 5, OSK_SIDE_VISIT, 0x04033658u, 500, 0}, {"DLC2MQ03B", 5, 5, OSK_SIDE_SHOUT, 0x04033658u, BEND_WILL, 0}, /* (Water) */
+    {"DLC2MQ03B", 15, 15, OSK_SIDE_VISIT, 0x04028663u, 500, 0}, {"DLC2MQ03B", 15, 15, OSK_SIDE_SHOUT, 0x04028663u, BEND_WILL, 0}, /* (Earth) */
+    {"DLC2MQ03B", 25, 25, OSK_SIDE_VISIT, 0x04033652u, 500, 0}, {"DLC2MQ03B", 25, 25, OSK_SIDE_SHOUT, 0x04033652u, BEND_WILL, 0}, /* (Beast) */
+    {"DLC2MQ03B", 35, 35, OSK_SIDE_VISIT, 0x04033655u, 500, 0}, {"DLC2MQ03B", 35, 35, OSK_SIDE_SHOUT, 0x04033655u, BEND_WILL, 0}, /* (Sun) */
+    {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
+    /* "Waking Dreams": each chapter's puzzle book opens the way to the next tome, the scryes unfold halls and gates; in the last one each book on its own pedestal (side_bot.inc.h answers their boxes) */
+    APO(OSK_SIDE_USE, 0x040313AEu), APO(OSK_SIDE_LEAVE, 0x04031363u), APO(OSK_SIDE_USE, 0x04031333u), APO(OSK_SIDE_USE, 0x040313C8u), APO(OSK_SIDE_USE, 0x0403B021u), APO(OSK_SIDE_USE, 0x04033641u), APO(OSK_SIDE_LEAVE, 0x0403143Cu),
+    APO(OSK_SIDE_USE, 0x0403B0FCu), APO(OSK_SIDE_USE, 0x0403B32Au), APO(OSK_SIDE_USE, 0x0403B330u), APO(OSK_SIDE_USE, 0x0403B36Au), APO(OSK_SIDE_LEAVE, 0x040335FEu),
+    APO(OSK_SIDE_USE, 0x0403A355u), APO(OSK_SIDE_USE, 0x0403A356u), APO(OSK_SIDE_USE, 0x0403A357u), APO(OSK_SIDE_USE, 0x0403A358u), APO(OSK_SIDE_LEAVE, 0x040313CEu),
+    {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1BDF3u, 300, 0}, {"DLC2MQ01", 0, 0, OSK_SIDE_VISIT, 0x1C390u, 300, 0}, /* (they wait in any town: Riverwood) */
     {"@16EA1", 0, 0, OSK_SIDE_USE, 0x24D03u, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Cu, 0, 0}, {"@16EA1", 0, 0, OSK_SIDE_USE, 0x5707Au, 0, 0}, /* Bloodlet Throne: into the arena, on, and out of it */
     {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE3u, 0, 0}, {"@151F3", 0, 0, OSK_SIDE_USE, 0x5EBE4u, 0, 0}, /* Soljund's Sinkhole: a lever on either wall for the one gate */
     /* Folgunthur: the claw in the keyhole for the bridge, then the two levers of four that leave all four gates open */
@@ -75,6 +137,8 @@ static const Step k_steps[] = {
     {"@15280", 0, 0, OSK_SIDE_USE, 0x85658u, 0, -1}, {"@15280", 0, 0, OSK_SIDE_USE, 0xADBA3u, 0, -1},
     {"@15226", 0, 0, OSK_SIDE_TAKE, 0xED444u, 0, 0}, /* Reachwater Rock: the claw of its doors lies before the first */
     {"@AB531", 0, 0, OSK_SIDE_USE, 0xAB7BDu, 0, 4}, /* Folgunthur: the ivory claw lowers the spears before the stair */
+    /* Raldbthar: what jams its four cogs is taken out of each, then the button brings the bridge up */
+    {"@78124", 0, 0, OSK_SIDE_USE, 0xF2329u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2327u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2325u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2317u, 0, 4}, {"@78124", 0, 0, OSK_SIDE_USE, 0xF2304u, 0, 4},
     /* Geirmund's Hall: a lever for either bridge, and between them one that sends the spears */
     {"@A5A71", 0, 0, OSK_SIDE_USE, 0xA5DD9u, 0, 4}, {"@A5A71", 0, 0, OSK_SIDE_USE, 0xE7387u, 0, 4}, {"@A5A71", 0, 0, OSK_SIDE_USE, 0xA5DD8u, 0, -1},
     /* Lost Echo Cave: a glowing mushroom (they grow by the entrance) burnt in the urn opens the wall */
@@ -467,14 +531,14 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
         osk_quest_add_spell(qs, OSK_PLAYER_REF, s->item, 1);
     }
     if (ref && !put(qs, g, s->how, ref, s->item)) return -1;
-    if (s->how == OSK_SIDE_CAST && ref && s->amount < 1000.f && osk_quest_door_open(qs, ref)) return -1;
+    if (s->how == OSK_SIDE_CAST && ref && s->amount < 300.f && osk_quest_door_open(qs, ref)) return -1;
     const int there = qs->player_cell == g->cell && (g->cell || qs->player_world == g->world);
     if (!there && ((s->how == OSK_SIDE_USE && ((int)s->amount & 2)) || (s->how == OSK_SIDE_CAST && s->amount < 0.f))) { s_far = s->how == OSK_SIDE_USE ? ref : 0; return 0; } /* (a lever of a puzzle he has left, or not come to) */
     s_far = 0;
     g->how = s->how, g->ref = ref, g->item = s->item;
     g->pass = s->how >= OSK_SIDE_USE && s->how <= OSK_SIDE_LOOT && s->amount == 8.f;
     g->more = s->how == OSK_SIDE_CAST || (s->how == OSK_SIDE_USE && ((int)s->amount & 1)) || (s->how == OSK_SIDE_TALK && s->item == DO_THIS); /* (the next one while this one still counts) */
-    if (s->how == OSK_SIDE_CAST && s->amount >= 1000.f) g->from = s->amount;
+    if (s->how == OSK_SIDE_CAST && s->amount >= 300.f) g->from = s->amount;
     else if (s->how == OSK_SIDE_CAST) g->secs = s->amount > 0.f ? s->amount : 0.f; /* (who may be a moment in coming) */
     if (s->how == OSK_SIDE_WAIT && s->item) {
         const double day = osk_quest_game_days(qs), h = (day - floor(day)) * 24.;
@@ -491,6 +555,7 @@ int side_puzzle_step(OskQuestSys *qs, u32 quest, u32 ref) {
         for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++) n += k_steps[i].quest[0] != '@' && step_for(qs, &k_steps[i], id, st);
         return n && (s_was != quest * 1000u + (u32)st || s_at < n);
     }
+    if (ref >= 0x04017601u && ref <= 0x04017604u && st >= 500 && !strcmp(id, "DLC2MQ04")) return 1; /* (Nchardak's boilers run: a cube out of one again, and the reading room has no steam) */
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++)
         if (k_steps[i].ref == ref && k_steps[i].how == OSK_SIDE_USE && step_for(qs, &k_steps[i], id, st)) return 1;
     return 0;
@@ -506,6 +571,26 @@ static int hunts(OskQuestSys *qs, u32 quest) { /* one of them, and not all are b
     for (u32 i = 0; i < 10; i++) one |= k_hunt[i] == quest, left |= !osk_quest_is_running(qs, k_hunt[i]) && !osk_q_quest_ran(qs, k_hunt[i]);
     return one && left;
 }
+/* Hearthfire, once the first small house stands: every part each of its workbenches offers, in and outside, to the last
+ * chair; what a new part makes possible is made the next time round. */
+static int house(OskQuestSys *qs, u32 quest, OskSideGoal *g) {
+    static const u32 k_bench[3][17] = {
+        {0x03003063, 0x03003066, 0x030030e0, 0x0300312a, 0x030030f3, 0x03005aa0, 0x03005aa1, 0x03003b02, 0x03003b04, 0x03003b06, 0x03003b08, 0x03003b0a, 0x03003b0c, 0x03003b0e, 0x03003b10, 0x03003b12, 0x03003b14},
+        {0x0300A535, 0x0300A534, 0x03012058, 0x03012057, 0x0301201a, 0x03011cca, 0x03011cc9, 0x03011fcf, 0x03012025, 0x03012024, 0x03012023, 0x03012022, 0x03012021, 0x03012020, 0x0301201f, 0x0301201e, 0x030151b2},
+        {0x0300C3B1, 0x0300C3B0, 0x03016e00, 0x03016dff, 0x03016dc1, 0x03016a65, 0x03016a64, 0x03016d76, 0x03016dcc, 0x03016dcb, 0x03016dca, 0x03016dc9, 0x03016dc8, 0x03016dc7, 0x03016dc6, 0x03016dc5, 0x030174b2}};
+    static u32 at, any, n, of;
+    const u32 h = quest == 0x0300305Eu ? 0 : quest == 0x0300BE09u ? 1 : 2;
+    if (of != quest) of = quest, at = any = n = 0;
+    else if (side_craft_last()) any = 1;
+    else at++;
+    for (; n < 600; at++) {
+        if (at >= 17) { if (!any) return 0; at = any = 0; }
+        if (osk_quest_ref_disabled(qs, k_bench[h][at]) || !put(qs, g, OSK_SIDE_CRAFT, k_bench[h][at], SIDE_CRAFT_NEXT)) continue;
+        n++;
+        return 1;
+    }
+    return 0;
+}
 static u32 s_round;
 void side_puzzle_anew(void) { s_round++; } /* (a job that comes again, from its start) */
 int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
@@ -513,10 +598,12 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     if (round != s_round) round = s_round, s_was = 0;
     if (s_was != quest * 1000u + (u32)stage) s_was = quest * 1000u + (u32)stage, tries = s_at = 0;
     const int hunt = hunts(qs, quest);
+    if (!strncmp(osk_quest_edid(qs, quest), "BYOHHouse", 9) && stage >= 1010 && house(qs, quest, g)) return 1;
     if (++tries > (hunt ? 400u : stage == 100 ? 200u : 60u)) return 0;
     const char *id = hunt ? "WE100" : osk_quest_edid(qs, quest);
     if (hunt) stage = 0;
     if (!strcmp(id, "mg06") && stage == 50) return oculory(qs, g);
+    if (!strcmp(id, "DLC1VQ01") && stage == 19) return tomb(qs, g);
     if (!strcmp(id, "DA15") && stage == 100) return pelagius(qs, g);
     for (u32 i = 0; i < 40; i++) {
         const int r = steps(qs, quest, id, stage, s_at, g);

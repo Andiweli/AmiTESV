@@ -34,6 +34,8 @@ typedef struct Prop {
     u8 prev;               /* the set drawn until that one is in memory (a word wall's next light), + 1 */
     const OskPropSeq *prev_seq;
     f32 prev_t;
+    const OskPropSeq *from_seq; /* how it stood when this sequence began, which comes over from there in `blend` seconds */
+    f32 from_t, blend;
     u32 stamp;             /* tick it was started in: it does not move in that one */
     /* translation */
     u8 gliding, held;
@@ -163,6 +165,20 @@ static const OskPropTrack *prop_tracks(const Prop *p, u32 *n) {
     *n = p->clip && p->seq ? p->seq->track_count : 0;
     return *n ? osk_prop_anim_tracks(p->clip, p->seq) : NULL;
 }
+/* Track i of what it plays, now (as osk_prop_anim_sample): on the way over from how it stood before, if its graph blends. */
+static int track_now(const Prop *p, const OskPropTrack *t, u32 i, f32 m[12]) {
+    const int on = osk_prop_anim_sample(p->clip, &t[i], p->t, m);
+    if (on < 0 || p->t >= p->blend) return on;
+    f32 a[12], qa[4], qb[4], q[4], pos[3];
+    if (p->from_seq && p->from_seq->track_count == p->seq->track_count) {
+        if (osk_prop_anim_sample(p->clip, &osk_prop_anim_tracks(p->clip, p->from_seq)[i], p->from_t, a) < 0) return on; /* (it was not to be seen) */
+    } else osk_prop_anim_sample(p->clip, &(OskPropTrack){.key_count = 0}, 0.f, a);
+    const f32 v = p->t / p->blend, u = v * v * (3.f - 2.f * v);
+    osk_m34_to_quat(a, 1.f, qa), osk_m34_to_quat(m, 1.f, qb), osk_quat_slerp(qa, qb, u, q);
+    for (int k = 0; k < 3; k++) pos[k] = a[k * 4 + 3] + (m[k * 4 + 3] - a[k * 4 + 3]) * u;
+    osk_m34_from_quat(q, pos, 1.f, m);
+    return 1;
+}
 /* The track that moves the mesh as a whole, if that is all the sequence does. */
 static const OskPropTrack *whole_track(const Prop *p) {
     u32 n;
@@ -239,7 +255,7 @@ static void prop_unbind(Prop *p) {
     swap_out(p);
     p->cell = 0;
     p->clip = NULL;
-    p->seq = NULL;
+    p->seq = p->from_seq = NULL, p->blend = 0.f;
     p->hidden = p->posed = 0;
 }
 static void prop_free(Prop *p) {
@@ -351,6 +367,8 @@ int osk_world_prop_play(u32 ref_id, const char *anim, const char *wait_event, f3
     name_copy(p->anim, anim);
     name_copy(p->wait, wait_event);
     if (set_ready(p->parts)) p->prev_seq = p->seq, p->prev_t = p->t;
+    p->from_seq = p->seq, p->from_t = p->t;
+    p->blend = seq && !(flags & OSK_PROP_PLAYF_INSTANT) ? (f32)(seq->flags >> OSK_PROP_SEQ_BLEND_SHIFT) / 16.f : 0.f;
     p->seq = seq;
     p->source = (u8)source;
     p->playing = 1;
@@ -401,6 +419,7 @@ static void anim_step(Prop *p, f32 dt) {
             anim_waited(p);
             t1 -= p->dur;
             if (t1 < p->dur) text_keys(p, 0.f, t1, 0);
+            p->blend = 0.f;
         }
         if (t1 >= p->dur) t1 = 0.f;
         else if (t0 + dt * p->speed < p->dur) text_keys(p, t0, t1, 0);
@@ -475,7 +494,7 @@ int osk_world_ref_stop_translation(u32 ref_id) {
 /* Transform of the whole mesh on top of `base`; 1 = not the identity. */
 static int whole_pose(const Prop *p, f32 m[12]) {
     const OskPropTrack *t = whole_track(p);
-    if (t) return osk_prop_anim_sample(p->clip, t, p->t, m);
+    if (t) return track_now(p, t, 0, m);
     if (p->clip || !p->fitted) return 0;
     return osk_prop_motion_at(&p->motion, p->v, m);
 }
@@ -484,7 +503,7 @@ static int tracks_posed(const Prop *p) {
     const OskPropTrack *t = prop_tracks(p, &n);
     f32 m[12];
     for (u32 i = 0; i < n; i++)
-        if (t[i].flags & OSK_PROP_TRACK_LIT || osk_prop_anim_sample(p->clip, &t[i], p->t, m)) return 1;
+        if (t[i].flags & OSK_PROP_TRACK_LIT || track_now(p, t, i, m)) return 1;
     return 0;
 }
 static int passable(const Prop *p) { /* a door that stands open, or swings: one walks through its leaf */
@@ -504,7 +523,7 @@ static u32 solid_parts(const Prop *p, int pose, OskWorldPropPart *out) {
     }
     for (u32 i = 0; i < n; i++) {
         f32 m[12];
-        if (t[i].flags & OSK_PROP_TRACK_PASSABLE || osk_prop_anim_sample(p->clip, &t[i], p->t, m) < 0) continue;
+        if (t[i].flags & OSK_PROP_TRACK_PASSABLE || track_now(p, t, i, m) < 0) continue;
         out[k].mesh = track_mesh(&t[i]);
         osk_m34_mul(p->base, m, out[k++].world);
     }
@@ -659,7 +678,7 @@ u32 wp_build(u32 flip, const WpDraw **out) {
             const OskPropTrack *t = parts ? osk_prop_anim_tracks(p->clip, seq) : NULL;
             for (u32 k = 0; parts && k < seq->track_count && k < P.pt[set - 1u].n; k++) {
                 f32 m[12];
-                if (osk_prop_anim_sample(p->clip, &t[k], at, m) < 0) continue;
+                if ((last ? osk_prop_anim_sample(p->clip, &t[k], at, m) : track_now(p, t, k, m)) < 0) continue;
                 osk_m34_mul(p->base, m, m);
                 osk_m34_point(m, t[k].sphere, s);
                 s[3] = t[k].sphere[3] * p->scale;

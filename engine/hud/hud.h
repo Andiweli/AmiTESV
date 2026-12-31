@@ -55,6 +55,7 @@ typedef struct OskHudInput {
     u8 dead;
     const char *back;             /* "Back" with its button at the bottom right: a follower is given orders. NULL: no */
     const char *prompt;           /* activation prompt ("~ Open door"), NULL none */
+    const char *leads_to;         /* "To Bleak Falls Barrow": an automatic door is near (SetLoadDoorInfo); shows while there is no prompt */
     const char *objective;        /* active quest objective line, NULL none */
     const char *enemy_name;       /* enemy health bar (last target hit), NULL none */
     f32 enemy_health;             /* 0..1 */

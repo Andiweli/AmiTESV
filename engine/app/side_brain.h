@@ -14,7 +14,7 @@ enum { OSK_SIDE_NOTHING = 0, OSK_SIDE_TRIGGER = 1, OSK_SIDE_USE = 2, OSK_SIDE_TA
        OSK_SIDE_ROB = 16 /* ref: a person, item: a base in their pocket */,
        OSK_SIDE_ORDER = 17 /* ref: what the follower he has just spoken to is to use, take or fight */,
        OSK_SIDE_ARREST = 18 /* ref: a guard; caught with a hand in their pocket he goes to jail */,
-       OSK_SIDE_SHOUT = 19 /* item: a shout, where he stands */,
+       OSK_SIDE_SHOUT = 19 /* item: a shout, where he stands; ref: towards that */,
        OSK_SIDE_BUY = 20 /* ref: a merchant; item: a keyword: the first of their goods that has it */,
        OSK_SIDE_DROP = 21 /* item: a base he has: laid down and picked up again */,
        OSK_SIDE_PRACTISE = 22 /* his skills, until his next level */ }; /* (TAKE with an item: crouched, it is somebody's) */
@@ -27,6 +27,7 @@ typedef struct OskSideGoal {
     int pass;  /* one of many: passed over when no way is found to it */
     f32 pos[3];
     u32 world, cell;
+    u8 place; /* USE: it stands at pos, not where its record says (Serana's braziers are parts that slide about) */
     u8 more; /* a spell of several in a row (the nightmares of Pelagius are on a clock): the next step at once */
 } OskSideGoal;
 typedef struct OskSideBrain {
@@ -49,6 +50,7 @@ typedef struct OskSideBrain {
     int (*wayside)(OskQuestSys *qs, u32 cell, OskSideGoal *out);              /* something here he takes along, whatever he is about */
     int (*spares)(u32 ref);                                                   /* he does not lift a hand against them */
     int (*first)(OskQuestSys *qs, u32 cell, OskSideGoal *out);                /* what he does on coming into this cell, before what he came for */
+    int (*overseas)(OskQuestSys *qs, u32 quest);                              /* only a ship goes where its markers are */
 } OskSideBrain;
 extern const OskSideBrain *osk_side_brain;
 #endif

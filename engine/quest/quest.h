@@ -31,6 +31,7 @@ typedef struct OskQuestSys OskQuestSys;
 /* records.osk payloads (each the start of an OSKR table payload, used in place). Any may be NULL. */
 typedef struct OskQuestTables {
     const void *qust, *glob, *refl, *lctn, *fdir, *npc, *fact, *strp;
+    const void *btyp; /* the types of placed bases 'fdir' has not (optional) */
     const void *lvln; /* issue #22: levelled actor lists (records.osk 'LVLN', optional), see osk_q_actor_npc_part_as */
     const void *agro; /* how near one may come to whom (OskRecAggro, optional) */
     /* Q2 (osk/records_dialogue.h): conditions, quest condition blocks, dialogue, scenes, story manager */
@@ -223,6 +224,7 @@ u64 osk_quest_sys_menu_update(OskQuestSys *qs, f32 real_dt, u32 budget_us);
 
 /* ---- quest API (also what the natives call) ---- */
 int osk_quest_start(OskQuestSys *qs, u32 quest);
+int osk_quest_start_at(OskQuestSys *qs, u32 quest, u32 loc); /* ... as if the player had just come to that location (tests) */
 void osk_quest_stop(OskQuestSys *qs, u32 quest);
 int osk_quest_set_stage(OskQuestSys *qs, u32 quest, u32 stage); /* 1 if set */
 int osk_quest_get_stage(const OskQuestSys *qs, u32 quest);
@@ -756,7 +758,8 @@ enum {
     OSK_QASK_KNOCK_STATE /* OSK_QKNOCK_* of an actor */,
     OSK_QASK_FIRST_PERSON /* 1 = the camera is the player's eyes */,
     OSK_QASK_PROP_LAST /* 1 = a prop in the last its model does (a claw door that goes down): nobody uses it any more */,
-    OSK_QASK_FRIEND_HITS /* the player's blows a friend of his has let go lately */
+    OSK_QASK_FRIEND_HITS /* the player's blows a friend of his has let go lately */,
+    OSK_QASK_HAND_SPELL /* the player's spell or power, a = 0 left, 1 right, 2 voice: form bits */
 };
 /* RELA record between two actor bases. rank: -4 archnemesis .. 4 lover. assoc: ASTP form; parent: `a` is the association's
  * parent side (ASTP "parent" title); family: ASTP "family association" flag. */
@@ -1000,6 +1003,11 @@ typedef struct OskQuestStats {
 void osk_quest_sys_stats(const OskQuestSys *qs, OskQuestStats *out);
 /* Iterate quests that ran: returns form ids of quests with state (running or stages set), up to cap. */
 u32 osk_quest_list_touched(const OskQuestSys *qs, u32 *forms, u32 cap);
+/* What the HUD tells about quests, in order (TESV.exe 0x5521f0, 0x56eef0, 0x56bc90). The oldest one is taken; 0 = nothing new. */
+enum { OSK_QNEWS_STARTED = 1, OSK_QNEWS_COMPLETED, OSK_QNEWS_FAILED, OSK_QNEWS_OBJECTIVE, OSK_QNEWS_OBJECTIVE_DONE, OSK_QNEWS_OBJECTIVE_FAILED };
+#define OSK_QUEST_NEWS 32
+typedef struct OskQuestNews { u32 quest, kind; char text[224]; } OskQuestNews; /* text: the quest's name or the objective's, as it was then */
+int osk_quest_news(OskQuestSys *qs, OskQuestNews *out);
 /* Changes whenever the journal could (a quest starts, stops, completes, an objective changes, a save loads). */
 u32 osk_quest_journal_gen(const OskQuestSys *qs);
 
@@ -1017,8 +1025,8 @@ u32 osk_quest_stage_trigger(OskQuestSys *qs, u32 quest, u32 stage, u32 world, u3
  * game does not report a live position for it (world fns ref_position), else the game walks it from the directive
  * (osk_quest_ai_directives). Travel / patrol / escort / follow-to / sit / sleep / use idle marker / activate / acquire
  * complete; hold / wait / guard / sandbox / wander / follow do not. A completed package sends OnPackageEnd, runs its
- * PF fragment (OnEnd), and completes the scene package action that runs it. UseWeapon/UseMagic on an actor kill it
- * after a few seconds (abstract combat, counted). Re-evaluated every 0.5 s (EvaluatePackage: at once), time-sliced:
+ * PF fragment (OnEnd), and completes the scene package action that runs it. What a UseWeapon or UseMagic does
+ * to its target is up to the game (osk_quest_ai_struck: one more blow). Re-evaluated every 0.5 s (EvaluatePackage: at once), time-sliced:
  * at most 16 actors per update. */
 enum {
     OSK_QAI_DIR_NONE = 0,   /* no quest package (the game's own schedule runs) */
@@ -1033,6 +1041,8 @@ enum { OSK_QAI_PERCH_NONE = 0, OSK_QAI_PERCH_TOP, OSK_QAI_PERCH_HOLE, OSK_QAI_PE
 /* a tower's top; the hole in its side; a wall or rock (DragonPerchRockL02); a word wall (DragonPerchWordwall); issue #18:
  * a marker on the ground where it comes down to shout (the rubble at Helgen) */
 enum { OSK_QAI_ACT_NONE = 0, OSK_QAI_ACT_SHOUT, OSK_QAI_ACT_BITE };
+/* A UseWeapon package's switches: "Always Hit?", "Do No Damage?", "Allow Combat Start on hit?", "Aim Only, Don't Fire?" */
+enum { OSK_QAI_FIRE_ALWAYS_HITS = 1, OSK_QAI_FIRE_NO_DAMAGE = 2, OSK_QAI_FIRE_FIGHT = 4, OSK_QAI_FIRE_AIM = 8 };
 typedef struct OskQuestAiDirective {
     u32 ref, package, target;
     u8 kind, proc, speed, done;   /* proc: OSK_AIPROC_*; speed: PKDT 0 walk 1 jog 2 run 3 fast walk; done: package complete */
@@ -1043,7 +1053,10 @@ typedef struct OskQuestAiDirective {
     u32 ignores;                  /* the package has him take no notice of fights */
     u32 fights;                   /* issue #18: a dragon in the air that leaves its flight to fight (dragon_behave) */
     u32 sneaks;                   /* he goes crouched: the package says so ("Always Sneak"), or a script (Actor.StartSneaking) */
-    u32 fires_at;                 /* whom a weapon is used on (0 nobody) */
+    u32 fires_at;                 /* whom or what a weapon is used on (0 nobody) */
+    u32 fires_how;                /* OSK_QAI_FIRE_* */
+    u32 fires_n[2];               /* ... how many blows or shots at a time (least, most; 0 0: no pause), */
+    f32 fires_rest[2];            /* and how long between those, s */
     u32 stays_down;               /* a dragon told to attack from where it stands: it does not take off */
     u32 tied;                     /* a prisoner: hands bound */
     u32 faces;                    /* there, he faces `heading` (a heading marker, an idle marker) */
@@ -1064,6 +1077,7 @@ u32 osk_quest_ai_directives(const OskQuestSys *qs, OskQuestAiDirective *out, u32
 /* Directives filtered to a single space (world/cell), always including OSK_PLAYER_REF: skips fill_dir for actors elsewhere. */
 u32 osk_quest_ai_directives_space(const OskQuestSys *qs, u32 world, u32 cell, OskQuestAiDirective *out, u32 cap);
 int osk_quest_ai_directive(const OskQuestSys *qs, u32 ref, OskQuestAiDirective *out); /* 0 = not tracked */
+void osk_quest_ai_struck(OskQuestSys *qs, u32 ref); /* a blow or a shot of its UseWeapon package */
 int osk_quest_package_quiet(const OskQuestSys *qs, u32 pkg, u32 bit); /* who does that keeps from it: bit 0 hello to the player, 7 idle chatter */
 u32 osk_quest_ai_current_package(const OskQuestSys *qs, u32 ref);                       /* 0 = none */
 void osk_quest_ai_evaluate(OskQuestSys *qs, u32 ref);                                  /* EvaluatePackage */
@@ -1190,6 +1204,7 @@ int osk_quest_package_conditions(void *qs, u32 pack, u32 actor);
 /* Issue #10: where a package sends `actor` when the schedule tables cannot say (an alias location, the destination of a
  * Travel / Patrol / Escort / Carry procedure in its tree): 1 and world (exterior; cell 0) or cell (interior; world 0) +
  * pos. Signature fits osk_actors_set_pack_target_fn with user = the OskQuestSys. */
+int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out); /* what it has him use his weapon on where he is (fires_*); 0 nothing */
 int osk_quest_package_target(void *qs, u32 pack, u32 actor, u32 *world, u32 *cell, f32 pos[3]);
 /* The round of a package that patrols: the marker after *node (0: where it begins, at the nearest if it says so), where it is and faces,
  * how long he stands there. 0: no patrol; 1: go on to it; 2: there is only this one, his post. After the last comes the first. */
@@ -1319,8 +1334,8 @@ void osk_quest_ref_grabbed(OskQuestSys *qs, u32 ref, int grabbed);
 void osk_quest_item_sold(OskQuestSys *qs, u32 item_ref, u32 seller);
 /* The player let an arrow or bolt go (OnPlayerBowShot): power 0 .. 1, sun_gazing 1 while they look into the sun. */
 void osk_quest_player_bow_shot(OskQuestSys *qs, u32 weapon, u32 ammo, f32 power, int sun_gazing);
-/* An arrow, bolt or spell flew from p0 to p1 in the player's space: the trigger volume it set off (0 none). */
-u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3]);
+/* An arrow, bolt or spell (its form, 0 an arrow) flew from p0 to p1 in the player's space: the trigger volume it set off (0 none). */
+u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3], u32 spell);
 void osk_quest_player_load_game(OskQuestSys *qs);
 void osk_quest_tracked_stat(OskQuestSys *qs, const char *stat, s32 value);
 /* T-QUEST6: `target` had `mgef` (or, mgef 0, an effect with `keyword`) applied in the last 10 s (durations are not
@@ -1482,13 +1497,14 @@ u32 osk_quest_prop_anim_end(OskQuestSys *qs, u32 ref, const char *event);
 u32 osk_quest_anim_event(OskQuestSys *qs, u32 sender, const char *name);
 /* An event that comes of fighting: it is sent as the animation gets there (osk_quest_anim_event), and never made up. */
 int osk_quest_anim_of_fight(const char *name);
+int osk_quest_hushed(const OskQuestSys *qs); /* a script gives or takes something right now, and does it silently (abSilent) */
 typedef struct OskQuestAiStats {
     u32 tracked, tracked_peak, packages_started, packages_completed, package_changes, fragments_run;
     u32 evals, cond_evals, moves_logical, moves_live, door_hops;
     u32 trig_enter, trig_leave, trig_checks;
     u32 force_greets, hits;
     u32 anim_regs, anim_events_emulated, anim_evicted;
-    u32 abstract_kills, activations, mounts;
+    u32 activations, mounts;
     u32 update_us_max, update_us_last;
     u32 scene_pkg_blocking, scene_pkg_done;
     u32 load_events, unload_events;   /* OnLoad/OnCellLoad/OnCellAttach (and Unload/Detach) sent to scripted aliases */
@@ -1508,6 +1524,8 @@ void osk_quest_ai_stats(const OskQuestSys *qs, OskQuestAiStats *out);
 /* ---- persistence: quest state + globals + ref/value stores + the VM blob (osk_script_save) ---- */
 u32 osk_quest_save(OskQuestSys *qs, void *out, u32 cap);         /* bytes written, 0 if too small */
 OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size);
+/* After osk_quest_load, once everything else of the save is back: the quests of DLCs the save was made without. */
+u32 osk_quest_start_new_plugins(OskQuestSys *qs);
 /* Would osk_quest_load take it? Reads all of it and changes nothing (UNSUPPORTED: a newer build's). */
 OskResult osk_quest_save_check(const void *data, u32 size);
 /* Another module's state saved inside the quest blob (version 2+): `save` writes at most cap bytes and returns the

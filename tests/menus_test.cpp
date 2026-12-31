@@ -6,6 +6,7 @@ extern "C" {
 #include "game/crime.h"
 #include "game/favorites.h"
 #include "game/perks.h"
+#include "game/settings.h"
 #include "game/skills.h"
 #include "hud/fps.h"
 #include "inventory/inventory.h"
@@ -1429,6 +1430,48 @@ static void settings_page() {
     leave();
     *s = before;
 }
+// The original's list of controls: a touch half is written out, an action without a button shows none, a swap shows at once.
+static void controls_list() {
+#define KEYS SYS ".InputMappingPanel.List_mc"
+    auto press = [&](u32 b, int then = 24) { step(b); for (int i = 0; i < then; i++) step(); };
+    osk_ui_controls_reset();
+    osk_ui_open(OSK_UI_PAUSE);
+    for (int i = 0; i < 2000 && !ui_swf.p; i++) step(0, 0.f), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    EXPECT(ui_swf.p);
+    if (!ui_swf.p) return;
+    for (int i = 0; i < 90; i++) step();
+    press(OSK_BTN_R, 40), press(OSK_BTN_R, 40);
+    for (int i = 0; i < 8 && shown(SYS ".CategoryList.selectedEntry.text") != "$CONTROLS"; i++) press(OSK_BTN_DOWN); // (the Special Edition has two rows more)
+    press(OSK_BTN_CROSS, 40);
+    press(OSK_BTN_CROSS, 40); // the first row is walking: the stick that is pushed is the one for it
+    EXPECT(ui_journal_remapping());
+    OskInput right{};
+    right.rx = 1.f;
+    osk_ui_update(&right, &s_ctx, 1.f / 30.f), osk_ui_swf_tick();
+    EXPECT(!ui_journal_remapping() && osk_ui_settings()->swap_sticks == 1);
+    for (int i = 0; i < 40; i++) step();
+    press(OSK_BTN_CROSS, 40), step(0, 1.f / 30.f, 0, -1.f);
+    EXPECT(!ui_journal_remapping() && osk_ui_settings()->swap_sticks == 0);
+    for (int i = 0; i < 40; i++) step();
+    for (int i = 0; i < 6; i++) press(OSK_BTN_DOWN); // past the two sticks: the character menu
+    const std::string row = KEYS ".Entry6";
+    EXPECT(shown((row + ".ButtonArt._visible").c_str()) == "true");
+    press(OSK_BTN_CROSS, 40);
+    EXPECT(osk_ui_controls_touch(0) == OSK_BTN_TOUCH); // it waits: every half is listened to
+    press(OSK_BTN_FRONT_LEFT, 40);
+    EXPECT(osk_ui_controls_touch(0) == 0 && osk_ui_controls_button(OSK_ACT_TWEEN) == OSK_BTN_FRONT_LEFT);
+    EXPECT(shown((row + ".touchHalf.text").c_str()) == "Screen: left" && shown((row + ".ButtonArt._visible").c_str()) == "false");
+    press(OSK_BTN_CROSS, 40), press(OSK_BTN_SQUARE, 40); // the square's action gets the half
+    EXPECT(shown((row + ".touchHalf.text").c_str()).empty() && shown((row + ".ButtonArt._visible").c_str()) == "true");
+    EXPECT(shown(KEYS ".Entry5.touchHalf.text") == "Screen: left" && shown(KEYS ".Entry5.ButtonArt._visible") == "false");
+    press(OSK_BTN_CROSS, 40), press(OSK_BTN_EXT_L2, 40); // a controller's L2 has a picture of its own
+    EXPECT(osk_ui_controls_button(OSK_ACT_TWEEN) == OSK_BTN_EXT_L2 && shown((row + ".ButtonArt._visible").c_str()) == "true");
+    for (int i = 0; i < 12; i++) press(OSK_BTN_DOWN);
+    EXPECT(shown(KEYS ".Entry7.ButtonArt._visible") == "false"); // Quick Stats has none
+    osk_ui_controls_reset();
+    osk_ui_open(OSK_UI_NONE);
+    step();
+}
 // The rows' words come in the language of the data; that is told by the game's own words.
 static void own_words() {
     const std::string path = s_dir + "words.osk";
@@ -1575,7 +1618,8 @@ static int run() {
         osk_ui_swf_init(data.c_str(), &host);
         const int before = s_fails;
         talk_sizes();
-        printf("menus: the original's conversation menu: %d failed\n", s_fails - before);
+        controls_list();
+        printf("menus: the original's conversation and controls: %d failed\n", s_fails - before);
     }
     if (mounted) osk_pak_unmount(mounted);
     own_words();
@@ -1734,6 +1778,10 @@ int main(int argc, char **argv) {
     CHECK(pad(0) == OSK_MENU_SHORTCUT_NONE);
     CHECK(pad(OSK_BTN_SELECT | OSK_BTN_START) == OSK_MENU_SHORTCUT_NONE);
     CHECK(pad(0) == OSK_MENU_SHORTCUT_NONE);
+    CHECK(pad(OSK_BTN_DO_WAIT) == OSK_MENU_SHORTCUT_WAIT); CHECK(pad(OSK_BTN_DO_WAIT) == OSK_MENU_SHORTCUT_NONE); // a button of its own
+    CHECK(pad(OSK_BTN_DO_MAP) == OSK_MENU_SHORTCUT_MAP); CHECK(pad(OSK_BTN_DO_SKILLS) == OSK_MENU_SHORTCUT_SKILLS); pad(0);
+    CHECK(pad(OSK_BTN_DO_INVENTORY) == OSK_MENU_SHORTCUT_INVENTORY); CHECK(pad(0, .05f) == OSK_MENU_SHORTCUT_NONE);
+    CHECK(pad(OSK_BTN_DO_MAGIC, .05f, 0) == OSK_MENU_SHORTCUT_NONE); CHECK(pad(0) == OSK_MENU_SHORTCUT_NONE); // not in a menu
     pad(OSK_BTN_SELECT,.1f,0); CHECK(pad(0) == OSK_MENU_SHORTCUT_NONE); // menu close must consume release
     // map.osk: two places, one child world; a save names places by marker, older ones by location
     const u32 child = 0x1a26f;

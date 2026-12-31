@@ -37,7 +37,7 @@ static int block_mark(const OskQuestSys *qs, u32 ref, f32 pos[3], f32 *heading);
 static void pose_enter(OskQuestSys *qs, u32 ref);
 #define ANIM_DELAY 2.0f        /* PlayIdle -> registered animation event */
 #define ANIM_FALLBACK 6.0f     /* registered event with no animation call seen: delivered after this (emulated) */
-#define ABSTRACT_KILL_TIME 4.0f
+#define USE_TIME 4.0f          /* a use of a weapon or a spell */
 
 static const f32 kSpeed[4] = {95.f, 220.f, 380.f, 140.f}; /* walk, jog, run, fast walk (units/s) */
 
@@ -758,7 +758,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
     a->with = 0;
     if (p) a->leaf = (u8)fly_past(qs, a, p, &a->with);
     a->t = 0;
-    a->used = 0;
+    a->used = a->strikes = 0;
     a->target = a->node = a->mark = 0;
     a->kind = OSK_QAI_DIR_HOLD;
     a->proc = OSK_AIPROC_HOLD_POSITION;
@@ -2071,6 +2071,36 @@ static u32 casts_of(const OskQuestSys *qs, const AiActor *a) {
     return 1;
 }
 #define CAST_EVERY 3.f /* s from one of those to the next */
+/* UseWeapon, in the order the procedure has them: where, kind of weapon, at whom; "Always Hit?", "Never End?", "Pause between
+ * Barrages?", "Crouch to Reload?", "Do No Damage?", "Hold when Blocked?"; the shortest and longest pause; "End after this many
+ * Barrages", the fewest and the most attacks in one; "Max Time spent Attacking"; "Allow Combat Start on hit?", "Aim Only, Don't
+ * Fire?", "Always Power Attack?" */
+enum { USE_ALWAYS_HITS, USE_NEVER_ENDS, USE_PAUSES, USE_CROUCHES, USE_NO_DAMAGE, USE_HOLDS, USE_FIGHTS, USE_AIMS };
+enum { USE_ROUNDS, USE_LEAST, USE_MOST };
+#define USE_LONGEST 30.f /* he does not get at it */
+#define USE_THERE 160.f  /* at the place he does it from */
+static u32 use_input(const OskQuestSys *qs, const AiActor *a, u32 kind, u32 which, u32 none) {
+    const OskRecPkai *p = pkai_of(qs, a->pkg);
+    const OskRecPkaiLeaf *lf = p && a->leaf < p->leaves.count ? &leaves_of(qs, p)[a->leaf] : NULL;
+    const OskRecPkaiInput *in = lf ? inputs_of(qs, p) + lf->input_first : NULL;
+    for (u32 i = 0, n = 0; lf && i < lf->input_count; i++) if (in[i].kind == kind && n++ == which) return in[i].a;
+    return none;
+}
+static void use_says(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirective *d) {
+    static const u8 k_how[][2] = {{USE_ALWAYS_HITS, OSK_QAI_FIRE_ALWAYS_HITS}, {USE_NO_DAMAGE, OSK_QAI_FIRE_NO_DAMAGE}, {USE_FIGHTS, OSK_QAI_FIRE_FIGHT}, {USE_AIMS, OSK_QAI_FIRE_AIM}};
+    d->fires_at = a->done && !a->flies ? 0 : a->target;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_how); i++) if (use_input(qs, a, OSK_AIIN_BOOL, k_how[i][0], 0)) d->fires_how |= k_how[i][1];
+    if (use_input(qs, a, OSK_AIIN_BOOL, USE_PAUSES, 0))
+        for (u32 i = 0; i < 2u; i++) {
+            const u32 n = use_input(qs, a, OSK_AIIN_INT, USE_LEAST + i, 1), s = use_input(qs, a, OSK_AIIN_FLOAT, i, 0);
+            d->fires_n[i] = n ? n : 1u;
+            memcpy(&d->fires_rest[i], &s, 4);
+        }
+}
+void osk_quest_ai_struck(OskQuestSys *qs, u32 ref) {
+    AiActor *a = qs ? ai_find(qs, ref) : NULL;
+    if (a && a->pkg && !a->done && a->proc == OSK_AIPROC_USE_WEAPON && a->strikes < 255u) a->strikes++;
+}
 static void ai_cast(OskQuestSys *qs, AiActor *a, u32 leaf) {
     const OskRecPkai *p = pkai_of(qs, a->pkg);
     if (!p || leaf >= p->leaves.count) return;
@@ -2520,15 +2550,16 @@ static void leaf_step(OskQuestSys *qs, AiActor *a, f32 dt) {
         break;
     }
     case OSK_AIPROC_USE_WEAPON: case OSK_AIPROC_USE_MAGIC:
-        /* abstract combat: an actor target that is not the player dies after a few seconds of fire. Not a dragon: that takes
-         * longer, and MQ206's waits for Gormlaith on its head (PlayIdleWithTarget at 40) */
-        if (a->t >= ABSTRACT_KILL_TIME + CAST_EVERY * (f32)(casts_of(qs, a) - 1u)) {
-            if (a->target && a->target != a->ref && a->target != OSK_PLAYER_REF && is_actor(qs, a->target) && !ref_dead(qs, a->target) && !is_dragon(qs, a->target) &&
-                !(osk_quest_actor_protection(qs, a->target) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED | OSK_QACT_INVULNERABLE))) {
-                osk_quest_actor_killed(qs, a->target, a->ref);
-                qs->ai_st.abstract_kills++;
-            }
-            fin = 1;
+        /* What comes of it is the spell's or the shot's own doing. Whoever was aimed at used to be dead after four seconds of this:
+         * Kematu's spell only paralyses Saadia (MS08), and she died of it. */
+        if (a->proc == OSK_AIPROC_USE_MAGIC) { if (a->t >= USE_TIME + CAST_EVERY * (f32)(casts_of(qs, a) - 1u)) fin = 1; break; }
+        /* A weapon: as many blows as it says, where the game has him strike; without end if it says so, as long as there is a target */
+        if (use_input(qs, a, OSK_AIIN_BOOL, USE_NEVER_ENDS, 0) != 0u) { fin = a->t >= USE_TIME && (!a->target || ref_dead(qs, a->target) || osk_quest_ref_disabled(qs, a->target)); break; }
+        {
+            Spot at;
+            const u32 rounds = use_input(qs, a, OSK_AIIN_INT, USE_ROUNDS, 1), n = use_input(qs, a, OSK_AIIN_INT, USE_LEAST, 1);
+            const u32 all = (rounds ? rounds : 1u) * (n ? n : 1u);
+            if (a->strikes >= (all < 255u ? all : 255u) || (a->t >= USE_TIME && (a->flies || !live_pos(qs, a->ref, &at))) || a->t >= USE_LONGEST) fin = 1;
         }
         break;
     case OSK_AIPROC_SANDBOX: case OSK_AIPROC_WANDER: {
@@ -3258,6 +3289,36 @@ int osk_quest_package_target(void *user, u32 pack, u32 actor, u32 *world, u32 *c
                 if (pos) memcpy(pos, sp.pos, 12);
                 return 1;
             }
+    }
+    return 0;
+}
+
+/* The daily round has it too: guards at the dummies and the targets of a training yard. */
+int osk_quest_package_uses(OskQuestSys *qs, u32 pack, u32 actor, OskQuestAiDirective *out) {
+    const OskRecPkai *p = qs && actor ? pkai_of(qs, pack) : NULL;
+    if (!p) return 0;
+    const OskRecPkaiLeaf *l = leaves_of(qs, p);
+    AiActor tmp;
+    memset(&tmp, 0, sizeof tmp);
+    tmp.ref = actor, tmp.quest = p->quest, tmp.pkg = pack;
+    for (u32 i = 0; i < p->leaves.count; i++) {
+        if (l[i].proc != OSK_AIPROC_USE_WEAPON || !leaf_runnable(qs, &tmp, &l[i])) continue;
+        const OskRecPkaiInput *in = inputs_of(qs, p) + l[i].input_first;
+        Spot sp, me;
+        f32 rad;
+        u32 r;
+        memset(out, 0, sizeof *out);
+        for (u32 j = 0; j < l[i].input_count; j++) {
+            if (in[j].role != OSK_AIIN_ROLE_NONE) continue;
+            if (in[j].kind == OSK_AIIN_LOCATION && in[j].sub != 12u /* near self */ && input_spot(qs, &tmp, &in[j], &sp, &r, &rad) &&
+                (!ref_spot(qs, actor, &me) || !same_space(sp.world, sp.cell, me.world, me.cell) || dist2d(sp.pos, me.pos) > fmaxf(rad, USE_THERE))) return 0; /* on his way */
+            if (in[j].kind == OSK_AIIN_SINGLE_REF && !tmp.target && input_spot(qs, &tmp, &in[j], &sp, &r, &rad) && r != actor) tmp.target = r;
+        }
+        if (!tmp.target) return 0;
+        tmp.leaf = (u8)i;
+        out->ref = actor, out->package = pack;
+        use_says(qs, &tmp, out);
+        return 1;
     }
     return 0;
 }
@@ -4048,10 +4109,14 @@ static void trig_visit(OskQuestSys *qs, u32 ref, const Spot *s, const f32 *prev_
     }
 }
 
-/* Things in flight set off one kind of volume only: the beam that holds up the ramp behind Mercer's house (TG07RampTrigger,
- * collision layer 12). Its script takes whatever is not an actor and not in its list, so "nothing" stands for the shot. */
+/* Things in flight set off two kinds of volume only (collision layer 12, of the scripts that ask for more than an actor): the
+ * beam that holds up the ramp behind Mercer's house (TG07RampTrigger; its script takes whatever is not an actor and not in its
+ * list, so "nothing" stands for the shot), and the glowing lines on the stone door of Bloodskal Barrow
+ * (DLC2BloodskalHitTrigger; its script asks what the thing is made from: the wave of the blade's upright blow or that of a
+ * sidelong one. The wave's own record stands for it, r_base_object gives that back). */
 #define SHOT_TRIG_BASE 0x00075923u
-u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3]) {
+#define SHOT_TRIG_WAVE 0x04033CCAu
+u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3], u32 spell) {
     Spot ps;
     if (!qs || !qs->ntrig_grid || !ref_spot(qs, OSK_PLAYER_REF, &ps)) return 0;
     const f32 d[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]}, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -4064,8 +4129,9 @@ u32 osk_quest_shot_passes(OskQuestSys *qs, const f32 p0[3], const f32 p1[3]) {
         for (u32 j = first; j < first + k; j++) {
             u32 form;
             const OskRecTrig *t = trig_at(qs, qs->trig_grid[j].row, &form);
-            if (t->base != SHOT_TRIG_BASE || trig_inside(t, p0) || !trig_inside_seg(t, p0, p1) || trig_disabled(qs, form, t)) continue;
-            trig_event(qs, form, 0, qs->n_ontriggerenter);
+            if ((t->base != SHOT_TRIG_BASE && t->base != SHOT_TRIG_WAVE) || trig_inside(t, p0) || !trig_inside_seg(t, p0, p1) || trig_disabled(qs, form, t)) continue;
+            const OskQuestSpellRow *sr = t->base == SHOT_TRIG_WAVE && spell ? spell_row(qs, spell) : NULL;
+            trig_event(qs, form, sr ? sr->projectile : 0, qs->n_ontriggerenter);
             return form;
         }
     }
@@ -4625,7 +4691,11 @@ static int anim_lands(OskQuestSys *qs, u32 sender, const char *name) {
 int osk_quest_anim_of_fight(const char *name) {
     static const char *const kFight[] = {"DragonKnockbackEvent", "flightCrashLandStart", "weaponSwing", "weaponLeftSwing", "HitFrame", "preHitFrame",
         "weaponDraw", "weaponSheathe", "bowDraw", "bowDrawn", "bowDrawStart", "arrowRelease", "staggerStop", "GetUpEnd", "BeginCastRight", "BeginCastLeft",
-        "BeginCastVoice", "MRh_SpellFire_Event", "MLh_SpellFire_Event", "Voice_SpellFire_Event", "giantStompEffect", "FrostShootSpell", "FrostImpactBurst"};
+        "BeginCastVoice", "MRh_SpellFire_Event", "MLh_SpellFire_Event", "Voice_SpellFire_Event", "giantStompEffect", "FrostShootSpell", "FrostImpactBurst",
+        "bashRelease", "bashStop", "bashExit", "AttackPowerStanding_FXstart", "AttackPowerForward_FXstart", "AttackPowerBackward_FXstart",
+        "AttackPowerLeft_FXstart", "AttackPowerRight_FXstart", "RitualSpellOut",
+        /* the vampire lord (game/vlord.c) */
+        "GroundStart", "LevitateStart", "LiftoffStart", "LandStart", "BiteStart", "TransformToHuman", "BatSprintOn", "BatSprintOff"};
     const size_t n = strlen(name);
     if (!strncmp(name, "Dragon", 6) && n > 12 && !strcmp(name + n - 6, "Effect")) return 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(kFight); i++) if (!strcasecmp(name, kFight[i])) return 1;
@@ -4664,7 +4734,6 @@ static void anim_update(OskQuestSys *qs, f32 dt) {
             if (!posed) osk_q_actor_died(qs, victim, 0); /* no one's kill, as above */
             qs->q3.kills++;
             qs->ai_st.anim_events_emulated++;
-            qs->ai_st.abstract_kills++;
             if (getenv("OSK_QUEST_TRACE")) OSK_LOGI("TRACE anim death %s on %08X", args[1].type ? "event" : "", victim);
             continue;
         }
@@ -5996,7 +6065,8 @@ int osk_quest_damage_object(OskQuestSys *qs, u32 ref, f32 damage) {
     if (!d) return 0;
     u32 k = break_slot(qs, ref);
     if (k == OSK_Q_BREAK) {
-        k = qs->break_rr++ % OSK_Q_BREAK;
+        k = break_slot(qs, 0);
+        if (k == OSK_Q_BREAK) k = qs->break_rr++ % OSK_Q_BREAK;
         qs->nbreak_self -= qs->breaks[k].self;
         qs->breaks[k].ref = ref;
         qs->breaks[k].hp = (f32)d->health;
@@ -6362,7 +6432,7 @@ static void fill_dir(const OskQuestSys *qs, const AiActor *a, OskQuestAiDirectiv
         if (!d->drawn && !d->unarmed && osk_q_cond_value(q, OSK_CF_IS_WEAPON_OUT, OSK_PLAYER_REF, 0, 0) != 0.f && ref_spot(q, a->ref, &s) &&
             same_space(s.world, s.cell, qs->player_world, qs->player_cell)) d->drawn = dist2d(s.pos, qs->player_pos) <= TEAMMATE_DRAWS;
     }
-    if (a->pkg && a->proc == OSK_AIPROC_USE_WEAPON && a->target != a->ref) d->fires_at = a->target;
+    if (a->pkg && a->proc == OSK_AIPROC_USE_WEAPON && a->target != a->ref) use_says(qs, a, d);
     /* A dragon whose package has it attack from a place (MQ206's first one, within 500 of its landing marker) fights there
      * on the ground. It used to take off into a fight of its own, and the heroes after it, up the cliff and off the navmesh. */
     d->stays_down = d->fires_at && a->flies == 2 && (a->fly == OSK_QAI_FLY_NONE || a->fly == OSK_QAI_FLY_SITS);
@@ -7227,7 +7297,7 @@ void osk_quest_player_bow_shot(OskQuestSys *qs, u32 weapon, u32 ammo, f32 power,
     ref_ev(qs, OSK_PLAYER_REF, "onplayerbowshot", a, 4);
 }
 void osk_quest_item_sold(OskQuestSys *qs, u32 item_ref, u32 seller) { OskScriptValue a = osk_script_obj(seller, 0); ref_ev(qs, item_ref, "onsell", &a, 1); }
-void osk_quest_player_load_game(OskQuestSys *qs) { ref_ev(qs, OSK_PLAYER_REF, "onplayerloadgame", NULL, 0); }
+void osk_quest_player_load_game(OskQuestSys *qs) { osk_quest_start_new_plugins(qs); ref_ev(qs, OSK_PLAYER_REF, "onplayerloadgame", NULL, 0); }
 /* RegisterForTrackedStatsEvent receivers: KV_GLOBAL_EXTRA (form, OSK_Q_TRACKED_KEY) = alias id + 1 (saved with the game) */
 #define OSK_Q_TRACKED_KEY 5u
 void osk_q_tracked_register(OskQuestSys *qs, OskScriptValue self, int on) {
@@ -8410,6 +8480,9 @@ static int n_play_anim(OskScriptCall *c, void *u) { /* PlayIdle / PlayAnimation(
     c->ret = osk_script_bool(1);
     return OSK_SCRIPT_DONE;
 }
+#ifndef __vita__
+void osk_quest_test_play_anim(OskQuestSys *qs, u32 ref, const char *name) { anim_swing(qs, ref, name), osk_q_prop_anim(qs, ref, name, NULL); } /* PlayAnimation, for the picture scripts */
+#endif
 static int n_send_anim_event(OskScriptCall *c, void *u) { /* Debug.SendAnimationEvent(ref, name) */
     if (getenv("OSK_QG_TRACE"))
         OSK_LOGI("QG idle %08x event %s", (unsigned)arg_ref(QS(u), c, 0), c->argc > 1 ? osk_script_string_get(c->vm, c->args[1]) : "");

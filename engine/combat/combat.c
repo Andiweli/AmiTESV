@@ -829,6 +829,21 @@ int osk_combat_arm_pick(const f32 score[2], f32 blade_reach, f32 radii, f32 dist
     if (bow) bow_s += 0.1f; else blade_s += 0.1f;                       /* fCombatInventoryEquippedScoreBonus */
     return bow_s > blade_s;
 }
+f32 osk_combat_strength(f32 damage, f32 health, f32 armor_reduction) {
+    if (damage <= 0.f || health <= 0.f) return 0.f;
+    return damage * health / (1.f - (armor_reduction < 0.f ? 0.f : armor_reduction > 0.99f ? 0.99f : armor_reduction));
+}
+f32 osk_combat_nerve(int confidence, f32 nerve, const OskNerveGmst *g) {
+    f32 c = (f32)confidence + (confidence > 0 && confidence < 4 ? nerve : 0.f);
+    c = c < 0.f ? 0.f : c > 4.f ? 4.f : c;
+    const int lo = (int)c, hi = lo < 4 ? lo + 1 : 4;
+    return g->confidence[lo] + (g->confidence[hi] - g->confidence[lo]) * (c - (f32)lo);
+}
+int osk_combat_flees(int confidence, f32 nerve, f32 own, f32 theirs, f32 hurt_ago, const OskNerveGmst *g) {
+    const f32 ratio = hurt_ago < OSK_THREAT_HURT_S && own > 0.f && theirs > 0.f ? own / theirs : 100.f;
+    return ratio < osk_combat_nerve(confidence, nerve, g);
+}
+
 int osk_combat_stands_off(const OskCombatStand *s) {
     if (s->spell <= 0.f || s->spell_range <= 1024.f) return 0; /* fCombatRangedDistance: a short stream is no reason to stay away */
     if (s->both ? s->blade < 0.1f * s->spell : s->blade <= s->spell) return 1; /* fCombatInventoryEquipmentMinScoreMult: the spell alone */

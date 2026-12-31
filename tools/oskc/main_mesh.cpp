@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     std::string pose_skeleton, pose_anim;
     std::set<std::string> node_pose;
     bool all = false, textures = false;
-    unsigned threads = std::thread::hardware_concurrency();
+    unsigned threads = oska::default_threads();
     MeshOptions opt;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];

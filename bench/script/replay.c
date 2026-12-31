@@ -3587,11 +3587,11 @@ int osk_replay_run(const OskReplayConfig *rc, OskReplayResult *res) {
         res->ai = as;
         OSK_LOGI("replay AI: tracked %u (peak %u) | packages started %u completed %u changes %u, fragments %u | evals %u, "
                  "conditions %u | moves logical %u live %u, door hops %u | triggers enter %u leave %u (checks %u) | anim "
-                 "regs %u emulated events %u | abstract kills %u, activations %u | scene pkg blocking %u done %u | update "
+                 "regs %u emulated events %u | activations %u | scene pkg blocking %u done %u | update "
                  "us max %u | load events %u unload %u",
                  as.tracked, as.tracked_peak, as.packages_started, as.packages_completed, as.package_changes,
                  as.fragments_run, as.evals, as.cond_evals, as.moves_logical, as.moves_live, as.door_hops, as.trig_enter,
-                 as.trig_leave, as.trig_checks, as.anim_regs, as.anim_events_emulated, as.abstract_kills, as.activations,
+                 as.trig_leave, as.trig_checks, as.anim_regs, as.anim_events_emulated, as.activations,
                  as.scene_pkg_blocking, as.scene_pkg_done, as.update_us_max, as.load_events, as.unload_events);
         OSK_LOGI("replay AI passes (T-QSPIKE): triggers %u runs avg %.1f us max %u | alias scan + load scan %u runs avg %.1f us max %u",
                  as.trig_runs, as.trig_runs ? (double)as.trig_us_sum / as.trig_runs : 0.0, as.trig_us_max, as.scan_runs,

@@ -1031,16 +1031,12 @@ static void enter_choosing(const OskRecInfo *last) {
         u32 info = osk_dialogue_pick_info(D.textless, D.speaker);
         if (info && say(D.textless, info)) return;
     }
-    /* the line's own choices come first; the top-level topics follow unless the branch is exclusive (DLBR 0x4: only its
-     * own topics while the player is in it) */
-    const OskRecDial *ld = last ? dial_of(last->topic) : NULL;
-    const int exclusive = ld && (ld->branch_flags & 0x4) && D.view.nchoices;
-    if (!exclusive) {
+    /* a line that has choices of its own offers those and nothing else; the top-level topics come back after a line without
+     * any (TESV.exe 6752b0: the INFO's linked topics, else all of them). With everything listed, Serana's "Hey, so... before
+     * we go in there..." could be left for small talk, and the gate of Castle Volkihar stayed shut for good */
+    if (!D.view.nchoices) {
         u32 all[OSK_DIALOGUE_MAX_CHOICES];
-        u32 m = 0;
-        for (u32 i = 0; i < D.view.nchoices; i++) all[m++] = D.view.choice_topic[i];
-        m += osk_dialogue_list_topics(D.speaker, all + m, OSK_DIALOGUE_MAX_CHOICES - m);
-        if (m > D.view.nchoices) build_choices(all, m);
+        build_choices(all, osk_dialogue_list_topics(D.speaker, all, OSK_DIALOGUE_MAX_CHOICES));
     }
     if (!D.view.nchoices) { osk_dialogue_end(); return; }
     D.state = ST_CHOOSING;

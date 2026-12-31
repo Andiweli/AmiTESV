@@ -186,7 +186,7 @@ static int side_round(u32 ref, const f32 to[3], u32 k) {
     return 0;
 }
 static void side_begin(void) { /* SIDE.g, from now on */
-    SIDE.have = 1, SIDE.t = SIDE.at_t = SIDE.wait_t = 0.f, SIDE.hit = SIDE.talked = SIDE.said = SIDE.used = SIDE.barred = SIDE.casts = 0, SIDE.ok = 1, SIDE.waited = 0, SIDE.place = 0, SIDE.kill = s_side_kill = 0;
+    SIDE.have = 1, SIDE.t = SIDE.at_t = SIDE.wait_t = 0.f, SIDE.hit = SIDE.talked = SIDE.said = SIDE.used = SIDE.barred = SIDE.casts = 0, SIDE.ok = 1, SIDE.waited = 0, SIDE.place = SIDE.g.place, SIDE.kill = s_side_kill = 0;
     SIDE.space = DR.interior ? DR.interior_cell : DR.cur_world;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_talk_from); i++)
         if (SIDE.g.how == OSK_SIDE_TALK && SIDE.g.ref == k_talk_from[i].who) SIDE.place = 1, SIDE.g.world = k_talk_from[i].world, SIDE.g.cell = 0, memcpy(SIDE.g.pos, k_talk_from[i].at, 12);
@@ -254,7 +254,10 @@ static int side_dives(const f32 to[3]) {
     OskRayHit h;
     return l > 1.f && SIDE.have && (!osk_collision_raycast(A.col, o, n, l, &h) || l - h.distance < 60.f);
 }
-static int side_left_there(u32 ref) { return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT); }
+static int side_left_there(u32 ref) {
+    if (ref && SIDE.have && SIDE.g.how == OSK_SIDE_USE && SIDE.g.item && ref == SIDE.g.ref && osk_quest_ref_is_actor(osk_quest_app_sys(), ref)) return 1; /* (what a perk does with a body may need what is on it) */
+    return ref && ref == s_side_gave && !(SIDE.have && SIDE.g.how == OSK_SIDE_LOOT);
+}
 static int side_loot(u32 ref, u32 item) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (side_left_there(ref)) return 0;
@@ -368,7 +371,13 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         return;
     }
     if (g->how == OSK_SIDE_SHOUT) {
-        if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = 0.f;
+        OskRecShou row;
+        for (int i = 0; !SIDE.hit && i < 3 && ui_row("SHOU", g->item, &row, sizeof row) && row.words[i]; i++)
+            if (osk_quest_word_state(qs, row.words[i]) == OSK_QWORD_LEARNED) { /* a word he has read and not unlocked: a soul (of a dragon met on the way) */
+                if (!osk_app_dragon_souls()) osk_console_exec("player.modav dragonsouls 1");
+                app_magic_unlock_shout(g->item);
+            }
+        if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = g->ref ? atan2f(g->pos[0] - A.player.pos[0], g->pos[1] - A.player.pos[1]) : A.camera.yaw, MQ.shout_pitch = 0.f;
         else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > 10.f) side_done(SIDE.hit ? "done" : "does not know it");
         return;
     }
@@ -382,6 +391,11 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         snprintf(cmd, sizeof cmd, "player.advskill %s 400", k_skill[SIDE.casts++ % 8]);
         osk_console_exec(cmd);
         return;
+    }
+    if (g->how == OSK_SIDE_WAIT && SIDE.quest == 0x0201909Fu && osk_app_vampire_lord()) { /* ("Do so now and we will continue") */
+        static f32 aloft;
+        aloft = SIDE.t <= dt || osk_quest_global(qs, VLORD_LEVITATES) < 2.f ? 0.f : aloft + dt;
+        if (aloft > 40.f) aloft = 0.f, BF.toggles = 1;
     }
     if (g->how == OSK_SIDE_WAIT) {
         if (bot_foe() && !g->more) { SIDE.wait_t = 1.f; if (SIDE.t > 120.f) side_done("a fight"); return; }
@@ -421,6 +435,16 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         static f32 ghost_t;
         ghost_t = SIDE.t > dt && (osk_quest_actor_protection(qs, g->ref) & OSK_QACT_GHOST) ? ghost_t + dt : 0.f;
         if (ghost_t > 6.f && g->ref == 0x1E7D8u) { side_done("a ghost now"); return; }
+        if (ghost_t > 3.f && g->ref != 0x1E7D8u) { /* (he has withdrawn, Haknir behind his crew: those who fight on meanwhile) */
+            u32 near = 0;
+            f32 nd = 4000.f;
+            for (u32 i = 0; i < CB.cap_n; i++) {
+                const OskCombatant *c = CB.cap_ref[i] ? osk_combatant_get(CB.cap_ref[i]) : NULL;
+                const f32 cd = hypotf(CB.caps[i].feet[0] - A.player.pos[0], CB.caps[i].feet[1] - A.player.pos[1]);
+                if (c && c->flags & OSK_CBT_F_HOSTILE && !(c->flags & OSK_CBT_F_DEAD) && cd < nd && !(osk_quest_actor_protection(qs, c->ref_id) & OSK_QACT_GHOST)) nd = cd, near = c->ref_id;
+            }
+            if (near) OSK_LOGI("side: %08x is a ghost for now: %08x first", (unsigned)g->ref, (unsigned)near), g->ref = near, SIDE.kill = near, ghost_t = 0.f, SIDE.t = dt;
+        }
     }
     if (g->how == OSK_SIDE_TAKE && osk_quest_ref_container(qs, g->ref) == 0x14u) { side_done("has it"); return; }
     if (SIDE.talked) { side_done("talked"); return; }
@@ -447,7 +471,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     }
     if (!side_targets(qs, &t, 1)) return;
     const f32 dx = t.pos[0] - A.player.pos[0], dy = t.pos[1] - A.player.pos[1], dz = t.pos[2] - A.player.pos[2], d = hypotf(dx, dy);
-    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? 700.f : 220.f);
+    const int here = t.in_player_space && !(t.door && (g->how != OSK_SIDE_LEAVE || t.door != g->ref)), at = here && d < (g->how != OSK_SIDE_CAST ? 200.f : osk_quest_ref_is_actor(qs, g->ref) ? 800.f / (f32)(1 + SIDE.casts) : g->from > 0.f ? g->from : SIDE.casts ? 170.f : 450.f) && fabsf(dz) < (g->how == OSK_SIDE_CAST && !osk_quest_ref_is_actor(qs, g->ref) ? fmaxf(700.f, g->from) : 220.f);
     static u32 felt; /* outside, close by, and yet the way leads back in by a door: first up there with his own feet (the brazier over the lighthouse's hatch) */
     if (SIDE.t <= dt) felt = 0;
     if (g->ref && g->how != OSK_SIDE_LEAVE && felt != g->ref && !g->cell && !DR.interior && g->world == DR.cur_world && t.door && t.door != g->ref && A.player.grounded &&
@@ -658,6 +682,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         } /* fall through */
     case OSK_SIDE_USE:
     default:;  /* C before C23 wants a statement after a label, not a declaration (the VitaSDK's GCC 10) */
+        if (g->how == OSK_SIDE_USE && s_pc.wanted && osk_quest_ref_is_actor(qs, g->ref) && osk_quest_ref_dead(qs, g->ref)) { /* what a perk does with a body, as he loots one */
+            if (SIDE.at_t > 1.5f) side_done(perk_choice_offer(g->ref, PC_BODY) ? "done" : "no such choice");
+            break;
+        }
         const u32 kind = osk_quest_ref_kind(qs, g->ref); /* (0: no script knows it, a gate that a lever moves) */
         if (SIDE.at_t > (kind ? 1.f : 20.f) && !SIDE.hit && !SIDE.used && !osk_quest_ref_is_actor(qs, g->ref) && (!kind || kind == OSK_FOURCC('A', 'C', 'T', 'I')) && osk_items_kind(osk_quest_ref_base(qs, g->ref)) == OSK_ITEM_NONE && !osk_quest_usable(qs, g->ref)) {
             /* a plate, a wire, a place that hears him walk in: no hand can use it, his feet do */
@@ -712,6 +740,9 @@ static int bot_answers(u32 form, u32 stack, const char *const *label, u32 n) {
             }
             if (is == pass) way[m++] = i;
         }
+    static const struct { u32 ref; const char *book; } shelf[] = {{0x0403A355u, "Prying"}, {0x0403A356u, "Boneless"}, {0x0403A357u, "Delving"}, {0x0403A358u, "Gnashing"}}; /* (Apocrypha's pedestals: the picture on each says which) */
+    for (u32 j = 0; j < OSK_ARRAY_COUNT(shelf); j++)
+        for (u32 i = 0; i < n && i < 10 && SIDE.have && SIDE.g.ref == shelf[j].ref; i++) if (strstr(label[i], shelf[j].book)) way[0] = i, m = 1;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(s_bot_box); i++) {
         if (s_bot_box[i].due) continue;
         s_bot_box[i].stack = stack, s_bot_box[i].button = (int)way[seen[k].times++ % m], s_bot_box[i].due = 1;
@@ -826,7 +857,7 @@ static void side_frame(OskQuestSys *qs, f32 dt) {
         return;
     }
     if (!SIDE.more && (bot_foe() || (SIDE.busy && SIDE.busy_t < 75.f))) { SIDE.idle_t = 0.f; return; }
-    if (SIDE.more) goto next;
+    if (SIDE.more || osk_side_brain->overseas(qs, q)) goto next;
     if (SIDE.barred) BOT.have = 0, SIDE.idle_t += 3.f; /* (its marker lies behind a door he cannot open) */
     const f32 d = BOT.have ? hypotf(BOT.t.pos[0] - A.player.pos[0], BOT.t.pos[1] - A.player.pos[1]) : 0.f;
     const int at = BOT.have && !BOT.t.door && d < 220.f && fabsf(BOT.t.pos[2] - A.player.pos[2]) < 200.f;

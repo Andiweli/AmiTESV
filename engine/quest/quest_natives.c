@@ -173,11 +173,11 @@ static int q_set_active(OskScriptCall *c, void *u) {
 }
 static int q_complete(OskScriptCall *c, void *u) {
     int qi = osk_q_index(QS(u), self_form(c));
-    if (qi >= 0) QS(u)->qstate[qi].flags = (u16)((QS(u)->qstate[qi].flags | QS_COMPLETED | QS_TOUCHED) & ~QS_ACTIVE), QS(u)->journal_gen++;
+    if (qi >= 0) osk_q_quest_over(QS(u), (u32)qi, 0);
     return done(c);
 }
 static int q_obj_displayed(OskScriptCall *c, void *u) {
-    osk_q_objective_set(QS(u), self_form(c), (u32)ai(c, 0, 0), OSK_QOBJ_DISPLAYED, ab(c, 1, 1));
+    osk_q_objective_set(QS(u), self_form(c), (u32)ai(c, 0, 0), OSK_QOBJ_DISPLAYED, !ab(c, 1, 1) ? 0 : ab(c, 2, 0) ? 2 : 1);
     return done(c);
 }
 static int q_obj_completed(OskScriptCall *c, void *u) {
@@ -202,7 +202,7 @@ static int q_all_objectives(OskScriptCall *c, void *u, u32 bit) {
     const OskRecQust *q = &qs->qrows[qi];
     const OskRecQuestObjective *o = (const OskRecQuestObjective *)osk_q_list(qs->t.qust, q->objectives, 8);
     for (u32 i = 0; i < q->objectives.count; i++)
-        if (qs->obj_state[q->objectives.first + i] & OSK_QOBJ_DISPLAYED) osk_q_objective_set(qs, self_form(c), o[i].index, bit, 1);
+        osk_q_objective_set(qs, self_form(c), o[i].index, bit, 1);
     return done(c);
 }
 static int q_complete_all(OskScriptCall *c, void *u) { return q_all_objectives(c, u, OSK_QOBJ_COMPLETED); }
@@ -225,7 +225,7 @@ static int q_reset(OskScriptCall *c, void *u) {
     qs->journal_gen++;
     qs->qstate[qi].stage = 0;
     if (qs->qstate[qi].flags & QS_COMPLETED) qs->done_again[qs->ndone_again++ % 8] = qs->qkeys[qi];
-    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED);
+    qs->qstate[qi].flags &= (u16)~(QS_COMPLETED | QS_FAILED | QS_TOLD);
     /* the quest's scripts (and its aliases') start over: initial variables, auto state, VMAD property values */
     if (qs->bind && (qs->qstate[qi].flags & QS_ATTACHED)) {
         const OskRecQuestAlias *a = (const OskRecQuestAlias *)osk_q_list(qs->t.qust, q->aliases, 16);
@@ -277,11 +277,20 @@ static int owning_quest(OskScriptCall *c, void *u) {
 
 /* ---------------------------------------------------------------- aliases */
 static int ra_get_ref(OskScriptCall *c, void *u) { return ret_o(c, sref(QS(u), c)); }
+/* Nothing is no reference to force into an alias: it keeps what it has (TESV.exe 0x8ec100 and 0x8e9840 only complain; the
+ * Bloodskal Blade's script does so whenever the sword changes hands, and lost sight of it). */
 static int ra_force(OskScriptCall *c, void *u) {
-    osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), aref(QS(u), c, 0));
+    const u32 ref = aref(QS(u), c, 0);
+    if (ref) osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), ref);
     return done(c);
 }
+/* ... and one that is not optional is not emptied (0x8ec140, 0x8e9880). */
 static int ra_clear(OskScriptCall *c, void *u) {
+    const OskQuestSys *qs = QS(u);
+    const int qi = osk_q_index(qs, self_form(c));
+    const OskRecQuestAlias *a = qi >= 0 ? (const OskRecQuestAlias *)osk_q_list(qs->t.qust, qs->qrows[qi].aliases, 16) : NULL;
+    for (u32 i = 0; a && i < qs->qrows[qi].aliases.count; i++)
+        if (a[i].id + 1u == c->self.aux && !(a[i].flags & OSK_QALIAS_F_OPTIONAL)) return done(c);
     osk_quest_alias_force(QS(u), self_form(c), (u32)(c->self.aux ? c->self.aux - 1 : 0), 0);
     return done(c);
 }
@@ -605,7 +614,10 @@ static int r_linked_ref(OskScriptCall *c, void *u) {
     else ret_o(c, 0);
     return OSK_SCRIPT_DONE;
 }
-static int r_base_object(OskScriptCall *c, void *u) { return ret_o(c, osk_q_ref_base(QS(u), sref(QS(u), c))); }
+static int r_base_object(OskScriptCall *c, void *u) {
+    const u32 ref = sref(QS(u), c), b = osk_q_ref_base(QS(u), ref);
+    return ret_o(c, b || osk_q_form_type(QS(u), ref) != OSK_FOURCC('P', 'R', 'O', 'J') ? b : ref); /* (a shot: osk_quest_shot_passes) */
+}
 /* Outdoors: the exterior CELL there. Its form when that cell is loaded, else a stand-in unique to the world's grid square
  * (0xFE......): ObjectReference.IsNearPlayer compares the guest's GetParentCell with the player's, and with None for
  * every exterior a guest in Solitude was "near" a player outside High Hrothgar (MQ302 never moved the council in). */
@@ -771,10 +783,12 @@ void osk_quest_item_moves(OskQuestSys *qs, u32 item, s32 count, u32 from, u32 to
 }
 static int r_add_item(OskScriptCall *c, void *u) {
     s32 n = ai(c, 1, 1);
+    QS(u)->hush = (u8)ab(c, 2, 0);
     if (n > 0 && sref(QS(u), c) && aform(c, 0)) osk_q_item_move(QS(u), aform(c, 0), n, 0, sref(QS(u), c)); /* T-QUEST8: OnContainerChanged, OnItemAdded */
+    QS(u)->hush = 0;
     return done(c);
 }
-static int r_remove_item(OskScriptCall *c, void *u) {
+static int remove_item(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 self = sref(qs, c), item = aform(c, 0);
     s32 n = ai(c, 1, 1), have = osk_q_item_count(qs, self, item);
@@ -795,6 +809,13 @@ static int r_remove_item(OskScriptCall *c, void *u) {
     }
     return done(c);
 }
+static int r_remove_item(OskScriptCall *c, void *u) {
+    QS(u)->hush = (u8)ab(c, 2, 0);
+    const int r = remove_item(c, u);
+    QS(u)->hush = 0;
+    return r;
+}
+int osk_quest_hushed(const OskQuestSys *qs) { return qs && qs->hush; }
 /* T-INTROVIS: MQ101 strips the player (RemoveAllItems) and dresses them in the prisoner rags (EquipItem). */
 void osk_quest_equip(OskQuestSys *qs, u32 actor, u32 item, int on) {
     if (!qs || !item) return;
@@ -809,7 +830,9 @@ static int a_equip_item(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 self = sref(qs, c), item = aform(c, 0);
     if (getenv("OSK_QG_TRACE")) OSK_LOGI("native EquipItem %08x on %08x", (unsigned)item, (unsigned)self);
+    qs->hush = (u8)ab(c, 2, 0);
     osk_quest_equip(qs, self, item, 1);
+    qs->hush = 0;
     return done(c);
 }
 static int a_unequip_item(OskScriptCall *c, void *u) {
@@ -952,6 +975,10 @@ static void av_set(OskQuestSys *qs, u32 actor, int av, const char *name, int op,
     } else if (op == OSK_QAV_MOD) f += av_kept(qs, actor, av, name, 0);
     u32 *v = osk_q_kv(qs, KV_AV, actor, av_hash(av, name), 1);
     if (v) memcpy(v, &f, 4);
+    /* who is not about dies of it too (Miraak heals himself by the death of a dragon, wherever that is) */
+    if (op == OSK_QAV_MOD && av == OSK_AV_IDX_HEALTH && f <= 0.f && actor != OSK_PLAYER_REF && av_kept(qs, actor, av, name, 1) > 0.f &&
+        !(osk_quest_actor_protection(qs, actor) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED | OSK_QACT_INVULNERABLE)))
+        osk_quest_actor_killed(qs, actor, 0);
 }
 /* RestoreActorValue: heals damage only, never above the base / maximum */
 static void av_restore(OskQuestSys *qs, u32 actor, int av, const char *name, f32 amount) {
@@ -1996,6 +2023,7 @@ static int r_world_space(OskScriptCall *c, void *u) {
     osk_q_ref_loc(QS(u), sref(QS(u), c), NULL, NULL, &w, &cl);
     return ret_o(c, cl ? 0 : w);
 }
+/* (0 = the reference itself: the first of dunProgressiveCombatScript's enemies hangs on the battle manager) */
 static int r_nth_linked_ref(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     u32 r = sref(qs, c);
@@ -2009,7 +2037,7 @@ static int r_nth_linked_ref(OskScriptCall *c, void *u) {
         }
         r = next;
     }
-    return ret_o(c, n > 0 ? r : 0);
+    return ret_o(c, n >= 0 ? r : 0);
 }
 /* Quest.ModObjectiveGlobal(afModValue, aModGlobal, aiObjective, afTargetValue = -1, abCountingUp = true,
  * abCompleteObjective = true, abRedisplayObjective = true): true when the global reached the target (and then the
@@ -2024,7 +2052,7 @@ static int q_mod_objective_global(OskScriptCall *c, void *u) {
     int reached = target >= 0.f && (up ? v >= target : v <= target);
     if (obj >= 0) {
         if (reached && complete) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_COMPLETED, 1);
-        else if (redisplay) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_DISPLAYED, 1);
+        else if (redisplay) osk_q_objective_set(qs, q, (u32)obj, OSK_QOBJ_DISPLAYED, 2);
     }
     return ret_b(c, reached);
 }

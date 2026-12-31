@@ -10,9 +10,9 @@
 #define SHIELD_SLOT 0x200u
 #define BODY_SLOT 0x4u
 
-/* Is it still on somebody who was robbed? */
+/* Is it still on somebody who was robbed? What is not playable nobody can take (the hole in a Briarheart's chest). */
 static int left(const OskDressWho *w, u32 form, OskDress *o) {
-    if (!w->left || (osk_loot_has(w->ref, form) && !osk_loot_laid(w->ref, form))) return 1; /* (what was put with a body lies there, its own kind as well) */
+    if (!w->left || !osk_item_shown(form) || (osk_loot_has(w->ref, form) && !osk_loot_laid(w->ref, form))) return 1; /* (what was put with a body lies there, its own kind as well) */
     o->missing++;
     return 0;
 }
@@ -82,7 +82,7 @@ static void put_on(const OskDressWho *w, const OskRecArmo *p, OskDress *o, u8 pr
 
 static const char *bone_for(u8 anim) {
     static const char *const kBone[10] = {NULL, "WeaponSword", "WeaponDagger", "WeaponAxe", "WeaponMace", "WeaponBack", "WeaponBack",
-                                          "WeaponBow", NULL, "WeaponCrossBow"};
+                                          "WeaponBow", NULL, "WeaponBow"};
     return anim < 10 ? kBone[anim] : NULL;
 }
 static void hold(OskDress *o, u64 key, const char *bone, u32 form) {
@@ -101,7 +101,7 @@ static u64 shield_key(u32 form) {
     return 0;
 }
 /* The one that hurts most, a bow for who fights with one; then the best shield with a one-handed weapon, the best arrows with
- * a bow. The first of equals. */
+ * a bow, the best bolts (AMMO without "non-bolt") with a crossbow. The first of equals. */
 static int arm_weapon(const OskDressWho *w, const u32 *form, u32 n, OskDress *o) {
     OskItemInfo best[2], it;
     int have[2] = {0, 0};
@@ -120,7 +120,7 @@ static int arm_weapon(const OskDressWho *w, const u32 *form, u32 n, OskDress *o)
     u64 key = 0;
     if (b) {
         for (u32 i = 0; i < n; i++)
-            if (osk_items_kind(form[i]) == OSK_ITEM_AMMO && osk_items_get(form[i], &it) && (!with || it.damage > top)) with = form[i], top = it.damage;
+            if (osk_items_kind(form[i]) == OSK_ITEM_AMMO && osk_items_get(form[i], &it) && !(wp->anim_type == 9 && it.flags & 4u) && (!with || it.damage > top)) with = form[i], top = it.damage;
         if (with) hold(o, 0, NULL, o->ammo = with);
     } else if (wp->anim_type <= 4 && !(o->covered & SHIELD_SLOT)) {
         for (u32 i = 0; i < n; i++) {

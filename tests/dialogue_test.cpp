@@ -344,7 +344,7 @@ int main() {
     // a hidden walk-away topic is no choice; Cancel says it, and then the conversation ends
     CHECK(osk_dialogue_begin_topic(ACHR_A, D_OFFER) == 1 && v->info == I_OFFER);
     osk_dialogue_update(0.1f, &skip);
-    CHECK(!v->speaking && v->nchoices == 2 && std::strcmp(v->choices[0], "I will.") == 0 && std::strcmp(v->choices[1], "Any work?") == 0);
+    CHECK(!v->speaking && v->nchoices == 1 && std::strcmp(v->choices[0], "I will.") == 0);
     osk_dialogue_leave();
     CHECK(osk_dialogue_active() && v->info == I_AWAY);
     osk_dialogue_update(0.1f, &skip);

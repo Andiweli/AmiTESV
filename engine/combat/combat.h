@@ -479,6 +479,13 @@ typedef struct OskCombatant {
     u8 arms;                 /* 0 not looked at yet, 1 one kind of weapon only, 2 a blade and a bow (cb_picks_arm) */
     f32 arm_think;           /* seconds until it thinks again of which to use */
     f32 arm_score[2], arm_reach; /* osk_combat_arm_pick: blade, bow; the blade's reach */
+    f32 nerve;               /* this fight's part of its confidence that chance has a say in (osk_combat_flees) */
+    f32 spell_best;          /* the score of its best spell */
+    u32 uses;                /* whom or what its package has it use its weapon on, nobody's enemy for that (0 none) */
+    u32 uses_how;            /* OSK_QAI_FIRE_* */
+    u16 uses_n[2], uses_left; /* blows or shots at a time (0: no pause), how many are left of these */
+    f32 uses_rest[2], uses_t; /* the pause after them, what is left of it, s */
+    f32 uses_due;            /* a shot that always hits is there in so many s (0 none) */
     f32 shy, shies_t;        /* how near the player may come before it runs from him (0: it does not); seconds it still runs */
 } OskCombatant;
 /* One that only minds who comes near (OskRecAggro), not in a fight, with the player `dist` away: every OSK_THREAT_S it threatens;
@@ -501,8 +508,17 @@ typedef struct OskCombatStand {
     f32 offensive, defensive; /* its style's */
     int both;                 /* a blade for one hand: a spell goes into the other */
     int fists;                /* no blade: claws, teeth, hands */
+    f32 spell_best;           /* of all its spells, whatever they cost */
 } OskCombatStand;
 int osk_combat_stands_off(const OskCombatStand *s);
+/* Whether somebody runs from a fight. TESV.exe 0x7d56c0: those on its side are weighed against those they fight, each by
+ * what their best weapon or spell does x their health / what their armour lets through (0x6e0de0); under what is left of its
+ * confidence it runs. Until it has been hurt in this fight (or not for OSK_THREAT_HURT_S) the scales are at 100. */
+#define OSK_THREAT_HURT_S 120.f
+typedef struct OskNerveGmst { f32 confidence[5], mod_min, mod_max; } OskNerveGmst; /* fConfidence*, fCombatConfidenceModifierMin/Max */
+f32 osk_combat_strength(f32 damage, f32 health, f32 armor_reduction);
+f32 osk_combat_nerve(int confidence, f32 nerve, const OskNerveGmst *g); /* the ratio it runs below; nerve: mod_min..mod_max */
+int osk_combat_flees(int confidence, f32 nerve, f32 own, f32 theirs, f32 hurt_ago, const OskNerveGmst *g);
 /* A blow of the player's on a friend (kind 1), an ally (3) or one who minds none (2) at `now`, seconds: 1 it lets it go,
  * 0 it was one too many. */
 int osk_combat_slip(OskCombatant *c, int kind, int fighting, f32 now);

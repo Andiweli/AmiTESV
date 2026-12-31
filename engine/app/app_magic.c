@@ -70,9 +70,9 @@
 #define SHO_HOWL_SCENT 0x000CE218u
 static const u32 kShouts[] = {SHO_UNRELENTING_FORCE, SHO_WHIRLWIND_SPRINT, SHO_DRAGONREND, SHO_CLEAR_SKIES, SHO_FIRE_BREATH, SHO_CALL_DRAGON,
                               SHO_HOWL_FEAR, SHO_HOWL_WOLVES, SHO_HOWL_SCENT};
-#define MAX_SHOUTS 35
+#define MAX_SHOUTS 64 /* (the game and its DLCs have 50 with words and a name that are not the dragons') */
 static const u32 kPlayerFallback[] = {SPL_FLAMES, SPL_HEALING};
-#define MAX_SPELLS 128
+#define MAX_SPELLS 192
 #define MAX_POWERS 16
 #define MAX_ABILITIES 32
 #define ABILITY_AV_MAX OSK_AV_NAMED_COUNT
@@ -168,6 +168,7 @@ static struct {
     const OskCollisionWorld *col;
     /* input */
     u8 held[OSK_MAGIC_HANDS], shout_held, sq_down;
+    u32 lent[2]; /* a spell a script put in that hand without his knowing it */
     u8 howls, howl_held, howl_asked, howl_go; /* app_magic_howls */
     u8 shout_long_said;      /* issue #4: the held shout's "Fus..." was said */
     f32 sq_t;
@@ -902,12 +903,20 @@ static void power_equip(u32 form) {
     osk_magic_set_shout(&M.m, &M.power, 1);
 }
 static void shout_equip(int event) { shout_equip_i(M.cur_shout >= 0 ? M.cur_shout : 0, event); }
+/* A dragon soul for the next word of it, as the menu's button does (the test player). */
+int app_magic_unlock_shout(u32 form) {
+    for (int i = 0; i < MAX_SHOUTS; i++)
+        if (M.shout_ok[i] && M.shouts[i].form_id == form) return M.unlock_shout ? M.unlock_shout(form, M.shout_woops[i]) : 0;
+    return 0;
+}
 int app_magic_equip_shout(u32 form) {
     for (int i = 0; i < MAX_SHOUTS; i++)
         if (M.shout_ok[i] && M.shouts[i].form_id == form) {
             if (M.cur_shout != i) shout_equip_i(i, 1);
             return M.cur_shout == i;
         }
+    for (u32 i = 0; i < M.power_n; i++)
+        if (M.powers[i] == form) return (power_equip(form), power_on()); /* (a power does as well) */
     return 0;
 }
 static void h_skill(void *user, s16 skill_av, f32 base_xp) {
@@ -1490,7 +1499,9 @@ void app_magic_init(const AppMagicInit *in) {
         for (u32 j = 0; j < M.shout_n; j++) if (M.shouts[j].form_id == fid) { dup = 1; break; }
         if (dup) continue;
         OskRecShou sr;
-        if (osk_magic_load_shout(&M.data, fid, &M.shouts[M.shout_n]) && M.shouts[M.shout_n].word_count > 0 && M.shouts[M.shout_n].name[0]) {
+        if (osk_magic_load_shout(&M.data, fid, &M.shouts[M.shout_n]) && M.shouts[M.shout_n].word_count > 0 && M.shouts[M.shout_n].name[0] &&
+            strncmp(M.shouts[M.shout_n].words[0], "DragonFire", 10)) { /* (those are the dragons' own words, of no wall: with the DLCs over fifty shouts) */
+            if (M.shout_n + 1u == MAX_SHOUTS) OSK_LOGW("magic: %d shouts, the rest is left out", MAX_SHOUTS);
             M.shout_ok[M.shout_n] = 1;
             if (osk_rec_lookup_row(&M.data.shou, fid, &sr, sizeof sr))
                 memcpy(M.shout_woops[M.shout_n], sr.words, sizeof M.shout_woops[M.shout_n]);
@@ -1792,7 +1803,8 @@ static void spell_select(u32 form, int left) {
             }
             return;
         }
-    const int i = spell_index(form), hand = left ? 0 : 1;
+    const int i = spell_index(form), e = i >= 0 ? (int)M.spells[i].equip : 0;
+    const int hand = e == OSK_EQUP_LEFT_HAND ? 0 : e == OSK_EQUP_RIGHT_HAND ? 1 : left ? 0 : 1; /* (a vampire lord's go into one hand only) */
     if (i >= 0) equip(hand, M.equipped[hand] == i ? -1 : i);
 }
 
@@ -1838,11 +1850,16 @@ int app_magic_hold(u32 form, int slot, int on) {
     }
     if (!on) {
         const int i = M.equipped[slot];
+        const u32 lent = M.lent[slot];
         if (i >= 0 && (!form || M.spells[i].form_id == form)) equip(slot, -1);
+        if (lent && (!form || form == lent)) M.lent[slot] = 0, app_magic_unlearn(lent);
         return 1;
     }
+    int known = 0;
+    for (u32 k = 0; k < M.spell_n && !known; k++) known = M.spells[k].form_id == form;
     const int i = spell_index(form);
     if (i < 0) return 0;
+    if (!known) M.lent[slot] = form; /* (EquipSpell gives him what he never learnt for as long as he holds it) */
     if (M.equipped[slot] != i) equip(slot, i);
     return M.equipped[slot] == i;
 }
@@ -2033,7 +2050,7 @@ void app_magic_hand_taken(int hand) {
     if (held >= 0) equip(hand, -1), M.taken[hand] = M.spells[held].form_id;
     else if (!M.item[hand] || M.item_ench[hand]) M.taken[hand] = 0; /* (another scroll: the spell from before stays) */
 }
-u32 app_magic_held(int hand) { return M.ok && hand >= 0 && hand < OSK_MAGIC_HANDS && M.equipped[hand] >= 0 ? M.spells[M.equipped[hand]].form_id : 0u; }
+u32 app_magic_held(int hand) { return hand == OSK_APP_HAND_VOICE ? (M.ok ? voice_form() : 0u) : M.ok && hand >= 0 && hand < OSK_MAGIC_HANDS && M.equipped[hand] >= 0 ? M.spells[M.equipped[hand]].form_id : 0u; }
 void app_magic_weapon_taken(void) { app_magic_hand_taken(1); }
 u32 app_magic_bound(u32 *spell, u32 *hands) {
     const OskMagicActive *best = NULL;
@@ -2871,6 +2888,7 @@ f32 app_magic_npc_combat(u32 ref, u32 npc, const OskActorValues *av, OskCombatSt
         const f32 hb = av->base[OSK_AV_HEALTH] > 0.f ? av->base[OSK_AV_HEALTH] : 1.f;
         osk_actors_set_combat_vitals(ref, av->cur[OSK_AV_HEALTH] / hb, av->cur[OSK_AV_MAGICKA], av->base[OSK_AV_MAGICKA], 0u);
     }
+    for (u32 i = 0; i < b->n; i++) stand->spell_best = fmaxf(stand->spell_best, b->sp[i].score);
     u32 kinds = 0;
     for (u32 i = 0; i < s_npc_active_n; i++)
         if (s_npc_active[i].ref == ref) kinds = s_npc_active[i].kinds;
@@ -3360,7 +3378,7 @@ void app_magic_pre_body(const AppMagicFrame *f) {
     if (osk_quest_app_sys()) /* a spell on its way through a volume that shots set off (TG07's ramp) */
         for (u32 i = 0; i < OSK_MAGIC_MAX_PROJ; i++) {
             const OskMagicProjectile *p = &M.m.proj[i];
-            if (flew[i] || p->live) osk_quest_shot_passes(osk_quest_app_sys(), flew[i] ? was[i] : p->origin, p->pos);
+            if (flew[i] || p->live) osk_quest_shot_passes(osk_quest_app_sys(), flew[i] ? was[i] : p->origin, p->pos, p->spell ? p->spell->form_id : 0u);
         }
     cloaks_frame(in.dt);
     item_charge_frame(1, in.dt);
