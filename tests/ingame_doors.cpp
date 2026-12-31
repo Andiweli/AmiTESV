@@ -99,7 +99,6 @@ void follow(const Case &k, const std::vector<u8> &first) {
         }
         if (!ig_travel(k.world, k.cell, k.at, 0.f)) { IG_CHECK(false, "%s: the place", k.what); return; }
         if (day) hour(k.hour); // (who should go had been put at the end of his way: this time before the player's eyes)
-        if (k.to_world == IG_TAMRIEL) ig_console("0001a693.moveto player"), ig_idle(10); // (Farkas, whom the Companions' beginning wants at the giant's: he starts in their cellar, out of sight)
         g = somebody_leaves(1800);
         for (int n = 0; n < 6 && g.ref && !(k.to_cell ? g.cell == k.to_cell : k.to_world ? g.world == k.to_world : true); n++) g = somebody_leaves(1800);
     }
@@ -241,6 +240,7 @@ void ig_doors(const std::string &data) {
     ig_console("tgm");
     if (const char *e = std::getenv("OSK_DOOR_PROBE")) {
         const f32 h = (f32)std::atof(e);
+        if (std::getenv("OSK_DOOR_INN")) return probe("Riverwood's inn", 0, 0x133C6, {-890, 0, 10}, h, 1800);
         probe("street", CITY, 0, {20800, -8064, -3560}, h, 1800);
         probe("wind district", CITY, 0, {22300, -5200, -3000}, h, 1800);
         if (std::getenv("OSK_DOOR_STREETS")) return;
@@ -265,7 +265,7 @@ void ig_doors(const std::string &data) {
         {"from the street into a house", CITY, 0, {20800, -8064, -3560}, 20.05f, 0, 0, 5, false},
         {"... some seconds later", CITY, 0, {20800, -8064, -3560}, 20.05f, 0, 0, 90, false},
         {"... with a save loaded in between", CITY, 0, {20800, -8064, -3560}, 20.05f, 0, 0, 5, true},
-        {"out of the city's gate", CITY, 0, {20800, -8064, -3560}, 8.05f, IG_TAMRIEL, 0, 5, false},
+        {"out into the country", 0, 0x133C6, {-890, 0, 10}, 21.92f, IG_TAMRIEL, 0, 5, false},
         {"out of an inn", 0, 0x1605E, {-125, -1102, 68}, 19.9f, CITY, 0, 5, false},
         {"... with a save loaded in between", 0, 0x1605E, {-125, -1102, 68}, 19.9f, CITY, 0, 5, true},
         {"from one hall into the next", 0, 0x165A3, {-448, -128, -320}, 19.9f, 0, 0x80C6A, 5, false},
