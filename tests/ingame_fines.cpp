@@ -8,14 +8,15 @@ extern "C" {
 
 namespace {
 struct Hold { OskHold hold; u32 guard, world; IgV3 town, land; u32 cell; IgV3 out; const char *name; };
+// (the guard of the side that holds the place at the start: those there fight the other side's)
 constexpr Hold HOLDS[] = {
-    {OSK_HOLD_WHITERUN, 0x1000F3, 0x1A26F, {20800, -8064, -3560}, {31808, -10496, -4120}, 0x4A376, {27065, 599, -1753}, "Whiterun"},
+    {OSK_HOLD_WHITERUN, 0x1000EC, 0x1A26F, {20800, -8064, -3560}, {31808, -10496, -4120}, 0x4A376, {27065, 599, -1753}, "Whiterun"},
     {OSK_HOLD_HAAFINGAR, 0x1020A4, 0x37EDF, {-66000, 103500, -9000}, {-101161, 81626, -12503}, 0x56E88, {-61800, 108562, -7936}, "Haafingar"},
-    {OSK_HOLD_EASTMARCH, 0xFF0B2, 0x1691D, {134834, 38895, -11938}, {135562, 10318, -11943}, 0x1677A, {135325, 40699, -11921}, "Eastmarch"},
-    {OSK_HOLD_RIFT, 0x10D155, 0x16BB4, {176216, -99098, 11193}, {173226, -85310, 10372}, 0xA8B23, {172880, -100534, 11496}, "the Rift"},
+    {OSK_HOLD_EASTMARCH, 0x45C31, 0x1691D, {134834, 38895, -11938}, {135562, 10318, -11943}, 0x1677A, {135325, 40699, -11921}, "Eastmarch"},
+    {OSK_HOLD_RIFT, 0x458AF, 0x16BB4, {176216, -99098, 11193}, {173226, -85310, 10372}, 0xA8B23, {172880, -100534, 11496}, "the Rift"},
     {OSK_HOLD_FALKREATH, 0x10107B, IG_TAMRIEL, {-33936, -89301, -3055}, {-49000, -86000, 0}, 0xEF324, {-29493, -87831, -2980}, "Falkreath"},
     {OSK_HOLD_HJAALMARCH, 0x604FF, IG_TAMRIEL, {-37900, 62696, -13883}, {-37900, 58000, -13800}, 0x5D010, {-36905, 63138, -13802}, "Hjaalmarch"},
-    {OSK_HOLD_PALE, 0x8756D, IG_TAMRIEL, {31944, 105827, -13909}, {26000, 98000, -13000}, 0xEB440, {33024, 102838, -13136}, "the Pale"},
+    {OSK_HOLD_PALE, 0x874FD, IG_TAMRIEL, {31944, 105827, -13909}, {26000, 98000, -13000}, 0xEB440, {33024, 102838, -13136}, "the Pale"},
     {OSK_HOLD_WINTERHOLD, 0x24B63, IG_TAMRIEL, {110079, 100343, -9032}, {127491, 76279, -8008}, 0x961FF, {109243, 101453, -8950}, "Winterhold"},
     {OSK_HOLD_REACH, 0xFDA39, 0x16D71, {-179095, 4564, -2178}, {-148273, 15188, -5955}, 0x16203, {-174520, 1557, -3612}, "the Reach"}, // (last: out of Cidhna Mine leads a quest only)
 };
