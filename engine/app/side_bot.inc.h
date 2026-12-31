@@ -451,6 +451,8 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         return;
     }
     const u32 space = DR.interior ? DR.interior_cell : DR.cur_world;
+    if (SIDE.t <= dt) s_door_gone = 0;
+    if (g->how == OSK_SIDE_LEAVE && s_door_gone == g->ref) { side_done("through"); return; }
     if (g->how == OSK_SIDE_LEAVE && SIDE.space != space) {
         if (space != (g->cell ? g->cell : g->world)) { side_done("through"); return; }
         SIDE.space = space; /* (come to where the door is) */

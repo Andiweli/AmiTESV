@@ -487,6 +487,8 @@ void osk_world_ref_state_changed(void);
  * (default OFF). When gated ON and a callback is installed, we_update skips the 30-frame periodic rescan while
  * the generation is unchanged and rescans immediately whenever it changes. */
 typedef u32 (*OskWorldRefGenFn)(void *user);
+/* References a script lets fade away: drawn as what leaves its fade range is (forms: kept by the caller, 0 = none). */
+void osk_world_set_vanishing(const u32 *forms, u32 n);
 void osk_world_set_ref_gen_fn(OskWorldRefGenFn fn, void *user);
 void osk_world_enable_set_gen_gate(int on);
 int osk_world_enable_gen_gate(void);

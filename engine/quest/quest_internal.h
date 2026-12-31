@@ -413,6 +413,8 @@ struct OskQuestSys {
     u32 nstart_waiters;
     struct { u32 qi, stack; f32 left; } stop_clear[OSK_Q_STOP_CLEARS]; /* T-QUEST8; stack: its shut down stage's script, waited for */
     u32 nstop_clear;
+    struct { u32 ref; f32 left; } fading[OSK_QUEST_FADING_MAX]; /* Disable(true): what fades out first, seconds to go */
+    u32 nfading;
     struct { u32 speaker, info; f32 left; } says[OSK_Q_SAYS]; /* lines of Say that are being spoken */
     struct { u32 quest, stack; f32 left; } scene_stop[16]; /* T-QUEST8: "stop quest on end", after the end fragment */
     u32 nscene_stop;
@@ -909,6 +911,7 @@ void osk_q_stop_combat_alarm(OskQuestSys *qs, u32 actor);
 void osk_q_combat_over(OskQuestSys *qs, u32 actor);
 u32 osk_q_fights(OskQuestSys *qs, u32 ref); /* whom, 0 nobody (nor when either is dead) */
 void osk_q_ai_player_left(OskQuestSys *qs, u32 world, u32 cell); /* the player has gone from there: those who go with him as well */
+void osk_q_fading_step(OskQuestSys *qs, f32 dt); /* dt < 0: all of it is over at once (a save) */
 void osk_q_set_disabled(OskQuestSys *qs, u32 ref, int dis); /* ObjectReference.Disable / Enable */
 void osk_q_set_restrained(OskQuestSys *qs, u32 ref, int on); /* Actor.SetRestrained / EnableAI(false) */
 void osk_q_set_motion_type(OskQuestSys *qs, u32 ref, s32 mode); /* ObjectReference.SetMotionType (Keyframed/Fixed freezes cart) */

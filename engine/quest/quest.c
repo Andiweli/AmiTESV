@@ -919,6 +919,7 @@ u64 osk_quest_sys_update(OskQuestSys *qs, f32 dt, u32 budget_us) {
     }
     if (qs->kv_used * 8 >= qs->kv_cap * 5 && !walked) kv_make_room(qs, qs->kv_used);
     if (qs->nstop_clear) stop_clear_step(qs, dt);
+    if (qs->nfading) osk_q_fading_step(qs, dt);
     if (qs->sleep_stop && !--qs->sleep_stop) osk_quest_sleep_event(qs, 0, 0.f, 0.f);
     osk_quest_scenes_update(qs, dt);
     u64 t1 = osk_time_us();
@@ -2630,6 +2631,7 @@ static void qw_ref(QW *w, const RefState *s) {
 }
 
 u32 osk_quest_save(OskQuestSys *qs, void *out, u32 cap) {
+    osk_q_fading_step(qs, -1.f);
     osk_q_start_complete_all(qs); /* T-QSPIKE: no half-started quests in a save (saving blocks anyway) */
     QW w = {(u8 *)out, 0, cap, 0};
     qw32(&w, QSAVE_MAGIC);
@@ -2759,7 +2761,7 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     memset(qs->stats_memo, 0, sizeof qs->stats_memo);
     memset(qs->entry_memo, 0, sizeof qs->entry_memo);
     qs->once_at = 0;
-    qs->nstop_clear = 0;
+    qs->nstop_clear = 0, qs->nfading = 0;
     qs->nscene_stop = 0;
     memset(qs->scene_upset, 0, sizeof qs->scene_upset);
     qs->walk_seq = 0;

@@ -90,7 +90,7 @@ static std::vector<Obj> make_scripts() {
                                   native_fn("RegisterForAnimationEvent", "Bool", {{"ObjectReference", "akSender"}, {"String", "asEventName"}})}));
     v.push_back(base("Keyword", "Form", {}));
     v.push_back(base("ObjectReference", "Form",
-                     {native_fn("PlayAnimation", "Bool", {{"String", "asAnimation"}}), native_fn("Disable", "None", {{"Bool", "abFadeOut"}}), native_fn("Enable", "None", {{"Bool", "abFadeIn"}}), native_fn("IsDisabled", "Bool", {}),
+                     {native_fn("PlayAnimation", "Bool", {{"String", "asAnimation"}}), native_fn("Disable", "None", {{"Bool", "abFadeOut"}}), native_fn("DisableNoWait", "None", {{"Bool", "abFadeOut"}}), native_fn("Enable", "None", {{"Bool", "abFadeIn"}}), native_fn("IsDisabled", "Bool", {}),
                       native_fn("GetLinkedRef", "ObjectReference", {{"Keyword", "apKeyword"}}),
                       native_fn("Activate", "Bool", {{"ObjectReference", "akActivator"}, {"Bool", "abDefault"}}),
                       native_fn("Is3DLoaded", "Bool", {})}));
@@ -271,6 +271,13 @@ static std::vector<Obj> make_scripts() {
         pl.locals = {{"Bool", "::b"}};
         pl.code = {call(CALLMETHOD, {I("PlayAnimation"), I("self"), I("::b")}, {I("n")})};
         ts.fns.push_back(pl);
+        Fn va;
+        va.name = "Vanish";
+        va.params = {{"Actor", "a"}, {"Actor", "b"}};
+        va.locals = {{"None", "::NoneVar"}};
+        va.code = {call(CALLMETHOD, {I("DisableNoWait"), I("a"), I("::NoneVar")}, {B(true)}),
+                   call(CALLMETHOD, {I("Disable"), I("b"), I("::NoneVar")}, {B(true)}), op(0x01, {I("heard"), I("heard"), N(1)})};
+        ts.fns.push_back(va);
         ts.fns.push_back(count("OnAnimationEvent", {{"ObjectReference", "a"}, {"String", "n"}}, "heard"));
         t.states.push_back(ts);
         v.push_back(t);
@@ -1559,6 +1566,31 @@ static void test_q8(Env &e) {
         CHECK(t8(e, T8FN, 0, "heard") == 3);
         run(e, 60);
         CHECK(t8(e, T8FN, 0, "heard") == 4);
+        // Disable with a fade: there, and enabled, for the two seconds that takes, and Disable waits for it (DisableNoWait
+        // does not); enabled again meanwhile it stays; a save made meanwhile has it gone
+        const u32 fades[2] = {ACHR_BOSS, REF_MARKER};
+        const RefState were[2] = {*osk_q_ref(qs, ACHR_BOSS, 1), *osk_q_ref(qs, REF_MARKER, 1)};
+        for (const u32 f : fades) osk_quest_ref_set_disabled(qs, f, 0);
+        const OskScriptValue gone[2] = {osk_script_obj(ACHR_BOSS, 0), osk_script_obj(REF_MARKER, 0)};
+        u32 left[OSK_QUEST_FADING_MAX];
+        osk_script_call(e.vm, fn, osk_script_name(e.vm, "Vanish"), gone, 2);
+        run(e, 110);
+        CHECK(osk_quest_refs_fading(qs, left) == 2);
+        for (const u32 f : fades) CHECK(!osk_quest_ref_disabled(qs, f));
+        CHECK(t8(e, T8FN, 0, "heard") == 4);
+        run(e, 20);
+        for (const u32 f : fades) CHECK(osk_quest_ref_disabled(qs, f));
+        CHECK(t8(e, T8FN, 0, "heard") == 5 && !osk_quest_refs_fading(qs, left));
+        for (const u32 f : fades) osk_quest_ref_set_disabled(qs, f, 0);
+        osk_script_call(e.vm, fn, osk_script_name(e.vm, "Vanish"), gone, 2);
+        run(e, 30);
+        osk_quest_ref_set_disabled(qs, ACHR_BOSS, 0);
+        osk_quest_save(qs, nullptr, 0);
+        CHECK(!osk_quest_ref_disabled(qs, ACHR_BOSS) && osk_quest_ref_disabled(qs, REF_MARKER));
+        run(e, 150);
+        CHECK(!osk_quest_ref_disabled(qs, ACHR_BOSS) && t8(e, T8FN, 0, "heard") == 6);
+        for (int i = 0; i < 2; i++) *osk_q_ref(qs, fades[i], 1) = were[i];
+        osk_q_bump_enable_gen(qs);
     }
     // a race's keywords (RAKW: one race, one keyword)
     OskRecList one{0, 1};

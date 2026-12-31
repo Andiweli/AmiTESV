@@ -2933,6 +2933,13 @@ static u8 range_fade_alpha(CellSlot *s, u32 i) {
     return (u8)a;
 }
 
+static const u32 *s_vanish;
+static u32 s_vanish_n;
+void osk_world_set_vanishing(const u32 *forms, u32 n) { s_vanish = forms, s_vanish_n = n; }
+static int vanishing(u32 form) {
+    for (u32 i = 0; i < s_vanish_n; i++) if (s_vanish[i] == form) return 1;
+    return 0;
+}
 /* Range fade-out (Skyrim fades objects out linearly by min(dt / 2, 0.1) per frame instead of popping them): dither
  * opacity of a ref fading out since clock value `start`; 0 = finished (now out of range). */
 static u8 range_fade_out_alpha(u32 start) {
@@ -4059,7 +4066,7 @@ u32 osk_world_build_draws(const OskFrameView *v, OskDrawList *out) {
                             const int fading_out = *ri != RANGE_OUT && (*ri & RANGE_FO_BIT);
                             /* hysteresis: a drawn ref leaves beyond frg.exit (score 0.3), one out of range (or fading
                              * out) comes back inside frg.enter (score 0.7) */
-                            if (*ri == RANGE_OUT || fading_out ? dist > frg.enter : dist > thr) {
+                            if ((*ri == RANGE_OUT || fading_out ? dist > frg.enter : dist > thr) || (s_vanish_n && vanishing(ref->form_id))) {
                                 if (*ri != RANGE_OUT && *ri && W.cfg.range_fade_out && m && osk_res_mesh_gpu(m)) {
                                     if (!fading_out) *ri = RANGE_FO_BIT | (W.fade_clock & 0x7FFFFFFEu);
                                     fo_a = range_fade_out_alpha(*ri & 0x7FFFFFFFu);

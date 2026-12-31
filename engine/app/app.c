@@ -1989,6 +1989,7 @@ int osk_app_activate(void) {
  * tries in one main-quest run) answers the player's OnActivate with Activate(player, true), which goes through. */
 static OskDoorLink s_door_held;
 static f32 s_door_held_t;
+static u32 s_door_gone; /* the door he went through last (for the test player: one may lead into the cell it is in) */
 static struct { u32 ref, n; } s_door_barred; /* the door that did not open last, and how often (for the test player) */
 static int s_door_default; /* door_go_ex: the scripts have had it, through */
 static int s_door_arrival; /* let out by a door, a save loaded: the automatic doors there wait until he has been away from them (door_auto) */
@@ -2022,6 +2023,7 @@ static int door_go_ex(const OskDoorLink *l, int is_auto) {
     }
     OSK_LOGI("app: door %08x -> %s cell %08x (dest door %08x)", (unsigned)l->ref_form_id,
              d.interior_cell ? "interior" : "exterior", (unsigned)l->dest_cell_form_id, (unsigned)l->dest_door_form_id);
+    s_door_gone = l->ref_form_id;
     if (is_auto) mount_to_marker();
     if (is_auto) travel_begin_ex(&d, AUTO_DOOR_FADE_S, 0.f, AUTO_DOOR_FADE_S);
     else travel_begin_ex(&d, NORMAL_DOOR_FADE_S, NORMAL_DOOR_FADE_WAIT, NORMAL_DOOR_FADE_S);
@@ -19327,6 +19329,10 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
     memcpy(A.last_cam, load_at, sizeof A.last_cam);
     A.have_last_cam = 1;
     osk_world_set_frame_dt(dt);
+    {
+        static u32 going[OSK_QUEST_FADING_MAX];
+        osk_world_set_vanishing(going, osk_quest_refs_fading(osk_quest_app_sys(), going));
+    }
     osk_world_update(load_at, vel);
     app_props_frame(dt);
     F->draws.items = (OskDrawItem *)osk_frame_alloc(sizeof(OskDrawItem) * A.cfg.max_draws, 16);

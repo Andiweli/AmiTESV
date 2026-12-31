@@ -426,6 +426,7 @@ void osk_quest_ref_set_lock_level(OskQuestSys *qs, u32 ref, s32 level) {
     if (r) r->lock_level = level;
 }
 static int set_disabled(OskQuestSys *qs, u32 ref, int dis) {
+    for (u32 i = 0; i < qs->nfading; i++) if (qs->fading[i].ref == ref) { qs->fading[i] = qs->fading[--qs->nfading]; break; }
     int was = osk_quest_ref_disabled(qs, ref);
     RefState *r = osk_q_ref(qs, ref, 1);
     if (!r) return 0;
@@ -457,7 +458,36 @@ static int set_disabled(OskQuestSys *qs, u32 ref, int dis) {
     return 1;
 }
 static int r_enable(OskScriptCall *c, void *u) { set_disabled(QS(u), sref(QS(u), c), 0); return done(c); }
-static int r_disable(OskScriptCall *c, void *u) { set_disabled(QS(u), sref(QS(u), c), 1); return done(c); }
+/* Disable(true): the thing fades out first, and until that is over it is there as before, solid and enabled (TESV.exe 0x9048c0
+ * waits for its fade node to be gone, five seconds at most; fFadeOutTime:LOD = 2 s). Only what has a shape to fade: a trigger,
+ * a marker and what is not loaded go at once. */
+#define FADE_OUT_S 2.f
+static int fades_off(OskQuestSys *qs, u32 ref) {
+    for (u32 i = 0; i < qs->nfading; i++) if (qs->fading[i].ref == ref) return 1; /* (at it already) */
+    const u32 base = osk_q_ref_base(qs, ref);
+    if (!ref || ref == OSK_PLAYER_REF || qs->nfading == OSK_QUEST_FADING_MAX || !osk_q_ref_has_3d(qs, ref) || osk_q_trig_row(qs, ref) >= 0 || (base && base < 0x800u)) return 0;
+    qs->fading[qs->nfading].ref = ref, qs->fading[qs->nfading++].left = FADE_OUT_S;
+    return 1;
+}
+void osk_q_fading_step(OskQuestSys *qs, f32 dt) {
+    for (u32 i = qs->nfading; i--;)
+        if (dt < 0.f || (qs->fading[i].left -= dt) <= 0.f || !osk_q_ref_has_3d(qs, qs->fading[i].ref)) set_disabled(qs, qs->fading[i].ref, 1);
+}
+u32 osk_quest_refs_fading(const OskQuestSys *qs, u32 out[OSK_QUEST_FADING_MAX]) {
+    for (u32 i = 0; qs && i < qs->nfading; i++) out[i] = qs->fading[i].ref;
+    return qs ? qs->nfading : 0;
+}
+static int r_disable(OskScriptCall *c, void *u) {
+    const u32 ref = sref(QS(u), c);
+    if (ab(c, 0, 0) && fades_off(QS(u), ref)) return osk_script_call_wait(c, FADE_OUT_S + 1.f / 60.f); /* (the script waits with it) */
+    set_disabled(QS(u), ref, 1);
+    return done(c);
+}
+static int r_disable_no_wait(OskScriptCall *c, void *u) {
+    const u32 ref = sref(QS(u), c);
+    if (!ab(c, 0, 0) || !fades_off(QS(u), ref)) set_disabled(QS(u), ref, 1);
+    return done(c);
+}
 static int r_is_disabled(OskScriptCall *c, void *u) { return ret_b(c, osk_quest_ref_disabled(QS(u), sref(QS(u), c))); }
 static int r_is_enabled(OskScriptCall *c, void *u) { return ret_b(c, !osk_quest_ref_disabled(QS(u), sref(QS(u), c))); }
 static int r_is_3d_loaded(OskScriptCall *c, void *u) {
@@ -2080,7 +2110,7 @@ static const NativeDef kNatives[] = {
     {"Game", "UsingGamepad", g_true},
     {"Form", "HasKeyword", f_has_keyword}, {"Location", "HasKeyword", f_has_keyword},
     {"ObjectReference", "Enable", r_enable}, {"ObjectReference", "Disable", r_disable},
-    {"ObjectReference", "EnableNoWait", r_enable}, {"ObjectReference", "DisableNoWait", r_disable},
+    {"ObjectReference", "EnableNoWait", r_enable}, {"ObjectReference", "DisableNoWait", r_disable_no_wait},
     {"ObjectReference", "IsDisabled", r_is_disabled}, {"ObjectReference", "IsEnabled", r_is_enabled},
     {"ObjectReference", "Is3DLoaded", r_is_3d_loaded}, {"ObjectReference", "Delete", r_delete},
     {"ObjectReference", "MoveTo", r_move_to}, {"ObjectReference", "MoveToMyEditorLocation", r_move_to_editor},
