@@ -3435,6 +3435,9 @@ static u32 mount_directive(OskActorDirective *ad);
 static void mount_body(OskBodyFrame *bf);
 static void mount_fight(void);
 static int mount_steps(void);
+static int mount_flies(void);
+static void dragon_activate(void);
+static int player_sits(void);
 static int mount_is_stealing(u32 horse);
 /* app_beast.inc.h */
 static void beast_tick(f32 dt);
@@ -8163,6 +8166,7 @@ static const OskInput *combat_filter_input(const OskInput *in, OskInput *tmp) {
     if (s_mount.active) { /* in the saddle: a blow or a bow, no guard, no fists, no crouching; while he gets on or off, nothing */
         u32 no = A.settings.btn_block | A.settings.btn_sneak | (CB.weapon_anim < 1 || CB.weapon_anim == 8 ? A.settings.btn_attack : 0u);
         if (mount_steps() || s_mount.swimming) no |= A.settings.btn_attack | A.settings.btn_ready;
+        if (mount_flies()) no |= A.settings.btn_attack; /* (from a dragon's back only magic and shouts) */
         tmp->pressed &= ~no, tmp->buttons &= ~no;
         if (!CB.pc.ranged) tmp->buttons &= ~A.settings.btn_attack; /* (held or not: there is one blow, no power attack) */
     }
@@ -8358,7 +8362,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         memset(&mf, 0, sizeof mf);
         mf.dt = frozen ? 0.f : pdt;
         mf.world = pdt > 0.f ? dt / pdt : 1.f;
-        mf.controllable = !frozen && !free_cam && !shot_holds() && !osk_dialogue_active() && osk_mount_can_cast_magic(&s_mount);
+        mf.controllable = !frozen && !free_cam && !shot_holds() && !osk_dialogue_active() && (osk_mount_can_cast_magic(&s_mount) || mount_flies());
         mf.ready = CB.pc.weapon_drawn;
         mf.dead = CB.pc.dead;
         mf.swimming = A.player.swimming;
@@ -9462,6 +9466,26 @@ static int q3_ground(void *user, f32 x, f32 y, f32 z_hint, u32 world, u32 cell, 
     f32 n[3];
     return osk_collision_terrain_height(A.col, x, y, z, n);
 }
+/* A dragon with a rider looks for a place to land. */
+static int q3_land_room(void *user, f32 pos[3], f32 room, u32 world, u32 cell) {
+    static const f32 kx[5] = {0.f, 1.f, -1.f, 0.f, 0.f}, ky[5] = {0.f, 0.f, 0.f, 1.f, -1.f}, down[3] = {0.f, 0.f, -1.f};
+    f32 z0 = 0.f, n[3];
+    (void)user;
+    if (!A.col || cell || DR.interior || world != DR.cur_world) return 0;
+    for (int j = 0; j < 5; j++) {
+        const f32 o[3] = {pos[0] + room * kx[j], pos[1] + room * ky[j], pos[2]};
+        OskRayHit hit;
+        f32 z, up = 1.f, wz;
+        if (osk_collision_raycast(A.col, o, down, 8000.f, &hit)) z = hit.point[2], up = hit.normal[2];
+        else if (osk_collision_terrain_height(A.col, o[0], o[1], &z, n)) up = n[2];
+        else return 0;
+        const f32 feet[3] = {o[0], o[1], z};
+        if (up < 0.8f || (j && fabsf(z - z0) > 90.f) || (osk_collision_water_height(A.col, feet, &wz) && wz > z)) return 0;
+        if (!j) z0 = z;
+    }
+    pos[2] = z0;
+    return 1;
+}
 static void quest_on_kill(u32 victim, u32 killer) {
     app_magic_died(victim); /* (Soul Trap's script catches the soul as its effect ends) */
     OskQuestSys *qs = osk_quest_app_sys();
@@ -9901,6 +9925,7 @@ static int q3_condition(void *user, u32 func, u32 ref, u32 p1, u32 p2, f32 *v) {
     case OSK_CF_GET_FLYING_STATE: {
         if (pc) {
             if (func == OSK_CF_HAS_LOADED_3D) *v = 1.f;
+            else if (func == OSK_CF_GET_SITTING) *v = player_sits() ? 3.f : 0.f;
             else if (func == OSK_CF_IS_MOVING) *v = (f32)(A.player.vel[0] * A.player.vel[0] + A.player.vel[1] * A.player.vel[1] > 100.f);
             else *v = 0.f;
             return 1;
@@ -11567,9 +11592,9 @@ static u32 talk_pick(const f32 eye[3], const f32 fwd[3], OskActorPick *out) {
     if (out) *out = pk;
     if (ref && beast_barred(ref)) return 0;
     if (!ref || !osk_actors_get(ref, &as)) return ref;
-    if (as.dragon && (as.dragon != 255 || as.combat || ref == 0x00032db7u)) return 0; /* a dragon in a fight, Alduin at Helgen */
+    if (as.dragon && (as.dragon != 255 || as.combat || ref == 0x00032db7u) && !osk_quest_dragon_mount(osk_quest_app_sys(), ref)) return 0; /* a dragon in a fight, Alduin at Helgen */
     const OskCombatant *fc = as.dead ? NULL : osk_combatant_get(ref);
-    if (fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & OSK_CBT_F_HOSTILE) && (fc->flags & OSK_CBT_F_IN_COMBAT) && fc->target == 1 && !kneels(ref)) return 0; /* who is at him with a sword has no word for him */
+    if (!as.dragon && fc && !(fc->flags & OSK_CBT_F_DEAD) && (fc->flags & OSK_CBT_F_HOSTILE) && (fc->flags & OSK_CBT_F_IN_COMBAT) && fc->target == 1 && !kneels(ref)) return 0; /* who is at him with a sword has no word for him */
     if (!as.dead && !as.dragon && !may_talk(ref, as.npc_id) && !is_mountable_horse(ref, as.npc_id)) return 0;
     f32 d[3] = {as.pos[0] - eye[0], as.pos[1] - eye[1], as.pos[2] + (as.cap_height > 0.f ? 0.8f * as.cap_height : 100.f) - eye[2]};
     const f32 l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -11773,6 +11798,7 @@ static u32 q3_world_acti(void *user, u32 world, u32 cell, const f32 pos[3], f32 
 static int is_mountable_horse(u32 ref, u32 npc_id) {
     if (!ref || ref == 0x14u) return 0;
     OskQuestSys *qs = osk_quest_app_sys();
+    if (osk_quest_dragon_mount(qs, ref)) return 1;
     if (qs) {
         if (osk_quest_tethered_horse(qs, ref, NULL, NULL, NULL, NULL, NULL)) return 0;
         if (osk_quest_actor_hostile(qs, ref)) return 0;
@@ -12064,6 +12090,7 @@ static int prop_anim_play(u32 ref, f32 known, const char *s) {
     const int door = base && ui_row("DRAN", base, &da, sizeof da); /* (doors and gates: app_doors plays theirs) */
     if (cell && s_prop_fns.play && (s_prop_fns.play == app_prop_world_play || !door))
         sec = s_prop_fns.play(s_prop_fns.user, ref, base, cell, idx, p->anim), p->hooked = sec > 0.f;
+    if (!cell && s_prop_fns.play && ref >> 24 != 0xFFu) prop_late_add(ref, p->anim);
     PropGraph pg; /* (it knows it, but not where it stands now: a shut gate told to shut) */
     if (cell && sec <= 0.f && !door && !(prop_graph_src(base, &pg) && prop_graph_knows(&pg, p->anim))) OSK_LOGI("app: %08x (base %08x) knows no animation \"%s\"", (unsigned)ref, (unsigned)base, p->anim);
     p->seconds = sec > 0.f ? sec : known > 0.f ? known : PROP_ANIM_S;
@@ -13280,6 +13307,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.form_name = q3_form_name;
         wf.edid_form = q3_edid_form;
         wf.names_aliases = q3_names_aliases;
+        wf.land_room = q3_land_room;
         osk_ui_set_book_text(book_names);
         osk_items_set_name_fn(item_names);
         vendors_read();
@@ -16128,6 +16156,7 @@ static int (*s_save_now)(int reason);
 void osk_app_set_save_now(int (*fn)(int reason)) { s_save_now = fn; }
 
 /* TESV.exe asks in this order. */
+static int player_sits(void) { return s_mount.active || s_sit.active || QG.riding || SU.state != 0; } /* (in a saddle too: GetSitting 3) */
 static int player_in_air(void) { return !A.player.grounded && !A.player.swimming && !s_mount.active; }
 static int player_alarm(void) { return s_arrest.guard != 0; }
 const char *osk_app_no_travel(void) {
@@ -17221,6 +17250,7 @@ static void mq_frame(f32 dt) {
     MQ_HOLD(!go, "no main-quest target");
     MQ_HOLD(!osk_quest_is_completed(qs, 0x0003372Bu), "Helgen");
     MQ_HOLD(MQ.since < 15.f, "a new stage");
+    MQ_HOLD(side_on() && !SIDE.have && osk_side_brain->overseas(qs, SIDE.quest), "he knows what comes first"); /* (between two steps of it) */
     MQ_HOLD(s_mq_puzzling, "a puzzle in the way"); /* a new stage sets its scene up first (Odahviing is enabled 12000 out, then flies in) */
     if (go && go->in_player_space && !DR.interior) { /* a stage trigger of the target's quest on the way, nearer than the target:
                                                        * through that first (MQ304 10: carried 19,000 units to Alduin on his
@@ -17652,6 +17682,9 @@ static void bot_frame(f32 dt) {
     /* (but Frost he brings to Louis, who pays when the horse is there too: MS03 50) */
     if (rides_t > 8.f && s_mount.horse_ref == 0x97E1Fu && osk_quest_get_stage(qs, 0x1DA3Cu) == 50 && (!BOT.have || !BOT.t.in_player_space || hypotf(BOT.t.pos[0] - A.player.pos[0], BOT.t.pos[1] - A.player.pos[1]) > 900.f)) {
         if (rides_t > 20.f) MQ.best_t = 1e9f; /* (fast travel takes the horse along) */
+    } else if (mount_flies()) { /* (where it is to land the quest says: a marker) */
+        if (rides_t > 12.f && osk_quest_flying_state(qs, s_mount.horse_ref) && !osk_quest_mount_landing(qs)) dragon_activate();
+        return;
     } else if (rides_t > 8.f && osk_mount_alight(&s_mount)) rides_t = 0.f, OSK_LOGI("bot: off the horse again");
     if (side_waits_dragon()) return;
     const OskInventory *inv = osk_inv_player();

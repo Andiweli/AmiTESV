@@ -388,7 +388,7 @@ static int effects_keyword(OskQuestSys *qs, u32 spell, u32 kw) {
 }
 int osk_q_form_has_keyword(OskQuestSys *qs, u32 f, u32 kw) {
     if (!f || !kw) return 0;
-    if (effects_keyword(qs, f, kw)) return 1;
+    if (osk_q_alias_keyword(qs, f, kw) || effects_keyword(qs, f, kw)) return 1;
     const u32 *k = NULL;
     u32 n = 0;
     if (!form_keywords(qs, f, &k, &n)) {

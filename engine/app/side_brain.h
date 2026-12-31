@@ -29,6 +29,7 @@ typedef struct OskSideGoal {
     u32 world, cell;
     u8 place; /* USE: it stands at pos, not where its record says (Serana's braziers are parts that slide about) */
     u8 more; /* a spell of several in a row (the nightmares of Pelagius are on a clock): the next step at once */
+    u8 tries; /* SHOUT: this often, at somebody who moves */
 } OskSideGoal;
 typedef struct OskSideBrain {
     /* the quest played for the line: the first that is not over, or the one it waits on */

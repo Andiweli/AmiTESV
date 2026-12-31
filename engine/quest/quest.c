@@ -2765,6 +2765,9 @@ OskResult osk_quest_load(OskQuestSys *qs, const void *data, u32 size) {
     memset(qs->stage_done, 0, lists_entries(qs->t.qust, 4) / 8 + 1);
     memset(qs->obj_state, 0, lists_entries(qs->t.qust, 8));
     memset(qs->alias_fill, 0, (size_t)lists_entries(qs->t.qust, 16) * 4);
+    for (u32 i = 0; i < qs->ngifts; i++) qs->qgift[i].has = 0;
+    qs->gift_gen = 0;
+    memset(&qs->pmount, 0, sizeof qs->pmount);
     qs->alias_gen++;
     qs->run_gen++;
     memset(qs->refs, 0, (size_t)qs->ref_cap * sizeof(RefState));

@@ -377,8 +377,24 @@ static void side_act(OskQuestSys *qs, f32 dt) {
                 if (!osk_app_dragon_souls()) osk_console_exec("player.modav dragonsouls 1");
                 app_magic_unlock_shout(g->item);
             }
-        if (!SIDE.hit && !bot_foe() && app_magic_equip_shout(g->item)) SIDE.hit = 1, SIDE.wait_t = 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f, MQ.shout_yaw = g->ref ? atan2f(g->pos[0] - A.player.pos[0], g->pos[1] - A.player.pos[1]) : A.camera.yaw, MQ.shout_pitch = 0.f;
-        else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > 10.f) side_done(SIDE.hit ? "done" : "does not know it");
+        f32 at[3] = {0.f, 0.f, 0.f}, d[3] = {0.f, 0.f, 0.f};
+        const int aims = g->ref && g->how == OSK_SIDE_SHOUT;
+        if (aims) { /* (he may fly: from where he is now, until the shout is out, up or down too) */
+            if (!osk_quest_ref_position(qs, g->ref, at, NULL, NULL)) memcpy(at, g->pos, 12);
+            for (int k = 0; k < 3; k++) d[k] = at[k] - A.player.pos[k];
+            d[2] -= osk_player_eye_height(&A.player) - 60.f;
+            if (!SIDE.hit || MQ.shout_hold > 0.f) MQ.shout_yaw = atan2f(d[0], d[1]), MQ.shout_pitch = atan2f(d[2], sqrtf(d[0] * d[0] + d[1] * d[1]) + 1.f);
+        }
+        const u32 foe = bot_foe();
+        const int many = g->tries > 1; /* (somebody who moves: more than one try, each from near enough) */
+        if (!SIDE.hit && (!foe || foe == g->ref || many) && (!many || d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 2200.f * 2200.f) && app_magic_equip_shout(g->item)) {
+            SIDE.hit = 1, SIDE.wait_t = many ? 20.f : 5.f, MQ.shout_hold = 1.8f, MQ.shout_t = 12.f;
+            if (!aims) MQ.shout_yaw = A.camera.yaw, MQ.shout_pitch = 0.f;
+            OSK_LOGI("side: shouts %08x at (%.0f %.0f %.0f) from (%.0f %.0f %.0f)", (unsigned)g->item, (double)at[0], (double)at[1], (double)at[2], (double)A.player.pos[0], (double)A.player.pos[1], (double)A.player.pos[2]);
+        } else if (SIDE.hit ? (SIDE.wait_t -= dt) <= 0.f : SIDE.t > (many ? 90.f : 10.f)) {
+            if (SIDE.hit && many && --g->tries) SIDE.hit = 0;
+            else side_done(SIDE.hit ? "done" : "does not know it");
+        }
         return;
     }
     if (g->how == OSK_SIDE_CAST && osk_quest_ref_disabled(qs, g->ref)) { if (SIDE.hit || SIDE.t > g->secs) side_done(SIDE.hit ? "done, and gone" : "not there"); return; }
@@ -517,6 +533,14 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         OskActorState foe;
         if (SIDE.t > (osk_actors_get_loaded(SIDE.kill, &foe) && !foe.dragon ? 300.f : 1200.f)) side_done("could not be killed"); /* (a dragon is in the air most of the time, and the way may be long) */
         return;
+    }
+    if (g->how == OSK_SIDE_USE && here && d < 900.f && osk_quest_dragon_mount(qs, g->ref)) { /* a tamed dragon: the first of it that he has before him will do */
+        OskActorState as;
+        const f32 eye[3] = {A.player.pos[0], A.player.pos[1], A.player.pos[2] + osk_player_eye_height(&A.player)};
+        if (osk_actors_get_loaded(g->ref, &as)) {
+            const f32 w[3] = {as.pos[0] - eye[0], as.pos[1] - eye[1], as.pos[2] + 90.f - eye[2]}, l = sqrtf(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) + 0.1f;
+            if (talk_pick(eye, (f32[3]){w[0] / l, w[1] / l, w[2] / l}, NULL) == g->ref && person_activate(g->ref)) { mount_begin(g->ref), side_done("gets on"); return; }
+        }
     }
     if (!at) {
         if (g->how == OSK_SIDE_TRIGGER && SIDE.hit && (SIDE.wait_t += dt) > 20.f) { side_done("has been in it"); return; } /* (fell out of it, or was driven off) */

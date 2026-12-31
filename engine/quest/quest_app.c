@@ -109,6 +109,24 @@ static u8 *read_temp(u32 fourcc) {
     if (p && !osk_rec_table_check(p, e->size)) { free(p); p = NULL; }
     return p;
 }
+/* The keywords and spells of quest aliases (QALX has their items and factions too). */
+static void alias_gifts(OskQuestSys *qs) {
+    u8 *t = read_temp(OSK_FOURCC('Q', 'A', 'L', 'X'));
+    const OskRecTableHeader *h = (const OskRecTableHeader *)t;
+    u32 *out = t && h->row_size == sizeof(OskRecQuestAliasExtras) ? (u32 *)malloc((size_t)OSK_Q_QGIFT * 16u) : NULL, n = 0;
+    for (u32 i = 0; out && i < h->count; i++) {
+        const OskRecQuestAliasExtras *r = (const OskRecQuestAliasExtras *)(t + h->rows_offset) + i;
+        const OskRecQuestAliasExtra *e = (const OskRecQuestAliasExtra *)osk_rec_list(t, r->extras, 4);
+        for (u32 k = 0; e && k < r->extras.count && n < OSK_Q_QGIFT; k++) {
+            if (e[k].kind != OSK_QALX_SPELL && e[k].kind != OSK_QALX_KEYWORD) continue;
+            const u32 g[4] = {((const u32 *)(t + h->keys_offset))[i], e[k].alias, e[k].kind, e[k].form};
+            memcpy(out + 4 * n++, g, sizeof g);
+        }
+    }
+    if (out) osk_quest_alias_gifts(qs, out, n);
+    free(out);
+    free(t);
+}
 static const void *trow(const u8 *t, u32 key) { return t ? osk_rec_find(t, key) : NULL; }
 static u32 spell_summon(const u8 *spel, const u8 *mgef, u32 spell) {
     const OskRecSpel *s = (const OskRecSpel *)trow(spel, spell);
@@ -765,6 +783,7 @@ OskResult osk_quest_init(const OskQuestAppConfig *cfg) {
     if (!G.qs) return OSK_ERR_GENERIC;
     G.vmu.sys = G.qs;
     install_row_callbacks(G.qs);
+    alias_gifts(G.qs);
     if (cfg->start_game_quests) osk_quest_sys_start_game(G.qs, cfg->new_game_quest);
     else if (cfg->new_game_quest) osk_quest_start(G.qs, cfg->new_game_quest);
     G.ok = 1;

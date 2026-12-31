@@ -188,6 +188,9 @@ typedef struct OskQuestConfig {
     int lenient_alias_fill;
 } OskQuestConfig;
 
+/* The keywords (KWDA) and spells (ALSP) quest aliases give to who fills them, for as long as he does. rows: records' QALX,
+ * n times quest, alias, OSK_QALX_*, form; the other kinds are left out. Once, after osk_quest_sys_create. */
+void osk_quest_alias_gifts(OskQuestSys *qs, const u32 *rows, u32 n);
 void osk_quest_default_config(OskQuestConfig *cfg);
 size_t osk_quest_sys_mem_size(const OskQuestConfig *cfg);
 /* Binds the quest natives into cfg->vm (osk_script_bind_native) and installs form_is_a / attach_on_demand. Note:
@@ -592,6 +595,9 @@ typedef struct OskQuestWorldFns {
     int (*let_go)(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell);
     /* The text or the name of this thing (a base form) has names of a quest in it (<Alias=...>). Optional. */
     int (*names_aliases)(void *user, u32 base);
+    /* Under pos: dry level ground, `room` units each way. 1: there, and pos[2] is on it. Optional (a dragon with a rider finds no
+     * place to land but its marker). */
+    int (*land_room)(void *user, f32 pos[3], f32 room, u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 
@@ -803,7 +809,8 @@ enum { /* osk_quest_actor_state bits */
     OSK_QAS_NO_PLAYER_CONTROLS = 1u << 20, OSK_QAS_SNEAK = 1u << 21, OSK_QAS_WEAPON_DRAWN = 1u << 22, OSK_QAS_WEAPON_SHEATHED = 1u << 23,
     OSK_QAS_FIGHT_STOPPED = 1u << 24, /* StopCombat, StopCombatAlarm: until its next fight */
     OSK_QAS_RAISED = 1u << 25,        /* a spell has it up again: it dies when that is over */
-    OSK_QAS_THRALL = 1u << 26         /* ... which it never is */
+    OSK_QAS_THRALL = 1u << 26,        /* ... which it never is */
+    OSK_QAS_GROUNDS = 1u << 27        /* it has had an ability that keeps it from flying (actor value 153), as long as its conditions hold */
 };
 u32 osk_quest_actor_state(const OskQuestSys *qs, u32 ref);
 void osk_quest_set_actor_state(OskQuestSys *qs, u32 ref, u32 bits, int on);
@@ -836,6 +843,15 @@ u32 osk_quest_encounter_level(OskQuestSys *qs, u32 ref);
 /* Leveled*.AddForm: the i-th entry scripts added to a levelled list; returns how many there are. */
 u32 osk_quest_leveled_added(const OskQuestSys *qs, u32 list, u32 i, u32 *form, s32 *level, s32 *count);
 u32 osk_quest_ingredient_known(const OskQuestSys *qs, u32 ingr); /* Ingredient.Learn*: bit i = effect i */
+/* What the player rides, told every frame (0: nothing). flies: a dragon, whose packages go on leading it. */
+void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies);
+/* The rider wants the dragon to land (on), or no longer. 0: not here (Game.SetAllowFlyingMountLandingRequests, the places the game
+ * keeps dragons off the ground). It looks for level ground; once it stands there GetFlyingState is 0. */
+int osk_quest_mount_land(OskQuestSys *qs, int on);
+int osk_quest_flying_state(const OskQuestSys *qs, u32 ref); /* GetFlyingState: 0 on the ground .. 5 perched */
+int osk_quest_mount_landing(const OskQuestSys *qs); /* 0 no, 1 it looks for a place, 2 it comes down */
+int osk_quest_dragon_mount(OskQuestSys *qs, u32 ref); /* 1: a dragon that lets itself be ridden (its keyword) and stands on the ground */
+int osk_quest_can_fly_here(const OskQuestSys *qs, u32 world);
 void osk_quest_set_last_horse(OskQuestSys *qs, u32 horse);       /* the player mounted it: his own or nobody's (0: none) */
 u32 osk_quest_last_horse(const OskQuestSys *qs);
 /* Puts the reference down there, as MoveTo would. */
