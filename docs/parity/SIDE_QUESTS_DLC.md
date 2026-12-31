@@ -14,7 +14,7 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**24 of 112 are played to the end**, 7 more with a hand, 81 are not; 1 are cut.
+**47 of 110 are played to the end**, 22 more with a hand, 41 are not; 3 are cut.
 
 ## Dawnguard: 5 of 14
 
@@ -97,89 +97,89 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | BYOHHouseBanditAttack2 | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | BYOHRelationshipAdoptable | no |  | stage 0, running: 2400 s without a new stage, at (-84130 7806 -4141) cell 00000000 world 0000003c |
 
-## Dragonborn: 2 of 7
+## Dragonborn: 1 of 7
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC2MQ01 | yes | 200 |  |
-| DLC2MQ02 | helped | 200 | set down 3550 units on: no way there on foot |
+| DLC2MQ02 | helped | 200 | set down 3560 units on: no way there on foot |
 | DLC2MQ03 | helped | 200 | set down 93713 units on: no way there on foot |
-| DLC2MQ03B | yes | 200 |  |
-| DLC2MQ04 | no | 530 | stage 530, running: 2400 s without a new stage, at (169 -219 5) cell 04034fd2 world 04000800; open objective: 50 "Release the book from the Dwemer contraption" |
-| DLC2MQ05 | no |  | did not begin |
+| DLC2MQ03B | helped | 200 | helped in a fight: 04033654 out of his reach 25 s, killed |
+| DLC2MQ04 | helped | 600 | set down behind the door 698 units on: no way there on foot |
+| DLC2MQ05 | no | 10 | stage 10, running: no way on, at (87978 39365 528) cell 00000000 world 04000800; open objective: 10 "Read the Black Book" |
 | DLC2MQ06 | no |  | did not begin |
 
-## Raven Rock: 0 of 13
+## Raven Rock: 10 of 12
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2RR01 | helped | 200 | set down 38268 units on: no way there on foot |
-| DLC2RR02 | no |  | did not begin |
-| DLC2RR03Intro | no | 20 | the run's time was up at stage 20 |
-| DLC2RR03 | no | 40 | the run's time was up at stage 40 |
-| DLC2RR03Priest | no |  | not played yet |
-| DLC2RRFavor01 | no |  | not played yet |
-| DLC2RRFavor02 | no |  | not played yet |
-| DLC2RRFavor03 | no |  | not played yet |
-| DLC2RRFavor04 | no |  | not played yet |
-| DLC2RRFavor05 | no |  | not played yet |
-| DLC2RRFavor06 | no |  | not played yet |
-| DLC2RRFavor07 | no |  | not played yet |
-| DLC2TGQuest | no |  | not played yet |
+| DLC2RR01 | yes | 200 |  |
+| DLC2RR02 | helped | 200 | set down behind the door 3668 units on: no way there on foot |
+| DLC2RR03Intro | yes | 200 |  |
+| DLC2RR03 | yes | 200 |  |
+| DLC2RR03Priest | cut |  | DLC2Init keeps the mine for itself, and this quest's alias may not take what another keeps: it never starts |
+| DLC2RRFavor01 | yes | 200 |  |
+| DLC2RRFavor02 | yes | 200 |  |
+| DLC2RRFavor03 | yes | 200 |  |
+| DLC2RRFavor04 | helped | 200 | set down 8668 units on: no way there on foot |
+| DLC2RRFavor05 | yes | 30 |  |
+| DLC2RRFavor06 | yes | 200 |  |
+| DLC2RRFavor07 | yes | 200 |  |
+| DLC2TGQuest | yes | 200 |  |
 
-## Tel Mithryn: 2 of 14
+## Tel Mithryn: 8 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2TT1 | yes | 500 |  |
+| DLC2TT1 | helped | 500 | set down behind the door 445 units on: no way there on foot |
 | DLC2TT1b | yes | 300 |  |
-| DLC2TT2 | no |  | did not begin |
-| DLC2TTF1 | no | 200 | stage 200, running: 2400 s without a new stage, at (185477 66690 -14112) cell 00000000 world 0000003c; open objective: 200 "Talk to Talvas" |
-| DLC2TTF2 | no |  |  |
+| DLC2TT2 | helped | 600 | set down behind the door 222 units on: no way there on foot |
+| DLC2TTF1 | yes | 310 |  |
+| DLC2TTF2 | helped | 500 | set down behind the door 604 units on: no way there on foot |
 | DLC2TTR1 | no |  | did not begin |
-| DLC2TTR2 | helped | 300 | set down behind the door 159 units on: no way there on foot |
-| DLC2TTR3a | no |  | did not begin |
-| DLC2TTR3b | no |  | did not begin |
-| DLC2TTR4a | no |  |  |
-| DLC2TTR4b | no |  | did not begin |
-| DLC2TTR5 | no | 100 | stage 100, running: no way on, at (-119724 26451 1180) cell 00000000 world 0000003c; open objective: 100 "Examine a Briarheart warrior" |
-| DLC2TTR7 | no |  |  |
-| DLC2TTR8 | no |  | did not begin |
+| DLC2TTR2 | helped | 300 | set down behind the door 274 units on: no way there on foot |
+| DLC2TTR3a | yes | 300 |  |
+| DLC2TTR3b | yes | 300 |  |
+| DLC2TTR4a | yes | 300 |  |
+| DLC2TTR4b | yes | 200 |  |
+| DLC2TTR5 | yes | 300 |  |
+| DLC2TTR7 | yes | 300 |  |
+| DLC2TTR8 | no | 110 | stage 110, not running: 2400 s without a new stage, at (18 -227 12) cell 04017729 world 04000800 |
 
-## Thirsk and the Skaal: 1 of 14
+## Thirsk and the Skaal: 8 of 13
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2MHMisc | no |  | did not begin: stage 0, not running: no way on, at (67605 59103 5308) cell 00000000 world 04000800 |
+| DLC2MHMisc | cut |  | the one line that starts it, a rumour of Geldis Sadri's, asks that it runs already |
 | DLC2MH01 | yes | 200 |  |
-| DLC2MH02 | no |  |  |
-| DLC2ThirskFFElmus | no |  | not played yet |
-| DLC2ThirskFFElmusBack | no |  | not played yet |
-| DLC2ThirskFFHalbarn | no |  | not played yet |
-| DLC2ThirskFFHilund | no |  | not played yet |
-| DLC2SV01 | no |  | not played yet |
-| DLC2SV02 | no |  | not played yet |
-| DLC2SV02Misc | no |  | not played yet |
+| DLC2MH02 | yes | 200 |  |
+| DLC2ThirskFFElmus | yes | 200 |  |
+| DLC2ThirskFFElmusBack | yes | 200 |  |
+| DLC2ThirskFFHalbarn | yes | 200 |  |
+| DLC2ThirskFFHilund | yes | 200 |  |
+| DLC2SV01 | yes | 703 |  |
+| DLC2SV02 | yes | 200 |  |
+| DLC2SV02Misc | helped | 200 | set down 101254 units on: no way there on foot |
 | DLC2SV02AncarionMerchant | no |  | not played yet |
-| DLC2SkaalVillageFreeform1 | no |  | not played yet |
-| DLC2SkaalVillageFreeform2 | no |  | not played yet |
-| DLC2WB01 | no |  | not played yet |
+| DLC2SkaalVillageFreeform1 | no | 10 | stage 10, running: 2400 s without a new stage, at (141346 34004 -13992) cell 00000000 world 0000003c; open objective: 10 "Take Bera's Necklace to Runil in Falkreath" |
+| DLC2SkaalVillageFreeform2 | no |  | did not begin |
+| DLC2WB01 | no |  | did not begin |
 
-## Solstheim's dungeons and books: 2 of 14
+## Solstheim's dungeons and books: 3 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2BlackBook03Quest | no |  | not played yet |
-| DLC2BlackBook04Quest | no |  | not played yet |
-| DLC2BlackBook05Quest | no |  | not played yet |
-| DLC2BlackBook06Quest | no |  | not played yet |
-| DLC2BlackBook07Quest | no |  | not played yet |
-| DLC2KagrumezQST | no |  | not played yet |
+| DLC2BlackBook03Quest | helped | 20 | set down behind the door 9374 units on: no way there on foot |
+| DLC2BlackBook04Quest | helped | 20 | set down behind the door 7378 units on: no way there on foot |
+| DLC2BlackBook05Quest | helped | 20 | helped in a fight: fight with 04038d0d over 300 s, beaten down to 10% health |
+| DLC2BlackBook06Quest | helped | 20 | set down behind the door 4335 units on: no way there on foot |
+| DLC2BlackBook07Quest | helped | 20 | set down behind the door 1450 units on: no way there on foot |
+| DLC2KagrumezQST | helped | 250 | set down behind the door 463 units on: no way there on foot |
 | DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
 | DLC2dunHaknirTreasureQST | helped | 200 | set down 76572 units on: no way there on foot |
-| DLC2dunFrostmoonQSTMisc | no |  | not played yet |
+| DLC2dunFrostmoonQSTMisc | yes | 20 |  |
 | DLC2dunKolbjornMiscQST | yes | 30 |  |
-| DLC2dunKolbjornQST | no | 140 | stage 140, running: 2400 s without a new stage, at (-1802 1022 1690) cell 040142ee world 04000800; open objective: 75 "Wait for a message from Ralis" |
-| DLC2EbonyWarriorQuest | no |  | not played yet |
+| DLC2dunKolbjornQST | helped | 500 | helped in a fight: 04020e2e out of his reach 25 s, killed |
+| DLC2EbonyWarriorQuest | helped | 200 | fifty blows and 04030cc9 still stands: he strikes harder |
 | DLC2WE06 | no |  | not played yet |
 | DLC2WE09 | no |  | not played yet |

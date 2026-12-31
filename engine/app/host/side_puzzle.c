@@ -190,6 +190,7 @@ static const Step k_steps[] = {
     READS("DLC2BlackBook03Quest", 0x04016FE9u), READS("DLC2BlackBook04Quest", 0x0401EE1Au), 
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
+    {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Epistolary Acumen", once he has it) */
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */
     {"DLC2MQ06", 100, 100, OSK_SIDE_WEAR, 0, 0x04016E22u, 16}, {"DLC2MQ06", 100, 100, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Waking Dreams") */
     /* (the word wall wakes Miraak's dragon: tamed as it flies about him, ridden once it stands) */

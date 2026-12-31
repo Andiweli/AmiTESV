@@ -18142,8 +18142,10 @@ static void bot_frame(f32 dt) {
                 memcpy(want, w, len < sizeof want - 1 ? len : sizeof want - 1);
                 const OskInventory *inv = osk_inv_player();
                 OskItemInfo it;
+                const u32 marked = osk_quest_ref_base(qs, BOT.t.alias_ref); /* (the very book the marker is on, of the seven Black Books) */
+                const int only = marked && osk_items_get(marked, &it) && it.kind == OSK_ITEM_BOOK;
                 for (u32 i = 0; inv && want[0] && i < inv->n; i++)
-                    if (inv->s[i].kind == OSK_ITEM_BOOK && osk_items_get(inv->s[i].form, &it) && strstr(it.name, want)) {
+                    if (inv->s[i].kind == OSK_ITEM_BOOK && (!only || inv->s[i].form == marked) && osk_items_get(inv->s[i].form, &it) && strstr(it.name, want)) {
                         OSK_LOGI("mq: reading %08x (%s) here, for \"%s\"", (unsigned)inv->s[i].form, it.name, say);
                         read_t = 20.f;
                         book_read(inv->s[i].form, 0);

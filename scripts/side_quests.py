@@ -159,15 +159,15 @@ if DLC:
         "ravenrock": ("", "DLC2RR01 DLC2RR03Intro DLC2RR03 DLC2RR02"),
         "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR3a DLC2TTR2 DLC2TTR4a DLC2TTR3b DLC2TTR7 DLC2TTR4b DLC2TTF1 DLC2TTF2 DLC2TTR8"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01 DLC2ThirskFFElmusBack DLC2ThirskFFHalbarn DLC2ThirskFFHilund"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01 DLC2SkaalVillageFreeform1 DLC2SkaalVillageFreeform2 DLC2WB01"),
-        "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"), "ancarion": ("", "DLC2SV02 DLC2SV02AncarionMerchant"),
+        "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"), "ancarion": ("", "DLC2SV02 DLC2SV02AncarionMerchant"), "glover": ("", "TG02B DLC2TGQuest"),
         "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
-    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ04", "ancarion": "skaal/DLC2SV02",
+    STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ04", "ancarion": "skaal/DLC2SV02", "glover": "thieves/TG04",
               "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
-             ("ravenrock/end", "DLC2RRFavor01"), ("ravenrock/end", "DLC2BlackBook04"), ("kolbjorn/end", "DLC2BlackBook06"), ("ravenrock/DLC2RR03_30", "DLC2RR03Priest"), ("dragonborn/DLC2MQ04", "DLC2RRFavor06"), ("thieves/TG04", "DLC2TGQuest"), ("dragonborn/DLC2MQ02", "DLC2")]
+             ("ravenrock/end", "DLC2RRFavor01"), ("ravenrock/end", "DLC2BlackBook04"), ("kolbjorn/end", "DLC2BlackBook06"), ("ravenrock/DLC2RR03_30", "DLC2RR03Priest"), ("dragonborn/DLC2MQ04", "DLC2RRFavor06"), ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}
     for _n, (_, _l) in LINES.items():
         for _q in _l.split():
@@ -180,7 +180,7 @@ if DLC:
     FRAMES.update(DLC2TTR3a=20, DLC2MQ01=16, DLC2BlackBook03Quest=4, DLC2BlackBook04Quest=4, DLC2BlackBook05Quest=4, DLC2BlackBook06Quest=4, DLC2KagrumezQST=6)
     ENDS_AT["DLC2SV02AncarionMerchant"] = 10  # (he buys for as long as there is any)
     SETUP["ancarion"] = ";player.advskill Speechcraft 200000"
-    SETUP["DLC2EbonyWarriorQuest"] = ";player.setlevel 80;player.setav attackdamagemult 4;player.modav health 600"  # (he comes to nobody below 80)
+    SETUP["DLC2EbonyWarriorQuest"] = ";player.setlevel 80;player.setav attackdamagemult 12;player.modav health 600"  # (he comes to nobody below 80)
     ENDS_AT["DLC2RRFavor05"] = 30  # (a pendant found: Fethis buys them for as long as there are any)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     SETUP["neloth"] = ";player.advskill Conjuration 60000;player.advskill Destruction 60000;player.additem 3ad71 3" + "".join(f";player.additem {f} 2" for f in ("3ad5b", "3ad64", "6b689", "3ad76", "3ad61", "3ad60"))  # (what Elynea's soup may want; two of his errands are for adepts, and his house wants three taproots; they come in the order of his story node)
