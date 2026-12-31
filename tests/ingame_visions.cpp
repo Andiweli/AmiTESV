@@ -249,12 +249,18 @@ void ig_visions_others(const std::string &data) {
             if (&w == &ways[0]) { const IgV3 p = ig_player(); ig_note("%s: he is at %.0f %.0f %.0f", v.name, (double)p.x, (double)p.y, (double)p.z); }
             const auto over = [&] { return v.to() && !osk_quest_player_controls(ig_qs()) && !osk_quest_is_running(ig_qs(), STILL); };
             int k = 0;
+            f32 lowest = 1e9f; // where the living heroes get to while Alduin flies about over the abyss
             for (; k < v.frames && !(k > 60 && over()); k++) {
                 if (w.second) w.second(k);
+                for (u32 hero : {0x4423Bu, 0x4423Du, 0x44446u}) {
+                    f32 p[3];
+                    if (v.quest == MQ206 && !osk_quest_ref_dead(ig_qs(), hero) && osk_actors_position(hero, p, nullptr)) lowest = std::fmin(lowest, p[2]);
+                }
                 if (v.meanwhile && k > 460 && k % 12 == 0) v.meanwhile();
                 ig_idle(1);
             }
             IG_CHECK(over(), "%s, %s: over after %d frames (stage %d, controls %X)", v.name, w.first.c_str(), k, osk_quest_get_stage(ig_qs(), v.quest), (unsigned)osk_quest_player_controls(ig_qs()));
+            if (v.quest == MQ206) IG_CHECK(lowest > 35300.f && lowest < 1e8f, "%s, %s: the heroes stay on the mountain (down to %.0f)", v.name, w.first.c_str(), (double)lowest);
         }
     }
     ig_budget("visions");

@@ -9433,6 +9433,20 @@ static int q3_stroll(void *user, const f32 from[3], f32 to[3], u32 world, u32 ce
     to[2] = z;
     return !DR.interior || osk_nav_find_path(from, to, pts, OSK_NAV_MAX_PATH) != 0;
 }
+/* Quest actors sent to somebody in the air: the place of the navmesh nearest below that they get to from where they are. */
+#define UNDER_FAR 3000.f
+static int under_solid(void *user, const f32 c[3]) {
+    static f32 pts[OSK_NAV_MAX_PATH][3];
+    f32 z;
+    return q3_ground(NULL, c[0], c[1], c[2], DR.cur_world, 0, &z) && fabsf(z - c[2]) < 64.f && osk_nav_find_path((const f32 *)user, c, pts, OSK_NAV_MAX_PATH) != 0;
+}
+static int q3_under(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell) {
+    (void)user;
+    f32 z, me[3] = {from[0], from[1], from[2]};
+    if (DR.interior || cell || world != DR.cur_world || !osk_nav_locate(from, &z)) return -1;
+    const f32 at[3] = {to[0], to[1], z}; /* (on his own height, not down in the valley) */
+    return osk_nav_footing(at, UNDER_FAR, under_solid, me, to);
+}
 /* The `nth` place beside `pos` where one more can stand: at the player's side first (behind him is the door), on the same floor, a few steps to walk from there,
  * nothing solid between or in it, nobody on it. 0 = none, or the game does not know that place, -1 = not yet. */
 static int q3_beside(void *user, f32 pos[3], u32 nth, u32 world, u32 cell) {
@@ -13412,6 +13426,7 @@ static void quest_step(f32 dt, const OskInput *in) {
         wf.form_name = q3_form_name;
         wf.edid_form = q3_edid_form;
         wf.names_aliases = q3_names_aliases;
+        wf.under = q3_under;
         osk_ui_set_book_text(book_names);
         osk_items_set_name_fn(item_names);
         vendors_read();

@@ -601,6 +601,9 @@ typedef struct OskQuestWorldFns {
     int (*let_go)(void *user, u32 ref, const f32 pos[3], u32 world, u32 cell);
     /* The text or the name of this thing (a base form) has names of a quest in it (<Alias=...>). Optional. */
     int (*names_aliases)(void *user, u32 base);
+    /* Where somebody on his feet, who stands at `from`, gets nearest to `to`, which hangs in the air: 1 and to[] is there; 0 =
+     * nowhere near it, -1 = the game does not know that place. Optional. */
+    int (*under)(void *user, const f32 from[3], f32 to[3], u32 world, u32 cell);
 } OskQuestWorldFns;
 void osk_quest_sys_set_world_fns(OskQuestSys *qs, const OskQuestWorldFns *fns);
 

@@ -753,6 +753,18 @@ static u32 find_thing(const OskQuestSys *qs, const OskRecPkaiInput *in, u32 n, c
     }
     return 0;
 }
+/* A package may send somebody on his feet to one that flies (MQ206HeroAttackAlduin: within 425 of Alduin, who is over the
+ * abyss by then). He goes as near as the ground leads: the heroes of the Elder Scroll's vision walked over the edge, and their
+ * scene waited for them for ever, the player's controls gone. */
+#define HANGS 300.f
+static void on_foot_to(OskQuestSys *qs, AiActor *a) {
+    Spot me;
+    f32 gz;
+    if (a->kind != OSK_QAI_DIR_GOTO || !qs->wf.under || a->perch || ai_flies(qs, a) || !ref_spot(qs, a->ref, &me) ||
+        !same_space(me.world, me.cell, a->goal_world, a->goal_cell) || !qs->wf.ground ||
+        !qs->wf.ground(qs->wf.user, a->goal[0], a->goal[1], a->goal[2], me.world, me.cell, &gz) || a->goal[2] - gz < HANGS) return;
+    if (!qs->wf.under(qs->wf.user, me.pos, a->goal, me.world, me.cell)) memcpy(a->goal, me.pos, 12); /* (he stays) */
+}
 static void leaf_begin(OskQuestSys *qs, AiActor *a) {
     const OskRecPkai *p = pkai_of(qs, a->pkg);
     a->with = 0;
@@ -1018,6 +1030,7 @@ static void leaf_begin(OskQuestSys *qs, AiActor *a) {
         a->radius = rad > 128.f ? rad : 128.f;
         break;
     }
+    on_foot_to(qs, a);
 }
 
 /* T-QUEST2: next point of a logical walk inside one space: the navmesh waypoints from the game's path function when it
