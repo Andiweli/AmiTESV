@@ -77,6 +77,7 @@ typedef struct OskAppFrame {
     OskSkyStaticDraw sky_statics[OSK_SKY_STATIC_DRAWS];
     /* Weather / precipitation / grass wind forwarded to osk_gfx_set_weather */
     f32 weather_wind_dir[2], weather_wind_speed, weather_cover;
+    const struct OskRoofMap *weather_roof; /* what keeps the rain off (env/roof_map.h), NULL = nothing does */
     /* the weather's SPGD particles: amount 0..1, type OSK_SPGD_* (-1 = no record), and its gravity,
      * size x, size y, box, density (records:SPGD) */
     f32 weather_precip;

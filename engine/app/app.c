@@ -55,6 +55,7 @@
 #include "audio/soundscape.h"
 #include "dialogue/dialogue.h"
 #include "env/env.h"
+#include "env/roof_map.h"
 #include "combat/combat.h"
 #include "game/camera.h"
 #include "game/collision.h"
@@ -18722,6 +18723,27 @@ static f32 clocks_frame(f32 real) {
     s_clock.player = real * CB.pc.world_time;
     return real * s_clock.world;
 }
+/* Rain and snow stay out from under roofs, and are seen beyond them: a few rays from above a frame. */
+static int roof_ray(void *user, const f32 from[3], f32 down, f32 *z) {
+    static const f32 dn[3] = {0.f, 0.f, -1.f};
+    OskRayHit h;
+    (void)user;
+    if (!osk_collision_raycast(A.col, from, dn, down, &h) || h.terrain) return 0;
+    *z = h.point[2];
+    return 1;
+}
+static const OskRoofMap *weather_roof(const f32 cam[3], int falls, f32 dt) {
+    static OskRoofMap *m;
+    static u32 s_world;
+    static int s_fell;
+    if (!falls || !A.col) { s_fell = 0; return NULL; }
+    if (!m) m = (OskRoofMap *)calloc(1, sizeof *m);
+    if (!m) return NULL;
+    if (!s_fell || s_world != osk_world_terrain_world()) osk_roof_reset(m), s_world = osk_world_terrain_world(); /* (it starts to fall, or in another place) */
+    osk_roof_update(m, cam, 1500.f, !s_fell ? 128u : dt > 0.f ? 6u : 0u, roof_ray, NULL);
+    s_fell = 1;
+    return m;
+}
 static int s_undrawn; /* nobody sees this frame (the Vita's ffwd.txt): what only serves its picture is left out */
 void osk_app_undrawn(int on) { s_undrawn = on; }
 const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
@@ -19015,20 +19037,12 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
      * worldspace (WRLD DATA 0x20: Blackreach, whose far cavern shows the fog colour) */
     F->view.sky_mode = DR.interior ? ((A.env_ok && A.env_state.sky_visible) ? OSK_SKY_INDOORS : OSK_SKY_DEFAULT)
                                    : ((osk_world_flags() & OSK_WRLD_NO_SKY) ? OSK_SKY_NONE : OSK_SKY_DEFAULT);
-    { /* Forward weather wind + precipitation + eased upward-ray roof occlusion to renderer (osk_gfx_set_weather). */
-        static f32 s_cover;
-        f32 target_cover = DR.interior ? 1.f : 0.f;
-        if (!DR.interior && A.col && (A.env_state.rain > 0.01f || A.env_state.snow > 0.01f || A.env_state.precip > 0.01f)) {
-            const f32 up[3] = {0.f, 0.f, 1.f};
-            OskRayHit ch;
-            if (osk_collision_raycast(A.col, F->view.cam_pos, up, 900.f, &ch) && !ch.terrain) target_cover = 1.f;
-        }
-        const f32 step = dt > 0.f ? fminf(1.f, dt * 4.f) : 1.f;
-        s_cover += (target_cover - s_cover) * step;
+    { /* Forward weather wind + precipitation, and what stands above it, to the renderer (osk_gfx_set_weather). */
         F->weather_wind_dir[0] = A.env_ok ? A.env_state.wind_dir[0] : 1.f;
         F->weather_wind_dir[1] = A.env_ok ? A.env_state.wind_dir[1] : 0.f;
         F->weather_wind_speed = A.env_ok ? A.env_state.wind_speed : 0.2f;
-        F->weather_cover = s_cover;
+        F->weather_cover = DR.interior ? 1.f : 0.f;
+        F->weather_roof = weather_roof(F->view.cam_pos, !DR.interior && A.env_ok && A.env_state.precip > 0.01f, dt);
         { /* the weather's own particles (SPGD): Blackreach's floating spores, Sovngarde's stardust, light snow */
             const u32 pf = (A.env_ok && !DR.interior) ? A.env_state.precipitation_form_id : 0;
             const void *tab = pf ? osk_quest_app_table(OSK_FOURCC('S', 'P', 'G', 'D')) : NULL; /* kept once read */

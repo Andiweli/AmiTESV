@@ -234,12 +234,12 @@ void osk_gfx_set_sky_statics(const OskSkyStaticDraw *draws, u32 count);
 
 /* Weather the renderer animates by itself (gfx_weather.c): the wind sways the grass (Skyrim's grass wind, frame row
  * OSK_F_GRASS_WIND) and the weather's particles (its SPGD record) fall around the camera as in Skyrim, drawn after the
- * translucent pass; nothing indoors, on the maps or under cover. Copied; call once per frame (from engine/env OskEnvState: wind_dir, wind_speed, precip).
+ * translucent pass; nothing indoors, on the maps or below what `roof` knows. Copied; call once per frame (from engine/env OskEnvState: wind_dir, wind_speed, precip).
  * Never called: a light breeze, no precipitation. */
 typedef struct OskGfxWeather {
     f32 wind_dir[2];   /* unit xy the wind blows towards */
     f32 wind_speed;    /* 0..1 */
-    f32 cover;         /* 0 open sky .. 1 under a roof / overhang (the producer's upward ray, eased) */
+    f32 cover;         /* 0 .. 1: nothing falls at all (indoors) */
     /* The weather's SPGD (records:SPGD). spgd_type < 0 (or a zero-filled struct with precip 0): nothing falls. */
     f32 precip;        /* 0..1: how much of it falls (a weather coming or going) */
     s32 spgd_type;     /* OSK_SPGD_RAIN 0 / OSK_SPGD_SNOW 1, -1 none */
@@ -251,6 +251,7 @@ typedef struct OskGfxWeather {
     f32 spgd_subtex[2];   /* columns, rows of it (SPGD DATA @28, @32; 0 = 1); each particle shows one cell */
     f32 spgd_rotation[2]; /* rotation velocity (degrees / s), initial rotation range (degrees) */
     f32 spgd_swing;       /* how far a flake swings round its place (centre offset max - min, units) */
+    const struct OskRoofMap *roof; /* what stands above each spot (env/roof_map.h), read while drawing; NULL = nothing does */
 } OskGfxWeather;
 void osk_gfx_set_weather(const OskGfxWeather *w);
 
