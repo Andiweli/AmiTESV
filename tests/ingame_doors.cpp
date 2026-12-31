@@ -2,6 +2,7 @@
 // as far on their way from there as the time allows: people on their day's round, out of a house, into one and from one into another,
 // in a walled town; with a save loaded in between; people a quest sends; those who fight the player or run from him.
 #include "ingame_harness.h"
+#include "actor/nav.h"
 #include <cstdlib>
 #include <map>
 
@@ -104,6 +105,127 @@ void follow(const Case &k) {
     IG_CHECK(d >= 0.f && d < 200.f + (g.sent ? 380.f : 150.f) * s, "%s: %08x (%s) is behind the door, %.0f from it after %.1f s (%08x/%08x, %.2f h)", k.what, (unsigned)g.ref, g.sent ? "a quest's package" : "the day's round", (double)d, (double)s, (unsigned)w, (unsigned)c, (double)ig_frame()->hour);
     IG_CHECK(clock < s + 1.f, "%s: the clock stood still while the game loaded (%.1f s went by)", k.what, (double)clock);
 }
+
+// ---------------------------------------------------------------- in a fight, and with company: out of the Sleeping Giant by its door
+constexpr u32 INN = 0x133C6, BANDIT = 0x1BCD8, WOLF = 0x23ABE, LYDIA = 0xA2C94, RAISE = 0x7E8E1, FAMILIAR = 0x640B6;
+bool here(u32 ref, OskActorState *s) { return osk_actors_get_loaded(ref, s) && s->loaded; }
+bool fights(u32 ref) { const OskCombatant *c = osk_combatant_get(ref); return c && !(c->flags & OSK_CBT_F_DEAD) && c->flags & OSK_CBT_F_IN_COMBAT; }
+f32 off(u32 ref) { OskActorState s; return here(ref, &s) ? ig_dist({s.pos[0], s.pos[1], s.pos[2]}, ig_player()) : 1e9f; }
+OskDoorLink way_out() { // of the inn, and how it looks from inside
+    const OskWorldCell *cells[64];
+    const u32 n = osk_world_ready_cells(cells, 64);
+    for (u32 i = 0; i < n; i++)
+        for (u32 k = 0; k < cells[i]->door_count; k++) if (!(cells[i]->doors[k].flags & (OSK_DOORLINK_DEST_INTERIOR | OSK_DOORLINK_DEST_UNRESOLVED))) return cells[i]->doors[k];
+    return {};
+}
+bool into_inn() { // nobody there but the player, some way from the door
+    ig_menus_close();
+    if (!ig_travel(0, INN, {-890.f, 0.f, 10.f}, 0.f)) { IG_CHECK(false, "into the inn"); return false; }
+    ig_idle(30);
+    char t[48];
+    for (const OskActorState &a : ig_actors()) if (a.ref_id != LYDIA) std::snprintf(t, sizeof t, "%08x.disable", (unsigned)a.ref_id), ig_console(t);
+    ig_idle(10);
+    return true;
+}
+u32 near_front(u32 base, const OskDoorLink &l, f32 back) { // so far inside from the door, in a straight line to the player
+    f32 f[3], z = 0.f;
+    if (!osk_quest_door_front(ig_qs(), l.ref_form_id, f)) return 0;
+    const IgV3 p = ig_player();
+    const f32 d = std::hypot(p.x - f[0], p.y - f[1]), k = d > 1.f ? back / d : 0.f;
+    f32 at[3] = {f[0] + (p.x - f[0]) * k, f[1] + (p.y - f[1]) * k, f[2] + 4.f};
+    if (osk_nav_locate(at, &z)) at[2] = z + 4.f;
+    const u32 r = osk_quest_spawn(ig_qs(), base, at, 0.f, 0);
+    ig_until(300, [&] { OskActorState s; return here(r, &s) && osk_combatant_get(r); });
+    return r;
+}
+bool out_by(const OskDoorLink &l) { // the door, as he uses it
+    const u32 done = ig_frame()->transitions_done;
+    if (!ig_approach(l.ref_form_id)) return false;
+    ig_press(OSK_BTN_CROSS, 1);
+    return ig_settle(done) && !ig_frame()->interior;
+}
+void enemy(u32 base, const char *who, bool comes) {
+    if (!into_inn()) return;
+    const OskDoorLink l = way_out();
+    const u32 r = near_front(base, l, 420.f);
+    OskCombatant *c = osk_combatant_get(r);
+    if (!c) { IG_CHECK(false, "a %s", who); return; }
+    c->flags |= OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT, c->lost_t = 0.f;
+    const IgV3 p = ig_player();
+    c->last_seen[0] = p.x, c->last_seen[1] = p.y, c->last_seen[2] = p.z;
+    ig_until(60, [&] { return c->target == 1; });
+    IG_CHECK(fights(r) && out_by(l), "a %s fights the player, who goes out by the door", who);
+    const bool came = ig_until(300, [&] { OskActorState s; return here(r, &s); });
+    const f32 d = off(r);
+    if (!comes) { IG_CHECK(!came && !fights(r), "a %s can't open it and stays behind, the fight is over", who); return; }
+    IG_CHECK(came && d < 700.f, "the %s comes out after them (%.0f away)", who, (double)d);
+    IG_CHECK(ig_until(300, [&] { return fights(r) && off(r) < 250.f; }), "and fights on");
+    ig_travel(IG_TAMRIEL, 0, {4000.f, -20000.f, -5000.f}, 0.f), ig_idle(30);
+    IG_CHECK(!fights(r), "nobody follows who only travels off");
+}
+void runs() {
+    u32 gone = 0;
+    OskDoorLink l{};
+    for (int k = 0; k < 6 && !gone; k++) {
+        if (!into_inn()) return;
+        l = way_out();
+        std::vector<u32> all;
+        for (int i = 0; i < 4; i++) all.push_back(near_front(BANDIT, l, 260.f + 60.f * (f32)i));
+        for (u32 r : all) if (OskCombatant *c = osk_combatant_get(r)) c->flags |= OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT, c->lost_t = 0.f, c->mood |= OSK_MOOD_FEAR, c->mood_t = 60.f;
+        ig_until(960, [&] {
+            for (u32 r : all) { u32 w, c; IgV3 at; if (place_of(r, &w, &c, &at) && !c && w == l.dest_world_form_id) gone = r; }
+            return gone != 0;
+        });
+        char t[48];
+        for (u32 r : all) if (r != gone) std::snprintf(t, sizeof t, "%08x.disable", (unsigned)r), ig_console(t);
+    }
+    IG_CHECK(gone != 0, "of those who run some take the door");
+    if (!gone) return;
+    OskActorState s;
+    ig_idle(20);
+    IG_CHECK(!here(gone, &s), "who took it is not in the inn any more");
+    IG_CHECK(out_by(l), "the player follows");
+    ig_until(60, [&] { return here(gone, &s); });
+    const f32 d = off(gone);
+    IG_CHECK(d > 60.f && d < 1500.f, "there they are, on the run (%.0f away)", (double)d);
+}
+void company() {
+    if (!into_inn()) return;
+    char t[64];
+    std::snprintf(t, sizeof t, "%08x.enable", LYDIA), ig_console(t);
+    std::snprintf(t, sizeof t, "%08x.moveto player", LYDIA), ig_console(t);
+    OskActorState s;
+    ig_until(600, [&] { return here(LYDIA, &s) && osk_combatant_get(LYDIA); });
+    osk_actors_follower_cmd(LYDIA, OSK_FOLLOW_CMD_FOLLOW);
+    const OskDoorLink l = way_out();
+    const u32 b = near_front(BANDIT, l, 420.f);
+    std::snprintf(t, sizeof t, "%08x.kill", b), ig_console(t);
+    ig_until(300, [&] { return here(b, &s) && s.dead; }), ig_idle(120);
+    here(b, &s);
+    const f32 from[3] = {s.pos[0], s.pos[1] - 60.f, s.pos[2] + 90.f}, dir[3] = {0.f, 0.55f, -0.83f};
+    app_magic_thing_cast(0x14u, 0x14u, RAISE, from, dir, 1);
+    IG_CHECK(ig_until(300, [&] { return here(b, &s) && !s.dead; }) && osk_quest_commander(ig_qs(), b) == IG_PLAYER, "a dead one is up at the player's side");
+    ig_idle(90);
+    const auto together = [&](const char *when) {
+        ig_until(60, [&] { return here(LYDIA, &s) && here(b, &s); });
+        IG_CHECK(off(LYDIA) < 400.f, "%s: the follower is with them (%.0f away)", when, (double)off(LYDIA));
+        IG_CHECK(off(b) < 400.f, "%s: so is the raised one (%.0f away)", when, (double)off(b));
+    };
+    IG_CHECK(out_by(l), "the player goes out");
+    together("out");
+    const u32 done = ig_frame()->transitions_done;
+    if (ig_approach(l.dest_door_form_id)) ig_press(OSK_BTN_CROSS, 1);
+    IG_CHECK(ig_settle(done) && ig_frame()->interior, "and in again");
+    together("in");
+    const f32 up[3] = {ig_player().x, ig_player().y, ig_player().z + 100.f}, ahead[3] = {0.f, 0.7f, -0.7f};
+    app_magic_thing_cast(0x14u, 0x14u, FAMILIAR, up, ahead, 1);
+    u32 f = 0;
+    ig_until(150, [&] { for (const OskActorState &a : ig_actors()) if (a.loaded && a.ref_id >> 16 == 0xFF80u) f = a.ref_id; return f != 0; }); // (a summoned one's reference)
+    IG_CHECK(f != 0, "a familiar is called");
+    IG_CHECK(out_by(l), "out again");
+    ig_until(60, [&] { return here(f, &s); });
+    IG_CHECK(off(f) < 400.f, "the familiar is with them (%.0f away)", (double)off(f));
+}
 }
 
 void ig_doors(const std::string &data) {
@@ -144,5 +266,10 @@ void ig_doors(const std::string &data) {
     };
     const char *only = std::getenv("OSK_DOOR_CASE"); // (one of them, while working on it)
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k); i++) if (!only || (u32)std::atoi(only) == i) follow(k[i]);
+    const auto one = [&](u32 i) { return !only || (u32)std::atoi(only) == OSK_ARRAY_COUNT(k) + i; };
+    if (one(0)) enemy(BANDIT, "bandit", true);
+    if (one(1)) enemy(WOLF, "wolf", false);
+    if (one(2)) runs();
+    if (one(3)) company();
     ig_budget("through the door");
 }

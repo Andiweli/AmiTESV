@@ -1989,6 +1989,7 @@ static void travel_begin(const Travel *d) {
     travel_begin_ex(d, NORMAL_DOOR_FADE_S, NORMAL_DOOR_FADE_WAIT, NORMAL_DOOR_FADE_S);
 }
 
+static void chase_leave(const OskDoorLink *l, const Travel *d); /* app_chase.inc.h */
 static int door_go_ex(const OskDoorLink *l, int is_auto);
 static int door_go(const OskDoorLink *l) { return door_go_ex(l, 0); }
 int osk_app_activate(void) {
@@ -2049,6 +2050,7 @@ static int door_go_ex(const OskDoorLink *l, int is_auto) {
     OSK_LOGI("app: door %08x -> %s cell %08x (dest door %08x)", (unsigned)l->ref_form_id,
              d.interior_cell ? "interior" : "exterior", (unsigned)l->dest_cell_form_id, (unsigned)l->dest_door_form_id);
     s_door_gone = l->ref_form_id;
+    chase_leave(l, &d);
     if (is_auto) mount_to_marker();
     if (is_auto) travel_begin_ex(&d, AUTO_DOOR_FADE_S, 0.f, AUTO_DOOR_FADE_S);
     else travel_begin_ex(&d, NORMAL_DOOR_FADE_S, NORMAL_DOOR_FADE_WAIT, NORMAL_DOOR_FADE_S);
@@ -3616,6 +3618,7 @@ static AppSummon *summon_find(u32 ref) {
     return NULL;
 }
 static void summon_reset(void);
+static void chase_forget(void);
 static int s_world_sys_inited;
 static void world_sys_ensure(void) {
     if (s_world_sys_inited) return;
@@ -8484,6 +8487,7 @@ static void cb_console_modes(void) {
     if (s_god_mode) memcpy(CB.pc.av.cur, CB.pc.av.base, sizeof CB.pc.av.cur);
     else if (CB.pc.av.cur[0] < 1.f) CB.pc.av.cur[0] = 1.f;
 }
+#include "app/app_chase.inc.h"
 static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: the world's */
     if (!CB.ok) return;
     const f32 pdt = s_clock.player;
@@ -8748,10 +8752,11 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     memcpy(CB.tip_prev, tip, sizeof tip);
     CB.blade_prev = blade;
     if (CB.cap_n && !free_cam && (CB.frame % 3u) == 0) cb_find_foe((CB.frame / 3u) % CB.cap_n);
+    chase_step(dt);
     for (u32 k = CB.frame % 16u; k < OSK_COMBATANTS_MAX; k += 16u) { /* left behind, through a door or out of the loaded cells: no longer in a fight */
         OskCombatant *c = osk_combatant_at(k);
         OskActorState as;
-        if (!c || !(c->flags & OSK_CBT_F_IN_COMBAT || c->foe) || cb_cap(c->ref_id) >= 0 || (osk_actors_get_loaded(c->ref_id, &as) && as.loaded)) continue;
+        if (!c || !(c->flags & OSK_CBT_F_IN_COMBAT || c->foe) || cb_cap(c->ref_id) >= 0 || chase_on(c->ref_id) || (osk_actors_get_loaded(c->ref_id, &as) && as.loaded)) continue;
         if (c->foe) cb_foe_end(c); /* (its fight with somebody else) */
         if (!(c->flags & OSK_CBT_F_IN_COMBAT)) continue;
         c->flags &= ~(u32)OSK_CBT_F_IN_COMBAT;
@@ -8963,10 +8968,13 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                     else reach = 1e5f, tg = 3;
                 }
             }
+            f32 door[3];
+            const int by_door = (tg == 1 || tg == 2) && c->flees && !dragon && !back && !frozen && chase_flees(c, CB.caps[i].feet, to, door);
+            if (by_door) to = door, reach = 48.f, back = 1;
             osk_actors_set_combat_target(c->ref_id, to, reach);
             if (tg < 3) cb_foe_seen(c, i, tg == 2 ? fk : -1);
             if (((CB.frame + i) % 30u) == 0 || !c->target) c->flees = (u8)cb_flees(c, i);
-            osk_actors_set_combat_flee(c->ref_id, c->flees);
+            osk_actors_set_combat_flee(c->ref_id, c->flees && !by_door);
             if (tg == 4) osk_actors_threatens(c->ref_id, threat == OSK_THREAT_NOW);
             else if (tg == 3) osk_actors_combat_soft(c->ref_id);
             else if (tg == 5) {
@@ -11824,7 +11832,7 @@ void osk_app_new_game(int intro) {
     osk_mount_init(&s_mount);
     sit_forget();
     osk_sit_init(&s_sit);
-    grab_forget(), orders_forget();
+    grab_forget(), orders_forget(), chase_forget();
     summon_reset();
     beast_forget();
     vampire_forget(0);
@@ -20621,7 +20629,7 @@ OskResult osk_app_load_state(const void *data, u32 size) {
         osk_mount_init(&s_mount);
         sit_forget();
         osk_sit_init(&s_sit);
-        grab_forget(), orders_forget();
+        grab_forget(), orders_forget(), chase_forget();
         summon_reset();
         beast_forget();
         vampire_forget(1);

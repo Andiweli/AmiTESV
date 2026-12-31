@@ -2882,6 +2882,7 @@ static u32 sched_allow(void);
 static void fol_release(Actor *a);
 static void fol_ref_state(u32 ref, OskActorRefState *st);
 static int fol_follows(u32 ref);
+static void fol_arrived(void);
 static void followers_step(const f32 player[3]);
 static void veils_step(f32 dt);
 static const OskRagdollDef *rag_def_of(const AnimSet *S);
@@ -7173,6 +7174,7 @@ static void set_location(OskSchedLoc loc) {
         if (G.actors[i].active) actor_release(&G.actors[i]);
     /* actors were standing in the old location: actor_release already wrote loc = old G.loc */
     G.loc = loc;
+    fol_arrived();
     memset(G.reserve, 0, sizeof G.reserve);
     furn_cancel_pending(0); /* T-P3: in-flight clip reads are dropped on completion */
     furn_unload_all(); /* A1: furniture clips are loaded again for what the new location uses */
@@ -11356,9 +11358,27 @@ static struct Fol *fol_find(u32 ref, int create) {
 static void fol_release(Actor *a) { /* despawned: remembered where it was (the low state of a non-scheduled one) */
     struct Fol *f = fol_find(a->ref_id, 0);
     if (!f || !f->tele) return;
+    if (G.loc.cell ? f->cell != G.loc.cell : f->cell || f->world != G.loc.world) return; /* gone ahead through a door with the player: there it is (a raised one stayed behind, #263) */
+    if (a->q_place != f->place) return;
     memcpy(f->pos, a->pos, sizeof f->pos);
     f->heading = a->heading;
     f->world = G.loc.world, f->cell = G.loc.cell;
+}
+static void fol_to(const struct Fol *f) { /* a scheduled one: its low state is where it follows to (sim_update leaves followers alone) */
+    const s16 si = G.ok ? sim_index(f->ref) : -1;
+    if (si < 0) return;
+    OskSimActor *sm = &G.sims[si];
+    sm->loc.world = f->world, sm->loc.cell = f->cell;
+    memcpy(sm->pos, f->pos, sizeof sm->pos);
+    sm->heading = f->heading;
+    sm->flags = 0;
+    sm->travel_left = 0.f;
+}
+/* The place changed, and all who were loaded left their low state in the old one: those who came along are here (#263). */
+static void fol_arrived(void) {
+    for (u32 i = 0; i < FOL_MAX; i++)
+        if (s_fol[i].ref && s_fol[i].tele && s_fol[i].state == OSK_FOLLOW_CMD_FOLLOW && !ref_dead(s_fol[i].ref) &&
+            (G.loc.cell ? s_fol[i].cell == G.loc.cell : !s_fol[i].cell && s_fol[i].world == G.loc.world)) fol_to(&s_fol[i]);
 }
 static void fol_ref_state(u32 ref, OskActorRefState *st) {
     const struct Fol *f = fol_find(ref, 0);
@@ -11433,15 +11453,7 @@ u32 osk_actors_followers_teleport(const f32 pos[3], f32 heading, u32 world, u32 
         f->world = world, f->cell = world ? 0u : cell;
         f->tele = 1;
         f->place = (u8)(f->place + 1u);
-        const s16 si = G.ok ? sim_index(f->ref) : -1;
-        if (si >= 0) { /* a scheduled one: its low state goes there (sim_update leaves followers alone) */
-            OskSimActor *sm = &G.sims[si];
-            sm->loc.world = f->world, sm->loc.cell = f->cell;
-            memcpy(sm->pos, f->pos, sizeof sm->pos);
-            sm->heading = heading;
-            sm->flags = 0;
-            sm->travel_left = 0.f;
-        }
+        fol_to(f);
         n++;
     }
     return n;
