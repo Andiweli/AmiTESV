@@ -8957,7 +8957,7 @@ void osk_app_ui_sound_loop(const char *editor_id, int on) {
 /* an item is taken (or put on), or let go */
 void osk_app_item_sound(u32 form, int up) {
     OskRecUsnd u;
-    ui_row("USND", form, &u, sizeof u);
+    ui_row("USND", osk_item_base(form), &u, sizeof u);
     const OskSoundDesc *d = osk_audio_find_desc(up ? u.up : u.down);
     if (d) osk_audio_play_desc(d, NULL, 1.f);
     else osk_app_ui_sound(up ? "UIItemGenericUpSD" : "UIItemGenericDownSD");
@@ -18806,7 +18806,12 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
             osk_camera_vanity_reset(&A.camera, 1);
         else
             osk_camera_vanity_tick(&A.camera, in, rdt);
-        A.player.lock_heading = A.camera.vanity_active;
+        A.player.lock_heading = A.camera.vanity_active || A.camera.orbit != 0.f;
+        /* Third person, nothing in his hands: the view swings round him while he stands (TESV.exe FUN_00840330: not with a
+         * weapon out, nor while he shouts, nor when his legs go) */
+        A.player.free_look = A.camera.mode == OSK_CAMERA_THIRD && !CB.pc.weapon_drawn && CB.pc.action == OSK_BODY_ACT_NONE && !s_bot && !CB.autoplay &&
+                             !(in && (in->buttons | in->pressed) & (A.settings.btn_shout | A.settings.btn_attack | A.settings.btn_block | A.settings.btn_ready));
+        A.camera.combat = (CB.pc.weapon_drawn && CB.pc.action != OSK_BODY_ACT_UNEQUIP) || CB.pc.action == OSK_BODY_ACT_EQUIP;
         OskInput pin;
         if (!frozen && !ride_player(dt)) { /* T-INTROVIS: seated in a quest vehicle: placed, no physics */
             f32 seat[3];
