@@ -49,11 +49,16 @@ std::map<u32, int> offers(u32 ref, bool pick) {
     int stacks = 0;
     OskActorState s{};
     if (!state(ref, &s)) return out;
-    if (pick) osk_ui_set_pickpocket(1, ref, 15, 0, 0), osk_ui_open_container(ref, s.npc_id, OSK_CONT_KIND_CORPSE, 1, "Pockets", 0.f);
-    else osk_ui_open_trade(ref, s.npc_id, "Follower");
-    osk_app_pause(1);
-    IG_CHECK(ig_menu_up(OSK_UI_CONTAINER), "the menu comes up");
-    ig_idle(5);
+    for (int tries = 0; tries < 3; tries++) { // (somebody with a word for the player closes it)
+        if (pick) osk_ui_set_pickpocket(1, ref, 15, 0, 0), osk_ui_open_container(ref, s.npc_id, OSK_CONT_KIND_CORPSE, 1, "Pockets", 0.f);
+        else osk_ui_open_trade(ref, s.npc_id, "Follower");
+        osk_app_pause(1);
+        ig_menu_up(OSK_UI_CONTAINER), ig_idle(5);
+        if (osk_ui_screen() == OSK_UI_CONTAINER && ui_swf.p) break;
+        ig_menus_close(), ig_idle(60);
+    }
+    IG_CHECK(osk_ui_screen() == OSK_UI_CONTAINER && ui_swf.p, "the menu comes up");
+    if (!ui_swf.p) return out;
     const OskInventory *v = ui_inv_container(nullptr);
     for (u32 i = 0; v && i < v->n; i++) if (const s32 n = v->s[i].count - ui_inv_kept(&v->s[i], pick); n > 0 && osk_item_shown(v->s[i].form)) out[osk_item_base(v->s[i].form)] += n, stacks++;
     int listed = 0;

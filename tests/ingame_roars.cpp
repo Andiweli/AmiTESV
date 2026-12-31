@@ -46,6 +46,10 @@ std::vector<u64> files(const char *name) {
     return r;
 }
 
+void hush(u32 voices, u32 streams) { // played faster than time goes, what was heard before is still sounding: until there is room
+    OskAudioStats st;
+    for (int i = 0; i < 160 && (osk_audio_get_stats(&st), st.active_voices > voices || st.active_streams > streams); i++) usleep(50000);
+}
 void voices() {
     static const struct { u32 base; const char *name; bool whole; } kDragons[] = { // whole: a voice of its own, recorded to the end
         {0x32B94, "Alduin at Helgen", true}, {0x32D9D, "Alduin at Kynesgrove", true}, {0x4424A, "Alduin on the mountain", true}, {0x4E9BC, "Alduin in Sovngarde", true},
@@ -59,10 +63,7 @@ void voices() {
         if (!ig_until(600, [&] { return osk_actors_get_loaded(r, &s) != 0; })) { IG_CHECK(false, "%s is there", w.name); continue; }
         const std::vector<u64> brief[2] = {lines(cc("VPSS"), r), lines(cc("VPES"), r)}, whole[2] = {lines(cc("VPSL"), r), lines(cc("VPEL"), r)};
         for (u32 shout : kShouts) {
-            ig_idle(30 * 7);
-            OskAudioStats st; // (played faster than time goes, what was said before is still sounding)
-            for (int i = 0; i < 160 && (osk_audio_get_stats(&st), st.active_voices > 12 || st.active_streams > 2); i++) usleep(50000);
-            begun();
+            ig_idle(30 * 7), hush(12, 2), begun();
             osk_dialogue_shout_begin(r, shout);
             const std::vector<u64> first = begun();
             ig_idle(30 * 2); // the rest comes by itself
@@ -85,6 +86,7 @@ void fight() {
     int roars = 0, bursts = 0, streams = 0;
     begun();
     for (int i = 0; i < 30 * 400 && !(roars >= 2 && bursts >= 1 && streams >= 2); i++) {
+        if (i % 10 == 0) hush(20, 6);
         ig_step(OskInput{});
         if (OskCombatant *c = osk_combatant_get(d)) c->av.cur[0] = c->av.base[0];
         if (i % 600 == 300) osk_actors_dragon_rend(d, 12.f); // (down near him now and then: its burst is not heard from far off)
