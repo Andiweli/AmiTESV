@@ -73,7 +73,8 @@ void shape(const NifGeom &a, const NifGeom &b, Diffs &d) {
     auto say = [&](const char *group, const std::string &what) { d.push_back({group, a.name + ": " + what}); };
     if (a.pos.size() != b.pos.size()) say("vertices", fmt("%zu -> %zu", a.pos.size() / 3, b.pos.size() / 3));
     if (a.tris.size() != b.tris.size()) say("triangles", fmt("%zu -> %zu (left out as degenerate: %u -> %u)", a.tris.size() / 3, b.tris.size() / 3, a.degenerate_dropped, b.degenerate_dropped));
-    if (a.block_type != b.block_type) say("kind of shape", a.block_type + " -> " + b.block_type);
+    const auto plain = [](const NifGeom &g) { return g.block_type == "BSLODTriShape" || g.block_type == "NiTriStrips" ? std::string("NiTriShape") : g.block_type; };
+    if (plain(a) != plain(b)) say("kind of shape", a.block_type + " -> " + b.block_type);
     const Box p = box(a.pos, 3), q = box(b.pos, 3);
     f32 size = 1;
     for (int k = 0; k < 3; k++) size = std::max(size, p.hi[k] - p.lo[k]);
@@ -98,7 +99,13 @@ void shape(const NifGeom &a, const NifGeom &b, Diffs &d) {
         if (moved && h.n == 3 && &h == has) say("vertex order", fmt("%zu of %zu elsewhere", moved, a.pos.size() / 3));
         if (wrong * 50 > a.pos.size() / 3) say(h.name, fmt("%zu of %zu vertices differ", wrong, a.pos.size() / 3));
     }
-    const NifMaterial &m = a.mat, &n = b.mat;
+    NifMaterial m = a.mat, n = b.mat;
+    for (NifMaterial *x : {&m, &n}) {  // what makes no difference in the picture
+        if (x->has_alpha_prop && (x->alpha_flags & 1)) x->flags2 &= ~(u32)SLSF2_ZBUFFER_WRITE;  // what blends never writes depth here
+        if (x->kind != NifMaterial::LIGHTING) continue;
+        if (!x->specular[0] && !x->specular[1] && !x->specular[2]) x->flags1 &= ~(u32)SLSF1_SPECULAR;
+        if (!(x->flags1 & SLSF1_SPECULAR)) x->specular[0] = x->specular[1] = x->specular[2] = x->glossiness = x->specular_strength = 0;
+    }
     if (m.kind != n.kind || m.shader_type != n.shader_type) say("shader", fmt("%s %u -> %s %u", m.shader_block.c_str(), m.shader_type, n.shader_block.c_str(), n.shader_type));
     if (m.flags1 != n.flags1) say("shader flags 1", fmt("%08x -> %08x (%08x)", m.flags1, n.flags1, m.flags1 ^ n.flags1));
     if (m.flags2 != n.flags2) say("shader flags 2", fmt("%08x -> %08x (%08x)", m.flags2, n.flags2, m.flags2 ^ n.flags2));
@@ -147,7 +154,7 @@ void shape(const NifGeom &a, const NifGeom &b, Diffs &d) {
             }
 }
 
-void model(const std::vector<u8> &x, const std::vector<u8> &y, Diffs &d) {
+void model(const std::vector<u8> &x, const std::vector<u8> &y, bool far, Diffs &d) {
     NifParseOptions po;
     po.skinned = po.collision = po.particles = po.node_worlds = true;
     NifFile a, b;
@@ -156,12 +163,26 @@ void model(const std::vector<u8> &x, const std::vector<u8> &y, Diffs &d) {
     else if (!nif_parse(y.data(), y.size(), po, b, e)) { d.push_back({"UNREADABLE", e}); return; }
     for (const auto &m : b.stats.size_mismatch_types)
         if (std::find(a.stats.size_mismatch_types.begin(), a.stats.size_mismatch_types.end(), m) == a.stats.size_mismatch_types.end()) d.push_back({"SIZE OF A BLOCK", m});
-    if (a.geoms.size() != b.geoms.size()) {
+    if (a.geoms.size() != b.geoms.size() && !far) {
         std::string s = fmt("%zu -> %zu:", a.geoms.size(), b.geoms.size());
         for (const auto &g : a.geoms) s += " " + g.name + fmt("(%zu)", g.tris.size() / 3);
         s += " ->";
         for (const auto &g : b.geoms) s += " " + g.name + fmt("(%zu)", g.tris.size() / 3);
         d.push_back({"count of shapes", s});
+    }
+    if (far) { // distant objects: the later edition divides them among other shapes, the whole is what counts
+        double t[2] = {}, s[2] = {};
+        Box w[2];
+        for (int k = 0; k < 2; k++)
+            for (const NifGeom &g : (k ? b : a).geoms) {
+                t[k] += (double)g.tris.size() / 3, s[k] += area(g);
+                const Box x2 = box(g.pos, 3);
+                for (int c = 0; c < 3; c++) w[k].lo[c] = std::min(w[k].lo[c], x2.lo[c]), w[k].hi[c] = std::max(w[k].hi[c], x2.hi[c]);
+            }
+        if (t[0] != t[1]) d.push_back({"distant objects: triangles", fmt("%.0f -> %.0f (%+.1f %%)", t[0], t[1], 100 * (t[1] / std::max(1.0, t[0]) - 1))});
+        if (!near_(s[0], s[1], 1, 5e-3)) d.push_back({"distant objects: surface", num(s[0]) + " -> " + num(s[1])});
+        for (int c = 0; c < 3; c++) if (!near_(w[0].lo[c], w[1].lo[c], 20, 0) || !near_(w[0].hi[c], w[1].hi[c], 20, 0)) { d.push_back({"distant objects: bounds", ""}); break; }
+        return;
     }
     std::vector<char> used(b.geoms.size(), 0);
     for (size_t i = 0; i < a.geoms.size(); i++) {
@@ -174,14 +195,14 @@ void model(const std::vector<u8> &x, const std::vector<u8> &y, Diffs &d) {
         shape(a.geoms[i], b.geoms[j], d);
     }
     std::string miss;
-    size_t moved = 0;
+    std::string moved;
     for (const auto &n : a.node_world_by_name) {
         const auto it = b.node_world_by_name.find(n.first);
         if (it == b.node_world_by_name.end()) { miss += " " + n.first; continue; }
-        for (size_t k = 0; k < 12; k++) if (!near_(n.second[k], it->second[k], 1e-2, 1e-3)) { moved++; break; }
+        for (size_t k = 0; k < 12; k++) if (!std::isnan(n.second[k]) && !near_(n.second[k], it->second[k], 1e-2, 1e-3)) { moved += " " + n.first + fmt(" %.3f -> %.3f", n.second[k], it->second[k]); break; }
     }
     if (!miss.empty()) d.push_back({"nodes gone", miss});
-    if (moved) d.push_back({"nodes elsewhere", fmt("%zu", moved)});
+    if (!moved.empty()) d.push_back({"nodes elsewhere", moved});
     if (a.collisions.size() != b.collisions.size()) d.push_back({"count of collision objects", fmt("%zu -> %zu", a.collisions.size(), b.collisions.size())});
     ColSoup s, t;
     ColStats cs, ct;
@@ -339,7 +360,7 @@ int main(int argc, char **argv) {
         if (!a.extract(paths[i], x, &e)) { found[i].push_back({"unreadable (2011)", e}); return; }
         if (!b.extract(paths[i], y, &e)) { found[i].push_back({"UNREADABLE", e}); return; }
         try {
-            if (kind == "meshes") model(x, y, found[i]);
+            if (kind == "meshes") model(x, y, ends_with(paths[i], ".bto"), found[i]);
             else if (kind == "textures") picture(x, y, found[i]);
             else if (kind == "clips") clip(x, y, found[i]);
             else if (x != y) found[i].push_back({"other bytes " + paths[i].substr(paths[i].rfind('.')), fmt("%zu -> %zu", x.size(), y.size())});

@@ -1,9 +1,12 @@
 #include "nif_se.h"
 
+#include "nif.h"
 #include "util.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <set>
 
 namespace oska {
 
@@ -96,6 +99,7 @@ public:
             else if (t == "NiSkinPartition") partition((s32)i);
             else if (t == "NiParticleSystem" || t == "BSStripParticleSystem" || t == "NiMeshParticleSystem") particles((s32)i);
         }
+        for (size_t i = 0; i < old; i++) if (types_[type_of_[i]] == "BSLightingShaderProperty") look((s32)i);  // now it is known which blend
         return write();
     }
 
@@ -105,7 +109,9 @@ private:
     std::vector<u16> type_of_;
     std::vector<std::vector<u8>> blocks_;  // rewritten and new ones; empty = as in the file
     std::vector<std::pair<size_t, size_t>> at_;
-    size_t export_at_ = 0, export_end_ = 0, strings_at_ = 0, strings_end_ = 0, foot_ = 0;
+    Out strings_;
+    std::set<s32> blended_;  // shaders of shapes that blend
+    size_t export_at_ = 0, export_end_ = 0, foot_ = 0;
 
     void head() {
         Reader r(in_.data(), in_.size());
@@ -129,12 +135,22 @@ private:
         }
         std::vector<u32> size(n);
         for (u32 &s : size) s = r.u32_();
-        strings_at_ = r.pos();
-        const u32 ns = r.u32_();
-        r.u32_();
-        for (u32 i = 0; i < ns; i++) r.skip(r.u32_());
-        r.skip((size_t)r.u32_() * 4);
-        strings_end_ = r.pos();
+        const u32 ns = r.u32_(), longest = r.u32_();
+        strings_.put(ns), strings_.put(longest);
+        for (u32 i = 0; i < ns; i++) {
+            const u32 l = r.u32_();
+            r.need(l);
+            // Distant objects: what the later edition also shows as a whole beyond the detailed cells has a shape of its own there.
+            std::string s((const char *)r.ptr(), l);
+            r.skip(l);
+            if (ends_with(s, "-LargeRef")) s.resize(s.size() - 9);
+            strings_.sized(s);
+        }
+        const u32 groups = r.u32_();
+        strings_.put(groups);
+        r.need((size_t)groups * 4);
+        strings_.raw(r.ptr(), (size_t)groups * 4);
+        r.skip((size_t)groups * 4);
         size_t o = r.pos();
         for (u32 s : size) {
             if (s > in_.size() - o) throw ParseError("block past the end");
@@ -143,6 +159,46 @@ private:
         }
         foot_ = o;
         blocks_.resize(n);
+    }
+
+    // Values of materials the Special Edition changed for its own lighting, back to the 2011 game's. Found by comparing every
+    // shape of both editions (osk-editions meshes); no shape of 2011 meets these conditions.
+    void look(s32 b) {
+        Reader r = block(b);
+        r.skip(4);  // kind of shader
+        r.skip(4);
+        r.skip((size_t)r.u32_() * 4);
+        r.skip(4);
+        const size_t flags = r.pos();
+        const u32 f1 = r.u32_(), f2 = r.u32_();
+        r.skip(16);
+        const s32 set = r.s32_();
+        r.skip(12 + 4 + 4 + 4 + 4);
+        const size_t shine = r.pos();
+        f32 v[5];  // glossiness, colour, strength
+        for (f32 &x : v) x = r.f32_();
+        u32 g1 = f1, g2 = f2;
+        f32 w[4] = {v[0], v[1], v[2], v[3]};
+        // Decals write no depth any more. (The engine switches it off for the blended ones by itself.)
+        if ((f1 & (SLSF1_DECAL | SLSF1_DYNAMIC_DECAL)) && !blended_.count(b)) g2 |= SLSF2_ZBUFFER_WRITE;
+        if ((f1 & SLSF1_SPECULAR) && is(set, "BSShaderTextureSet")) {
+            Reader q = block(set);
+            const std::string t = q.u32_() ? norm_texture_path(q.str(q.u32_())) : std::string();
+            const auto near_ = [](f32 a, f32 x) { return std::fabs(a - x) < 0.005f; };
+            // Ground, dirt cliffs and roads all shine alike; in 2011 most of them did not.
+            if (starts_with(t, "textures/landscape/") && !starts_with(t, "textures/landscape/trees/") && v[0] == 30 && v[1] == 1 && v[2] == 1 && v[3] == 1 && v[4] == 1) {
+                const auto as = [&](f32 gloss, f32 x, f32 y, f32 z) { w[0] = gloss, w[1] = x, w[2] = y, w[3] = z; };
+                if (ends_with(t, "/dirtcliffs01.dds")) as(80, 0.13725f, 0.13725f, 0.13725f);
+                else if (ends_with(t, "/dirtcliffsroots01.dds")) as(100, 1, 1, 1);
+                else if (ends_with(t, "/road01.dds")) as(80, 0.50588f, 0.60784f, 0.68235f);
+                else g1 &= ~(u32)SLSF1_SPECULAR;
+            } else if (starts_with(t, "textures/landscape/mountains/mountainslab0") && v[0] > 186 && v[0] < 188 && near_(v[1], 0.373f) && near_(v[4], 1.04f)) g1 &= ~(u32)SLSF1_SPECULAR;
+        }
+        if (g1 == f1 && g2 == f2 && w[0] == v[0]) return;
+        std::vector<u8> &o = blocks_[(size_t)b];
+        o.assign(in_.begin() + (ptrdiff_t)at_[(size_t)b].first, in_.begin() + (ptrdiff_t)(at_[(size_t)b].first + at_[(size_t)b].second));
+        std::memcpy(o.data() + flags, &g1, 4), std::memcpy(o.data() + flags + 4, &g2, 4);
+        std::memcpy(o.data() + shine, w, sizeof w);
     }
 
     u16 type(const char *name) {
@@ -244,7 +300,9 @@ private:
         r.bytes(bound, 16);
         const s32 skin = r.s32_(), shader = r.s32_(), alpha = r.s32_();
         const u64 desc = r.u64_();
-        const u32 nt = r.u16_(), nv = r.u16_(), bytes = r.u32_();
+        const u32 nt = r.u16_();
+        u32 nv = r.u16_();
+        const u32 bytes = r.u32_();
         Verts v;
         std::vector<u16> tris;
         if (bytes) {
@@ -255,7 +313,7 @@ private:
             tris.resize(nt * 3);
             r.bytes(tris.data(), tris.size() * 2);
         }
-        if (const u32 pb = r.u32_()) r.skip(pb);  // the same shape once more, for particles that start on it
+        r.skip((size_t)r.u32_() * 2);  // the same shape once more, for particles that start on it
         if (t == "BSDynamicTriShape") {
             const u32 db = r.u32_();
             if (db / 16 < nv) throw ParseError("dynamic shape: too few positions");
@@ -284,7 +342,8 @@ private:
                 Skin s;
                 read_skin(block(part), s);
                 std::vector<f32> pos = std::move(v.pos), bx;
-                if (s.verts.n != nv) throw ParseError("skin partition: another count of vertices");
+                if (nv && s.verts.n != nv) throw ParseError("skin partition: another count of vertices");
+                nv = s.verts.n;  // (the shape itself says none)
                 v = std::move(s.verts);
                 if (!pos.empty()) {
                     v.pos = std::move(pos);
@@ -295,6 +354,13 @@ private:
                 }
                 for (const Part &p : s.parts) tris.insert(tris.end(), p.tris.begin(), p.tris.end());
             }
+        }
+        if (bound[3] <= 0 && !v.pos.empty()) sphere(v.pos, bound);
+        if (is(alpha, "NiAlphaProperty")) {
+            Reader a = block(alpha);
+            a.skip(4);
+            a.skip((size_t)a.u32_() * 4 + 4);
+            if (a.u16_() & 1) blended_.insert(shader);
         }
         s32 data = -1;
         if (nv && v.pos.size() == (size_t)nv * 3) {
@@ -310,6 +376,18 @@ private:
         o.raw(tail.data(), tail.size());
         blocks_[(size_t)b] = std::move(o.b);
         type_of_[(size_t)b] = type(t == "BSSubIndexTriShape" ? "BSSegmentedTriShape" : t == "BSMeshLODTriShape" ? "BSLODTriShape" : "NiTriShape");
+    }
+
+    // Around the middle of the box, as the 2011 game's skinned shapes have it; the Special Edition's have none.
+    static void sphere(const std::vector<f32> &pos, f32 b[4]) {
+        f32 lo[3] = {pos[0], pos[1], pos[2]}, hi[3] = {pos[0], pos[1], pos[2]}, far = 0;
+        for (size_t i = 0; i < pos.size(); i++) lo[i % 3] = std::min(lo[i % 3], pos[i]), hi[i % 3] = std::max(hi[i % 3], pos[i]);
+        for (int k = 0; k < 3; k++) b[k] = (lo[k] + hi[k]) / 2;
+        for (size_t i = 0; i < pos.size(); i += 3) {
+            const f32 x = pos[i] - b[0], y = pos[i + 1] - b[1], z = pos[i + 2] - b[2];
+            far = std::max(far, x * x + y * y + z * z);
+        }
+        b[3] = std::sqrt(far);
     }
 
     static std::vector<u8> tri_data(const Verts &v, const std::vector<u16> &tris, const f32 bound[4]) {
@@ -360,7 +438,7 @@ private:
         for (const std::string &t : types_) o.sized(t);
         for (u16 t : type_of_) o.put(t);
         for (size_t i = 0; i < blocks_.size(); i++) o.put((u32)(blocks_[i].empty() && i < at_.size() ? at_[i].second : blocks_[i].size()));
-        o.raw(in_.data() + strings_at_, strings_end_ - strings_at_);
+        o.raw(strings_.b.data(), strings_.b.size());
         for (size_t i = 0; i < blocks_.size(); i++) {
             if (blocks_[i].empty() && i < at_.size()) o.raw(in_.data() + at_[i].first, at_[i].second);
             else o.raw(blocks_[i].data(), blocks_[i].size());
