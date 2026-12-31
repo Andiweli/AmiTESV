@@ -426,6 +426,8 @@ typedef struct Actor {
     u8 fresh_tried;
     u8 fresh_wait;                 /* ... how often he found his seat's clips not read yet: the time stands still until they are */
     u8 fresh_stood;                /* ... and a save, his last visit or a quest says where he stood: only a seat right there */
+    u8 fresh_way;                  /* ... or he is on his way somewhere, through a door before the player: he goes on with it (way_on). 2: way asked for */
+    f32 way_gone;                  /* ... and has come so many units of it by now */
     u8 perch;                      /* how long he has been on something no way leads down from (off_perch) */
     f32 fall_v;                    /* drops to the ground at this speed (settle), 0 = stands */
     f32 hover;                     /* T-CHARS4: height kept above the ground (OSK_ASET_FLOAT / SWIM sets), 0 = on it */
@@ -2854,6 +2856,8 @@ static s16 sim_index(u32 ref) {
 }
 
 static int sim_wake(u32 i, int now);
+static int sim_skip_cb(void *user, u32 ref);
+static int sim_visible(void *user, const f32 pos[3]);
 static void sims_wake(u32 per_frame);
 static s16 sim_index_wake(u32 ref) {
     const OskRecActorSched *r = G.asch ? (const OskRecActorSched *)osk_rec_find(G.asch, ref) : NULL;
@@ -2878,6 +2882,7 @@ static u32 sched_allow(void);
 static void fol_release(Actor *a);
 static void fol_ref_state(u32 ref, OskActorRefState *st);
 static int fol_follows(u32 ref);
+static void fol_arrived(void);
 static void followers_step(const f32 player[3]);
 static void veils_step(f32 dt);
 static const OskRagdollDef *rag_def_of(const AnimSet *S);
@@ -2952,6 +2957,7 @@ static void actor_release(Actor *a) {
         sm->heading = a->heading;
         sm->loc = G.loc;
         sm->slot = 0;
+        if (a->active && G.last_eval_hour >= 0.f) sm->last_hour = G.hour; /* (his time out there begins now) */
     } else if (a->active) {
         remember(a->ref_id, a->pos, a->heading);
     }
@@ -3374,12 +3380,20 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
     a->home_radius = G.cfg.wander_radius;
     OskSimActor *sm = sim_of(a);
     int stood = -1; /* where he stood in the loaded save: after this placement by a quest */
+    int came = 0;   /* out of a door, just now */
     if (sm) {
         memcpy(a->pos, sm->pos, sizeof a->pos);
         a->heading = sm->heading;
+        if (sm->flags & (OSK_SIM_F_TRAVEL | OSK_SIM_F_DOOR) && !ref_dead(ref_id)) {
+            a->fresh_way = 1;
+            if (sm->flags & OSK_SIM_F_TRAVEL && (G.loc.cell || hypotf(sm->pos[0] - sm->from[0], sm->pos[1] - sm->from[1]) < 3000.f)) /* along the navmesh, not the straight line */
+                memcpy(a->pos, sm->from, sizeof a->pos), a->way_gone = fmaxf(sm->gone, 0.f);
+        }
         sm->slot = (u8)(a - G.actors + 1);
         if (sm->flags & OSK_SIM_F_STOOD) stood = sm->stood_place;
-        sm->flags &= (u8)~OSK_SIM_F_STOOD;
+        came = sm->flags & OSK_SIM_F_DOOR;
+        sm->flags &= (u8)~(OSK_SIM_F_STOOD | OSK_SIM_F_TRAVEL | OSK_SIM_F_DOOR);
+        sm->travel_left = 0.f;
     } else {
         for (u32 k = 0; k < REMEMBER; k++)
             if (G.remember[k].ref == ref_id) {
@@ -3401,6 +3415,7 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
             memcpy(a->home, qst.pos, sizeof a->home);
             memcpy(a->q_pos, qst.pos, sizeof a->q_pos);
             a->q_moved = 1;
+            a->fresh_way = 0;
         }
         a->q_place = qst.place;
         if (sm && qst.held && !qst.moved && !ref_dead(ref_id)) { /* a mannequin on its stand: saves of before 1.5 have it wherever it had strolled to */
@@ -3490,6 +3505,10 @@ static int actor_spawn(Actor *a, u32 ref_id, const OskRecActorRef *r, const OskR
         }
     }
     if (sm && !a->combat_dead) apply_entry(a, osk_sched_pick_ref(&G.sched, sm->row, G.hour, G.dow, sched_allow(), ref_id));
+    if (a->fresh_way && a->travel == TRAVEL_NONE) { /* there already */
+        a->fresh_way = 0;
+        if (came) a->fresh_t = 0.f; /* (he came in a moment ago: he walks to his chair) */
+    } else if (a->fresh_way) a->fresh_t = FRESH_S;
     if (G.talk_ref == ref_id && !a->combat_dead) { a->talking = 1; a->talk_mode = a->mode; } /* A1 */
     return 1;
 }
@@ -3681,8 +3700,13 @@ static void spawn_update(const f32 cam[3], const OskCollisionWorld *col) {
     cand_from_visitors(cam, sr2, cand, &nc); /* T-QUEST */
     cand_from_followers(cam, sr2, cand, &nc);
     for (u32 i = 0; i < G.sim_count; i++) { /* scheduled actors whose low state is here */
-        const OskSimActor *sm = &G.sims[i];
-        if (!sm->row || sm->slot || !osk_sched_loc_eq(sm->loc, G.loc)) continue;
+        OskSimActor *sm = &G.sims[i];
+        if (!sm->row || sm->slot) continue;
+        /* (the simulation comes round to each of them twice a minute: on a new place, and for who is on his way here, now) */
+        const int here = osk_sched_loc_eq(sm->loc, G.loc), way = (sm->flags & (OSK_SIM_F_TRAVEL | OSK_SIM_F_DOOR)) != 0;
+        if ((G.arrived == G.frame ? here || way : here && way) && G.last_eval_hour >= 0.f && sm->last_hour >= 0.f && sm->last_hour != G.hour && !(sm->flags & OSK_SIM_F_DEAD) && !sim_skip_cb(NULL, sm->ref))
+            osk_sched_sim_step(&G.sched, sm, G.hour, G.dow, sched_allow(), G.loc, sim_visible, NULL);
+        if (!osk_sched_loc_eq(sm->loc, G.loc)) continue;
         f32 dx = sm->pos[0] - cam[0], dy = sm->pos[1] - cam[1], d2 = dx * dx + dy * dy;
         if (d2 > sr2) continue;
         if (G.ref_fn) {
@@ -4365,7 +4389,7 @@ static int held_here(Actor *a) {
     return 1;
 }
 /* Go through the door / vanish: hand the actor to the low simulation at the other side and free the slot. */
-static void actor_leave(Actor *a, OskSchedLoc loc, const f32 pos[3], f32 heading) {
+static void actor_leave(Actor *a, OskSchedLoc loc, const f32 pos[3], f32 heading, int door) {
     OskSimActor *sm = sim_of(a);
     if (!sm) return;
     went_on(a, 1);
@@ -4373,7 +4397,41 @@ static void actor_leave(Actor *a, OskSchedLoc loc, const f32 pos[3], f32 heading
     a->heading = heading;
     actor_release(a);       /* writes pos/heading, loc = current */
     sm->loc = loc;
+    if (door) sm->flags |= OSK_SIM_F_DOOR;
     G.stats.sched_transitions++;
+}
+
+/* Who was on his way when the player came, through a door before him or on the road: as far along it as the time allows, on
+ * the way the navmesh has, and on from there. While the floor and the navmesh are still to come, and under the loading screen,
+ * he waits. (He was put at its end at once, or straight through his next door: nobody was there, #263.) 1 = he walks. */
+static int way_on(Actor *a, const OskCollisionWorld *col) {
+    if (G.nav_ok && !osk_nav_locate(a->pos, NULL)) return 0;
+    if (a->fresh_way == 1) {
+        a->fresh_way = 2;
+        move_to(a, a->goal[0], a->goal[1], a->goal[2]);
+    }
+    path_poll(a);
+    if (a->mode == MODE_IDLE || a->path_wait) return 0;
+    const f32 at[2] = {a->pos[0], a->pos[1]};
+    while (a->way_gone > 0.f && a->path_i < a->path_n) {
+        const f32 *to = a->path[a->path_i], dx = to[0] - a->pos[0], dy = to[1] - a->pos[1], dz = to[2] - a->pos[2], d = sqrtf(dx * dx + dy * dy);
+        const f32 k = d > a->way_gone ? a->way_gone / d : 1.f;
+        a->pos[0] += dx * k, a->pos[1] += dy * k, a->pos[2] += dz * k;
+        if (d > 1.f) a->heading = atan2f(dx, dy);
+        a->way_gone -= d;
+        if (k < 1.f || a->path_i + 1 >= a->path_n) break;
+        a->path_i++;
+        a->target[0] = a->path[a->path_i][0], a->target[1] = a->path[a->path_i][1];
+    }
+    a->way_gone = 0.f;
+    if (a->pos[0] != at[0] || a->pos[1] != at[1]) {
+        int ok = 0;
+        const f32 z = ground_any(col, a->pos[0], a->pos[1], a->pos[2], &ok);
+        if (ok) a->pos[2] = z;
+    }
+    if (G.curtain) return 0;
+    a->fresh_t = 0.f;
+    return 1;
 }
 
 static int sim_skip_cb(void *user, u32 ref) {
@@ -6307,7 +6365,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         a->sched_t = 2.f;
         int e = osk_sched_pick_ref(&G.sched, sm->row, G.hour, G.dow, sched_allow(), a->ref_id);
         if (e >= 0 && e != a->entry) {
-            if (G.jumped && G.frame - G.jumped < 4u) a->fresh_t = FRESH_S, a->fresh_tried = a->fresh_wait = 0, a->fresh_stood = a->q_moved;
+            if (G.jumped && G.frame - G.jumped < 4u) a->fresh_t = FRESH_S, a->fresh_tried = a->fresh_wait = 0, a->fresh_stood = a->q_moved, a->fresh_way = 0;
             if (a->fresh_t > 0.f && a->furn_state) furn_cancel(a);
             apply_entry(a, e);
         }
@@ -6338,7 +6396,16 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
     f32 want_w = 0.f, want_run = 0.f, want_turn = 0.f;
     const f32 heading0 = a->heading;
     int can_walk = S->have[CLIP_WALK] && ((a->on_terrain && col) || (G.nav_ok && osk_nav_locate(a->pos, NULL)));
-    if (a->fresh_t > 0.f) a->fresh_t -= can_walk ? dt : 0.25f * dt; /* (its navmesh may still be on its way) */
+    if (G.curtain && G.loc.cell && a->q_dir == 1 && !a->q_exact && a->mode == MODE_TRAVEL && !(G.sets[a->set].set_flags & (OSK_ASET_FLOAT | OSK_ASET_SWIM | OSK_ASET_DRAGON)) && !osk_nav_locate(a->pos, NULL) && osk_nav_locate(a->goal, NULL)) {
+        /* sent somewhere by a quest, he got so far on the straight line before the player came: out of the wall */
+        f32 at[3];
+        if (solid_here(a->pos[0], a->pos[1]) && osk_nav_footing(a->pos, 700.f, bears, (void *)(uintptr_t)col, at)) {
+            memcpy(a->pos, at, sizeof at);
+            move_to(a, a->goal[0], a->goal[1], a->goal[2]);
+            can_walk = S->have[CLIP_WALK];
+        }
+    }
+    if (a->fresh_t > 0.f && !(a->fresh_way && G.curtain)) a->fresh_t -= can_walk ? dt : 0.25f * dt; /* (its navmesh may still be on its way) */
     switch (a->mode) {
     case MODE_IDLE:
         if (a->q_dir == 1 && a->q_faces && a->walk_w < 0.1f && fabsf(a->q_goal[0] - a->pos[0]) + fabsf(a->q_goal[1] - a->pos[1]) < 128.f)
@@ -6357,7 +6424,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
                 /* sleep / sit / eat inside: any free bed / seat of the cell (package locations "in cell" resolve to the
                  * entrance door's marker, often far from the beds) */
                 f32 r = need && G.loc.cell && !marker ? 1e5f : a->home_radius + 128.f;
-                if (a->fresh_t > 0.f && !a->q_dir) { /* he sits, works, sleeps already; else he stands somewhere about, as he has for a while */
+                if (a->fresh_t > 0.f && !a->q_dir && !a->fresh_way) { /* he sits, works, sleeps already; else he stands somewhere about, as he has for a while */
                     if (!a->fresh_tried) a->fresh_tried = mask && (need || want || a->fresh_stood) ? 2 : 1;
                     if (a->visible && a->fresh_t < FRESH_S - 1.f) a->fresh_t = 0.f; /* (seen: from now on he walks) */
                     else if (a->fresh_tried & 2 && furn_pick(a, a->fresh_stood || (need && G.loc.cell && !marker) ? a->pos : a->home, a->fresh_stood ? 96.f : r, mask, 0, col)) break;
@@ -6383,12 +6450,12 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         break;
     case MODE_TRAVEL:
         if (a->travel == TRAVEL_VANISH) { /* no door route: disappear once nobody looks */
-            if ((a->fresh_t > 0.f && !a->fresh_stood) || a->hidden_t > (pd > SNAP_FAR ? 0.5f : 8.f)) { /* (not behind the back of somebody who only turned round) */
+            if ((a->fresh_t > 0.f && !a->fresh_stood && !a->fresh_way) || a->hidden_t > (pd > SNAP_FAR ? 0.5f : 8.f)) { /* (not behind the back of somebody who only turned round) */
                 if (held_here(a)) break;
                 OskSchedLoc vl;
                 f32 vp[3];
                 if (osk_sched_entry_dest(&G.sched, sm->row, (u32)a->entry, a->ref_id, &vl, vp)) {
-                    actor_leave(a, vl, vp, a->heading);
+                    actor_leave(a, vl, vp, a->heading, 0);
                     return;
                 }
                 a->travel = TRAVEL_NONE;
@@ -6401,6 +6468,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         /* Where a script put him the ground is still to come: he waits for it, and then walks. (Delphine, at the start of MQ201, had gone
          * through her door before the player had arrived, her word unsaid.) */
         if (a->q_moved && !a->q_dir && !can_walk && a->fresh_t > 0.f) break;
+        if (a->fresh_way && !a->q_dir && a->fresh_t > 0.f && !way_on(a, col)) break;
         path_poll(a);
         if (a->mode == MODE_IDLE) break;
         f32 dx = a->target[0] - a->pos[0], dy = a->target[1] - a->pos[1];
@@ -6416,7 +6484,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         const int far_off = a->hidden_t > 2.f && pd > SNAP_FAR && hypotf(to[0] - player[0], to[1] - player[1]) > SNAP_FAR;
         int snap = (travel || a->furn_state == FS_GOTO) &&
                    (a->q_dir ? far_off && a->dist > 4000.f && d > 64.f /* (a quest actor is expected on the way) */
-                             : far_off || (a->fresh_t > 0.f && !a->fresh_stood && travel) || !can_walk || (a->blocked_t > 3.f && !a->visible));
+                             : far_off || (a->fresh_t > 0.f && !a->fresh_stood && !a->fresh_way && travel) || !can_walk || (a->blocked_t > 3.f && !a->visible));
         if (!snap && d < arrive && path_next(a)) break; /* next waypoint */
         if (a->path_wait && !snap) { /* path not ready: wait instead of drifting off-navmesh toward a->goal */
             if ((a->path_t += dt) > 2.f) { osk_nav_cancel(a->nav_ticket); a->nav_ticket = 0; a->path_wait = 0; G.stats.nav_failed++; }
@@ -6434,7 +6502,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
             }
             if (travel && a->travel == TRAVEL_DOOR) {
                 if (held_here(a)) break;
-                actor_leave(a, a->door_next, a->door_exit, a->door_heading);
+                actor_leave(a, a->door_next, a->door_exit, a->door_heading, 1);
                 return;
             }
             if (snap) {
@@ -6453,6 +6521,7 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
             break;
         }
         if (!can_walk) { a->mode = MODE_IDLE; a->timer = 2.f; break; }
+        if (G.curtain) break; /* nobody gets anywhere while the player loads (who came in before him was through the hall and up the stairs, #263) */
         { /* F5 local avoidance: steer away from other actors (and player in narrow passages) close ahead */
             f32 ax = 0.f, ay = 0.f;
             const OskBodyShape *me = body_of(a);
@@ -7110,6 +7179,7 @@ static void set_location(OskSchedLoc loc) {
         if (G.actors[i].active) actor_release(&G.actors[i]);
     /* actors were standing in the old location: actor_release already wrote loc = old G.loc */
     G.loc = loc;
+    fol_arrived();
     memset(G.reserve, 0, sizeof G.reserve);
     furn_cancel_pending(0); /* T-P3: in-flight clip reads are dropped on completion */
     furn_unload_all(); /* A1: furniture clips are loaded again for what the new location uses */
@@ -8228,7 +8298,7 @@ void osk_actors_update(const OskFrameView *v, const f32 player_in[3], const OskC
             ref_state(sm->ref, &qst);
             if (qst.moved) continue;
             const OskRecActorRef *r = achr_row(sm->ref);
-            sm->flags &= (u8)~(OSK_SIM_F_QMOVED | OSK_SIM_F_TRAVEL | OSK_SIM_F_DEFERRED);
+            sm->flags &= (u8)~(OSK_SIM_F_QMOVED | OSK_SIM_F_TRAVEL | OSK_SIM_F_DOOR | OSK_SIM_F_DEFERRED);
             if (!r) continue;
             sm->loc.world = r->world;
             sm->loc.cell = r->world ? 0 : r->cell;
@@ -11293,9 +11363,27 @@ static struct Fol *fol_find(u32 ref, int create) {
 static void fol_release(Actor *a) { /* despawned: remembered where it was (the low state of a non-scheduled one) */
     struct Fol *f = fol_find(a->ref_id, 0);
     if (!f || !f->tele) return;
+    if (G.loc.cell ? f->cell != G.loc.cell : f->cell || f->world != G.loc.world) return; /* gone ahead through a door with the player: there it is (a raised one stayed behind, #263) */
+    if (a->q_place != f->place) return;
     memcpy(f->pos, a->pos, sizeof f->pos);
     f->heading = a->heading;
     f->world = G.loc.world, f->cell = G.loc.cell;
+}
+static void fol_to(const struct Fol *f) { /* a scheduled one: its low state is where it follows to (sim_update leaves followers alone) */
+    const s16 si = G.ok ? sim_index(f->ref) : -1;
+    if (si < 0) return;
+    OskSimActor *sm = &G.sims[si];
+    sm->loc.world = f->world, sm->loc.cell = f->cell;
+    memcpy(sm->pos, f->pos, sizeof sm->pos);
+    sm->heading = f->heading;
+    sm->flags = 0;
+    sm->travel_left = 0.f;
+}
+/* The place changed, and all who were loaded left their low state in the old one: those who came along are here (#263). */
+static void fol_arrived(void) {
+    for (u32 i = 0; i < FOL_MAX; i++)
+        if (s_fol[i].ref && s_fol[i].tele && s_fol[i].state == OSK_FOLLOW_CMD_FOLLOW && !ref_dead(s_fol[i].ref) &&
+            (G.loc.cell ? s_fol[i].cell == G.loc.cell : !s_fol[i].cell && s_fol[i].world == G.loc.world)) fol_to(&s_fol[i]);
 }
 static void fol_ref_state(u32 ref, OskActorRefState *st) {
     const struct Fol *f = fol_find(ref, 0);
@@ -11370,15 +11458,7 @@ u32 osk_actors_followers_teleport(const f32 pos[3], f32 heading, u32 world, u32 
         f->world = world, f->cell = world ? 0u : cell;
         f->tele = 1;
         f->place = (u8)(f->place + 1u);
-        const s16 si = G.ok ? sim_index(f->ref) : -1;
-        if (si >= 0) { /* a scheduled one: its low state goes there (sim_update leaves followers alone) */
-            OskSimActor *sm = &G.sims[si];
-            sm->loc.world = f->world, sm->loc.cell = f->cell;
-            memcpy(sm->pos, f->pos, sizeof sm->pos);
-            sm->heading = heading;
-            sm->flags = 0;
-            sm->travel_left = 0.f;
-        }
+        fol_to(f);
         n++;
     }
     return n;
@@ -12095,7 +12175,9 @@ int osk_actors_let_go(u32 ref, const f32 pos[3], u32 world, u32 cell) {
     memcpy(sm->pos, pos, sizeof sm->pos);
     sm->loc.world = cell ? 0u : world, sm->loc.cell = cell;
     sm->flags &= (u8)~(OSK_SIM_F_QMOVED | OSK_SIM_F_STOOD | OSK_SIM_F_TRAVEL | OSK_SIM_F_DEFERRED);
+    sm->flags |= OSK_SIM_F_DOOR; /* (on his way from there) */
     sm->travel_left = 0.f;
+    if (sm->last_hour >= 0.f) sm->last_hour = G.hour;
     return 1;
 }
 int osk_actors_get(u32 ref, OskActorState *o) {
@@ -12785,7 +12867,7 @@ typedef struct ActrDeadTrailer { u32 magic, count; } ActrDeadTrailer; /* + f32 h
 #define ACTR_TRAILER_BOUND (sizeof(ActrDeadTrailer) + DEAD_MAX * 4u + ((DEAD_MAX + 3u) & ~3u))
 
 u32 osk_actors_save_bound(void) {
-    return (u32)(sizeof(ActrHeader) + DEAD_MAX * 4 + ACTR_MAX_POS * sizeof(ActrPos) + ACTR_TRAILER_BOUND + 12u + MAX_ACTORS * sizeof(ActrPos));
+    return (u32)(sizeof(ActrHeader) + DEAD_MAX * 4 + ACTR_MAX_POS * sizeof(ActrPos) + ACTR_TRAILER_BOUND + 2u * (12u + MAX_ACTORS * sizeof(ActrPos)));
 }
 
 static void actr_add(ActrPos *p, u32 *n, u32 ref, u32 world, u32 cell, const f32 pos[3], f32 heading) {
@@ -12802,6 +12884,9 @@ static void actr_add(ActrPos *p, u32 *n, u32 ref, u32 world, u32 cell, const f32
  * and their schedule goes on from it (they used to start at their package's place: a whole tavern moved). */
 #define ACTR_SCHED_MAGIC OSK_FOURCC('A', 'S', 'C', 'H')
 typedef struct ActrSchedTrailer { u32 magic, count; f32 hour; } ActrSchedTrailer;
+/* Behind that, the same again: those on their way out of the player's sight, who has just gone through a door first (older builds do
+ * not read it: a load had them at the end of their way, and nobody was behind the door, #263). */
+#define ACTR_WAY_MAGIC OSK_FOURCC('A', 'W', 'A', 'Y')
 
 /* Where a loaded one stands, for the save: up at his furniture, the dead where they fell; whom a script has just put
  * somewhere else (it happens a few frames later), there. */
@@ -12851,9 +12936,20 @@ u32 osk_actors_save(void *buf, u32 cap) {
         if (!a->active || a->sim < 0 || a->combat_dead) continue;
         about[st.count++] = actr_stands(a);
     }
+    static ActrPos way[MAX_ACTORS];
+    ActrSchedTrailer wt = {ACTR_WAY_MAGIC, 0, G.hour};
+    for (u32 pass = 0; G.ok && pass < 2; pass++)
+        for (u32 i = 0; i < G.sim_count && wt.count < MAX_ACTORS; i++) {
+            const OskSimActor *sm = &G.sims[i];
+            if (!sm->row || sm->slot || !(sm->flags & (pass ? OSK_SIM_F_TRAVEL : OSK_SIM_F_DOOR)) || (pass && sm->flags & OSK_SIM_F_DOOR) || sm->flags & OSK_SIM_F_DEAD || sim_skip_cb(NULL, sm->ref)) continue;
+            ActrPos *w = &way[wt.count++];
+            w->ref = sm->ref, w->world = sm->loc.world, w->cell = sm->loc.cell, w->heading = sm->heading;
+            memcpy(w->pos, sm->pos, sizeof w->pos);
+        }
     const u32 body = (u32)(sizeof(ActrHeader) + nd * 4u + np * sizeof(ActrPos));
     const u32 tsize = nd ? (u32)(sizeof(ActrDeadTrailer) + nd * 4u + ((nd + 3u) & ~3u)) : 0u;
-    u32 need = body + tsize + (st.count ? (u32)(sizeof st + st.count * sizeof(ActrPos)) : 0u);
+    const u32 ssize = st.count || wt.count ? (u32)(sizeof st + st.count * sizeof(ActrPos)) : 0u;
+    u32 need = body + tsize + ssize + (wt.count ? (u32)(sizeof wt + wt.count * sizeof(ActrPos)) : 0u);
     if (!buf || cap < need) return 0;
     ActrHeader h = {ACTR_MAGIC, nd <= DEAD_OLD_MAX ? 1u : ACTR_VERSION, nd, np};
     u8 *o = (u8 *)buf;
@@ -12868,7 +12964,8 @@ u32 osk_actors_save(void *buf, u32 cap) {
         memset(q + sizeof t + nd * 4u, 0, (nd + 3u) & ~3u);
         memcpy(q + sizeof t + nd * 4u, dead_f, nd);
     }
-    if (st.count) memcpy(o + body + tsize, &st, sizeof st), memcpy(o + body + tsize + sizeof st, about, st.count * sizeof(ActrPos));
+    if (ssize) memcpy(o + body + tsize, &st, sizeof st), memcpy(o + body + tsize + sizeof st, about, st.count * sizeof(ActrPos));
+    if (wt.count) memcpy(o + body + tsize + ssize, &wt, sizeof wt), memcpy(o + body + tsize + ssize + sizeof wt, way, wt.count * sizeof(ActrPos));
     return need;
 }
 
@@ -12949,10 +13046,11 @@ OskResult osk_actors_load(const void *data, u32 size) {
             }
         }
         ActrSchedTrailer st;
-        if (G.ok && size >= at + sizeof st) {
+        for (u32 pass = 0; pass < 2 && G.ok && size >= at + sizeof st; pass++) { /* 0 about the player, 1 on their way elsewhere */
             memcpy(&st, (const u8 *)data + at, sizeof st);
             at += sizeof st;
-            for (u32 k = 0; st.magic == ACTR_SCHED_MAGIC && k < st.count && k < MAX_ACTORS && size >= at + sizeof(ActrPos); k++, at += sizeof(ActrPos)) {
+            if (st.magic != (pass ? ACTR_WAY_MAGIC : ACTR_SCHED_MAGIC)) break;
+            for (u32 k = 0; k < st.count && k < MAX_ACTORS && size >= at + sizeof(ActrPos); k++, at += sizeof(ActrPos)) {
                 ActrPos e;
                 memcpy(&e, (const u8 *)data + at, sizeof e);
                 const s16 si = sim_index(e.ref);
@@ -12962,6 +13060,7 @@ OskResult osk_actors_load(const void *data, u32 size) {
                 memcpy(sm->pos, e.pos, sizeof sm->pos);
                 sm->heading = e.heading;
                 sm->last_hour = st.hour; /* the schedule was at work there a moment ago: it sends nobody off at once */
+                if (pass) { sm->flags |= OSK_SIM_F_DOOR; continue; }
                 OskActorRefState qst;
                 ref_state(e.ref, &qst);
                 sm->flags |= OSK_SIM_F_STOOD, sm->stood_place = qst.place;

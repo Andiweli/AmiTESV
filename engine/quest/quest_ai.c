@@ -1503,6 +1503,7 @@ static void mount_looks(OskQuestSys *qs, const AiActor *a) {
         return;
     }
 }
+void osk_quest_set_loading(OskQuestSys *qs, int on) { if (qs) qs->loading = on != 0; }
 void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies) {
     if (!qs || (qs->pmount.ref == mount && qs->pmount.flies == (u8)(flies != 0))) return;
     memset(&qs->pmount, 0, sizeof qs->pmount);
@@ -1658,6 +1659,7 @@ static int move_step(OskQuestSys *qs, AiActor *a, f32 dt, f32 radius) {
     if (!here && a->goal_cell && ai_flies(qs, a)) { a->moving = 0; return 0; }
     if (!here && !cur.cell && !a->live && ai_airborne(qs, a)) return fly_away_step(qs, a, &cur, walk_r, dt);
     if (a->live && here) { qs->ai_st.moves_live++; return 0; } /* the game walks it (directive) */
+    if (qs->loading) return 0;
     if (air) return fly_step(qs, a, &cur, walk_r, dt);
     /* logical movement: straight line (or navmesh waypoints, T-QUEST2) at package speed, doors between spaces */
     f32 tgt[3];
@@ -3746,6 +3748,7 @@ static void let_go(OskQuestSys *qs, RefState *r, int by_day) {
 static void back_to_schedule(OskQuestSys *qs, u32 ref) {
     RefState *r = osk_q_ref(qs, ref, 0);
     if (!r || (r->flags & (RS_MOVED | RS_DYNAMIC)) != RS_MOVED || RS_PLACE(r->flags) || osk_q_ref_loaded(qs, ref) || !osk_q_refl(qs, ref)) return;
+    if (qs->wf.let_go) (void)qs->wf.let_go(qs->wf.user, ref, r->pos, r->world, r->cell); /* (from where he is: he had just gone through a door, #263) */
     r->flags &= ~(u32)RS_MOVED;
     osk_q_bump_enable_gen(qs);
 }
@@ -7949,7 +7952,11 @@ void osk_quest_start_combat(OskQuestSys *qs, u32 actor, u32 target) {
     const u32 was = has ? *has : 0;
     const int stopped = osk_quest_combat_stopped(qs, actor);
     /* (it fights them already: no change of state, or an OnCombatStateChanged that starts the fight again never ends) */
-    if (was == target && !stopped) return;
+    if (was == target && !stopped) {
+        u32 *sent = target == OSK_PLAYER_REF ? osk_q_kv(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT, 1) : NULL;
+        if (sent) *sent = 1;
+        return;
+    }
     if (stopped) also_ends(qs, actor, 0);
     else if (was && !also_fights(qs, actor, was))
         for (u32 i = 1; i <= ALSO_FIGHTS; i++) {
@@ -7958,6 +7965,8 @@ void osk_quest_start_combat(OskQuestSys *qs, u32 actor, u32 target) {
         }
     also_ends(qs, actor, target);
     osk_quest_actor_combat_state(qs, actor, target, 1);
+    u32 *sent = target == OSK_PLAYER_REF ? osk_q_kv(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT, 1) : NULL;
+    if (sent) *sent = 1;
 }
 void osk_quest_stop_combat(OskQuestSys *qs, u32 actor) {
     if (!qs || !actor) return;
@@ -7970,6 +7979,7 @@ void osk_quest_actor_combat_state(OskQuestSys *qs, u32 actor, u32 target, int st
     if (!state && osk_quest_combat_target(qs, actor) == OSK_PLAYER_REF) also_ends(qs, actor, 0); /* (it lost him, or gave up) */
     u32 *ct = osk_q_kv(qs, KV_COMBAT, actor, 0, state != 0);
     if (ct) *ct = state ? target : 0;
+    if (!state && !also_fights(qs, actor, OSK_PLAYER_REF)) osk_q_kv_remove(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT);
     if (state && osk_quest_combat_stopped(qs, actor)) osk_quest_set_actor_state(qs, actor, OSK_QAS_FIGHT_STOPPED, 0);
     OskScriptValue a[2];
     memset(a, 0, sizeof a);
@@ -8552,6 +8562,13 @@ static int hostile_or_shy(OskQuestSys *qs, u32 actor, u32 npc, OskRecAggro *ring
             }
         }
     }
+    /* TESV.exe 0x6cb9b0: whom SetPlayerEnemy has his enemy, by the law he keeps or any faction of his, over every friendship; a
+     * guard minds it only with one to be attacked on sight (he arrests) */
+    if (outlaw || !osk_quest_is_guard(qs, actor)) {
+        int marked = osk_q_is_player_enemy(qs, osk_q_crime_faction(qs, actor));
+        for (u32 i = 0; i < nfa && !marked; i++) marked = osk_q_is_player_enemy(qs, fa[i]);
+        if (marked) enemy = 1, friendly = 0;
+    }
     if (friendly > enemy) return HOSTILE_NO;
     if (ag >= 1.5f || (enemy && (outlaw || ag >= 0.5f))) return HOSTILE_SIGHT;
     if (!territorial) return HOSTILE_NO;
@@ -8622,6 +8639,19 @@ int osk_quest_combat_stopped(OskQuestSys *qs, u32 actor) {
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor) {
     const u32 *ct = qs ? osk_q_kv(qs, KV_COMBAT, actor, 0, 0) : NULL;
     return ct ? *ct : 0;
+}
+int osk_quest_combat_sent(OskQuestSys *qs, u32 actor) {
+    const u32 *k = qs && actor ? osk_q_kv(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT, 0) : NULL;
+    return k && *k && (osk_quest_combat_target(qs, actor) == OSK_PLAYER_REF || also_fights(qs, actor, OSK_PLAYER_REF));
+}
+u32 osk_quest_combat_provoked(OskQuestSys *qs, u32 *out, u32 cap) {
+    u32 n = 0;
+    for (u32 i = 0; qs && i < qs->kv_cap && n < cap; i++) {
+        const KvSlot *k = &qs->kv[i];
+        if (k->kind == KV_COMBAT && !k->b && k->val == OSK_PLAYER_REF && !osk_quest_combat_sent(qs, k->a) && !osk_quest_brawls(qs, k->a) &&
+            !osk_quest_actor_hostile_by_nature(qs, k->a, 0)) out[n++] = k->a;
+    }
+    return n;
 }
 void osk_quest_player_fights(OskQuestSys *qs, u32 whom) { if (qs) qs->player_foe = whom; }
 u32 osk_q_fights(OskQuestSys *qs, u32 ref) {
@@ -9212,6 +9242,38 @@ void osk_q_ai_reset(OskQuestSys *qs) {
     qs->body_t = 0.f;
 }
 
+/* Saves up to 1.4 do not say which fights with the player a script began, and guards kept theirs for good (#262). Guards, and
+ * whoever keeps a hold's law and has no part in a quest, forget it: who still has a reason has it again at once. Everybody else
+ * may have been sent. SetPlayerEnemy was a reaction of the two factions, for good: now a mark that cools down. */
+#define CRIME_FACTIONS_LIST 0x26953u /* CrimeFactionsList */
+static void fights_heal(OskQuestSys *qs) {
+    const int outlaw = (osk_quest_actor_state(qs, OSK_PLAYER_REF) & OSK_QAS_ATTACK_ON_SIGHT) != 0;
+    u32 nf = 0;
+    const u32 *f = osk_q_flst_entries(qs, CRIME_FACTIONS_LIST, &nf);
+    for (u32 i = 0; f && i < nf; i++) {
+        const u32 *r = osk_q_kv(qs, KV_REACTION, f[i], OSK_PLAYER_FACTION, 0);
+        if (!r || *r > 2u) continue;
+        const int enemy = *r == 2u;
+        osk_q_kv_remove(qs, KV_REACTION, f[i], OSK_PLAYER_FACTION);
+        osk_q_kv_remove(qs, KV_REACTION, OSK_PLAYER_FACTION, f[i]);
+        if (enemy && outlaw) osk_q_player_enemy(qs, f[i], 1);
+        OSK_LOGI("quest: crime faction %08x: the player %s", (unsigned)f[i], enemy && outlaw ? "is its enemy for now" : "is no enemy of it any more");
+    }
+    u32 sent[128], n = 0;
+    for (u32 i = 0; i < qs->kv_cap; i++) {
+        KvSlot *k = &qs->kv[i];
+        if (k->kind != KV_COMBAT || k->b || k->val != OSK_PLAYER_REF) continue;
+        const int lawful = osk_quest_is_guard(qs, k->a) || (osk_q_crime_faction(qs, k->a) && !ref_in_running_alias(qs, k->a));
+        if (lawful && !osk_quest_actor_hostile_by_nature(qs, k->a, 0)) {
+            OSK_LOGI("quest: %08x no longer fights the player (a fight kept by an older save)", (unsigned)k->a);
+            k->val = 0;
+        } else if (n < OSK_ARRAY_COUNT(sent)) sent[n++] = k->a;
+    }
+    for (u32 i = 0; i < n; i++) { /* (after the walk: a new row may move the others) */
+        u32 *k = osk_q_kv(qs, KV_COMBAT, sent[i], OSK_Q_FIGHT_SENT, 1);
+        if (k) *k = 1;
+    }
+}
 /* After a version 2 load restored the runtime tables: values that point into the replaced session are rebuilt. */
 void osk_q_ai_after_load(OskQuestSys *qs) {
     qs->let_go_due = 1;
@@ -9239,6 +9301,7 @@ void osk_q_ai_after_load(OskQuestSys *qs) {
             KvSlot *k = &qs->kv[i];
             if (k->kind == KV_COMBAT && !k->b && k->val == OSK_PLAYER_REF && osk_quest_actor_hostile_by_nature(qs, k->a, 0)) k->val = 0;
         }
+    if (qs->fights_real < 2) fights_heal(qs);
     for (u32 i = 0; i < qs->kv_cap; i++) { /* and nobody fights the dead (saves from before 1.1.2) */
         KvSlot *k = &qs->kv[i];
         if (k->kind == KV_COMBAT && !k->b && k->val && k->val != OSK_PLAYER_REF && osk_q_ref_dead(qs, k->val)) k->val = 0;

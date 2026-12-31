@@ -63,6 +63,8 @@ void osk_crime_gmst_defaults(OskCrimeGmst *g) {
     g->bribe_scale           = 0.5f;                          /* fBribeScale = 0.5 (Skyrim.esm) */
     g->bribe_cost_curve      = 1.4f;                          /* fBribeCostCurve = 1.4 (Skyrim.esm) */
     g->bribe_speech_mult     = 0.1f;                          /* fBribeSpeechcraftMult = 0.1 (Skyrim.esm) */
+    g->resist_timer          = 300.0f;                        /* fResistArrestTimer = 300 */
+    g->yield_retry           = 600.0f;                        /* fCombatYieldRetryTime = 600 */
     for (u32 i = 0; i < sizeof kPick / sizeof kPick[0]; i++) *pick_field(g, i) = kPick[i].def;
 }
 
@@ -85,6 +87,8 @@ int osk_crime_gmst_set(OskCrimeSys *c, const char *name, f32 value) {
     if (!strcmp(name, "fBribeScale"))                { g->bribe_scale = value; g->loaded++; return 1; }
     if (!strcmp(name, "fBribeCostCurve"))            { g->bribe_cost_curve = value; g->loaded++; return 1; }
     if (!strcmp(name, "fBribeSpeechcraftMult"))      { g->bribe_speech_mult = value; g->loaded++; return 1; }
+    if (!strcmp(name, "fResistArrestTimer"))         { g->resist_timer = value; g->loaded++; return 1; }
+    if (!strcmp(name, "fCombatYieldRetryTime"))      { g->yield_retry = value; g->loaded++; return 1; }
     for (u32 i = 0; i < sizeof kPick / sizeof kPick[0]; i++)
         if (!strcmp(name, kPick[i].name)) {
             *pick_field(g, i) = value;
@@ -217,7 +221,8 @@ u32 osk_crime_bounty_for_hold(const OskCrimeSys *c, OskHold hold, OskCrimeKind k
     }
 }
 
-static void clear_hold_incidents(OskCrimeSys *c, OskHold hold) {
+static void clear_hold_incidents(OskCrimeSys *c, OskHold hold) { /* (the bounty is settled) */
+    c->yield_t[hold] = 0.f;
     for (u32 i = 0; i < OSK_CRIME_MAX_INCIDENTS; i++) {
         if (c->incidents[i].active && c->incidents[i].hold == (u8)hold) {
             memset(&c->incidents[i], 0, sizeof c->incidents[i]);
@@ -266,6 +271,7 @@ int osk_crime_report(OskCrimeSys *c, OskHold hold, OskCrimeKind kind, u32 amount
     h->violent_bounty = osk_u32_add(h->violent_bounty, violent_add);
     h->lifetime_bounty = osk_u32_add(h->lifetime_bounty, bounty_add);
     if (kind == OSK_CRIME_MURDER) h->has_active_murder = 1;
+    c->yield_t[hold] = 0.f; /* a new crime: he may give up for it once (0x6d0f58) */
     if (h->bounty > c->largest_bounty) c->largest_bounty = h->bounty;
 
     const int idx = alloc_incident(c);
@@ -370,11 +376,11 @@ OskGuardReaction osk_crime_guard_check(const OskCrimeSys *c, OskHold hold) {
     if (!c || bad_hold(hold)) return OSK_GUARD_IGNORE;
     const OskHoldCrime *h = &c->holds[hold];
     const OskCrimeFactCrva *v = &c->crva[hold];
-    const u32 murder_thr = v->murder ? v->murder : (c->gmst.gold_murder ? c->gmst.gold_murder : OSK_BOUNTY_MURDER);
     const u32 assault_thr = v->assault ? v->assault : (c->gmst.gold_attack ? c->gmst.gold_attack : OSK_BOUNTY_ASSAULT);
     if (h->bounty == 0u) return OSK_GUARD_IGNORE;
-    if (h->resisted_arrest || (v->attack_on_sight && (h->has_active_murder || h->bounty >= murder_thr)))
-        return OSK_GUARD_ATTACK;
+    /* TESV.exe 0x6bfea0, 0x6cfed0, 0x6fe5b0: who owes a murder is arrested like anybody else, however much it is; guards go for him
+     * only when he resists. (Nothing reads the "attack on sight" of FACT CRVA there: all but Winterhold's have it.) */
+    if (h->resisted_arrest) return OSK_GUARD_ATTACK;
     if (v->arrest && (h->bounty >= assault_thr || h->violent_bounty > 0u)) return OSK_GUARD_ARREST;
     return OSK_GUARD_WARN;
 }
@@ -382,21 +388,32 @@ OskGuardReaction osk_crime_guard_check(const OskCrimeSys *c, OskHold hold) {
 void osk_crime_resist_arrest(OskCrimeSys *c, OskHold hold) {
     if (!c || bad_hold(hold)) return;
     if (c->holds[hold].bounty > 0u) {
-        c->holds[hold].resisted_arrest = 1;
+        c->holds[hold].resisted_arrest = (u8)osk_f32_in(ceilf(c->gmst.resist_timer / OSK_RESIST_UNIT_S), 1.f, 255.f);
+        c->resist_t[hold] = 0.f;
         c->rev++;
+    }
+}
+
+void osk_crime_time(OskCrimeSys *c, f32 seconds, u32 fighting) {
+    if (!c || !(seconds > 0.f)) return;
+    for (u32 h = 0; h < OSK_HOLD_COUNT; h++) {
+        c->yield_t[h] = c->yield_t[h] > seconds ? c->yield_t[h] - seconds : 0.f;
+        u8 *left = &c->holds[h].resisted_arrest;
+        if (!*left) continue;
+        const f32 t = osk_f32_in(c->resist_t[h] + seconds, 0.f, 1e6f), units = floorf(t / OSK_RESIST_UNIT_S);
+        c->resist_t[h] = t - units * OSK_RESIST_UNIT_S;
+        if (units < (f32)*left) *left = (u8)(*left - (u8)units);
+        else if (fighting >> h & 1u) *left = 1; /* until they have lost him */
+        else *left = 0, c->resist_t[h] = 0.f, c->rev++;
     }
 }
 
 int osk_crime_yield(OskCrimeSys *c, OskHold hold) {
     if (!c || bad_hold(hold)) return 0;
     OskHoldCrime *h = &c->holds[hold];
-    if (h->bounty == 0u) return 0;
-    const u32 murder_thr = c->crva[hold].murder ? c->crva[hold].murder
-                                                : (c->gmst.gold_murder ? c->gmst.gold_murder : OSK_BOUNTY_MURDER);
-    /* Skyrim LE: sheathing weapon when guards attack with non-murder bounty yields into arrest dialog;
-     * active murder bounty (or >= murder bounty threshold) causes guards to reject yield and keep fighting. */
-    if (h->has_active_murder || h->bounty >= murder_thr) return 0;
+    if (h->bounty == 0u || c->yield_t[hold] > 0.f) return 0;
     h->resisted_arrest = 0;
+    c->yield_t[hold] = c->gmst.yield_retry;
     c->rev++;
     return 1;
 }
@@ -587,6 +604,8 @@ int osk_crime_save_apply(OskCrimeSys *c, const void *chunk, u32 size) {
     c->days_jailed = v.days_jailed;
     c->fines_paid = v.fines_paid;
     c->largest_bounty = v.largest_bounty;
+    memset(c->resist_t, 0, sizeof c->resist_t);
+    memset(c->yield_t, 0, sizeof c->yield_t);
     c->jail_resume = (u8)(v.jail_phase == OSK_JAIL_IN_CELL);
     c->jail_phase = c->jail_resume ? (u8)OSK_JAIL_NONE : v.jail_phase;
     c->jail_hold = v.jail_hold;

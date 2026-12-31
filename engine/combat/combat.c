@@ -899,7 +899,7 @@ OskCombatant *osk_combatant_add(u32 ref) {
     c = &s_cbt[pick];
     memset(c, 0, sizeof *c);
     c->ref_id = ref;
-    c->last_hit_t = 1e9f;
+    c->last_hit_t = c->anger_t = 1e9f;
     c->seen = s_tick;
     if (evicted) {
         cbt_hash_rebuild();
@@ -1062,6 +1062,7 @@ void osk_combatants_update(f32 dt, const OskCombatGmst *g) {
             if (c->paralyze_t < 0.f) c->paralyze_t = 0.f;
         }
         if (c->last_hit_t < 1e8f) c->last_hit_t += dt;
+        if (c->anger_t < 1e8f) c->anger_t += dt;
         if (c->flags & OSK_CBT_F_DEAD) continue;
         if (c->bleed_t > 0.f && c->bleed_dps > 0.f && dt > 0.f) {
             f32 bt = dt < c->bleed_t ? dt : c->bleed_t;

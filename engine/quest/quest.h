@@ -866,6 +866,8 @@ u32 osk_quest_encounter_level(OskQuestSys *qs, u32 ref);
 u32 osk_quest_leveled_added(const OskQuestSys *qs, u32 list, u32 i, u32 *form, s32 *level, s32 *count);
 u32 osk_quest_ingredient_known(const OskQuestSys *qs, u32 ingr); /* Ingredient.Learn*: bit i = effect i */
 /* What the player rides, told every frame (0: nothing). flies: a dragon, whose packages go on leading it. */
+/* The player looks at a loading screen: nobody a package sends gets any farther meanwhile. */
+void osk_quest_set_loading(OskQuestSys *qs, int on);
 void osk_quest_player_mounted(OskQuestSys *qs, u32 mount, int flies);
 /* The rider wants the dragon to land (on), or no longer. 0: not here (Game.SetAllowFlyingMountLandingRequests, the places the game
  * keeps dragons off the ground). It looks for level ground; once it stands there GetFlyingState is 0. */
@@ -1500,6 +1502,11 @@ typedef struct OskQuestFightOrder { u8 kind, back /* the game's: on its way back
 OskQuestFightOrder *osk_quest_fight_order(OskQuestSys *qs, u32 ref, u32 target);
 /* Whom a script (or a fight) has `actor` in combat with, 0 nobody. */
 u32 osk_quest_combat_target(OskQuestSys *qs, u32 actor);
+/* ... the player, and it was a script that set it on them (StartCombat): such a fight does not end by itself. */
+int osk_quest_combat_sent(OskQuestSys *qs, u32 actor);
+/* Those who fight the player but were not sent, do not go for them by nature and are in no brawl, also who is far off and has no
+ * body in the game: up to `cap` of them into `out`. Their fights are the caller's to end (osk_quest_actor_combat_state). */
+u32 osk_quest_combat_provoked(OskQuestSys *qs, u32 *out, u32 cap);
 /* One of those who fight the player just now, 0 nobody: he is in combat as long as anybody is with him (every frame). */
 void osk_quest_player_fights(OskQuestSys *qs, u32 whom);
 /* What it is doing has the Ignore Combat flag: it fights nobody meanwhile (Alduin on his rounds over Helgen's keep). */

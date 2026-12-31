@@ -298,7 +298,27 @@ static void test_crime_and_pickpocket(void) {
 
     osk_crime_resist_arrest(&c, OSK_HOLD_WHITERUN);
     CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
-    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 1); /* non-murder yield accepted! */
+    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 1);
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST);
+    /* giving up works once in fCombatYieldRetryTime, and again after a new crime */
+    osk_crime_resist_arrest(&c, OSK_HOLD_WHITERUN);
+    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 0 && osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
+    /* fResistArrestTimer: they arrest again after 300 s, but not while one still fights */
+    osk_crime_time(&c, 299.f, 0u);
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
+    osk_crime_time(&c, 50.f, 1u << OSK_HOLD_WHITERUN);
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
+    osk_crime_time(&c, 2.f, 0u);
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST);
+    osk_crime_resist_arrest(&c, OSK_HOLD_WHITERUN);
+    for (int i = 0; i < 9200; i++) osk_crime_time(&c, 1.f / 30.f, 0u); /* in steps of a frame too */
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST);
+    osk_crime_time(&c, 600.f, 0u);
+    osk_crime_resist_arrest(&c, OSK_HOLD_WHITERUN);
+    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 1);
+    /* a save of 1.4 has a 1 there for good */
+    c.holds[OSK_HOLD_WHITERUN].resisted_arrest = 1;
+    osk_crime_time(&c, 3.f, 0u);
     CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST);
 
     /* Pay fine: insufficient gold rejected; sufficient gold clears bounty & flags stolen confiscation. */
@@ -311,8 +331,10 @@ static void test_crime_and_pickpocket(void) {
     /* Multi-witness murder: killing 1 of 2 keeps bounty; killing last clears bounty + prints exact HUD line. */
     const int inc = osk_crime_report(&c, OSK_HOLD_WHITERUN, OSK_CRIME_MURDER, 0, 0x2001u);
     CHECK(inc >= 0 && osk_crime_add_witness(&c, inc, 0x2002u) == 1);
-    CHECK(c.holds[OSK_HOLD_WHITERUN].bounty == 1000u && osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
-    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 0); /* murder bounty -> yield refused */
+    CHECK(c.holds[OSK_HOLD_WHITERUN].bounty == 1000u && osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST);
+    osk_crime_resist_arrest(&c, OSK_HOLD_WHITERUN);
+    CHECK(osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ATTACK);
+    CHECK(osk_crime_yield(&c, OSK_HOLD_WHITERUN) == 1 && osk_crime_guard_check(&c, OSK_HOLD_WHITERUN) == OSK_GUARD_ARREST); /* murder too */
 
     char msg[96];
     CHECK(osk_crime_witness_killed(&c, 0x2001u, msg, sizeof msg) == 0u && msg[0] == '\0');

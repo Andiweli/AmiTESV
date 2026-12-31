@@ -2526,7 +2526,7 @@ static void qw_chunk(QW *w, u32 tag, const void *d, u32 k) {
 }
 
 static void save_ext(OskQuestSys *qs, QW *w) {
-    qs->fights_real = 1;
+    qs->fights_real = 2;
     /* running scenes (phase, action states, timers): a save in the middle of a scene goes on from there */
     u32 nsc = 0;
     for (u32 i = 0; i < OSK_Q_MAX_SCENES; i++) nsc += qs->scenes[i].scene != 0;

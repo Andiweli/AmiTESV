@@ -1989,6 +1989,7 @@ static void travel_begin(const Travel *d) {
     travel_begin_ex(d, NORMAL_DOOR_FADE_S, NORMAL_DOOR_FADE_WAIT, NORMAL_DOOR_FADE_S);
 }
 
+static void chase_leave(const OskDoorLink *l, const Travel *d); /* app_chase.inc.h */
 static int door_go_ex(const OskDoorLink *l, int is_auto);
 static int door_go(const OskDoorLink *l) { return door_go_ex(l, 0); }
 int osk_app_activate(void) {
@@ -2049,6 +2050,7 @@ static int door_go_ex(const OskDoorLink *l, int is_auto) {
     OSK_LOGI("app: door %08x -> %s cell %08x (dest door %08x)", (unsigned)l->ref_form_id,
              d.interior_cell ? "interior" : "exterior", (unsigned)l->dest_cell_form_id, (unsigned)l->dest_door_form_id);
     s_door_gone = l->ref_form_id;
+    chase_leave(l, &d);
     if (is_auto) mount_to_marker();
     if (is_auto) travel_begin_ex(&d, AUTO_DOOR_FADE_S, 0.f, AUTO_DOOR_FADE_S);
     else travel_begin_ex(&d, NORMAL_DOOR_FADE_S, NORMAL_DOOR_FADE_WAIT, NORMAL_DOOR_FADE_S);
@@ -3616,6 +3618,7 @@ static AppSummon *summon_find(u32 ref) {
     return NULL;
 }
 static void summon_reset(void);
+static void chase_forget(void);
 static int s_world_sys_inited;
 static void world_sys_ensure(void) {
     if (s_world_sys_inited) return;
@@ -3704,7 +3707,7 @@ static void combat_init(void) {
             "fPickPocketActorSkillBase", "fPickPocketActorSkillMult",
             "fPickPocketTargetSkillBase", "fPickPocketTargetSkillMult",
             "fPickPocketAmountBase", "fPickPocketAmountMult",
-            "fPickPocketWeightBase", "fPickPocketWeightMult", "fPickPocketDetected"
+            "fPickPocketWeightBase", "fPickPocketWeightMult", "fPickPocketDetected", "fResistArrestTimer", "fCombatYieldRetryTime"
         };
         for (u32 i = 0; i < OSK_ARRAY_COUNT(kCrimeGmst); i++) {
             OskRecGmst g;
@@ -4728,16 +4731,50 @@ static void app_crime_chests_fill(void) {
         }
 }
 
+/* On the player's side by himself or by whom he obeys: a follower, a summon, one raised. */
+static int app_with_player(u32 ref) {
+    const OskQuestSys *qs = osk_quest_app_sys();
+    return ref && (ref == 0x14u || osk_actors_follower_state(ref) || (qs && (osk_quest_commander(qs, ref) == 0x14u || osk_quest_is_teammate(qs, ref))));
+}
+/* Out of the fight with the player or those with him, on the quests' side too, or it has them at him again at once. */
+static void cb_makes_peace(u32 ref) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    OskCombatant *c = osk_combatant_get(ref);
+    const int at_him = qs && osk_quest_combat_target(qs, ref) == 0x14u; /* (not the guard who fights the prisoner in his cell) */
+    const u32 foe = c ? c->foe : 0;
+    cb_calm(ref);
+    if (at_him) quest_on_combat(ref, 0);
+    else if (foe && app_with_player(foe) && c) cb_foe_end(c);
+    else if (c) c->foe = foe;
+}
+/* The law and the player's company: guards and followers who fight each other over what he did. */
+static void app_crime_calm_company(void) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    for (u32 i = 0; qs && i < OSK_COMBATANTS_MAX; i++) {
+        OskCombatant *c = osk_combatant_at(i);
+        if (!c || (c->flags & OSK_CBT_F_DEAD)) continue;
+        const u32 at = osk_quest_combat_target(qs, c->ref_id), foe = c->foe ? c->foe : at;
+        if (!foe || foe == 0x14u) continue;
+        const int mine = app_with_player(c->ref_id);
+        if (mine == app_with_player(foe)) continue;
+        const u32 other = mine ? foe : c->ref_id; /* the one who is not with him */
+        if (!osk_quest_is_guard(qs, other) || osk_quest_actor_hostile_by_nature(qs, other, 0) || osk_quest_combat_sent(qs, other)) continue;
+        c->foe = 0;
+        if (at && at != 0x14u) osk_quest_actor_combat_state(qs, c->ref_id, 0, 0);
+    }
+}
 static void app_crime_calm_guards(void) {
     for (u32 i = 0; i < OSK_COMBATANTS_MAX; i++) {
         OskCombatant *c = osk_combatant_at(i);
         if (!c || (c->flags & OSK_CBT_F_DEAD) || !(c->flags & (OSK_CBT_F_HOSTILE | OSK_CBT_F_IN_COMBAT))) continue;
         OskQuestSys *qs = osk_quest_app_sys();
         if (qs && osk_quest_actor_hostile_by_nature(qs, c->ref_id, 0)) continue; /* (a wolf does not care who paid) */
-        const int at_him = qs && osk_quest_combat_target(qs, c->ref_id) == 0x14u; /* (not the guard who fights the prisoner in his cell) */
-        cb_calm(c->ref_id);
-        if (at_him) quest_on_combat(c->ref_id, 0); /* the quests' side too, or it has them at the player again at once */
+        cb_makes_peace(c->ref_id);
     }
+    u32 far[32]; /* and who has no body here just now */
+    const u32 nfar = osk_quest_combat_provoked(osk_quest_app_sys(), far, OSK_ARRAY_COUNT(far));
+    for (u32 i = 0; i < nfar; i++) quest_on_combat(far[i], 0);
+    app_crime_calm_company();
     CB.pc.hostiles_engaged = 0;
     CB.pc.in_combat = 0;
     CB.pc.combat_t = 100.f;
@@ -4904,7 +4941,7 @@ static struct {
     u8 jail;            /* SendPlayerToJail came (2: the fine is paid, only to its door): done outside of the VM, with the conversation over */
     u8 jail_hold;
 } s_arrest;
-static struct { u32 quiet[OSK_HOLD_COUNT], violent[OSK_HOLD_COUNT]; u8 valid; } s_law_mirror; /* the bounties the quests know */
+static struct { u32 quiet[OSK_HOLD_COUNT], violent[OSK_HOLD_COUNT]; u8 valid, cleared; } s_law_mirror; /* the bounties the quests know; cleared: one has just gone */
 
 static int app_law_cond(u32 subject, u16 func, f32 value) {
     OskQuestSys *qs = osk_quest_app_sys();
@@ -4938,6 +4975,30 @@ static int app_is_guard(u32 ref, u32 npc_id, OskHold hold) {
     const u32 cf = hold < OSK_HOLD_COUNT ? app_actor_crime_faction(ref) : 0u;
     return !cf || cf == osk_crime_hold_faction(hold);
 }
+/* The hold whose law a guard keeps; OSK_HOLD_COUNT: another's (Raven Rock's). One who names none keeps that of the place. */
+static OskHold app_guard_hold(u32 ref) {
+    const u32 cf = app_actor_crime_faction(ref);
+    const int h = cf ? osk_crime_hold_from_faction(cf) : (int)app_current_hold();
+    return h >= 0 ? (OskHold)h : OSK_HOLD_COUNT;
+}
+/* A guard the player resists. */
+static int app_resisted(u32 ref) {
+    if (!osk_quest_app_sys() || !osk_quest_is_guard(osk_quest_app_sys(), ref)) return 0;
+    const OskHold h = app_guard_hold(ref);
+    return h < OSK_HOLD_COUNT && osk_crime_guard_check(&s_crime, h) == OSK_GUARD_ATTACK;
+}
+/* The holds whose guards fight the player just now, or those with him, a bit each. */
+static u32 app_guards_fighting(void) {
+    OskQuestSys *qs = osk_quest_app_sys();
+    u32 m = 0;
+    for (u32 i = 0; qs && i < OSK_COMBATANTS_MAX; i++) {
+        const OskCombatant *c = osk_combatant_at(i);
+        if (!c || (c->flags & OSK_CBT_F_DEAD) || !(c->flags & OSK_CBT_F_IN_COMBAT) || !osk_quest_is_guard(qs, c->ref_id)) continue;
+        const OskHold h = app_guard_hold(c->ref_id);
+        if (h < OSK_HOLD_COUNT) m |= 1u << h;
+    }
+    return m;
+}
 static s32 app_law_crime_gold(void *user, u32 speaker) {
     (void)user;
     const int h = osk_crime_hold_from_faction(app_actor_crime_faction(speaker));
@@ -4951,6 +5012,7 @@ static void app_law_mirror(void) {
         const u32 f = osk_crime_hold_faction((OskHold)h), v = s_crime.holds[h].violent_bounty;
         const u32 q = s_crime.holds[h].bounty > v ? s_crime.holds[h].bounty - v : 0u;
         if (!f) continue;
+        if (s_law_mirror.valid && !(q | v) && (s_law_mirror.quiet[h] | s_law_mirror.violent[h])) s_law_mirror.cleared = 1;
         if (!s_law_mirror.valid || q != s_law_mirror.quiet[h]) osk_quest_set_crime_gold(qs, f, 0, (s32)q), s_law_mirror.quiet[h] = q;
         if (!s_law_mirror.valid || v != s_law_mirror.violent[h]) osk_quest_set_crime_gold(qs, f, 1, (s32)v), s_law_mirror.violent[h] = v;
     }
@@ -5062,6 +5124,7 @@ static void app_crime_show_arrest(OskHold hold, u32 guard) {
  * what a line's fragment decided that cannot be done inside the VM. */
 static void app_law_frame(void) {
     app_law_mirror();
+    if (s_law_mirror.cleared) s_law_mirror.cleared = 0, app_crime_calm_guards(); /* nothing owed any more, whatever took it away (the last witness is dead) */
     if (s_arrest.jail) {
         const OskHold hold = (OskHold)s_arrest.jail_hold;
         const int paid = s_arrest.jail == 2;
@@ -7291,6 +7354,7 @@ static int cb_forgives(OskCombatant *c) {
 static void quest_on_combat(u32 actor, int state);
 static void cb_angers(OskCombatant *c) {
     c->mood &= (u8)~OSK_MOOD_CALM; /* struck: the spell is broken */
+    c->anger_t = 0.f;
     if (osk_quest_app_sys() && osk_quest_actor_bleeding(osk_quest_app_sys(), c->ref_id)) return; /* on its knees: no blow starts a fight anew */
     if (osk_quest_ignores_combat(osk_quest_app_sys(), c->ref_id)) return; /* held still by a script, or its package has better to do: no blow starts a fight */
     const int k = cb_cap(c->ref_id);
@@ -8446,6 +8510,7 @@ static void cb_console_modes(void) {
     if (s_god_mode) memcpy(CB.pc.av.cur, CB.pc.av.base, sizeof CB.pc.av.cur);
     else if (CB.pc.av.cur[0] < 1.f) CB.pc.av.cur[0] = 1.f;
 }
+#include "app/app_chase.inc.h"
 static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: the world's */
     if (!CB.ok) return;
     const f32 pdt = s_clock.player;
@@ -8710,10 +8775,11 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     memcpy(CB.tip_prev, tip, sizeof tip);
     CB.blade_prev = blade;
     if (CB.cap_n && !free_cam && (CB.frame % 3u) == 0) cb_find_foe((CB.frame / 3u) % CB.cap_n);
+    chase_step(dt);
     for (u32 k = CB.frame % 16u; k < OSK_COMBATANTS_MAX; k += 16u) { /* left behind, through a door or out of the loaded cells: no longer in a fight */
         OskCombatant *c = osk_combatant_at(k);
         OskActorState as;
-        if (!c || !(c->flags & OSK_CBT_F_IN_COMBAT || c->foe) || cb_cap(c->ref_id) >= 0 || (osk_actors_get_loaded(c->ref_id, &as) && as.loaded)) continue;
+        if (!c || !(c->flags & OSK_CBT_F_IN_COMBAT || c->foe) || cb_cap(c->ref_id) >= 0 || chase_on(c->ref_id) || (osk_actors_get_loaded(c->ref_id, &as) && as.loaded)) continue;
         if (c->foe) cb_foe_end(c); /* (its fight with somebody else) */
         if (!(c->flags & OSK_CBT_F_IN_COMBAT)) continue;
         c->flags &= ~(u32)OSK_CBT_F_IN_COMBAT;
@@ -8724,9 +8790,9 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         OskQuestSys *qs = osk_quest_app_sys();
         for (u32 k = 0; k < OSK_COMBATANTS_MAX; k++) {
             OskCombatant *c = osk_combatant_at(k);
-            if (!c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE)) != OSK_CBT_F_HOSTILE || c->last_hit_t <= 60.f || c->last_hit_t >= 1e8f ||
+            if (!c || (c->flags & (OSK_CBT_F_DEAD | OSK_CBT_F_HOSTILE)) != OSK_CBT_F_HOSTILE || fminf(c->last_hit_t, c->anger_t) <= 60.f ||
                 cb_cap(c->ref_id) >= 0) continue;
-            if (osk_quest_actor_hostile_by_nature(qs, c->ref_id, 0)) continue;
+            if (osk_quest_combat_sent(qs, c->ref_id) || osk_quest_actor_hostile_by_nature(qs, c->ref_id, 0)) continue;
             OSK_LOGI("combat: %08x (away) lets it go, %.0f s since the last blow", (unsigned)c->ref_id, (double)c->last_hit_t);
             cb_calm(c->ref_id);
             if (osk_quest_combat_target(qs, c->ref_id) == 0x14u) quest_on_combat(c->ref_id, 0);
@@ -8776,18 +8842,25 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             c->aggro = (u16)range;
             c->ring[0] = ring.warn, c->ring[1] = ring.warn_attack, c->ring[2] = ring.attack;
             c->shy = c->mood & (OSK_MOOD_FRENZY | OSK_MOOD_RALLY) ? 0.f : shy;
+            if (qs && range > 0.f && osk_quest_combat_target(qs, c->ref_id) == 0x14u && !osk_quest_combat_sent(qs, c->ref_id)) { /* the game was saved in their fight: they look for him, and find him or give up */
+                c->flags |= OSK_CBT_F_IN_COMBAT;
+                c->lost_t = OSK_LOST_AFTER_S, c->far_t = 0.f;
+                memcpy(c->last_seen, A.player.pos, sizeof c->last_seen);
+            }
         }
-        /* one only the player's blows made hostile (no faction or script of its own says so) lets it go: when the player
+        /* one only what the player did made hostile (no faction or script of its own says so) lets it go: when the player
          * yields (the weapon put away, no blow for 10 s) or the fight broke off (out of reach, no blow for a minute).
          * Esbern, struck by mistake while he walked behind the main-quest run, stayed the player's foe for good, across
-         * saves, and the run would not travel to him ("a foe comes to us") */
-        if (alive && (c->flags & OSK_CBT_F_HOSTILE) && !c->aggro && !CB.cap_dragon[i] && ((CB.frame + i) % 15u) == 0 &&
-            c->last_hit_t < 1e8f && ((!CB.pc.weapon_drawn && c->last_hit_t > 10.f) || (c->last_hit_t > 60.f && d > keep)) &&
+         * saves, and the run would not travel to him ("a foe comes to us"); guards who had fought for another reason than a
+         * blow, or were loaded in a fight, never let go (#262). Guards the player resists do not mind his empty hands. */
+        const f32 since = fminf(c->last_hit_t, c->anger_t);
+        if (alive && (c->flags & OSK_CBT_F_HOSTILE) && !CB.cap_dragon[i] && !(c->mood & OSK_MOOD_FRENZY) && !c->brawls && ((CB.frame + i) % 15u) == 0 &&
+            ((!CB.pc.weapon_drawn && since > 10.f && !app_resisted(c->ref_id)) || (since > 60.f && d > keep)) && !osk_quest_combat_sent(osk_quest_app_sys(), c->ref_id) &&
             !osk_quest_actor_hostile_by_nature(osk_quest_app_sys(), c->ref_id, CB.caps[i].id)) {
             const int was = (c->flags & OSK_CBT_F_IN_COMBAT) != 0 || osk_quest_combat_target(osk_quest_app_sys(), c->ref_id) == 0x14u;
             cb_calm(c->ref_id);
             if (was) quest_on_combat(c->ref_id, 0);
-            OSK_LOGI("combat: %08x lets it go (%.0f s since the last blow, %.0f away)", (unsigned)c->ref_id, (double)c->last_hit_t, (double)d);
+            OSK_LOGI("combat: %08x lets it go (%.0f s since the last blow, %.0f away)", (unsigned)c->ref_id, (double)fminf(since, 9999.f), (double)d);
         }
         if (alive && !c->regen_done && ((CB.frame + i) % 15u) == 7) cb_npc_regen(c);
         if (alive && ((CB.frame + i) % 15u) == 3) cb_brawls(c, CB.caps[i].id);
@@ -8805,7 +8878,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         const int fights = (c->flags & OSK_CBT_F_IN_COMBAT) != 0, dragon = CB.cap_dragon[i];
         const int notices = app_foe_detects_player(c->ref_id);
         const int able = alive && (c->flags & OSK_CBT_F_HOSTILE) && !CB.pc.dead && !free_cam && !s_combat_ai_disabled;
-        const int sent = osk_quest_combat_target(osk_quest_app_sys(), c->ref_id) == 0x14u; /* (a script sent it) */
+        const int sent = osk_quest_combat_sent(osk_quest_app_sys(), c->ref_id); /* (a script sent it) */
         int threat = OSK_THREAT_NONE;
         if ((c->ring[0] | c->ring[1] | c->ring[2]) && able && !fights && !sent && !c->foe) { /* it only minds who comes near: first it warns */
             const f32 dz = CB.caps[i].feet[2] - A.player.pos[2];
@@ -8835,6 +8908,7 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
             if (now == OSK_LOST_GIVES_UP) {
                 OSK_LOGI("combat: %08x has lost the player (%.0f away)", (unsigned)c->ref_id, (double)d);
                 c->flags &= ~(u32)OSK_CBT_F_IN_COMBAT;
+                if (!sent && !osk_quest_actor_hostile_by_nature(osk_quest_app_sys(), c->ref_id, CB.caps[i].id)) cb_calm(c->ref_id); /* (it had only what he did against him) */
                 quest_on_combat(c->ref_id, 0);
             }
         }
@@ -8917,10 +8991,13 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
                     else reach = 1e5f, tg = 3;
                 }
             }
+            f32 door[3];
+            const int by_door = (tg == 1 || tg == 2) && c->flees && !dragon && !back && !frozen && chase_flees(c, CB.caps[i].feet, to, door);
+            if (by_door) to = door, reach = 48.f, back = 1;
             osk_actors_set_combat_target(c->ref_id, to, reach);
             if (tg < 3) cb_foe_seen(c, i, tg == 2 ? fk : -1);
             if (((CB.frame + i) % 30u) == 0 || !c->target) c->flees = (u8)cb_flees(c, i);
-            osk_actors_set_combat_flee(c->ref_id, c->flees);
+            osk_actors_set_combat_flee(c->ref_id, c->flees && !by_door);
             if (tg == 4) osk_actors_threatens(c->ref_id, threat == OSK_THREAT_NOW);
             else if (tg == 3) osk_actors_combat_soft(c->ref_id);
             else if (tg == 5) {
@@ -8958,20 +9035,25 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
     /* Crime: weapon-sheathe yield and periodic nearby guard arrest check. */
     if (CB.guard_cd > 0.f) CB.guard_cd = fmaxf(0.f, CB.guard_cd - dt);
     if (!frozen && !free_cam && !CB.pc.dead && !osk_dialogue_active() && !osk_ui_active()) {
-        const OskHold hold = app_current_hold();
-        const u32 bounty = s_crime.holds[hold].bounty;
-        if (CB.was_drawn && !CB.pc.weapon_drawn && bounty > 0) {
+        u32 owes = 0; /* the holds he owes, a bit each */
+        for (u32 h = 0; h < OSK_HOLD_COUNT; h++) owes |= (u32)(s_crime.holds[h].bounty > 0) << h;
+        if (owes && CB.was_drawn && !CB.pc.weapon_drawn) { /* to the guards who fight him, whoever's they are (on a border, not the place's) */
+            const u32 fight = app_guards_fighting() & owes, here = 1u << app_current_hold();
+            OskHold hold = fight & here || !fight ? app_current_hold() : OSK_HOLD_COUNT;
+            for (u32 h = 0; h < OSK_HOLD_COUNT && hold == OSK_HOLD_COUNT; h++) if (fight >> h & 1u) hold = (OskHold)h;
             if (osk_crime_yield(&s_crime, hold)) {
                 app_crime_calm_guards();
                 app_crime_show_arrest(hold, 0);
             }
-        } else if (bounty > 0 && CB.guard_cd <= 0.f && (CB.frame % 30u) == 0u && (!app_in_jail() || s_jail.escaping)) {
+        } else if (owes && CB.guard_cd <= 0.f && (CB.frame % 30u) == 0u && (!app_in_jail() || s_jail.escaping)) {
             for (u32 i = 0; i < CB.cap_n; i++) {
                 OskCombatant *c = osk_combatant_get(CB.cap_ref[i]);
                 if (!c || (c->flags & OSK_CBT_F_DEAD)) continue;
                 const f32 gdx = CB.caps[i].feet[0] - A.player.pos[0], gdy = CB.caps[i].feet[1] - A.player.pos[1];
                 if (gdx * gdx + gdy * gdy > 380.f * 380.f) continue;
-                if (!app_is_guard(CB.cap_ref[i], CB.caps[i].id, hold)) continue;
+                if (!app_is_guard(CB.cap_ref[i], CB.caps[i].id, OSK_HOLD_COUNT)) continue;
+                const OskHold hold = app_guard_hold(CB.cap_ref[i]); /* (the law he keeps, not the place's) */
+                if (hold == OSK_HOLD_COUNT) continue;
                 const OskGuardReaction ga = osk_crime_guard_check(&s_crime, hold);
                 if (ga == OSK_GUARD_WARN || ga == OSK_GUARD_ARREST) { app_crime_show_arrest(hold, c->ref_id); break; }
                 if (ga == OSK_GUARD_ATTACK) { cb_angers(c); CB.guard_cd = 10.f; break; }
@@ -8979,6 +9061,10 @@ static void combat_frame(OskAppFrame *F, const OskInput *in, f32 dt) { /* dt: th
         }
     }
     CB.was_drawn = CB.pc.weapon_drawn;
+    if (!frozen) { /* resisting arrest wears off (twice a second is enough) */
+        static f32 t;
+        if ((t += dt) >= 0.5f) osk_crime_time(&s_crime, t, app_guards_fighting()), t = 0.f;
+    }
     app_law_frame();
     cb_console_modes();
     if (!frozen && !free_cam) app_jail_frame(), app_trespass_frame(dt);
@@ -11785,7 +11871,7 @@ void osk_app_new_game(int intro) {
     osk_mount_init(&s_mount);
     sit_forget();
     osk_sit_init(&s_sit);
-    grab_forget(), orders_forget();
+    grab_forget(), orders_forget(), chase_forget();
     summon_reset();
     beast_forget();
     vampire_forget(0);
@@ -13659,6 +13745,7 @@ static void quest_step(f32 dt, const OskInput *in) {
     if (s_save_hurry && (!osk_quest_app_sys() || !osk_quest_starts_pending(osk_quest_app_sys()))) s_save_hurry = 0;
     if (osk_quest_app_sys())
         osk_quest_sys_set_start_slice(osk_quest_app_sys(), DR.phase != OSK_APP_TRANSITION_NONE || s_save_hurry ? 4000u : 200u);
+    osk_quest_set_loading(osk_quest_app_sys(), DR.phase == OSK_APP_TRANSITION_LOADING);
     osk_quest_update(dt, A.player.pos, DR.phase != OSK_APP_TRANSITION_NONE ? 1500u : 800u);
     dress_step();
     if (s_door_held_t > 0.f) s_door_held_t -= dt;
@@ -15032,6 +15119,7 @@ void osk_app_hour_passes(int sleeping, int first, int last) {
         else if (c && c->mood_t > 0.f) c->mood_t = 1e-5f; /* (the next frame ends it) */
     }
     osk_combatants_update(hour, &CB.gmst);
+    osk_crime_time(&s_crime, hour, 0u); /* (nobody waits in a fight) */
     if (CB.ok && !CB.pc.dead) memcpy(CB.pc.av.cur, CB.pc.av.base, sizeof CB.pc.av.cur);
     world_sys_ensure();
     osk_blessings_advance_game_hours(&s_bless, 1.f);
@@ -19640,7 +19728,10 @@ const OskAppFrame *osk_app_frame(const OskInput *in, f32 dt) {
         if (g_osk_app_leave_out & OSK_LEAVE_IMOD) memset(&s_imod, 0, sizeof s_imod), memset(&F->post, 0, sizeof F->post);
         osk_env_set_imod(&A.env, &s_imod);
         F->view.under_water = eye_water(F->view.cam_pos);
+        const f32 pace = A.env.timescale;
+        if (DR.phase == OSK_APP_TRANSITION_LOADING) A.env.timescale = 0.f; /* (the clock stands still behind a loading screen) */
         osk_env_update(&A.env, dt, &A.env_state);
+        A.env.timescale = pace;
         cell_fog_apply();
         osk_env_apply_frame_view(&A.env_state, &F->view);
         if (!F->view.interior) /* sun.txt: stand-in for the shadows Skyrim's sun casts (there are none here) */
@@ -20598,7 +20689,7 @@ OskResult osk_app_load_state(const void *data, u32 size) {
         osk_mount_init(&s_mount);
         sit_forget();
         osk_sit_init(&s_sit);
-        grab_forget(), orders_forget();
+        grab_forget(), orders_forget(), chase_forget();
         summon_reset();
         beast_forget();
         vampire_forget(1);

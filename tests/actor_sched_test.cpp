@@ -242,16 +242,31 @@ int main() {
     CHECK(osk_sched_loc_eq(s.loc, cellar) && s.pos[0] == 50.f && s.entry == 0);
     // go back outside: P_TRAVEL (stage < 10, alias empty) -> the field, which takes walking time
     g_stage = 0;
-    CHECK(osk_sched_sim_step(&t, &s, 12.01f, 0, allow, house, nullptr, nullptr) == 0);
+    CHECK(osk_sched_sim_step(&t, &s, 12.f, 0, allow, house, nullptr, nullptr) == 0);
     CHECK((s.flags & OSK_SIM_F_TRAVEL) && osk_sched_loc_eq(s.loc, cellar) && s.travel_len > 0.f);
     const f32 len = s.travel_len;
     std::printf("cellar -> field: %.3f game hours on the road\n", (double)len);
     CHECK(len > osk_sched_travel_hours(2500.f, 2) && len < osk_sched_travel_hours(4500.f, 2));
-    f32 hr = 12.01f;
+    // #263: whoever goes through a door is behind it from then on, and walks on from there
+    const auto after = [&](f32 seconds) {
+        OskSimActor w = s;
+        (void)osk_sched_sim_step(&t, &w, 12.f + seconds * OSK_SCHED_TIMESCALE / 3600.f, 0, allow, house, nullptr, nullptr);
+        return w;
+    };
+    OskSimActor w = after(0.5f);  // 64 units to the cellar's door, 90 a second
+    CHECK(osk_sched_loc_eq(w.loc, cellar) && !(w.flags & OSK_SIM_F_DOOR) && w.pos[0] < 50.f && w.pos[0] > 5.f);
+    w = after(2.f);  // just through it: at its other side
+    CHECK(osk_sched_loc_eq(w.loc, house) && (w.flags & OSK_SIM_F_DOOR) && w.pos[0] == 200.f && w.pos[1] == 0.f);
+    w = after(7.7f);  // 6 s for the door, a second's walk towards the next one
+    CHECK(osk_sched_loc_eq(w.loc, house) && w.pos[0] < 130.f && w.pos[0] > 90.f);
+    w = after(24.f);  // through both, out in the field, and on his way across it
+    CHECK(osk_sched_loc_eq(w.loc, ext) && (w.flags & OSK_SIM_F_TRAVEL) && w.pos[0] > 1000.f && w.pos[0] < 1600.f);
+    f32 hr = 12.f;
     int moved = 0, steps = 0;
     while (!moved && steps < 200) { hr += 0.01f; moved = osk_sched_sim_step(&t, &s, hr, 0, allow, house, nullptr, nullptr); steps++; }
     CHECK(moved && osk_sched_loc_eq(s.loc, ext) && s.pos[0] == 3000.f && !(s.flags & OSK_SIM_F_TRAVEL));
-    CHECK(std::fabs((hr - 12.01f) - len) < 0.02f);  // arrived after the walking time
+    CHECK(!(s.flags & OSK_SIM_F_DOOR));
+    CHECK(std::fabs((hr - 12.f) - len) < 0.02f);  // arrived after the walking time
     g_stage = 10;
     (void)osk_sched_sim_step(&t, &s, hr + 5.f, 0, allow, house, nullptr, nullptr);  // clock jump: arrives at once
     CHECK(osk_sched_loc_eq(s.loc, cellar) && s.pos[0] == 50.f);
