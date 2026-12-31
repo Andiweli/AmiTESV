@@ -52,6 +52,14 @@ static bool get_off() {
     ig_press(OSK_BTN_CROSS, 1);
     return ig_until(150, [] { return !M().active; });
 }
+// Whom the road sends (duelling mages, a traveller with something to say) is not part of this: away with them
+static void nobody_else(u32 horse) {
+    int gone = 0;
+    for (const OskActorState &o : ig_actors())
+        if (o.ref_id >> 24 == 0xFFu && o.ref_id != horse && !o.dead) { char t[48]; std::snprintf(t, sizeof t, "%08x.disable", (unsigned)o.ref_id), ig_console(t), gone++; }
+    if (gone) ig_idle(5);
+    ig_until(600, [] { return !osk_dialogue_active(); });
+}
 static OskInput stick(f32 y, u32 buttons = 0, f32 x = 0.f) {
     OskInput i{};
     i.lx = x, i.ly = y, i.buttons = i.pressed = buttons;
@@ -136,6 +144,7 @@ static void fight(u32 horse) {
     IG_CHECK(osk_app_combat_info()->weapon_drawn, "he draws his sword in the saddle");
     const f32 *c = ig_frame()->view.cam_pos;
     IG_CHECK(ig_dist(ig_player(), {c[0], c[1], c[2]}) < 400.f && c[2] > M().pos[2] + 200.f, "and the view comes nearer and higher: %.0f away, %.0f up", (double)ig_dist(ig_player(), {c[0], c[1], c[2]}), (double)(c[2] - M().pos[2]));
+    nobody_else(horse);
     const f32 hp = ig_health(horse);
     for (int i = 0; i < 4; i++) ig_press(OSK_BTN_R, 45);
     IG_CHECK(ig_health(horse) >= hp - 0.01f, "his blows do not touch his horse: %.0f of %.0f", (double)ig_health(horse), (double)hp);
@@ -357,6 +366,7 @@ static void stables() {
         const OskCrimeSave b = ig_crime();
         IG_CHECK(b.holds[OSK_HOLD_EASTMARCH].bounty == a.holds[OSK_HOLD_EASTMARCH].bounty + 100u, "seen, it costs 100 gold in Eastmarch (%u)", (unsigned)b.holds[OSK_HOLD_EASTMARCH].bounty);
         IG_CHECK(osk_quest_last_horse(ig_qs()) == SKULVARS, "the player's own is still the one that comes along");
+        nobody_else(0x0009848Cu);
         IG_CHECK(goes({136000.f, 20000.f, -12700.f}), "away on it");
         IG_CHECK(M().active && M().horse_ref == 0x0009848Cu, "in its saddle");
         where(SKULVARS, &p, &w);
@@ -552,6 +562,7 @@ void ig_horses(const std::string &data) {
     if (!south_of_whiterun(data)) return;
     ig_console("killall");
     ig_idle(90);
+    nobody_else(0);
     const u32 horse = put(0x00068D03u, 260.f, 0.f, 0.f);
     IG_CHECK(horse != 0, "a horse %08X", (unsigned)horse);
     stand_beside(horse, true);
@@ -566,6 +577,7 @@ void ig_horses(const std::string &data) {
         behind = std::fmax(behind, std::hypot(c[0] - M().pos[0], c[1] - M().pos[1]));
     }
     IG_CHECK(behind > 400.f && behind < 470.f, "seen from behind, %.0f away", (double)behind);
+    nobody_else(horse);
     IG_CHECK(get_off(), "and off");
     OskActorState s{};
     state(horse, &s);

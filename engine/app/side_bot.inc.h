@@ -475,6 +475,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         }
         return;
     }
+    if (g->how == OSK_SIDE_TRIGGER && SIDE.t > 1.f && osk_quest_ref_disabled(qs, g->ref)) { side_done("sprung"); return; } /* (it goes off once: the moths of the Ancestor Glade) */
     if (g->how == OSK_SIDE_CAST && osk_quest_ref_disabled(qs, g->ref)) { if (SIDE.hit || SIDE.t > g->secs) side_done(SIDE.hit ? "done, and gone" : "not there"); return; }
     if (g->how == OSK_SIDE_PRACTISE) { /* (what takes a player an evening: a new level is what some quests wait for) */
         static const char *const k_skill[] = {"Block", "OneHanded", "LightArmor", "HeavyArmor", "Marksman", "Destruction", "Alteration", "Restoration"};
