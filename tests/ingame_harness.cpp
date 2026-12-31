@@ -433,7 +433,8 @@ bool ig_approach(u32 ref, f32 up) {
             lies();
             const IgV3 from = {mid.x - std::sin(h) * d, mid.y - std::cos(h) * d, at.z + 8.f + up};
             ig_stand(from, h);
-            for (f32 z = 1e9f; std::fabs(ig_player().z - z) > 0.5f && at.z - ig_player().z < 190.f;) z = ig_player().z, ig_idle(2); // until he stands
+            f32 z = 1e9f;
+            for (int i = 0; i < 90 && std::fabs(ig_player().z - z) > 0.5f && at.z - ig_player().z < 190.f; i++) z = ig_player().z, ig_idle(2); // until he stands (in a wall he never does)
             const IgV3 p = ig_player();
             if (std::fabs(p.z - at.z) > 190.f || std::hypot(p.x - from.x, p.y - from.y) > 60.f) continue; // it fell, or was pushed off
             lies();
