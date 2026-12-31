@@ -522,6 +522,33 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
             if (SC.waited == 0.f) { osk_app_travel(in ? 0 : q, in ? q : 0, v, v[3]); return 0; }
             if (F->transition != OSK_APP_TRANSITION_NONE || SC.waited < 1.f) return 0;
         }
+        else if (!strcmp(cmd, "begin")) { /* QUST LCTN: as the story manager starts it when he comes there */
+            u32 loc = 0;
+            sscanf(a, "%x %x", &q, &loc);
+            printf("script: %s begins: %d\n", osk_quest_edid(qs, q), osk_quest_start_at(qs, q, loc));
+        }
+        else if (!strcmp(cmd, "there")) { /* QUEST [OFF]: where its open objectives lead, and nothing else done there */
+            static OskQuestTarget t[16];
+            char name[64] = "";
+            sscanf(a, "%63s %f", name, &v[3]);
+            if (SC.waited == 0.f) {
+                const u32 n = osk_quest_active_targets(qs, t, 16);
+                u32 k = 0;
+                while (k < n && strcasecmp(osk_quest_edid(qs, t[k].quest), name)) k++;
+                if (k == n) printf("script: %s leads nowhere\n", name);
+                else {
+                    const u32 to = t[k].container ? t[k].container : t[k].alias_ref;
+                    u32 w = t[k].world, c = t[k].cell;
+                    f32 p[3];
+                    memcpy(p, t[k].pos, 12);
+                    (void)osk_quest_ref_position(qs, to, p, &w, &c);
+                    printf("script: %s objective %u: to %08x (for %08x) at %.0f %.0f %.0f world %08x cell %08x\n", name, t[k].objective, to, t[k].alias_ref, (double)p[0], (double)p[1], (double)p[2], w, c);
+                    p[0] += v[3], p[2] += 20.f;
+                    osk_app_travel(c ? 0 : w, c, p, 0.f);
+                    return 0;
+                }
+            } else if (F->transition != OSK_APP_TRANSITION_NONE || SC.waited < 1.f) return 0;
+        }
         else if (!strcmp(cmd, "activate")) {
             if (a[0] == '@') q = nearest_body(F->player_pos).ref_id;
             else sscanf(a, "%x", &q);

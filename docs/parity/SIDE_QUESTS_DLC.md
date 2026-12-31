@@ -14,21 +14,21 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**25 of 112 are played to the end**, 5 more with a hand, 82 are not; 1 are cut.
+**24 of 112 are played to the end**, 7 more with a hand, 81 are not; 1 are cut.
 
-## Dawnguard: 6 of 14
+## Dawnguard: 5 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
 | DLC1VQ00 | yes | 200 |  |
 | DLC1VQ01MiscObjective | yes | 250 |  |
-| DLC1VQ01 | yes | 200 |  |
+| DLC1VQ01 | helped | 200 | helped in a fight: fight with 0201a5a2 over 300 s, beaten down to 10% health |
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
 | DLC1VQElder | no | 10 | the run's time was up at stage 10 |
 | DLC1VQElderHandler | no | 20 | the run's time was up at stage 20 |
-| DLC1VQ04 | no | 110 | stage 110, running: 2400 s without a new stage, at (2340 1916 7365) cell 0200285a world 02007202; open objective: 110 "Become partially soul trapped"; 120 "Enter the Soul Cairn" |
+| DLC1VQ04 | no | 30 | stage 30, running: 2400 s without a new stage, at (1683 1998 2149) cell 00000000 world 02007202; open objective: 30 "Investigate the moondial" |
 | DLC1VQ05 | no |  | did not begin |
 | DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | DLC1VQ06 | no |  | did not begin |
@@ -39,7 +39,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC1VampireBaseIntro | no | 30 | stage 30, running: 2400 s without a new stage, at (-2132 -4161 5732) cell 02005eab world 0000003c; open objective: 30 "Fill the Chalice from the spring" |
+| DLC1VampireBaseIntro | no | 30 | stage 30, running: 2400 s without a new stage, at (-3483 956 6623) cell 02005eab world 0000003c; open objective: 30 "Fill the Chalice from the spring" |
 | DLC1VampireTutorial | no | 200 | the run's time was up at stage 200 |
 | DLC1VQ03Vampire | no |  | did not begin |
 
@@ -53,9 +53,9 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1RH03 | yes |  |  |
 | DLC1RH04 | yes |  |  |
 | DLC1RH05 | yes |  |  |
-| DLC1RH06 | no |  |  |
+| DLC1RH06 | no |  | did not begin |
 | DLC1RH07 | yes |  |  |
-| DLC1RH08 | no |  | did not begin |
+| DLC1RH08 | no |  |  |
 
 ## Dawnguard, the vampires' work: 0 of 11
 
@@ -79,7 +79,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC01SoulCairnHorseQuest2 | no |  | not played yet |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | no | 135 | stage 135, running: 2400 s without a new stage, at (13339 -1280 12801) cell 00078124 world 0000003c; open objective: 130 "Search for the Aetherium Shards (1/4)" |
+| DLC1LD | no | 190 | stage 190, running: 2400 s without a new stage, at (13256 7229 1353) cell 02005734 world 0000003c; open objective: 190 "Find the Aetherium Forge" |
 | DLC1Surgery | yes | 50 |  |
 | DLC1VQDragon | no |  | stage 0, running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |
@@ -134,11 +134,11 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2TT1 | yes | 500 |  |
 | DLC2TT1b | yes | 300 |  |
 | DLC2TT2 | no |  | did not begin |
-| DLC2TTF1 | no | 10 | the run's time was up at stage 10 |
+| DLC2TTF1 | no | 200 | stage 200, running: 2400 s without a new stage, at (185477 66690 -14112) cell 00000000 world 0000003c; open objective: 200 "Talk to Talvas" |
 | DLC2TTF2 | no |  |  |
 | DLC2TTR1 | no |  | did not begin |
-| DLC2TTR2 | helped | 300 | set down 45164 units on: no way there on foot |
-| DLC2TTR3a | no |  | did not begin: stage 0, not running: 2400 s without a new stage, at (4 -237 13) cell 04017729 world 04000800 |
+| DLC2TTR2 | helped | 300 | set down behind the door 159 units on: no way there on foot |
+| DLC2TTR3a | no |  | did not begin |
 | DLC2TTR3b | no |  | did not begin |
 | DLC2TTR4a | no |  |  |
 | DLC2TTR4b | no |  | did not begin |
@@ -150,9 +150,9 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC2MHMisc | no |  | did not begin |
+| DLC2MHMisc | no |  | did not begin: stage 0, not running: no way on, at (67605 59103 5308) cell 00000000 world 04000800 |
 | DLC2MH01 | yes | 200 |  |
-| DLC2MH02 | no | 205 | stopped at stage 205 without being completed |
+| DLC2MH02 | no |  |  |
 | DLC2ThirskFFElmus | no |  | not played yet |
 | DLC2ThirskFFElmusBack | no |  | not played yet |
 | DLC2ThirskFFHalbarn | no |  | not played yet |
@@ -176,7 +176,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC2BlackBook07Quest | no |  | not played yet |
 | DLC2KagrumezQST | no |  | not played yet |
 | DLC2dunHaknirTreasureQSTMisc | yes | 20 |  |
-| DLC2dunHaknirTreasureQST | no | 90 | stage 90, running: 2400 s without a new stage, at (1149 3398 -192) cell 040142f6 world 04000800; open objective: 90 "Defeat Haknir Death-Brand" |
+| DLC2dunHaknirTreasureQST | helped | 200 | set down 76572 units on: no way there on foot |
 | DLC2dunFrostmoonQSTMisc | no |  | not played yet |
 | DLC2dunKolbjornMiscQST | yes | 30 |  |
 | DLC2dunKolbjornQST | no | 140 | stage 140, running: 2400 s without a new stage, at (-1802 1022 1690) cell 040142ee world 04000800; open objective: 75 "Wait for a message from Ralis" |

@@ -1434,6 +1434,13 @@ int osk_quest_start(OskQuestSys *qs, u32 quest) {
     return 1;
 }
 
+int osk_quest_start_at(OskQuestSys *qs, u32 quest, u32 loc) {
+    const OskStoryEvent ev = {.type = OSK_FOURCC('C', 'L', 'O', 'C'), .ref1 = OSK_PLAYER_REF, .loc2 = loc}, *saved = qs->cur_event;
+    qs->cur_event = &ev;
+    const int r = osk_quest_start(qs, quest);
+    qs->cur_event = saved;
+    return r;
+}
 int osk_q_start_deferred(OskQuestSys *qs, u32 quest, const OskStoryEvent *ev) {
     int qi;
     const OskRecQust *q = qrow(qs, quest, &qi);

@@ -224,6 +224,7 @@ u64 osk_quest_sys_menu_update(OskQuestSys *qs, f32 real_dt, u32 budget_us);
 
 /* ---- quest API (also what the natives call) ---- */
 int osk_quest_start(OskQuestSys *qs, u32 quest);
+int osk_quest_start_at(OskQuestSys *qs, u32 quest, u32 loc); /* ... as if the player had just come to that location (tests) */
 void osk_quest_stop(OskQuestSys *qs, u32 quest);
 int osk_quest_set_stage(OskQuestSys *qs, u32 quest, u32 stage); /* 1 if set */
 int osk_quest_get_stage(const OskQuestSys *qs, u32 quest);

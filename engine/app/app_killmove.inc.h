@@ -346,7 +346,7 @@ static void km_look(f32 dt) {
         const int mine = osk_body_clip_ask(p), his = osk_actors_clip_ready(KM.ref, KM.clip_v, KM.place);
         KM.clip = mine > 0 && his > 0 ? mine : 0;
         if (mine > 0) KM.clip1 = km_first(KM.name);
-        if (mine < 0 || his < 0) KM.name = NULL; /* (data converted before, or a skeleton of another kind) */
+        if (mine < 0 || his < 0) { OSK_LOGI("combat: finishing move %s is not in the data (%d %d)", KM.name, mine, his); KM.name = NULL; } /* (data converted before, or a skeleton of another kind) */
     }
 }
 /* 1stPRandom, the first of the paths after the dragons', and 1stPFailsafeCam: through his own eyes a third of them stay there. */
