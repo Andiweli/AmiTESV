@@ -20121,6 +20121,7 @@ OskResult osk_app_load_state(const void *data, u32 size) {
         s_world_sys_inited = 1;
         const void *bp = osk_save_find(&img, OSK_SAVE_CHUNK_BLESS, &n, NULL);
         if (bp) osk_blessings_save_apply(&s_bless, bp, n);
+        osk_blessings_set_scripted(&s_bless, osk_quest_app_sys() != NULL); /* (or a vampire's powers were given here, and taken from the scripts later) */
         app_magic_sync_afflictions(&s_bless);
         const void *cp = osk_save_find(&img, OSK_SAVE_CHUNK_CRIME, &n, NULL);
         if (cp && osk_crime_save_apply(&s_crime, cp, n)) app_crime_chests_fill();
@@ -20512,7 +20513,8 @@ static int app_stand_up(u32 ref, int gets_up) {
     if (!osk_actors_revive(ref, gets_up)) return 0;
     OskCombatant *c = osk_combatant_get(ref);
     if (c) {
-        c->flags &= ~(u32)(OSK_CBT_F_DEAD | OSK_CBT_F_IN_COMBAT);
+        c->flags &= ~(u32)(OSK_CBT_F_DEAD | OSK_CBT_F_IN_COMBAT | OSK_CBT_F_HOSTILE); /* (whose foe he is now is asked anew: Durnehviir's factions change with it) */
+        c->foe = 0, c->aggro = 0;
         memcpy(c->av.cur, c->av.base, sizeof c->av.cur);
         c->stagger_t = c->bleed_t = c->bleed_dps = c->paralyze_t = 0.f;
     }

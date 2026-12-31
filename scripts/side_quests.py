@@ -165,7 +165,8 @@ if DLC:
     STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
               "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
-    AFTER = [("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
+    AFTER = [("DLC1HunterBaseStage2/DLC1HunterBaseStage2", "DLC1RH06 DLC1RH08"),  # (Florentius gives them, whom that quest brings in)
+             ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
              ("dawnguard/DLC1VQ05", "DLC01SoulCairnHorse DLC1VQSaint DLC1VQDragon DLC1VQ05Soul"), ("dawnguard/DLC1VQ07", "DLC1VQFV"),
              ("dragonborn/DLC2MQ02", "DLC2")]
     HOME = {}
@@ -173,6 +174,7 @@ if DLC:
         for _q in _l.split():
             HOME.setdefault(_q, _n)
     CUT, SETUP, FRAMES, REDRAW, ROUNDS, SAVE_AT, ENDS_AT = {}, {}, {}, set(), {}, {}, {}
+    ENDS_AT.update(DLC1VampireTutorial=200)  # (it stops there; no stage says it is complete)
     ENDS_AT.update(BYOHHouseFalkreath=1010, BYOHHousePale=1010, BYOHHouseHjaalmarch=1010)  # (the house stands: what is built on comes as the player likes)
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's

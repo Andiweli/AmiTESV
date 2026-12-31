@@ -108,9 +108,20 @@ static const Step k_steps[] = {
     /* Lost to the Ages: the book (Dragonsreach has one), and the five chimes of Arkngthamz' Tonal Lock in their order */
     {"DLC1LD_Misc", 0, 0, OSK_SIDE_VISIT, 0x1A67Eu, 500, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_TAKE, 0x02006755u, 0, 0}, {"DLC1LD_Misc", 0, 0, OSK_SIDE_WEAR, 0, 0x02004D5Bu, 0},
     {"DLC1LD", 141, 148, OSK_SIDE_VISIT, 0x0200B62Eu, 500, 0}, {"DLC1LD", 141, 148, OSK_SIDE_TAKE, 0x0200B62Eu, 0, 0}, /* (Deep Folk Crossing: Katria's journal tells of it) */
+    {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x0201644Bu, FIREBOLT, 1300}, {"DLC1LD", 190, 190, OSK_SIDE_CAST, 0x020164ABu, FIREBOLT, 1300}, /* (the forge's hall: two of the same over its door) */
+    {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015368u, 0, 0}, {"DLC1LD", 195, 196, OSK_SIDE_USE, 0x02015369u, 0, 0}, /* (the steam) */
     CHIME(0x0200784Bu, 1200), CHIME(0x0200784Fu, 1200), CHIME(0x02007844u, 500), CHIME(0x02007847u, 500), CHIME(0x0200784Au, 1200),
     /* Harkon's lesson: into the Vampire Lord, down on the ground for a while (side_bot.inc.h), and back */
     {"DLC1VampireTutorial", 30, 40, OSK_SIDE_SHOUT, 0, 0x0200283Bu, 0}, {"DLC1VampireTutorial", 30, 40, OSK_SIDE_WAIT, 0, 0, -120}, {"DLC1VampireTutorial", 50, 50, OSK_SIDE_SHOUT, 0, 0x0200CD5Cu, 0},
+    /* The Ancestor Glade: the knife, the bark of a tree, seven swarms of moths that follow it, and the scrolls in the light */
+    {"DLC1VQ06", 10, 19, OSK_SIDE_USE, 0x02010A2Cu, 0, 0}, {"DLC1VQ06", 20, 29, OSK_SIDE_USE, 0x02019329u, 0, 0},
+    {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Cu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Bu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C640u, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C641u, 0, 0},
+    {"DLC1VQ06", 50, 69, OSK_SIDE_VISIT, 0x02009051u, 60, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WEAR, 0, 0x020118F9u, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WAIT, 0, 0, -60},
+    /* the Moth Priest, beaten: the vampires' charm makes him the court's thrall */
+    {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_USE, 0x02007B88u, 0x101, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, /* (it holds him for half a minute, once a day) */
+    /* Durnehviir is called to the fields by the western watchtower, three times: each time he teaches a word */
+#define CALLS(st) {"DLC1VQDragon", st, st, OSK_SIDE_VISIT, 0x000DB889u, 500, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_SHOUT, 0, 0x020030D2u, 0}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, -60}, {"DLC1VQDragon", st, st, OSK_SIDE_WAIT, 0, 0, 2}
+    CALLS(35), CALLS(40), CALLS(50),
     /* Castle Volkihar's moondial: the three crests lie about the courtyard */
     {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011722u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011721u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_TAKE, 0x02011720u, 0, 0},
     {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CAu, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116C9u, 0, 0}, {"DLC1VQ04", 25, 30, OSK_SIDE_USE, 0x020116CBu, 0, 0},
@@ -292,6 +303,8 @@ static const Step k_steps[] = {
     {"RelationshipMarriage", 15, 15, OSK_SIDE_WEAR, 0, 0xC891Bu, 0}, {"RelationshipMarriage", 15, 15, OSK_SIDE_TALK, 0x65AB3u, 0x74DDBu, 0}, {"RelationshipMarriage", 15, 15, OSK_SIDE_TALK, 0x65AB3u, 0x74DDAu, 0}, /* (he asks Temba, whose bear pelts he brought: she must be a friend) */
     {"RelationshipMarriage", 20, 20, OSK_SIDE_TALK, 0x19DD5u, 0x26AE7u, 0}, {"RelationshipMarriage", 30, 30, OSK_SIDE_WAIT, 0, 8, 1},
     {"DA04", 0, 40, OSK_SIDE_TAKE, 0x32795u, 0x2D512u, -1}, {"@56C1B", 0, 0, OSK_SIDE_USE, 0xAA001u, 0, -1}, /* (the book is still in its cube; a trap's plate) */
+    /* (Mzark: the runed lexicon waits inside the console until the machine is through; the scroll comes down first, then the cube is taken out) */
+    {"DA04", 20, 29, OSK_SIDE_TAKE, 0xC4DDBu, 0x2D512u, -1}, {"DA04", 20, 29, OSK_SIDE_USE, 0x88268u, 1, 0}, {"DA04", 20, 29, OSK_SIDE_USE, 0x88269u, 0, 0},
     {"DA04", 40, 40, OSK_SIDE_TALK, 0x3278Eu, 0, 0}, /* (the eye in the way out lets nobody by who has not heard him) */
     {"DA04", 40, 40, OSK_SIDE_KILL, 0x530C4u, 0, 0}, {"DA04", 40, 40, OSK_SIDE_USE, 0x530C4u, 1, 0},
     {"DA04", 40, 40, OSK_SIDE_USE, 0x5569Fu, 1, 0}, {"DA04", 40, 40, OSK_SIDE_USE, 0x16A19u, 1, 0},
@@ -448,7 +461,7 @@ int side_puzzle_leave(u32 cell, u32 ref) {
 int side_puzzle_shut_away(OskQuestSys *qs, u32 ref) {
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_steps); i++) {
         const Step *s = &k_steps[i];
-        if (s->how != OSK_SIDE_TAKE || s->ref != ref || !(s->amount < 0.f)) continue;
+        if (s->how != OSK_SIDE_TAKE || !(s->amount < 0.f) || (s->ref != ref && s->ref != osk_quest_ref_container(qs, ref))) continue;
         const s32 at = osk_quest_get_stage(qs, s->item);
         if (at >= s->from && at <= s->to) return 1;
     }
@@ -499,6 +512,7 @@ static int steps(OskQuestSys *qs, u32 quest, const char *id, s32 stage, u32 at, 
     }
     if ((s->how == OSK_SIDE_USE || s->how == OSK_SIDE_TAKE) && side_puzzle_leave(qs->player_cell, ref)) return -1;
     if (s->how == OSK_SIDE_TAKE && s->amount < 0.f) return -1;
+    if (s->how == OSK_SIDE_TRIGGER && ref && osk_quest_ref_disabled(qs, ref)) return -1; /* (gone once somebody was in it: the moths) */
     if (s->how == OSK_SIDE_KILL && ref == LYDIA && quest == 0x4D8D6u) { /* (once the pillar holds her, not before) */
         OskScriptValue v = {0};
         if (osk_script_form_get_var(qs->vm, quest, 0, osk_script_name(qs->vm, "::PillarTrappedVictim_var"), &v) == OSK_OK && !v.v.i) return -1;

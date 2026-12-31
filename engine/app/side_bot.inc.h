@@ -364,7 +364,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         side_done("dropped and taken");
         return;
     }
-    s_pc.wanted = g->how == OSK_SIDE_USE ? (int)g->item : 0; /* (the choice a perk offers on a body) */
+    s_pc.wanted = g->how == OSK_SIDE_USE ? (int)(g->item & 0xFFu) : 0; /* (the choice a perk offers on a body; 0x100: on one who lives) */
     if (g->how == OSK_SIDE_CAST && !g->ref) {
         if (!SIDE.hit && bot_cast_start(g->item, NULL)) SIDE.hit = 1;
         else if (!SIDE.hit || !bot_casting()) side_done(SIDE.hit ? "on himself" : "cannot cast it");
@@ -427,7 +427,7 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         if (g->how == OSK_SIDE_TALK && osk_quest_ref_dead(qs, g->ref)) { side_done("is dead"); return; }
         if (g->how == OSK_SIDE_LOOT) SIDE.kill = osk_quest_ref_dead(qs, g->ref) ? 0 : g->ref;
     }
-    const int choice = g->how == OSK_SIDE_USE && g->item && osk_quest_ref_is_actor(qs, g->ref); /* (his blood, once he is dead) */
+    const int choice = g->how == OSK_SIDE_USE && g->item && !(g->item & 0x100u) && osk_quest_ref_is_actor(qs, g->ref); /* (his blood, once he is dead) */
     if (SIDE.t <= dt) s_pc.did = 0;
     if (choice) SIDE.kill = osk_quest_ref_dead(qs, g->ref) ? 0 : g->ref;
     if (g->how == OSK_SIDE_KILL) SIDE.kill = g->ref;
@@ -684,6 +684,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
     default:;  /* C before C23 wants a statement after a label, not a declaration (the VitaSDK's GCC 10) */
         if (g->how == OSK_SIDE_USE && s_pc.wanted && osk_quest_ref_is_actor(qs, g->ref) && osk_quest_ref_dead(qs, g->ref)) { /* what a perk does with a body, as he loots one */
             if (SIDE.at_t > 1.5f) side_done(perk_choice_offer(g->ref, PC_BODY) ? "done" : "no such choice");
+            break;
+        }
+        if (g->how == OSK_SIDE_USE && (g->item & 0x100u) && osk_quest_ref_is_actor(qs, g->ref)) { /* (or with who is charmed, or lies asleep: a vampire feeds) */
+            if (SIDE.at_t > 0.5f) side_done(perk_choice_offer(g->ref, PC_PERSON) ? "done" : "no such choice");
             break;
         }
         const u32 kind = osk_quest_ref_kind(qs, g->ref); /* (0: no script knows it, a gate that a lever moves) */

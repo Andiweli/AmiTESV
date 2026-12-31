@@ -475,6 +475,7 @@ int osk_magic_load_spell(OskMagicData *d, u32 form, OskMagicSpell *out) {
     out->equip = s.equip_type;
     out->flags = s.flags;
     out->charge_time = s.charge_time;
+    out->range = s.range;
     const LoadHead h = {s.effects, s.cond_mask, s.type, s.cast_type};
     const f32 formula = load_effects(d, &d->spel, &h, out);
     const int by_hand = (s.flags & OSK_SPEL_F_MANUAL_COST) != 0;
@@ -515,6 +516,7 @@ int osk_magic_load_scroll(OskMagicData *d, u32 form, OskMagicSpell *out) {
     out->equip = r.equip_type;
     out->flags = r.flags;
     out->charge_time = r.charge_time;
+    out->range = r.range;
     out->staff = OSK_MAGIC_BY_SCROLL;
     const LoadHead h = {r.effects, r.cond_mask, OSK_SPEL_SPELL, out->cast_type};
     const f32 formula = load_effects(d, &d->scrl, &h, out);

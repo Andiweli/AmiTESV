@@ -14,9 +14,9 @@ Every quest with a journal entry has its row. No stage is ever set and no quest 
 What a quest wants him to fetch and the shops sell or the fields grow ("bring me 10 fire salts") is put into his pack when he is asked for
 it, for he does not trade. From one place to another he goes as by fast travel, whether he has been there or not. What is to be made is really made at the forge, the workbench, the tanning rack or the table.
 
-**24 of 112 are played to the end**, 7 more with a hand, 81 are not; 1 are cut.
+**28 of 112 are played to the end**, 8 more with a hand, 76 are not; 1 are cut.
 
-## Dawnguard: 5 of 14
+## Dawnguard: 7 of 14
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
@@ -26,22 +26,22 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 | DLC1VQ02 | yes | 200 |  |
 | DLC1HunterBaseIntro | yes | 200 |  |
 | DLC1VQ03Hunter | yes | 200 |  |
-| DLC1VQElder | no | 10 | the run's time was up at stage 10 |
-| DLC1VQElderHandler | no | 20 | the run's time was up at stage 20 |
-| DLC1VQ04 | no | 30 | stage 30, running: 2400 s without a new stage, at (1683 1998 2149) cell 00000000 world 02007202; open objective: 30 "Investigate the moondial" |
-| DLC1VQ05 | no |  | did not begin |
-| DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
+| DLC1VQElder | no | 30 | stage 30, running: no way on, at (1776 1968 256) cell 02015054 world 0000003c; open objective: 10 "Find The Elder Scroll (Dragon)" |
+| DLC1VQElderHandler | yes | 200 |  |
+| DLC1VQ04 | yes | 200 | set on along his way 1 time |
+| DLC1VQ05 | helped | 200 | set down behind the door 486 units on: no way there on foot |
+| DLC1VQ05SoulGemHandler | no |  | did not begin: stage 0, not running: no way on, at (-20051 -16002 2075) cell 00000000 world 02001408 |
 | DLC1VQ06 | no |  | did not begin |
 | DLC1VQ07 | no |  | did not begin |
 | DLC1VQ08 | no |  | did not begin |
 
-## Dawnguard, the vampires' side: 0 of 3
+## Dawnguard, the vampires' side: 2 of 3
 
 | quest | played to the end | stage | reason |
 |---|---|---|---|
-| DLC1VampireBaseIntro | no | 30 | stage 30, running: 2400 s without a new stage, at (-3483 956 6623) cell 02005eab world 0000003c; open objective: 30 "Fill the Chalice from the spring" |
-| DLC1VampireTutorial | no | 200 | the run's time was up at stage 200 |
-| DLC1VQ03Vampire | no |  | did not begin |
+| DLC1VampireBaseIntro | yes | 200 |  |
+| DLC1VampireTutorial | yes | 200 |  |
+| DLC1VQ03Vampire | no | 67 | the run's time was up at stage 67 |
 
 ## Dawnguard, the hunters' work: 7 of 9
 
@@ -79,7 +79,7 @@ it, for he does not trade. From one place to another he goes as by fast travel, 
 |---|---|---|---|
 | DLC01SoulCairnHorseQuest2 | no |  | not played yet |
 | DLC1LD_Misc | yes | 255 |  |
-| DLC1LD | no | 190 | stage 190, running: 2400 s without a new stage, at (13256 7229 1353) cell 02005734 world 0000003c; open objective: 190 "Find the Aetherium Forge" |
+| DLC1LD | no | 190 | stage 190, running: 2400 s without a new stage, at (88169 -87408 13615) cell 00000000 world 0000003c; open objective: 190 "Find the Aetherium Forge" |
 | DLC1Surgery | yes | 50 |  |
 | DLC1VQDragon | no |  | stage 0, running: no way on, at (25573 -3984 -2982) cell 00000000 world 0001a26f |
 | DLC1VQDragonMisc | cut |  | nothing in the game's data starts it |

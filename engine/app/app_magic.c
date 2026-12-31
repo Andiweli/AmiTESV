@@ -1685,7 +1685,7 @@ void app_magic_sync_afflictions(const OskBlessings *b) {
     M.bless_res[OSK_MAGIC_RES_FIRE] = bo.fire_resist_pct, M.bless_res[OSK_MAGIC_RES_SHOCK] = bo.shock_resist_pct;
     M.bless_res[OSK_MAGIC_RES_FROST] = bo.frost_resist_pct, M.bless_res[OSK_MAGIC_RES_MAGIC] = bo.magic_resist_pct;
     M.bless_known = 1;
-    if ((b->vampire_stage && !b->scripted) || b->lord_active) { /* (else the scripts give and take the powers) */
+    if ((b->vampire_stage || b->lord_active) && !b->scripted) { /* (else the scripts give and take the powers) */
         want[0] = bo.vampire_sight_form, want[1] = bo.vampire_servant_form, want[2] = bo.vampire_seduction_form;
         want[3] = bo.vampire_embrace_form, want[4] = bo.vampire_drain_form;
     }

@@ -48,6 +48,25 @@ static const OskPropPad kOskPropPad[] = {
     {"traps/skypressureplate04/trappressureplateskyhaven04.nif", {-30.0f, -30.0f, 0.0f}, {30.0f, 30.0f, 14.0f}, 0},
     {"traps/skypressureplate05/trappressureplateskyhaven05.nif", {-30.0f, -30.0f, 0.0f}, {30.0f, 30.0f, 14.0f}, 0},
     {"traps/tripwire/traptripwire01.nif", {-81.0f, -3.0f, 13.0f}, {81.0f, 3.0f, 19.0f}, 0},
+    /* the DLCs' (osk-collision --dump MODEL.nif says the volumes) */
+    {"actors/dlc02/spider_poison/characterassets/expspiderfiredead.nif", {-121.3f, -125.1f, -125.0f}, {128.7f, 124.9f, 125.0f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspiderfrostdead.nif", {-121.3f, -125.1f, -125.0f}, {128.7f, 124.9f, 125.0f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspideroilgastrap.nif", {-64.0f, -64.0f, 0.0f}, {64.0f, 64.0f, 14.0f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspiderpoisondead.nif", {-121.3f, -125.1f, -125.0f}, {128.7f, 124.9f, 125.0f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspidersackfire.nif", {-300.0f, -300.0f, -47.7f}, {300.0f, 300.0f, 210.5f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspidersackfrost.nif", {-300.0f, -300.0f, -47.7f}, {300.0f, 300.0f, 210.5f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspidersackpoison.nif", {-300.0f, -300.0f, -47.7f}, {300.0f, 300.0f, 210.5f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspidersackshock.nif", {-300.0f, -300.0f, -47.7f}, {300.0f, 300.0f, 210.5f}, 0},
+    {"actors/dlc02/spider_poison/characterassets/expspidershockdead.nif", {-121.3f, -125.1f, -125.0f}, {128.7f, 124.9f, 125.0f}, 0},
+    {"dlc01/critters/ancestormothstaticcloud.nif", {-89.9f, -61.7f, 0.0f}, {118.4f, 113.7f, 156.3f}, 0},
+    {"dlc01/effects/fxbatgroupdlc1.nif", {-46.4f, -1404.1f, -365.3f}, {956.3f, 1201.2f, 630.6f}, 0},
+    {"dlc01/plants/caveworm/cavewormlarge.nif", {-254.4f, -255.1f, -256.4f}, {257.6f, 256.9f, 255.6f}, 0},
+    {"dlc01/plants/cavewormgroup/caveworm3group.nif", {-254.4f, -255.1f, -256.4f}, {257.6f, 256.9f, 255.6f}, 0},
+    {"dlc01/plants/cavewormsmall/cavewormsmall.nif", {-254.9f, -255.3f, -255.7f}, {257.1f, 256.7f, 256.3f}, 0},
+    {"dlc01/traps/hangingspiketrap/hangingspiketrap01.nif", {-16.0f, -8.0f, -207.8f}, {16.0f, 8.0f, 0.2f}, 0},
+    {"dlc01/traps/planttrap/poisonplant01.nif", {-128.2f, -225.0f, -127.4f}, {127.8f, 31.0f, 128.6f}, 0},
+    {"dlc02/traps/apotentacletrap/apotentacletrap01.nif", {-128.0f, -384.0f, 0.0f}, {128.0f, 64.0f, 256.0f}, 0},
+    {"dlc02/traps/rieklingwalltrap.nif", {-188.7f, -10.5f, 0.0f}, {0.0f, 45.4f, 256.0f}, 0},
 };
 #define OSK_PROP_PADS (sizeof kOskPropPad / sizeof kOskPropPad[0])
 
