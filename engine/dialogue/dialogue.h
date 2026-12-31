@@ -164,15 +164,16 @@ u32 osk_dialogue_line(u32 ref, u32 *subtype); /* ... which: its INFO and its top
  * they say nothing. The same as the conditions GetDialogueEmotion / GetDialogueEmotionValue answer. */
 int osk_dialogue_emotion(u32 ref, int *type, int *value);
 /* Issue #4: a shout's words, the VoicePowers lines for the speaker's voice type and the shout (GetEquippedShout):
- * shout_begin as it draws breath ('VPSS', else 'VPSL': Alduin's "Yol"), shout_release as it lets the shout out ('VPES' /
- * 'VPEL': "Toor Shul"; by itself OSK_SHOUT_RELEASE_S after the beginning when nothing calls it). Heard at once and over
- * any scene, out to 9000 units. shout 0: the first shout in the speaker's spell list with words. Returns 1 when a line
+ * shout_begin as it draws breath (Alduin's "Yol"), shout_release the rest ("Toor Shul"; by itself OSK_SHOUT_RELEASE_S after
+ * the beginning when nothing calls it sooner). Whoever is not the player shouts all the words that have a spell (TESV.exe
+ * 0x548e70, 0x6eb6c0), which are three in every shout of theirs: the long lines 'VPSL' and 'VPEL', where the roars are. The
+ * short ones of the dragons are silent files or spoken words never meant to be heard (issue #247). Heard at once and over any scene, out to 9000 units. shout 0: the first shout in the speaker's spell list with words. Returns 1 when a line
  * started. */
 enum { OSK_SHOUT_BEGIN = 0, OSK_SHOUT_BEGIN_LONG, OSK_SHOUT_RELEASE, OSK_SHOUT_RELEASE_LONG };
-#define OSK_SHOUT_RELEASE_S 1.6f
+#define OSK_SHOUT_RELEASE_S 0.9f /* fShoutTime2 */
 int osk_dialogue_shout_begin(u32 speaker, u32 shout);
 int osk_dialogue_shout_release(u32 speaker);
-/* One VoicePowers topic (OSK_SHOUT_*, else its short / long twin) of `shout` for `speaker`, now and without a timer:
+/* One VoicePowers topic (OSK_SHOUT_*, for the player else its short / long twin) of `shout` for `speaker`, now and without a timer:
  * the player's own shout (issue #4): OSK_SHOUT_BEGIN_LONG "Fus..." as a held shout passes its second word, then on
  * release OSK_SHOUT_BEGIN "Fus!" (one word), OSK_SHOUT_RELEASE "Ro!" (two) or OSK_SHOUT_RELEASE_LONG "Ro...Da!" (three).
  * Returns 1 when a line started. */

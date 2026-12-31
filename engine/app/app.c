@@ -5857,6 +5857,26 @@ static void art_says(const char *name, u32 form, const f32 at[3], int own) {
     if (!form) (void)cb_named_sound(name, at);
     else if (own || (fabsf(at[0] - A.player.pos[0]) < 200.f && fabsf(at[1] - A.player.pos[1]) < 200.f)) osk_imod_trigger(form, 1.f, NULL, 0); /* [ASSUMED] the player's */
 }
+/* What a dragon shouts in a fight. Each knows a breath and a ball of its kind, the older ones Unrelenting Force too (Alduin
+ * all of them). [ASSUMED] any it knows that reaches, but not the same twice running while it has another. */
+enum { CB_SHOUT_BREATH, CB_SHOUT_FIREBALL, CB_SHOUT_ICE, CB_SHOUT_FORCE, CB_SHOUTS };
+typedef struct CbDragonShout {
+    u32 ref, shout; /* 0: its breath */
+    u8 kind, last, out;
+    f32 burnt; /* when the breath last did its harm */
+    u32 words; /* the shout as it was begun, 0 its breath */
+    OskVoice roar; f32 roar_t; /* the breath's own sound, and when it last streamed */
+} CbDragonShout;
+static CbDragonShout s_dshout[4];
+static CbDragonShout *cb_dragon_shout(u32 ref) {
+    static u32 next;
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_dshout); i++) if (s_dshout[i].ref == ref) return &s_dshout[i];
+    CbDragonShout *d = &s_dshout[next++ % OSK_ARRAY_COUNT(s_dshout)];
+    if (d->roar) osk_audio_stop(d->roar, 0.3f);
+    memset(d, 0, sizeof *d);
+    d->ref = ref, d->last = CB_SHOUTS, d->burnt = -10.f;
+    return d;
+}
 /* issue #4: a dragon's bite (NPCDragonAttackBite: its jaws, at the head end of the body). At most one a second: the
  * tower clip's 'Open' and the attack callback can both ask for the same bite. */
 static void cb_dragon_bite(u32 ref, const f32 pos[3]) {
@@ -5876,6 +5896,8 @@ static void cb_dragon_bite(u32 ref, const f32 pos[3]) {
 #define FXM_BLOOD_DECAP "meshes/effects/bloodspraydecap01.nif"
 static OskArtId fxe_once(const char *model, const f32 p[3], const f32 axis[3], int col, f32 dur);
 static u32 cb_dragon_picks(u32 ref, int scripted);
+static void cb_dragon_lets_out(u32 ref, const f32 at[3]);
+static void cb_dragon_streams_end(int all);
 /* Something in the clip an actor plays makes a sound (or an effect). */
 static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3]) {
     (void)user;
@@ -5911,12 +5933,20 @@ static void cb_actor_event(void *user, u32 ref, const char *e, const f32 pos[3])
                 OskQuestSys *qs = osk_quest_app_sys();
                 const int told = qs && osk_quest_ai_directive(qs, ref, &d) && d.act == OSK_QAI_ACT_SHOUT;
                 const u32 picked = cb_dragon_picks(ref, told);
+                cb_dragon_shout(ref)->words = told ? d.act_form : picked;
                 osk_dialogue_shout_begin(ref, told ? d.act_form : picked);
                 return;
             }
             if (!strncmp(e, "Voice_Spell", 11) && (e[11] == 'F' || e[11] == 'f') && !strcmp(e + 12, "ire_Event")) {
                 osk_dialogue_shout_release(ref);
+                cb_dragon_lets_out(ref, pos);
                 osk_camera_shake_at(&A.camera, pos, 4000.f, 0.4f, 0.8f);
+                return;
+            }
+            if (!strcmp(e, "NPCDragonFlightRoarTag")) { /* by its footstep set: Paarthurnax has a voice of his own */
+                OskActorState s;
+                const f32 at[3] = {pos[0], pos[1], pos[2] + 300.f};
+                cb_named_sound(osk_actors_get_loaded(ref, &s) && s.npc_id == 0x0003C57Cu ? "NPCDragonFlightRoarPaarthurnax" : "NPCDragonFlightRoar", at);
                 return;
             }
             if (!strcmp(e, "Open")) {
@@ -6950,23 +6980,6 @@ static u32 cb_breath_shout(OskQuestSys *qs, u32 ref) {
     last = ref;
     return shout = have[1] && (!have[0] || osk_quest_npc_has_spell(qs, ref, 0x0F77F9u)) ? have[1] : have[0] ? have[0] : k[0][0];
 }
-/* What a dragon shouts in a fight. Each knows a breath and a ball of its kind, the older ones Unrelenting Force too (Alduin
- * all of them). [ASSUMED] any it knows that reaches, but not the same twice running while it has another. */
-enum { CB_SHOUT_BREATH, CB_SHOUT_FIREBALL, CB_SHOUT_ICE, CB_SHOUT_FORCE, CB_SHOUTS };
-typedef struct CbDragonShout {
-    u32 ref, shout; /* 0: its breath */
-    u8 kind, last, out;
-    f32 burnt; /* when the breath last did its harm */
-} CbDragonShout;
-static CbDragonShout s_dshout[4];
-static CbDragonShout *cb_dragon_shout(u32 ref) {
-    static u32 next;
-    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_dshout); i++) if (s_dshout[i].ref == ref) return &s_dshout[i];
-    CbDragonShout *d = &s_dshout[next++ % OSK_ARRAY_COUNT(s_dshout)];
-    memset(d, 0, sizeof *d);
-    d->ref = ref, d->last = CB_SHOUTS, d->burnt = -10.f;
-    return d;
-}
 /* As it draws breath: the shout it will let out (a form for its words, 0 = whatever it knows first). A scene's shouts
  * are its breath, as they are staged. */
 static u32 cb_dragon_picks(u32 ref, int scripted) {
@@ -6992,6 +7005,34 @@ static u32 cb_dragon_picks(u32 ref, int scripted) {
     if (d->kind != CB_SHOUT_BREATH) d->shout = can[d->kind];
     return can[d->kind];
 }
+/* What the spell of its shout sounds like as it is let out (a fire's burst, the thunder of Unrelenting Force); one that flies
+ * has its own (app_magic_npc_shout). Then the breath's stream for as long as it comes. */
+static const u32 *cb_dragon_sounds(u32 ref) {
+    const u32 *w = app_magic_shout_sounds(cb_dragon_shout(ref)->words);
+    return w ? w : app_magic_shout_sounds(cb_breath_shout(osk_quest_app_sys(), ref));
+}
+static OskVoice cb_dragon_sound(u32 form, const f32 at[3]) {
+    const OskSoundDesc *d = form ? osk_audio_find_desc(form) : NULL;
+    const OskVoice v = d ? osk_audio_play_desc(d, at, 1.f) : 0;
+#ifdef OSK_HOST
+    if (getenv("OSK_SOUND_TRACE") && form) OSK_LOGI("sounds: dragon %08x%s", (unsigned)form, !d ? " (none)" : v ? "" : " (not played)");
+#endif
+    return v;
+}
+static void cb_dragon_lets_out(u32 ref, const f32 at[3]) {
+    const u32 *s = cb_dragon_shout(ref)->shout ? NULL : cb_dragon_sounds(ref);
+    if (s) cb_dragon_sound(s[OSK_MGEF_SND_RELEASE], at);
+}
+static void cb_dragon_streams(CbDragonShout *d, const f32 at[3]) {
+    d->roar_t = A.env_state.time_seconds;
+    if (d->roar) { osk_audio_set_position(d->roar, at); return; }
+    const u32 *s = cb_dragon_sounds(d->ref);
+    if (s) d->roar = cb_dragon_sound(s[OSK_MGEF_SND_CAST_LOOP], at);
+}
+static void cb_dragon_streams_end(int all) { /* each frame: those that breathe no more */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(s_dshout); i++)
+        if (s_dshout[i].roar && (all || fabsf(A.env_state.time_seconds - s_dshout[i].roar_t) > 0.2f)) osk_audio_stop(s_dshout[i].roar, 0.4f), s_dshout[i].roar = 0;
+}
 /* Fire or frost from the mouth at `pos` reaches that one: 1 = it did. */
 static int cb_breath_reaches(const f32 pos[3], const f32 dir[3], const f32 feet[3], f32 up) {
     const f32 to[3] = {feet[0] - pos[0], feet[1] - pos[1], feet[2] + up - pos[2]};
@@ -7015,6 +7056,7 @@ static void cb_dragon(void *user, u32 ref, u32 ev, const f32 pos[3], const f32 d
             sh->out = 1;
             return;
         }
+        cb_dragon_streams(sh, pos);
         /* Always emit blazing fire & billowing dark smoke from Alduin/dragon jaws (including scripted Helgen attacks!). */
         if (fxe_breath_ready()) fxe_breath_tick(ref, pos, dir); /* issue #4: the game's fire breath model */
         else osk_magic_fx_dragon_breath(pos, dir, 1.0f);

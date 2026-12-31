@@ -2994,6 +2994,10 @@ int app_magic_breath(u32 ref, u32 shout, u32 target, f32 dt, const f32 at[3], co
     const OskMagicSpell *s = sh ? npc_spell(sh->spells[0].form_id, 0) : NULL;
     return s && osk_magic_apply_spell_from(&M.m, s, ref, target, dt, at, dir, first) > 0;
 }
+const u32 *app_magic_shout_sounds(u32 shout) {
+    const OskMagicShout *sh = npc_shout(shout);
+    return sh ? sh->spells[0].sounds : NULL;
+}
 int app_magic_npc_shout(u32 ref, u32 shout, const f32 from[3], const f32 dir[3]) {
     const OskMagicShout *sh = npc_shout(shout);
     const OskMagicSpell *s = sh ? npc_spell(sh->spells[0].form_id, 0) : NULL; /* (kept while it flies) */

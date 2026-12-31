@@ -4409,7 +4409,7 @@ static void cev(const Actor *a, u32 ev, u32 form, const f32 pos[3]);
 #define DRAGON_LAND_SEARCH_DIST 3000.0f /* fDragonLandingForPlayerSearchDist:GENERAL */
 #define DRAGON_LAND_NAV_SIZE 250.0f     /* fDragonLandingForPlayerNavMeshSize:GENERAL */
 #define DRAGON_BREATH_RANGE 2000.f
-#define DRAGON_EVENT_R 12000.f /* issue #4: its clips' events (sounds) reach the app from this far */
+#define DRAGON_EVENT_R 40960.f /* (as far as its roar carries: SOMMono40960) */ /* issue #4: its clips' events (sounds) reach the app from this far */
 
 static void d_play(Actor *a, int clip, int loop) {
     static int trace = -1;
@@ -5258,6 +5258,7 @@ static void dragon_voice(Actor *a, const AnimSet *S, const OskAnimClip *c) {
     a->d_roar -= G.dt;
     if (a->d_roar <= 0.f) {
         a->d_roar = 8.f + 7.f * rng_f(&a->rng);
+        anim_event(a, NULL, "NPCDragonFlightRoarTag"); /* the roar itself, and what comes back from far (mtflight_roar's events) */
         anim_event(a, NULL, "SoundPlay.NPCDragonFlightRoarDistantBSD");
     }
 }

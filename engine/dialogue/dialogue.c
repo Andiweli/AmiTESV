@@ -556,7 +556,7 @@ static u32 known_shout(u32 speaker) {
  * (VOCShoutDragon*: SOMStereoRad09000Linear, 800 .. 9000 units). */
 static OskVoice shout_say(int k, u32 speaker, u32 shout) {
     u32 info = shout_line(k, speaker, shout);
-    if (!info) info = shout_line(k ^ 1, speaker, shout); /* the short / long one */
+    if (!info && speaker == PLAYER_REF) info = shout_line(k ^ 1, speaker, shout); /* the short / long one */
     const OskRecInfo *in = info ? info_of(info) : NULL;
     if (!in || !in->responses.count) return 0;
     u32 row = 0;
@@ -602,7 +602,7 @@ static OskVoice shout_say(int k, u32 speaker, u32 shout) {
 }
 int osk_dialogue_shout_begin(u32 speaker, u32 shout) {
     if (!D.ok || !speaker) return 0;
-    if (!shout || !shout_line(OSK_SHOUT_BEGIN, speaker, shout)) shout = known_shout(speaker);
+    if (!shout || !shout_line(OSK_SHOUT_BEGIN_LONG, speaker, shout)) shout = known_shout(speaker);
     if (!shout) return 0;
     u32 at = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(D.shouting); i++) {
@@ -610,7 +610,7 @@ int osk_dialogue_shout_begin(u32 speaker, u32 shout) {
         if (!D.shouting[i].speaker || D.shouting[i].left < D.shouting[at].left) at = i;
     }
     D.shouting[at].speaker = speaker, D.shouting[at].shout = shout, D.shouting[at].left = OSK_SHOUT_RELEASE_S, D.shouting[at].out = 0;
-    return shout_say(OSK_SHOUT_BEGIN, speaker, shout) != 0;
+    return shout_say(OSK_SHOUT_BEGIN_LONG, speaker, shout) != 0;
 }
 int osk_dialogue_shout_release(u32 speaker) {
     if (!D.ok || !speaker) return 0;
@@ -618,11 +618,11 @@ int osk_dialogue_shout_release(u32 speaker) {
     for (; i < OSK_ARRAY_COUNT(D.shouting) && D.shouting[i].speaker != speaker; i++) {}
     if (i < OSK_ARRAY_COUNT(D.shouting)) {
         if (D.shouting[i].out) return 0; /* let out a moment ago (the clip's event after the timer) */
-        shout = D.shouting[i].shout, D.shouting[i].out = 1, D.shouting[i].left = 2.f;
+        shout = D.shouting[i].shout, D.shouting[i].out = 1, D.shouting[i].left = 6.f; /* (longer than any breath drawn) */
     } else {
         shout = known_shout(speaker); /* let out with no beginning heard (out of reach then) */
     }
-    return shout && shout_say(OSK_SHOUT_RELEASE, speaker, shout) != 0;
+    return shout && shout_say(OSK_SHOUT_RELEASE_LONG, speaker, shout) != 0;
 }
 int osk_dialogue_shout_say(u32 speaker, u32 shout, int topic) {
     if (!D.ok || !speaker || !shout || topic < OSK_SHOUT_BEGIN || topic > OSK_SHOUT_RELEASE_LONG) return 0;
