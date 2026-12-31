@@ -66,6 +66,7 @@
 #include "game/blessings.h"
 #include "game/num.h"
 #include "game/beast.h"
+#include "game/vlord.h"
 #include "game/crime.h"
 #include "game/mount.h"
 #include "chargen/chargen.h"
@@ -1831,6 +1832,7 @@ int osk_app_take_lock_request(u32 *ref, u32 *level) {
 }
 static int perk_choice_offer(u32 ref, int kind); /* app_perk_choice.inc.h */
 static void perk_choice_frame(void);
+static int perk_choice_now(u32 ref);
 static int unlock(u32 ref, u32 level) {
     OskQuestSys *qs = osk_quest_app_sys();
     OskRecLock l;
@@ -3276,7 +3278,7 @@ static u32 app_dynamic_look_base(u32 base) {
     static struct { u32 base, look; } s_dyn[NCACHE];
     static struct { u32 race, sex, look; } s_race[NRACE];
     static u32 s_ndyn, s_nrace;
-    if (!base || osk_actors_npc_look(base)) return base;
+    if (!base || osk_actors_npc_look(base) || osk_actors_body(base)) return base; /* (nobody placed is like it, but it has a body of its own) */
     for (u32 i = 0; i < s_ndyn && i < NCACHE; i++)
         if (s_dyn[i].base == base) return s_dyn[i].look;
     u32 look = 0, race = 0, sex = 0, id = base;
@@ -3436,6 +3438,8 @@ static void beast_combat(OskAppFrame *F, f32 dt);
 static void beast_body(OskBodyFrame *bf);
 static void beast_forget(void);
 static int beast_on(void);
+static u32 beast_race(void);
+static f32 beast_unarmed(void);
 static int beast_shown(void);
 static u32 beast_ref(void);
 static void items_hands_swap(void);
@@ -5253,7 +5257,7 @@ static void cb_apply_skills(void) {
         }
     }
     /* Unarmed: RACE DATA + actor value UnarmedDamage (the Khajiit's claws, Fists of Steel by the gauntlets' metal, rings) */
-    if (is_unarmed) CB.pc.weapon.weapon_damage = fmaxf(0.f, (beast_on() ? OSK_BEAST_UNARMED : items_unarmed_damage()) + eb.av_mod[35] + app_magic_av_bonus_own(35));
+    if (is_unarmed) CB.pc.weapon.weapon_damage = fmaxf(0.f, (beast_on() ? beast_unarmed() : items_unarmed_damage()) + eb.av_mod[35] + app_magic_av_bonus_own(35));
     /* Bow/Bash/Fall/Movement/Stance/Dual-wield perks. */
     CB.pc.perk_eagle_eye = (u8)osk_app_has_perk(OSK_PERK_EAGLE_EYE);
     CB.pc.perk_steady_hand = (u8)(osk_app_has_perk(OSK_PERK_STEADY_HAND_2) ? 2 : osk_app_has_perk(OSK_PERK_STEADY_HAND_1) ? 1 : 0);
@@ -5281,6 +5285,7 @@ static void cb_apply_skills(void) {
     A.player.equip_weight = CB.pc.equip_weight = bbon.weightless_equipped_armor ? es.weapon_weight + es.offhand_weight : es.equip_weight;
     /* AV 57 = WaterBreathing (was wrongly 62 = JumpingBonus); also honor Argonian passive waterbreathing. */
     A.player.waterbreathing = (u8)(eb.waterbreathing || app_magic_av_bonus(0, 57) > 0.f || (have_rs && rs.water_breathing));
+    A.player.water_walk = (u8)(eb.av_mod[58] + app_magic_av_bonus(0, 58) > 0.f);
     CB.full_light = (u8)aco.full_light;
     cb_player_regen(&eb, &bbon);
     /* Forward blessing penalties/bonuses to Lockpicking, Barter, Pickpocket, and Inventory UI. */
@@ -5705,7 +5710,7 @@ static void cb_blow_kind(u32 striker, u32 struck, int blocked, u16 *set_out, u16
     if (CB.by_arrow) set = osk_strike_arrow_set();
     else if (striker == 0x14u) {
         const OskCsndWeapon *w = osk_strike_weapon(osk_item_base(CB.weapon_form));
-        const OskCsndRace *r = beast_on() ? osk_strike_race(0x000CDD84u) : NULL;
+        const OskCsndRace *r = beast_on() ? osk_strike_race(beast_race()) : NULL;
         if (r) set = r->set;
         else if (w) set = w->set;
     } else if (osk_actors_heard(striker, &o)) {
@@ -5722,7 +5727,7 @@ static void cb_blow_kind(u32 striker, u32 struck, int blocked, u16 *set_out, u16
             }
         }
         if (mat == OSK_CSND_NONE) {
-            const OskCsndRace *r = osk_strike_race(beast_on() ? 0x000CDD84u : osk_app_player_look() && osk_app_player_look()->race ? osk_app_player_look()->race : CB_FORM_NORD_RACE);
+            const OskCsndRace *r = osk_strike_race(beast_on() ? beast_race() : osk_app_player_look() && osk_app_player_look()->race ? osk_app_player_look()->race : CB_FORM_NORD_RACE);
             if (r) mat = r->mat;
         }
     } else if (osk_actors_heard(struck, &o)) {
@@ -6105,7 +6110,7 @@ static void fxe_world_hit(u16 set, const OskRayHit *h, const f32 dir[3]) {
 /* A spell strikes somebody or the world, going along dir (AppMagicInit.on_impact). */
 static u16 cb_hide_of(u32 ref) { /* what somebody is made of */
     OskActorHeard o;
-    const u32 me = beast_on() ? 0x000CDD84u : osk_app_player_look() && osk_app_player_look()->race ? osk_app_player_look()->race : CB_FORM_NORD_RACE;
+    const u32 me = beast_on() ? beast_race() : osk_app_player_look() && osk_app_player_look()->race ? osk_app_player_look()->race : CB_FORM_NORD_RACE;
     const OskCsndRace *r = ref == 0x14u ? osk_strike_race(me) : osk_actors_heard(ref, &o) ? osk_strike_race(o.race) : NULL;
     return r ? r->mat : (u16)OSK_CSND_NONE;
 }
@@ -8966,17 +8971,22 @@ void osk_app_pick_broke(void) { app_skills_lockpick(0, 0); }
 int osk_app_train(int skill) { return app_skills() && osk_skills_train(app_skills(), skill); }
 int osk_app_take_perk(u32 perk) {
     OskPlayerSkills *s = app_skills();
-    if (!s || !s->perk_points || !perk || osk_app_has_perk(perk)) return 0;
+    OskQuestSys *qs = osk_quest_app_sys();
+    const u32 tree = perk ? ui_perk_tree(perk) : 0u; /* a form's perks have points of their own, which its scripts count */
+    const u32 form = !qs ? 0u : tree == UI_TREE_WEREWOLF ? FORM_POINTS_WEREWOLF : tree == UI_TREE_VLORD ? FORM_POINTS_VLORD : 0u;
+    if (!s || !(form ? osk_quest_global(qs, form) >= 1.f : s->perk_points) || !perk || osk_app_has_perk(perk)) return 0;
     /* Enforce Skyrim perk gating (skill level, prerequisite perks, NNAM rank order) at the backend as well as UI. */
     if (ui_perk_check(perk, s, osk_app_has_perk, NULL, NULL) == 0) return 0;
     if (!osk_skills_add_perk(s, perk)) return 0;
-    OskQuestSys *qs = osk_quest_app_sys();
     if (qs) osk_quest_player_perk(qs, perk, 1);
-    s->perk_points--;
+    if (form) {
+        osk_quest_set_global(qs, form, osk_quest_global(qs, form) - 1.f);
+        osk_stat_add(tree == UI_TREE_WEREWOLF ? "NumWerewolfPerks" : "NumVampirePerks", 1);
+    } else s->perk_points--;
     s->rev++;
     app_perk_engine_sync();
     cb_apply_skills();
-    OSK_LOGI("skills: perk %08x, %u points left", (unsigned)perk, (unsigned)s->perk_points);
+    OSK_LOGI("skills: perk %08x, %u points left", (unsigned)perk, form ? (unsigned)osk_quest_global(qs, form) : (unsigned)s->perk_points);
     return 1;
 }
 void osk_app_magic_menu(void) { app_magic_menu_toggle(); } /* M1 */
@@ -9707,7 +9717,7 @@ static void vendors_read(void) {
     VENDORS.n = 0;
     for (int own = 0; own < 2; own++) /* who has a chest, then who sells out of his own pack: hunters, Dravynea, Ulundil */
         for (u32 i = 0; t && i < t->hdr.count && VENDORS.n < OSK_ARRAY_COUNT(VENDORS.faction); i++)
-            if (osk_rec_lookup_row_at(t, i, &v, sizeof v) && v.list && !v.base == own) VENDORS.faction[VENDORS.n++] = t->keys[i];
+            if (osk_rec_lookup_row_at(t, i, &v, sizeof v) && v.list && !v.base == !!own) VENDORS.faction[VENDORS.n++] = t->keys[i];
 }
 static int vendor_place(OskQuestSys *qs, u32 ref, const OskRecFacx *f) {
     f32 p[3], q[3];
@@ -12850,6 +12860,12 @@ static int qcb_query(void *user, int what, u32 ref, u32 a, u32 b, const char *s,
         memcpy(v, &found, sizeof found);
         return 1;
     }
+    case OSK_QASK_HAND_SPELL: {
+        if (!pc) return 0;
+        const u32 f = app_magic_held((int)a);
+        memcpy(v, &f, sizeof f);
+        return 1;
+    }
     case OSK_QASK_SHIELD: {
         if (!pc) return worn_in_slot(ref, 39u, v);
         OskInvEquipStats es;
@@ -12877,6 +12893,7 @@ static int qcb_query(void *user, int what, u32 ref, u32 a, u32 b, const char *s,
     }
     case OSK_QASK_GRAPH_VARIABLE:
         if (!s || !ref) return 0;
+        if (ref == 0x14u && a == 2 && km_active() && !strcasecmp(s, "bIsSynced")) { *v = 1.f; return 1; }
         if (a == 0) *v = osk_actors_get_anim_var_float(ref, s);
         else if (a == 1) *v = (f32)osk_actors_get_anim_var_int(ref, s);
         else *v = (f32)osk_actors_get_anim_var_bool(ref, s);
@@ -13491,7 +13508,7 @@ static s32 items_q_add(void *u, u32 container, u32 item, s32 n) {
     OskItemInfo it;
     osk_items_get(item, &it);
     s32 done = n > 0 ? osk_inv_add(osk_inv_player(), item, n, 0) : osk_inv_remove(osk_inv_player(), item, -n);
-    if (done > 0 && osk_item_shown(item)) items_notice(it.name, done, n > 0 ? "Added" : "Removed");
+    if (done > 0 && osk_item_shown(item) && !osk_quest_hushed(qs)) items_notice(it.name, done, n > 0 ? "Added" : "Removed");
     OSK_LOGI("items: script %s %d x %08x (%s) -> player", n > 0 ? "AddItem" : "RemoveItem", (int)(n > 0 ? n : -n),
              (unsigned)item, it.name);
     return done;
@@ -13853,10 +13870,12 @@ void osk_app_refresh_body(void) {
 }
 
 /* What a crossbow shoots. AMMO's "non-bolt" (4) is missing on some arrows of the base game (Forsworn, Nord hero); a bolt's
- * projectile has 0x80 besides. */
+ * projectile has 0x80 besides. It is Dawnguard that marks the base game's arrows: without it the iron one has no mark either,
+ * and there are no bolts. */
 static int ammo_is_bolt(u32 form) {
     OskRecAmmo a;
     OskRecProj p;
+    if (!osk_rec_lookup_row(&CB.ammo, 0x0001397Du, &a, sizeof a) || !(a.flags & 4u)) return 0;
     return osk_rec_lookup_row(&CB.ammo, osk_item_base(form), &a, sizeof a) && !(a.flags & 4u) && ui_row("PROJ", a.projectile, &p, sizeof p) && (p.flags & 0x80u);
 }
 /* With a bow in hand and no arrows chosen, the best there are; bolts for a crossbow, and neither for the other. */
@@ -14341,7 +14360,7 @@ static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap) {
         osk_items_get(t->base, &it);
         snprintf(out, cap, "%s", it.name);
     }
-    if (!out[0]) snprintf(out, cap, t->type == OSK_WTARGET_CONTAINER ? "Container" : t->type == OSK_WTARGET_USE ? "Bed" : ui_say("Item"));
+    if (!out[0]) snprintf(out, cap, "%s", t->type == OSK_WTARGET_CONTAINER ? "Container" : t->type == OSK_WTARGET_USE ? "Bed" : ui_say("Item"));
     items_sanitize(out);
 }
 
@@ -14423,6 +14442,7 @@ static void items_activate(void) {
         if (lv && !unlock(t->ref, lv)) return;
     }
     if (t->type == OSK_WTARGET_CORPSE && perk_choice_offer(t->ref, 0 /* PC_BODY */)) return;
+    if (t->type != OSK_WTARGET_CORPSE && perk_choice_now(t->ref)) return;
     /* T-QUEST6: OnActivate / OnOpen on the container's scripts; T-QUEST8: a body's too (DA05, DA11), and a block holds */
     if (osk_quest_app_sys() && !osk_quest_activate(osk_quest_app_sys(), t->ref, 0x14u)) return;
     if (t->type == OSK_WTARGET_USE) {
@@ -14762,6 +14782,7 @@ static void use_frame(const OskFrameView *v) {
     s_used_last = u.ref;
     OSK_LOGI("app: uses %08x (%s)", (unsigned)u.ref, u.prompt);
     side_used(u.ref);
+    if (perk_choice_now(u.ref)) return;
     prop_used(u.ref);
     if (!osk_quest_is_talking_activator(qs, u.ref) || !osk_dialogue_begin(u.ref)) {
         const int seat = osk_quest_is_furniture(qs, u.ref);
@@ -14790,6 +14811,7 @@ static void use_frame(const OskFrameView *v) {
 #include "app/app_mount.inc.h"
 #include "app/app_orders.inc.h"
 #include "app/app_beast.inc.h"
+#include "app/app_beast_kill.inc.h"
 #include "app/app_vampire.inc.h"
 static const OskInput *items_frame(OskAppFrame *F, const OskInput *in, f32 dt) {
     if (!IT.ok) return in;
