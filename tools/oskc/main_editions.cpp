@@ -8,9 +8,11 @@
 #include "dds.h"
 #include "hkx.h"
 #include "nif.h"
+#include "texture.h"
 #include "util.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -238,14 +240,25 @@ bool small(const DdsImage &im, std::vector<f32> &out, u32 &w, u32 &h) {
     return true;
 }
 
-void picture(const std::vector<u8> &x, const std::vector<u8> &y, Diffs &d) {
+std::atomic<u64> paks[2];  // bytes, 2011 and Special Edition
+
+void picture(const std::string &path, const std::vector<u8> &x, const std::vector<u8> &y, Diffs &d) {
     DdsImage a, b;
     std::string e;
     if (!dds_parse(x.data(), x.size(), a, e)) { d.push_back({"unreadable (2011)", e}); return; }
     if (!dds_parse(y.data(), y.size(), b, e)) { d.push_back({"UNREADABLE", e}); return; }
-    if (a.width != b.width || a.height != b.height) d.push_back({fmt("size x %g", (double)b.width / a.width), fmt("%u x %u -> %u x %u", a.width, a.height, b.width, b.height)});
-    if (a.src_format != b.src_format) d.push_back({"format " + a.src_format + " -> " + b.src_format, ""});
-    if (a.mip_count != b.mip_count && a.width == b.width) d.push_back({"levels", fmt("%u -> %u", a.mip_count, b.mip_count)});
+    // as the converter writes them: the kind, the size and the levels in the pak
+    TexResult ta, tb;
+    if (!convert_dds(x.data(), x.size(), path, TexOptions(), ta, e)) d.push_back({"not converted (2011)", e});
+    else if (!convert_dds(y.data(), y.size(), path, TexOptions(), tb, e)) d.push_back({"NOT CONVERTED", e});
+    else {
+        paks[0] += ta.payload.size(), paks[1] += tb.payload.size();
+        const std::string src = fmt("   (%s %u x %u -> %s %u x %u)", a.src_format.c_str(), a.width, a.height, b.src_format.c_str(), b.width, b.height);
+        if (ta.hdr.width != tb.hdr.width || ta.hdr.height != tb.hdr.height)
+            d.push_back({fmt("pak: size x %g, ", (double)tb.hdr.width / ta.hdr.width) + tex_class_name(tex_class_for_path(path)), fmt("%u x %u -> %u x %u", ta.hdr.width, ta.hdr.height, tb.hdr.width, tb.hdr.height) + src});
+        else if (ta.hdr.mip_count > tb.hdr.mip_count + 1u) d.push_back({"pak: levels", fmt("%u -> %u", ta.hdr.mip_count, tb.hdr.mip_count) + src});
+        if (ta.hdr.format != tb.hdr.format) d.push_back({"pak: format " + a.src_format.substr(0, 5) + " -> " + b.src_format.substr(0, 5), src});
+    }
     if (a.cube != b.cube) d.push_back({"cube map", ""});
     std::vector<f32> p, q;
     u32 w, h, w2, h2;
@@ -338,7 +351,7 @@ int main(int argc, char **argv) {
     if (kind == "meshes") names = {"Meshes"};
     else if (kind == "textures") names = {"Textures"};
     else if (kind == "clips") names = {"Animations"};
-    else names = {"Meshes", "Misc", "Sounds", "Animations"}, more = {"Voices", "VoicesExtra"};
+    else names = {"Meshes", "Misc", "Sounds", "Animations", "Voices"}, more = {"VoicesExtra"};
     BsaSet a, b;
     std::string err;
     if (!a.open_data_dir(pos[0], names, &err, more) || !b.open_data_dir(pos[1], names, &err, more)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
@@ -361,7 +374,7 @@ int main(int argc, char **argv) {
         if (!b.extract(paths[i], y, &e)) { found[i].push_back({"UNREADABLE", e}); return; }
         try {
             if (kind == "meshes") model(x, y, ends_with(paths[i], ".bto"), found[i]);
-            else if (kind == "textures") picture(x, y, found[i]);
+            else if (kind == "textures") picture(paths[i], x, y, found[i]);
             else if (kind == "clips") clip(x, y, found[i]);
             else if (x != y) found[i].push_back({"other bytes " + paths[i].substr(paths[i].rfind('.')), fmt("%zu -> %zu", x.size(), y.size())});
         } catch (const std::exception &ex) { found[i].push_back({"UNREADABLE", ex.what()}); }
@@ -374,6 +387,7 @@ int main(int argc, char **argv) {
         for (const auto &d : found[i]) groups[d.first].push_back(paths[i] + ": " + d.second), files[d.first].insert(i);
     }
     std::printf("%zu %s, %zu the same\n", paths.size(), kind.c_str(), same);
+    if (kind == "textures") std::printf("in the paks: %.1f MB -> %.1f MB\n", (double)paks[0] / 1e6, (double)paks[1] / 1e6);
     std::string text;
     for (const auto &g : groups) {
         std::printf("%6zu  %s   (e.g. %.150s)\n", files[g.first].size(), g.first.c_str(), g.second[0].c_str());

@@ -42,6 +42,9 @@ int main(int argc, char **argv) {
         std::string err;
         if (!set.open_data_dir(argv[2], {"Textures", "Meshes"}, &err, {}, argc > 3 ? argv[3] : "")) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
         std::vector<std::string> plugins = plugin_archives(argv[2]); // the DLCs' own signs are nobody's translation
+        if (special_edition(argv[2]))
+            for (const char *n : {"/Skyrim - Textures.bsa", "/Skyrim - Meshes.bsa", "/Update.bsa"})
+                for (const std::string &p : archive_files(argv[2] + std::string(n))) plugins.push_back(p);
         for (auto &p : set.list()) {
             if (!carries_writing(p)) continue;
             const BsaArchive *a = nullptr;

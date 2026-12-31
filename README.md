@@ -19,8 +19,8 @@ from your own copy of the game.**
 
 ---
 
-- **No game files here.** You need a legal copy of Skyrim (the 2011 version). Converters on your computer read it, never
-  change it, and write the files the Vita loads.
+- **No game files here.** You need a legal copy of Skyrim (the 2011 game or the Special Edition). Converters on your computer
+  read it, never change it, and write the files the Vita loads.
 - **Vita first.** It draws with the Vita's own graphics library (SceGxm) at the full 960×544. There is no OpenGL layer and
   no emulation.
 - **Skyrim's own rules.** Places, people, quests, scripts, weather, lighting and menus come from the game's data. The real
@@ -53,8 +53,9 @@ Every speed measurement, with its raw data, is in [BENCHMARK_RESULTS.md](BENCHMA
 - [VitaSDK](https://vitasdk.org) in `~/vitasdk`, or set `VITASDK`
 - Sony's `psp2cgc` shader compiler and Wine to run it; `scripts/psp2cgc.sh` shows where they are looked for. Neither
   is included
-- Skyrim (2011). The converters look in Steam's usual folder for the system (on Linux `~/.steam/steam` and the
-  other library folders in `libraryfolders.vdf`); most take `--data` for another one
+- Skyrim: the 2011 game, the Special Edition or the Anniversary Edition ([differences](docs/INSTALL.md#special-edition)).
+  The converters look in Steam's usual folder for the system (on Linux `~/.steam/steam` and the other library folders in
+  `libraryfolders.vdf`) and take the 2011 game when both are there; most take `--data` for another folder
 - A Vita that can run homebrew, or the Vita3K emulator
 
 ## Build

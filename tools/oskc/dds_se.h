@@ -1,5 +1,7 @@
-// Pictures of Skyrim Special Edition turned into what the 2011 game has: BC7 into BC1 or BC3 (which the Vita's graphics chip reads),
-// and the size down to the 2011 picture's, because memory and frame rate were settled with those. BsaArchive::extract does it.
+// Pictures of Skyrim Special Edition turned into what the 2011 game has. BsaArchive::extract does it:
+//   BC7 -> BC1 or BC3 (which the Vita's graphics chip reads); DXT5 without a see-through pixel -> DXT1, the picture unchanged;
+//   uncompressed body normals -> DXT1; and the size down to the 2011 picture's where the converter's own limits (texture.cpp)
+//   do not do that, because memory and frame rate were settled with those.
 #pragma once
 
 #include <osk/types.h>

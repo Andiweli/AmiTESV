@@ -294,6 +294,14 @@ std::vector<std::string> archive_files(const std::string &path) {
     }
     const std::string stem = path.substr(0, path.rfind('.'));
     for (int i = 0; file_exists(stem + std::to_string(i) + ".bsa"); i++) out.push_back(stem + std::to_string(i) + ".bsa");
+    if (out.empty() && to_lower(name) == "skyrim - voices.bsa") {
+        // Only under a language's name, and every language's texts are there: whoever chose another one hears these.
+        for (const std::string &n : list_dir(dir)) {
+            const std::string l = to_lower(n);
+            if (starts_with(l, "skyrim - voices_") && ends_with(l, "0.bsa")) out.insert(l == "skyrim - voices_en0.bsa" ? out.begin() : out.end(), dir + "/" + n);
+        }
+        if (out.size() > 1) out.resize(1);
+    }
     return out.empty() ? std::vector<std::string>{path} : out;  // (opening it says that it is missing)
 }
 

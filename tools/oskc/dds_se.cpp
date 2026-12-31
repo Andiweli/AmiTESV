@@ -139,10 +139,26 @@ namespace {
 constexpr size_t HEAD = 128;  // "DDS " and its header
 u32 rd(const std::vector<u8> &d, size_t at) { u32 v; std::memcpy(&v, d.data() + at, 4); return v; }
 void wr(std::vector<u8> &d, size_t at, u32 v) { std::memcpy(d.data() + at, &v, 4); }
+// Is no pixel of these DXT5 blocks see-through?
+bool solid(const std::vector<u8> &blocks) {
+    for (size_t i = 0; i + 16 <= blocks.size(); i += 16) {
+        const u8 *d = blocks.data() + i;
+        if (d[0] == 255 && d[1] == 255) {
+            u64 k;
+            std::memcpy(&k, d, 8), k >>= 16;
+            for (int p = 0; p < 16; p++, k >>= 3) if ((k & 7) == 6) return false;  // (six levels here: index 6 is 0)
+            continue;
+        }
+        u8 a[16];
+        bc4_decode_block(d, a);
+        for (u8 v : a) if (v != 255) return false;
+    }
+    return true;
+}
 bool is_bc7(u32 dxgi) { return dxgi >= 97 && dxgi <= 99; }
 }  // namespace
 
-static u32 want_drop(const std::string &path, u32 w, u32 h, u32 mips);
+static u32 want_size(const std::string &path, u32 side);
 
 bool dds_is_se(const u8 *d, size_t n, bool se_archive) {
     if (n < HEAD || std::memcmp(d, "DDS ", 4)) return false;
@@ -172,32 +188,92 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
         const size_t lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
         return block ? (lw + 3) / 4 * ((lh + 3) / 4) * block : lw * lh * pixel;
     };
-    const u32 drop = want_drop(path, w, h, mips);
-    const bool code = is_bc7(dxgi);
-    if (!drop && !code) { out = in; return true; }
+    const u32 cap = want_size(path, std::max(w, h));
+    if (!block && pixel >= 3 && mips == 1 && !cube && !dx10 && cap && std::max(w, h) > cap && in.size() - HEAD >= bytes(0) && !(w & (w - 1)) && !(h & (h - 1))) {
+        // no smaller level to take: the mean of every four pixels
+        out = in;
+        u32 nw = w, nh = h;
+        while (std::max(nw, nh) > cap && nw > 1 && nh > 1) {
+            u8 *o = out.data() + HEAD;
+            const std::vector<u8> was(o, o + (size_t)nw * nh * pixel);
+            const u32 line = nw * pixel;
+            nw /= 2, nh /= 2;
+            for (u32 y = 0; y < nh; y++)
+                for (u32 x = 0; x < nw; x++)
+                    for (u32 k = 0; k < pixel; k++) {
+                        const u8 *q = &was[(size_t)y * 2 * line + x * 2 * pixel + k];
+                        *o++ = (u8)((q[0] + q[pixel] + q[line] + q[line + pixel] + 2) / 4);
+                    }
+        }
+        out.resize(HEAD + (size_t)nw * nh * pixel);
+        wr(out, 12, nh), wr(out, 16, nw);
+        if (rd(out, 8) & 8) wr(out, 20, nw * pixel);
+        return true;
+    }
+    u32 drop = 0;
+    while (cap && drop + 1 < mips && std::max(w, h) >> drop > cap) drop++;
+    const u32 kw = std::max(1u, w >> drop), kh = std::max(1u, h >> drop);
+    const bool dxt5 = dx10 ? dxgi >= 76 && dxgi <= 78 : (pf & 4) && fourcc == OSK_FOURCC('D', 'X', 'T', '5');
+    const bool raw = !block && pixel == 4 && (dx10 || (rd(in, 92) && rd(in, 96) && rd(in, 100)));
+    const u32 red = !raw || dx10 ? 0 : (u32)__builtin_ctz(rd(in, 92)) / 8, blue = !raw || dx10 ? 2 : (u32)__builtin_ctz(rd(in, 100)) / 8;
+    const bool code = is_bc7(dxgi) || (raw && !cube && ends_with(path, "_msn.dds") && !(dx10 && dxgi >= 87));
+    if (!drop && !code && !dxt5) { out = in; return true; }
     const size_t from = HEAD + (dx10 ? 20 : 0);
     const u32 faces = cube ? 6 : 1;
     size_t chain = 0;
     for (u32 l = 0; l < mips; l++) chain += bytes(l);
     if (in.size() - from < chain * faces) return fail("shorter than its header says");
-    // the kept levels of every face, one after the other; BC7 as pixels first, to see whether any is not opaque
+    // the kept levels of every face, one after the other
     std::vector<u8> kept;
     size_t skip = 0;
     for (u32 l = 0; l < drop; l++) skip += bytes(l);
+    kept.reserve((chain - skip) * faces);
     for (u32 f = 0; f < faces; f++) kept.insert(kept.end(), in.begin() + (ptrdiff_t)(from + f * chain + skip), in.begin() + (ptrdiff_t)(from + (f + 1) * chain));
-    std::vector<u8> r(in.begin(), in.begin() + (ptrdiff_t)(code ? HEAD : from));
-    wr(r, 12, std::max(1u, h >> drop)), wr(r, 16, std::max(1u, w >> drop));
+    const bool opaque = dxt5 && solid(kept);
+    if (!drop && !code && !opaque) { out = in; return true; }
+    std::vector<u8> r(in.begin(), in.begin() + (ptrdiff_t)(code || opaque ? HEAD : from));
+    wr(r, 12, kh), wr(r, 16, kw);
     wr(r, 28, mips - drop);
-    if (code) {
+    if (opaque) {  // the picture alone, exactly as it is: without alpha a block's first colour has to be the greater one
         const size_t n = kept.size() / 16;
-        std::vector<u8> px(n * 64);
-        bool clear = false;
         for (size_t i = 0; i < n; i++) {
-            u8(*p)[4] = (u8(*)[4])(px.data() + i * 64);
-            bc7_decode_block(kept.data() + i * 16, p);
-            for (int k = 0; k < 16; k++) clear |= p[k][3] != 255;
+            u16 c[2];
+            u32 k;
+            std::memcpy(c, kept.data() + i * 16 + 8, 4), std::memcpy(&k, kept.data() + i * 16 + 12, 4);
+            if (c[0] < c[1]) std::swap(c[0], c[1]), k ^= 0x55555555u;
+            else if (c[0] == c[1]) k = 0;
+            std::memcpy(kept.data() + i * 8, c, 4), std::memcpy(kept.data() + i * 8 + 4, &k, 4);
         }
-        const size_t size = clear ? 16 : 8;
+        kept.resize(n * 8), block = 8;
+        wr(r, 80, 4), wr(r, 84, OSK_FOURCC('D', 'X', 'T', '1'));
+        for (size_t at = 88; at <= 104; at += 4) wr(r, at, 0);
+    }
+    if (code) {
+        // pixels first, block by block, to see whether any is not opaque
+        std::vector<u8> px;
+        bool clear = false;
+        if (raw) {
+            size_t at = 0;
+            for (u32 l = drop; l < mips; l++) {
+                const u32 lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
+                for (u32 y = 0; y < lh; y += 4)
+                    for (u32 x = 0; x < lw; x += 4)
+                        for (u32 k = 0; k < 16; k++) {
+                            const u8 *q = kept.data() + at + ((size_t)std::min(y + k / 4, lh - 1) * lw + std::min(x + k % 4, lw - 1)) * 4;
+                            const u8 o[4] = {q[red], q[1], q[blue], 255};  // (no picture of this kind uses its alpha)
+                            px.insert(px.end(), o, o + 4);
+                        }
+                at += (size_t)lw * lh * 4;
+            }
+        } else {
+            px.resize(kept.size() * 4);
+            for (size_t i = 0; i < kept.size() / 16; i++) {
+                u8(*p)[4] = (u8(*)[4])(px.data() + i * 64);
+                bc7_decode_block(kept.data() + i * 16, p);
+                for (int k = 0; k < 16; k++) clear |= p[k][3] != 255;
+            }
+        }
+        const size_t n = px.size() / 64, size = clear ? 16 : 8;
         std::vector<u8> enc(n * size);
         for (size_t i = 0; i < n; i++) {
             const u8(*p)[4] = (const u8(*)[4])(px.data() + i * 64);
@@ -212,16 +288,25 @@ bool dds_from_se(const std::string &path, const std::vector<u8> &in, std::vector
         }
         wr(r, 80, 4), wr(r, 84, clear ? OSK_FOURCC('D', 'X', 'T', '5') : OSK_FOURCC('D', 'X', 'T', '1'));
         for (size_t at = 88; at <= 104; at += 4) wr(r, at, 0);
+        if (raw) wr(r, 8, (rd(r, 8) & ~8u) | 0x80000);  // a size, not a pitch
         kept = std::move(enc);
         block = (u32)size;
     }
-    if (rd(r, 8) & 0x80000) wr(r, 20, (u32)bytes(drop));  // the first level's size
+    if (rd(r, 8) & 0x80000) wr(r, 20, (kw + 3) / 4 * ((kh + 3) / 4) * block);  // the first level's size
     r.insert(r.end(), kept.begin(), kept.end());
     out = std::move(r);
     return true;
 }
 
 // ---- size -----------------------------------------------------------------------------------------------------------------
-static u32 want_drop(const std::string &, u32, u32, u32) { return 0; }
+// The greatest side a picture has in the 2011 game, for the kinds that are smaller there than the converter's own limits
+// (tools/oskc/texture.cpp), which make most of the others the same again; 0 = as it is. (osk-editions textures)
+static u32 want_size(const std::string &path, u32 side) {
+    if (starts_with(path, "textures/actors/character/facegendata/facetint/") || path.find("/tintmasks/") != std::string::npos) return 256;
+    if (starts_with(path, "textures/actors/character/eyes/") || starts_with(path, "textures/actors/character/female/facedetails/") || path.find("brows/") != std::string::npos) return 128;
+    // what is worn and carried is just twice as large, from 1024 on
+    if ((starts_with(path, "textures/armor/") || starts_with(path, "textures/weapons/")) && side >= 1024) return side / 2;
+    return 0;
+}
 
 }  // namespace oska

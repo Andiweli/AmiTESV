@@ -311,9 +311,9 @@ class InstallerCopyTest(unittest.TestCase):
     def test_voice_archive_names(self):
         data = os.path.join(self.tmp, "Data")
         os.makedirs(data)
-        for n in inst.NEEDED_GAME_FILES:
+        for n in inst.convert_all.needed_game_files(data):
             open(os.path.join(data, n), "w").close()
-        self.assertEqual(inst.check_skyrim(data), (False, "missing Skyrim - Voices.bsa"))
+        self.assertEqual(inst.check_skyrim(data), (False, "missing Skyrim - Voices.bsa (let Steam finish the download, or check the game's files there)"))
         for n in ("Skyrim - Voices.bsa", "Skyrim - Voices_de0.bsa", "Skyrim - Voices_German.bsa", "skyrim - voices_es.bsa"):
             p = os.path.join(data, n)
             open(p, "w").close()
