@@ -7896,7 +7896,7 @@ void osk_quest_actor_combat_state(OskQuestSys *qs, u32 actor, u32 target, int st
     if (!state && osk_quest_combat_target(qs, actor) == OSK_PLAYER_REF) also_ends(qs, actor, 0); /* (it lost him, or gave up) */
     u32 *ct = osk_q_kv(qs, KV_COMBAT, actor, 0, state != 0);
     if (ct) *ct = state ? target : 0;
-    if (!state) osk_q_kv_remove(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT);
+    if (!state && !also_fights(qs, actor, OSK_PLAYER_REF)) osk_q_kv_remove(qs, KV_COMBAT, actor, OSK_Q_FIGHT_SENT);
     if (state && osk_quest_combat_stopped(qs, actor)) osk_quest_set_actor_state(qs, actor, OSK_QAS_FIGHT_STOPPED, 0);
     OskScriptValue a[2];
     memset(a, 0, sizeof a);

@@ -18,6 +18,7 @@
 #include "quest/quest.h"
 #include "script/script_vm.h"
 extern "C" {
+#include "game/rec_lookup.h"
 #include "quest/quest_internal.h"  // Q3 tests: RefState flags (dead), osk_q_place (moved refs)
 }
 
@@ -1175,6 +1176,63 @@ static void test_levelled_hostility(Env &e) {
     osk_quest_set_actor_state(e.qs, ref, OSK_QAS_FIGHT_STOPPED, 0);
     osk_quest_sys_set_world_fns(e.qs, nullptr);
     e.qs->t.npc = old, e.qs->t.lvln = oldl;
+}
+// Issue #262. SetPlayerEnemy is over after a day, and for guards it counts only with somebody to be attacked on sight; which
+// fights a script began; and what a save of 1.4 kept for good is let go by whoever keeps the law.
+static void test_player_enemy(Env &e) {
+    constexpr u32 LAW = 0x267EA, man = 0xF20001, guard = 0xF20002, sent = 0xF20003, wild = 0xF20004;
+    OskRecNpc n{}, w{};
+    n.ai[0] = 1, n.ai[1] = 3, n.crime_faction = LAW;
+    w.ai[0] = 1, w.ai[1] = 3;
+    static std::vector<u8> t = oskr_table<OskRecNpc>(OSK_FOURCC('N', 'P', 'C', '_'), {{0x5120, n}, {0x5121, w}});
+    const void *old = e.qs->t.npc;
+    e.qs->t.npc = t.data();
+    for (u32 r : {man, guard, sent, wild})
+        if (RefState *s = osk_q_ref(e.qs, r, 1)) s->flags |= RS_DYNAMIC, s->base = r == wild ? 0x5121 : 0x5120;
+    *osk_q_kv(e.qs, KV_FACTION, guard, osk_rec_dobj(OSK_DOBJ_GUARD_FACTION), 1) = 1000u;
+    CHECK(osk_quest_is_guard(e.qs, guard) && !osk_quest_is_guard(e.qs, man));
+    const auto hates = [&](u32 r) { return osk_quest_actor_hostile_by_nature(e.qs, r, 0); };
+    const f32 day = e.qs->game_days;
+    CHECK(!hates(man) && !hates(guard));
+    osk_q_player_enemy(e.qs, LAW, 1);
+    CHECK(hates(man) && !hates(guard));
+    osk_quest_set_actor_state(e.qs, OSK_PLAYER_REF, OSK_QAS_ATTACK_ON_SIGHT, 1); // a vampire who shows it
+    CHECK(hates(man) && hates(guard));
+    e.qs->game_days = day + 3.;
+    CHECK(hates(man) && hates(guard)); // as long as they do
+    osk_quest_set_actor_state(e.qs, OSK_PLAYER_REF, OSK_QAS_ATTACK_ON_SIGHT, 0); // cured
+    CHECK(!hates(man) && !hates(guard));
+    e.qs->game_days = day;
+    CHECK(hates(man) && !hates(guard));
+    osk_q_player_enemy(e.qs, LAW, 0);
+    CHECK(!hates(man));
+
+    osk_quest_actor_combat_state(e.qs, man, OSK_PLAYER_REF, 1);
+    osk_quest_actor_combat_state(e.qs, guard, OSK_PLAYER_REF, 1);
+    osk_quest_start_combat(e.qs, sent, OSK_PLAYER_REF);
+    osk_quest_actor_combat_state(e.qs, wild, OSK_PLAYER_REF, 1);
+    CHECK(!osk_quest_combat_sent(e.qs, man) && osk_quest_combat_sent(e.qs, sent));
+    u32 who[8], k = osk_quest_combat_provoked(e.qs, who, 8);
+    CHECK(k == 3 && std::count(who, who + k, sent) == 0);
+    osk_quest_actor_combat_state(e.qs, sent, 0, 0);
+    CHECK(!osk_quest_combat_sent(e.qs, sent));
+    osk_quest_start_combat(e.qs, sent, OSK_PLAYER_REF);
+
+    std::vector<u8> buf(1 << 20);
+    const u32 size = osk_quest_save(e.qs, buf.data(), (u32)buf.size());
+    CHECK(size && osk_quest_load(e.qs, buf.data(), size) == OSK_OK);
+    CHECK(osk_quest_combat_target(e.qs, guard) == OSK_PLAYER_REF && osk_quest_combat_sent(e.qs, sent) && !osk_quest_combat_sent(e.qs, wild)); // this version's: as it was
+    // the same from 1.4: it does not say who was sent, and SetPlayerEnemy was a reaction for good
+    osk_q_kv_remove(e.qs, KV_COMBAT, sent, OSK_Q_FIGHT_SENT);
+    const u32 had = osk_quest_save(e.qs, buf.data(), (u32)buf.size()), tag4 = OSK_FOURCC('F', 'G', 'T', 'S'), one = 1;
+    bool found = false;
+    for (u32 i = 0; i + 12 <= had && !found; i++)
+        if (!std::memcmp(&buf[i], &tag4, 4)) std::memcpy(&buf[i + 8], &one, 4), found = true;
+    CHECK(found && osk_quest_load(e.qs, buf.data(), had) == OSK_OK);
+    CHECK(!osk_quest_combat_target(e.qs, guard) && !osk_quest_combat_target(e.qs, man));
+    CHECK(osk_quest_combat_sent(e.qs, wild)); // nobody's law: a script may have sent them
+    for (u32 r : {man, guard, sent, wild}) osk_quest_actor_combat_state(e.qs, r, 0, 0);
+    e.qs->t.npc = old;
 }
 // What somebody has at the player's level: the entry of its levelled list, by its encounter zone and level modifier, and the
 // health that record has (numbers of Skyrim.esm: a level 1 bandit 35, a giant 591).
@@ -4427,6 +4485,7 @@ int main() {
     test_q_completed_open_objective(e);
     test_story_asks_the_player(e);
     test_objective_rules(e); /* last: it restarts the quest and runs the clock on */
+    test_player_enemy(e); /* (it loads a save) */
     if (g_fail) { std::printf("%d failure(s)\n", g_fail); return 1; }
     std::printf("quest tests ok\n");
     return 0;
