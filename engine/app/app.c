@@ -9140,11 +9140,18 @@ void osk_app_crafted(int skill_av, f32 xp, u32 form, s32 count) {
     if (!form) return;
     OskItemInfo it;
     osk_items_get(form, &it);
-    const char *line = skill_av == OSK_AV_ENCHANTING ? "Magic Items Made" : it.kind == OSK_ITEM_ARMOR ? count > 0 ? "Armor Made" : "Armor Improved" /* TESV.exe 0x6a56a0 */
+    /* (a staff of Dragonborn's staff enchanter is a weapon made from a recipe: only what gets an enchantment is a new thing) */
+    const char *line = skill_av == OSK_AV_ENCHANTING && osk_item_base(form) != form ? "Magic Items Made" : it.kind == OSK_ITEM_ARMOR ? count > 0 ? "Armor Made" : "Armor Improved" /* TESV.exe 0x6a56a0 */
                        : it.kind == OSK_ITEM_WEAPON ? count > 0 ? "Weapons Made" : "Weapons Improved" : it.kind == OSK_ITEM_POISON ? "Poisons Mixed"
                        : it.kind == OSK_ITEM_POTION || it.kind == OSK_ITEM_FOOD ? "Potions Mixed" : NULL;
     if (line) osk_stat_add(line, 1);
     if (count > 0) { /* (0: improved, not a new one) */
+        u32 kw[24];
+        for (u32 i = ui_item_keywords(osk_item_base(form), kw, OSK_ARRAY_COUNT(kw)); i--;)
+            if (kw[i] == 0x0402622Fu || kw[i] == 0x04024106u || kw[i] == 0x04024107u) { /* DLC2...MaterialStalhrim (0x8588d0) */
+                osk_stat_add("StalhrimItemsCrafted", 1);
+                break;
+            }
         items_notice(it.name, count, "Added");
         osk_app_item_acquired(form, count, 0, 0);
     }
