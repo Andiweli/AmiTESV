@@ -465,7 +465,13 @@ static void warm(void *a) {
     FILE *f = fopen(WARM_FILE, "r");
     unsigned v;
     if (f) {
-        while (s_nprog < 300u && fscanf(f, "%x", &v) == 1) if ((v & 15u) < OSK_ARRAY_COUNT(k_src) && k_src[v & 15u].vs) gl_prog(v);
+        while (s_nprog < 300u && fscanf(f, "%x", &v) == 1) {
+#ifdef OSK_AMIGA /* bodies with the fog worked out at every vertex: an older version noted them, nothing asks for them now (gles_draw.c, always),
+                  * and as they do not come precompiled each took a second or two at every start */
+            if ((v & 15u) == K_LIT && (v & (PF_SKIN | PF_HAIR | PF_TINT | PF_FACE | PF_EDGE | PF_HOLES)) && !(v & (PF_FOLD | PF_FAR | PF_GLOW))) continue;
+#endif
+            if ((v & 15u) < OSK_ARRAY_COUNT(k_src) && k_src[v & 15u].vs) gl_prog(v);
+        }
         fclose(f);
     }
     s_warm = 1;
