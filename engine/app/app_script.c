@@ -136,7 +136,12 @@ static int use_step(u32 ref, f32 dt) {
     if ((t -= dt) > 0.f) return 0;
     OskActorState body = {0};
     if (osk_actors_get_loaded(ref, &body)) memset(m, 0, sizeof m), m[3] = body.pos[0], m[7] = body.pos[1], m[11] = body.pos[2];
-    else if (!osk_world_ref_matrix(ref, m)) return 0;
+    else if (!osk_world_ref_matrix(ref, m)) { /* what a script has put there */
+        f32 at[3];
+        u32 world, cell;
+        if (!osk_quest_ref_position(osk_quest_app_sys(), ref, at, &world, &cell)) return 0;
+        memset(m, 0, sizeof m), m[3] = at[0], m[7] = at[1], m[11] = at[2] - 40.f;
+    }
     if (spot & 1 && osk_app_test_aim(NULL) == ref) { /* a player has looked at it for a moment (its scripts are loaded meanwhile) */
         if (!seen) { seen = 1, t = 0.4f; return 0; }
         SC.press = OSK_BTN_CROSS, at_ref = 0;
@@ -764,6 +769,9 @@ int app_script_frame(const OskAppFrame *F, f32 dt) {
                        osk_quest_ref_disabled(qs, q) ? "OFF " : "", as.loaded ? "loaded " : "", (double)as.pos[0], (double)as.pos[1], (double)as.pos[2], as.world, as.cell, si.package, si.proc, osk_quest_ai_current_package(qs, q),
                        as.rests == 2 ? " in bed" : as.rests ? " seated" : "", as.dead ? " dead" : "");
             }
+        } else if (!strcmp(cmd, "state")) { /* REF ...: is it there, or disabled? */
+            int used = 0;
+            for (const char *p = a; sscanf(p, "%x%n", &q, &used) == 1; p += used) printf("script: STATE %08x %s\n", q, osk_quest_ref_disabled(qs, q) ? "disabled" : "enabled");
         } else if (!strcmp(cmd, "hire")) { /* REF: he comes along, as after "Follow me, I need your help." */
             if (sscanf(a, "%x", &q) != 1) q = living_body(F->player_pos).ref_id;
             OskScriptVM *vm = osk_quest_app_vm();

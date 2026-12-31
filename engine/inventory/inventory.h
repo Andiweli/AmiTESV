@@ -698,6 +698,11 @@ s32 osk_witems_take_to(const OskWorldItemTarget *t, OskInventory *inv); /* someb
 void osk_witems_set_taken(u32 ref, int taken);
 u32 osk_witems_taken_count(void);
 u32 osk_witems_revision(void);            /* changes when the taken set changes (app re-evaluates world masks) */
+/* A script puts one of the player's `item` into the world as the reference `ref` (ObjectReference.DropObject: a weapon on its rack): the
+ * one he holds, or any. What it was - improved, enchanted, named - it is again when somebody takes it, this one. 0 = he has none. */
+#define OSK_WITEMS_PUT_MAX 256 /* so many that are more than their record says */
+int osk_witems_put_ref(u32 ref, u32 item);
+u32 osk_witems_put_form(u32 ref);         /* the form such a one is, 0 = as its base */
 /* Drops count of a player stack on the ground in front of the player (osk_witems_set_player). Quest items stay.
  * Returns the count dropped. Dropped piles are pickable, drawn by the app and saved. */
 s32 osk_witems_drop(u32 stack_idx, s32 count);

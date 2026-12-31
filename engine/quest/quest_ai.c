@@ -2068,6 +2068,7 @@ int osk_quest_dynamic_thing(const OskQuestSys *qs, u32 ref, u32 world, u32 cell,
     if (!out->base) return 0;
     memcpy(out->pos, r->pos, 12), memcpy(out->rot, r->rot, 12);
     out->scale = osk_quest_ref_scale(qs, ref);
+    out->hung = osk_q_x(q, ref, OSK_QX_HUNG);
     return 1;
 }
 u32 osk_quest_dynamic_things(const OskQuestSys *qs, const f32 pos[3], u32 world, u32 cell, f32 range, u32 *at, OskQuestThing *out, u32 cap) {

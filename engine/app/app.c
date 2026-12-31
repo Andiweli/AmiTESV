@@ -12956,6 +12956,8 @@ static int script_do_world(int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf
         if (!A.col || !osk_collision_raycast(A.col, at, way, far, &h)) return 0;
         return app_magic_impact(a, h.point, way, 0u, 0, 1, ref, -1.f);
     }
+    case OSK_QDO_MOVE_TO_NODE: return prop_hang(ref, a, s);
+    case OSK_QDO_DROPPED: return osk_witems_put_ref(ref, a);
     case OSK_QDO_KNOCK_AREA:
         return nf >= 2 && script_ref_place(ref, at, &world, &cell) && space_is_here(world, cell) && script_knock_area(at, f[0], f[1], ref);
     case OSK_QDO_FIRE_WEAPON: return script_fire_weapon(ref, a, b);
@@ -14694,7 +14696,8 @@ static void items_target_name(const OskWorldItemTarget *t, char *out, u32 cap) {
         if (!app_person_name(t->ref, t->base, out, cap)) snprintf(out, cap, "Body");
     } else {
         OskItemInfo it;
-        osk_items_get(t->base, &it);
+        const u32 put = osk_witems_put_form(t->ref);
+        osk_items_get(put ? put : t->base, &it);
         snprintf(out, cap, "%s", it.name);
     }
     if (!out[0]) snprintf(out, cap, "%s", t->type == OSK_WTARGET_CONTAINER ? "Container" : t->type == OSK_WTARGET_USE ? "Bed" : ui_say("Item"));
@@ -15952,7 +15955,7 @@ OskResult osk_app_init(const OskAppConfig *cfg) {
     { /* physics.txt "0": loose things stay put (A/B runs) */
         char v[8];
         if (app_toggle_str("physics.txt", "OSK_PHYSICS", v, sizeof v) && v[0] == '0') OSK_LOGI("physics: off (physics.txt)");
-        else app_phys_init(); /* physics.osk (mounted above) */
+        else app_phys_init(), app_phys_set_gone_fn(app_thing_gone); /* physics.osk (mounted above) */
     }
     osk_collision_set_exterior(A.col, 1);
     osk_collision_set_hole_fn(A.col, osk_world_land_hole, NULL);

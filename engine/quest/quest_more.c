@@ -293,13 +293,19 @@ static int r_faction_owner(OskScriptCall *c, void *u) {
     osk_quest_owner(qs, self_of(qs, c), &o);
     return ret_o(c, o && qs->t.fact && osk_rec_find(qs->t.fact, o) ? o : 0);
 }
+static int act(OskQuestSys *qs, int what, u32 ref, u32 a, u32 b, const f32 *f, u32 nf, const char *s);
 static int r_drop(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
     const u32 a = self_of(qs, c), item = arg_of(qs, c, 0);
     const s32 n = ai(c, 1, 1), have = osk_q_item_count(qs, a, item);
     if (!item || n <= 0 || have <= 0) return ret_o(c, 0);
-    osk_q_item_add(qs, a, item, n < have ? -n : -have);
-    return ret_o(c, osk_q_is_objref(qs, item) ? (osk_q_set_disabled(qs, item, 0), place_at(qs, item, a), item) : osk_q_place(qs, item, a));
+    if (osk_q_is_objref(qs, item)) {
+        osk_q_item_add(qs, a, item, n < have ? -n : -have);
+        return ret_o(c, (osk_q_set_disabled(qs, item, 0), place_at(qs, item, a), item));
+    }
+    const u32 made = osk_q_place(qs, item, a);
+    if (n > 1 || a != OSK_PLAYER_REF || !made || !act(qs, OSK_QDO_DROPPED, made, item, 0, NULL, 0, NULL)) osk_q_item_add(qs, a, item, n < have ? -n : -have);
+    return ret_o(c, made);
 }
 static int r_furniture_busy(OskScriptCall *c, void *u) {
     OskQuestSys *qs = QS(u);
@@ -2110,6 +2116,9 @@ static int g_set_last_horse(OskScriptCall *c, void *u) { const u32 h = arg_of(QS
 int osk_quest_ref_has_keyword(OskQuestSys *qs, u32 ref, u32 keyword) { return qs && osk_q_form_has_keyword(qs, ref, keyword); }
 int osk_quest_is_person(OskQuestSys *qs, u32 actor) { return qs && osk_q_form_has_keyword(qs, actor, 0x00013794u); }
 u32 osk_quest_last_horse(const OskQuestSys *qs) { return qs ? osk_q_x(qs, 0, OSK_QX_LAST_HORSE) : 0; }
+void osk_quest_ref_hang(OskQuestSys *qs, u32 ref, u32 on) { if (qs && ref) osk_q_x_set(qs, ref, OSK_QX_HUNG, on); }
+u32 osk_quest_ref_hung(const OskQuestSys *qs, u32 ref) { return qs && ref ? osk_q_x(qs, ref, OSK_QX_HUNG) : 0; }
+void osk_quest_ref_put(OskQuestSys *qs, u32 ref, const f32 pos[3], const f32 rot[3], u32 world, u32 cell) { if (qs) place(qs, ref, pos, rot, world, cell); }
 void osk_quest_ref_place(OskQuestSys *qs, u32 ref, const f32 pos[3], f32 heading, u32 world, u32 cell) {
     const f32 rot[3] = {0.f, 0.f, heading};
     if (qs) place(qs, ref, pos, rot, world, cell);
