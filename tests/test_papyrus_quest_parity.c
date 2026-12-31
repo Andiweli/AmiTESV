@@ -1076,7 +1076,8 @@ static void test_natives(void) {
     CHECK(near(CALL("actor", "getactorvalue", ANNA, S("Health")).v.f, 200.f)); /* never over the maximum */
     /* a killed actor under StartDeferredKill dies at its end */
     CALL0("actor", "startdeferredkill", BORIS);
-    CHECK(!osk_quest_actor_killed(W.qs, BORIS, PLAYER) && !osk_quest_ref_dead(W.qs, BORIS) && (osk_quest_actor_state(W.qs, BORIS) & OSK_QAS_DEFERRED_DEAD));
+    osk_quest_actor_hit(W.qs, BORIS, PLAYER, 0); /* (who struck last did it, when nobody says) */
+    CHECK(!osk_quest_actor_killed(W.qs, BORIS, 0) && !osk_quest_ref_dead(W.qs, BORIS) && (osk_quest_actor_state(W.qs, BORIS) & OSK_QAS_DEFERRED_DEAD));
     CALL0("actor", "enddeferredkill", BORIS);
     CHECK(osk_quest_ref_dead(W.qs, BORIS) && CALL0("actor", "getkiller", BORIS).v.u == PLAYER);
     /* references */

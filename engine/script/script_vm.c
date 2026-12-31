@@ -3206,8 +3206,49 @@ OskResult osk_script_save_check(const void *data, u32 size) {
     return r.bad ? OSK_ERR_FORMAT : OSK_OK;
 }
 
+#define SAVED_VARS 1024u
+/* The value the data gives a variable of `in`, for those the save does not know: the script has got properties since (a DLC
+ * that came later, as Dragonborn's on the quest of the dragons' souls: Miraak took none and stayed a ghost). */
+static void bound_unsaved(OskScriptVM *vm, const void *bindings, u32 src_form, OskScriptInst h, const u32 *saved) {
+    const Instance *in = inst_get(vm, h);
+    const OskScrBindForm *f = src_form && in ? osk_script_bindings_find(bindings, src_form) : NULL;
+    if (!f) return;
+    const u8 *b = (const u8 *)bindings;
+    const OskScrBindAttach *at = (const OskScrBindAttach *)(b + f->attach_off);
+    for (u32 i = 0; i < f->attach_count; i++) {
+        if (at[i].class_name != in->cls->name || (at[i].alias != in->alias && (at[i].alias || f->kind == OSK_SCR_BK_QUST))) continue;
+        const OskScrBindProp *p = (const OskScrBindProp *)(b + at[i].prop_off);
+        for (u32 k = 0; k < at[i].prop_count; k++) {
+            ClassRT *owner;
+            const OskScrProp *cp = find_prop(in->cls, p[k].name, &owner);
+            if (cp && cp->var_slot < in->cls->total_vars && cp->var_slot < SAVED_VARS && !(saved[cp->var_slot >> 5] >> (cp->var_slot & 31) & 1))
+                osk_script_instance_set_property(vm, h, p[k].name, bind_value(vm, b, p[k].value));
+        }
+    }
+}
+u32 osk_script_attach_missing(OskScriptVM *vm, const void *bindings, u32 src_form, u32 form_id, u32 event) {
+    const OskScrBindForm *f = osk_script_bindings_find(bindings, src_form);
+    const u8 *b = (const u8 *)bindings;
+    const OskScrBindAttach *at = f ? (const OskScrBindAttach *)(b + f->attach_off) : NULL;
+    const int async = vm->async;
+    u32 made = 0;
+    vm->async = 0;
+    for (u32 i = 0; f && i < f->attach_count; i++) {
+        if (at[i].alias == OSK_SCR_ATTACH_REMOVED || (src_form != form_id && bound_removed(bindings, form_id, at[i].class_name)) ||
+            find_instance(vm, form_id, at[i].alias, at[i].class_name)) continue;
+        const OskScriptInst inst = osk_script_instance_create(vm, form_id, at[i].alias, at[i].class_name);
+        const OskScrBindProp *p = (const OskScrBindProp *)(b + at[i].prop_off);
+        for (u32 k = 0; inst && k < at[i].prop_count; k++) osk_script_instance_set_property(vm, inst, p[k].name, bind_value(vm, b, p[k].value));
+        if (inst && event != OSK_SCR_NONE) osk_script_send_event_to(vm, inst, event, NULL, 0);
+        made += inst != 0;
+    }
+    vm->async = async;
+    return made;
+}
+
 static void r_skip_value(R *r, int depth);
-OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
+OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) { return osk_script_load_bound(vm, data, size, NULL, NULL, NULL); }
+OskResult osk_script_load_bound(OskScriptVM *vm, const void *data, u32 size, const void *bindings, OskScriptBaseOfFn base_of, void *user) {
     R r = {(const u8 *)data, size, 0, 0, NULL};
     OskScrSaveHeader h;
     r_bytes(&r, &h, sizeof h);
@@ -3234,7 +3275,7 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
                 Instance *in = inst_get(vm, inst);
                 if (in) in->state = state == OSK_SCR_NONE ? 0xFFFFFFF0u : state;
                 ClassRT *vc = in ? in->cls : NULL;
-                u32 vk = 0;
+                u32 vk = 0, known = 0, saved[SAVED_VARS / 32u] = {0};
                 for (u16 k = 0; k < nv && !r.bad; k++) {
                     const char *vn = r_str(names.p ? &names : &r, &l);
                     OskScriptValue v = r_value(&r, vm);
@@ -3253,7 +3294,13 @@ OskResult osk_script_load(OskScriptVM *vm, const void *data, u32 size) {
                         }
                     }
                     if (slot < 0 && vid != OSK_SCR_NONE) slot = var_slot_by_name(in->cls, vid);
-                    if (slot >= 0) in->vars[slot] = v;
+                    if (slot >= 0) in->vars[slot] = v, known++;
+                    if (slot >= 0 && slot < (int)SAVED_VARS) saved[slot >> 5] |= 1u << (slot & 31);
+                }
+                if (in && bindings && !r.bad && known < in->cls->total_vars) {
+                    const u32 base = base_of && !alias ? base_of(user, form) : 0;
+                    if (base != form) bound_unsaved(vm, bindings, base, inst, saved);
+                    bound_unsaved(vm, bindings, form, inst, saved); /* (the reference's own word goes over its base's) */
                 }
             } else if (tag == OSK_FOURCC('T', 'I', 'M', 'R') || tag == OSK_FOURCC('T', 'I', 'M', 'G')) {
                 u32 form = r_u32(&r);

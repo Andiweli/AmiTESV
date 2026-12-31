@@ -5325,7 +5325,8 @@ static void cb_essential(OskCombatant *c) {
     OskQuestSys *qs = osk_quest_app_sys();
     if (!qs) return;
     const u32 p = osk_quest_actor_protection(qs, c->ref_id);
-    int ess = (p & (OSK_QACT_ESSENTIAL | OSK_QACT_INVULNERABLE | OSK_QACT_GHOST)) != 0;
+    int ess = (p & (OSK_QACT_ESSENTIAL | OSK_QACT_INVULNERABLE | OSK_QACT_GHOST)) != 0 ||
+              osk_quest_actor_state(qs, c->ref_id) & OSK_QAS_DEFERRED_KILL; /* (his death waits for a script: app_bleedout) */
     c->flags = ess ? c->flags | OSK_CBT_F_ESSENTIAL : c->flags & ~(u32)OSK_CBT_F_ESSENTIAL;
     c->flags = (p & OSK_QACT_PROTECTED) ? c->flags | OSK_CBT_F_PROTECTED : c->flags & ~(u32)OSK_CBT_F_PROTECTED;
     c->flags = (p & (OSK_QACT_INVULNERABLE | OSK_QACT_GHOST)) ? c->flags | OSK_CBT_F_UNHURT : c->flags & ~(u32)OSK_CBT_F_UNHURT;
@@ -6463,6 +6464,12 @@ static void cb_npc_hit_npc(OskCombatant *c, u32 i) {
 #define BLEED_MAX 16
 static struct { u32 ref[BLEED_MAX]; u32 n; u8 look; /* a game was loaded: ask the quests who is down */ } BL;
 static void app_bleedout(OskQuestSys *qs, u32 ref) {
+    if (osk_quest_actor_state(qs, ref) & OSK_QAS_DEFERRED_KILL) { /* Actor.StartDeferredKill: he fights on with no health, and falls at EndDeferredKill */
+        OskCombatant *dc = osk_combatant_get(ref);
+        if (dc) dc->av.cur[0] = 0.f;
+        osk_quest_actor_killed(qs, ref, 0);
+        return;
+    }
     osk_quest_actor_bleedout(qs, ref);
     if (!osk_quest_actor_bleeding(qs, ref)) return;
     osk_actors_set_bleedout(ref, 1);

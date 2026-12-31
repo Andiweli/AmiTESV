@@ -65,7 +65,7 @@ static void ps_kill(u32 i) { /* the clip's KillActor: no blow, so that a "ghost"
     OskCombatant *b = osk_combatant_get(PS[i].b);
     OskQuestSys *qs = osk_quest_app_sys();
     PS[i].dead = 1;
-    if (qs && osk_quest_actor_protection(qs, PS[i].b) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED)) {
+    if (qs && (osk_quest_actor_protection(qs, PS[i].b) & (OSK_QACT_ESSENTIAL | OSK_QACT_PROTECTED) || osk_quest_actor_state(qs, PS[i].b) & OSK_QAS_DEFERRED_KILL)) {
         if (b) b->av.cur[OSK_AV_HEALTH] = b->av.base[OSK_AV_HEALTH] * 0.35f;
         app_bleedout(qs, PS[i].b);
     } else if (!b || !(b->flags & OSK_CBT_F_DEAD)) {
