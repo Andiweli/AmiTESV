@@ -20492,6 +20492,7 @@ static int con_add_item(void *u, u32 ref, u32 form, s32 count) {
         return 1;
     }
     if (!form) return items_q_remove_all(NULL, OSK_FORM_PLAYER, 0, 1);
+    if (qs) return osk_quest_item_moves(qs, form, count < 0 ? -count : count, count < 0 ? OSK_FORM_PLAYER : 0u, count < 0 ? 0u : OSK_FORM_PLAYER), 1; /* its scripts hear of it */
     if (count > 0) osk_inv_add(osk_inv_player(), form, count, 0);
     else if (count < 0) osk_inv_remove(osk_inv_player(), form, -count);
     return 1;
