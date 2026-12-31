@@ -1859,6 +1859,32 @@ int main(int argc, char **argv) {
         CHECK(osk_ui_map_take_found() == nullptr);
         osk_ui_map_update(near_it, 0x3c, 0); osk_ui_map_update(at_it, 0x3c, 0); CHECK(m[0].discovered);
         CHECK(osk_ui_map_take_found() == &m[0]); CHECK(osk_ui_map_take_found() == nullptr); // told of once
+        {   // a second map (Solstheim's), a world half its size on the first map, one on no map
+            const u32 isle = 0x04000800, vale = 0x02000bb5, book = 0x0401c0b2;
+            const OskMapTail tail = {OSK_MAP_TAIL_MAGIC, 2, 3, 1};
+            const OskMapWorld maps[2] = {{0x3c, 2, {-100.f, -100.f, 100.f, 100.f}, {50000.f, 80000.f}, 50.f}, {isle, 1, {0.f, 0.f, 10.f, 10.f}, {31000.f, 48000.f}, 70.f}};
+            const OskMapChild kids[3] = {{child, 1.f, {0.f, 0.f, 0.f}}, {vale, .5f, {-1000.f, 500.f, 0.f}}, {book, 0.f, {0.f, 0.f, 0.f}}};
+            OskMapMarker there = {};
+            there.ref = 0x04000300; there.world = isle;
+            const f32 radius = 0.f;
+            const auto add = [&](const void *d, size_t n) { map.insert(map.end(), (const u8 *)d, (const u8 *)d + n); };
+            add(&tail, sizeof tail); add(maps, sizeof maps); add(kids, sizeof kids); add(&there, sizeof there); add(&radius, 4);
+            CHECK(osk_ui_set_map(map.data(), (u32)map.size() - 1) == 0 && osk_ui_map_markers(&m) == 2); // cut short: the first map alone
+            CHECK(osk_ui_set_map(map.data(), (u32)map.size()) == 0);
+            CHECK(osk_ui_map_markers(&m) == 3 && m[2].at.ref == 0x04000300);
+            const f32 p[3] = {200.f, 100.f, 8.f};
+            f32 on[3] = {};
+            ui_map_enter(0x3c);
+            CHECK(ui_map_camera()->height[1] == 80000.f && ui_map_covers(child) && ui_map_covers(vale) && !ui_map_covers(isle));
+            CHECK(ui_map_put(vale, p, on) && on[0] == -900.f && on[1] == 550.f && on[2] == 4.f);
+            CHECK(ui_map_put(child, p, on) && on[0] == 200.f);
+            ui_map_enter(isle);
+            CHECK(ui_map_camera()->pitch == 70.f && ui_map_put(isle, p, on) && !ui_map_covers(0x3c) && !ui_map_covers(vale));
+            ui_map_enter(book); // Solstheim's map, and he is not on it
+            CHECK(ui_map_camera()->pitch == 70.f && !ui_map_put(book, p, on));
+            ui_map_enter(vale);
+            CHECK(ui_map_camera()->pitch == 50.f);
+        }
         CHECK(osk_ui_set_map(nullptr, 0) == 0); CHECK(osk_ui_map_markers(&m) == 0);
         osk_ui_map_reset_discovered();
     }
