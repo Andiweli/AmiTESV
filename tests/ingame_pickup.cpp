@@ -18,7 +18,7 @@ constexpr Thing THINGS[] = {
 };
 IgV3 entry(u32 cell) {
     switch (cell) {
-    case 0x58B4C: return {-2411.f, 5500.f, -100.f};
+    case 0x58B4C: return {-2411.f, 5380.f, -100.f}; // (not on the dead man)
     case 0x352C7: return {2500.f, 3420.f, 270.f};
     case 0x30313: return {4080.f, -4950.f, 220.f};
     case 0x165A0: return {-104.f, 470.f, 60.f};
@@ -43,6 +43,7 @@ void take(const Thing &t) {
     const u32 base = osk_app_item_info()->target_base;
     const s32 had = osk_inv_count(osk_inv_player(), base);
     ig_press(OSK_BTN_CROSS, 40);
+    if (says.find("Read") != std::string::npos) ig_until(120, [] { return osk_ui_screen() == OSK_UI_BOOK; });
     if (osk_ui_screen() == OSK_UI_BOOK) ig_idle(20), ig_press(OSK_BTN_CROSS, 40); // read, and taken out of the menu
     ig_menus_close(), ig_idle(20);
     IG_CHECK(osk_inv_count(osk_inv_player(), base) > had && osk_witems_is_taken(t.ref), "%s is taken (\"%s\")", t.name, says.c_str());

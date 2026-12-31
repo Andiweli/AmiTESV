@@ -28,7 +28,7 @@ void osk_player_place(OskPlayer *p, const f32 pos[3], f32 heading) {
     p->fall_peak_z = pos[2];
     p->air_steps = p->stuck_steps = 0;
     p->grounded = 0;
-    p->in_jump = p->falling = 0;
+    p->in_jump = p->falling = p->flung = 0;
     p->last_land_vz = 0.f;
     p->jump_cd = 0.f;
     p->swimming = 0;
@@ -242,7 +242,7 @@ static void set_grounded(OskPlayer *p) {
             p->jump_cd = p->settings->jump_delay;
     }
     p->grounded = 1;
-    p->in_jump = p->falling = 0;
+    p->in_jump = p->falling = p->flung = 0;
     p->wedged = 0;
     p->vel[2] = 0;
     p->air_steps = p->stuck_steps = 0;
@@ -663,7 +663,7 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
     if (!p->swimming && depth > swim_depth) {
         p->swimming = 1;
         p->grounded = 0;
-        p->in_jump = p->falling = 0;
+        p->in_jump = p->falling = p->flung = 0;
         /* Only un-sneak on water entry if there is headroom above the capsule. */
         if (p->sneaking && has_headroom(p, w)) p->sneaking = 0;
         cap = osk_player_capsule(p);
@@ -680,7 +680,7 @@ static void substep(OskPlayer *p, const OskInput *in, const OskCollisionWorld *w
     f32 rate = p->swimming ? s->ground_accel
              : speed2 > p->vel[0] * p->vel[0] + p->vel[1] * p->vel[1] ? s->ground_accel : s->ground_decel;
     if (p->grounded || p->swimming) approach_velocity(p->vel, target, rate, dt);
-    else { /* he steers in the air as fast as he runs, and hangs still once the stick is let go (0xdb7c00: fJumpMoveMult of the way each step) */
+    else if (!p->flung) { /* he steers in the air as fast as he runs, and hangs still once the stick is let go (0xdb7c00: fJumpMoveMult of the way each step) */
         const f32 k = 1.f - expf(-s->air_steer * dt);
         p->vel[0] += (target[0] - p->vel[0]) * k, p->vel[1] += (target[1] - p->vel[1]) * k;
     }

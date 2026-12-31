@@ -4397,7 +4397,7 @@ static void cb_throw(u32 ref, const f32 from[3], f32 force) {
         const f32 l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (CB.pc.dead || s_mount.active || l < 1e-3f) return;
         for (int k = 0; k < 3; k++) A.player.vel[k] += d[k] / l * force * 69.99125f; /* (Havok metres a second) */
-        A.player.grounded = 0;
+        A.player.grounded = 0, A.player.flung = 1;
         cb_player_falls(3.5f); /* MEASURED: with the flight */
     } else if (osk_actors_throw(ref, from, force)) quest_knocked(ref, OSK_QKNOCK_EXPLODE, 2.f);
     else osk_actors_command(ref, OSK_ACTOR_CMD_STAGGER);

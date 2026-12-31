@@ -412,21 +412,33 @@ u32 ig_aim(IgV3 at, int frames) {
     return ig_offered();
 }
 bool ig_approach(u32 ref, f32 up) {
-    IgV3 at;
+    IgV3 placed;
     const OskWorldCell *cell;
     u32 index;
-    if (!ig_ref(ref, &at, &cell, &index)) return false;
+    if (!ig_ref(ref, &placed, &cell, &index)) return false;
     const OskCellRef &r = cell->refs[index];
-    const IgV3 mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
+    IgV3 at = placed, mid = {r.sphere[0], r.sphere[1], r.sphere[2]};
+    const f32 e = 0.5f * r.sphere[3];
+    const auto lies = [&] { // a loose thing he brushed against has slid on: where it lies now
+        f32 q[3];
+        u32 w, c;
+        if (!osk_quest_ref_position(ig_qs(), ref, q, &w, &c)) return;
+        at = {q[0], q[1], q[2]};
+        mid = {r.sphere[0] + at.x - placed.x, r.sphere[1] + at.y - placed.y, r.sphere[2] + at.z - placed.z};
+    };
     static const f32 far_[] = {95.f, 130.f, 160.f, 70.f};
     for (f32 d : far_)
         for (int k = 0; k < 8; k++) {
             const f32 h = (f32)k * (f32)M_PI / 4.f;
+            lies();
             const IgV3 from = {mid.x - std::sin(h) * d, mid.y - std::cos(h) * d, at.z + 8.f + up};
             ig_stand(from, h);
+            for (f32 z = 1e9f; std::fabs(ig_player().z - z) > 0.5f && at.z - ig_player().z < 190.f;) z = ig_player().z, ig_idle(2); // until he stands
             const IgV3 p = ig_player();
             if (std::fabs(p.z - at.z) > 190.f || std::hypot(p.x - from.x, p.y - from.y) > 60.f) continue; // it fell, or was pushed off
-            for (const IgV3 &a : {mid, IgV3{at.x, at.y, at.z + 40.f}, IgV3{mid.x, mid.y, mid.z + 0.4f * r.sphere[3]}})
+            lies();
+            for (const IgV3 &a : {mid, IgV3{at.x, at.y, at.z + 40.f}, IgV3{mid.x, mid.y, mid.z + 0.4f * r.sphere[3]}, // (its edges: half under something)
+                                  IgV3{mid.x + e, mid.y, mid.z}, IgV3{mid.x - e, mid.y, mid.z}, IgV3{mid.x, mid.y + e, mid.z}, IgV3{mid.x, mid.y - e, mid.z}})
                 if (ig_aim(a, 25) == ref) return true;
         }
     return false;

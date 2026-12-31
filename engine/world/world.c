@@ -655,7 +655,7 @@ static u32 twins_find(const OskCellHeader *h, const OskCellRef *refs, const u64 
     memset(W.scratch, 0, h->mesh_count * sizeof *W.scratch);
     for (u32 i = 0; i < h->ref_count && n < TWINS_MAX; i++) {
         const u32 m = refs[i].mesh_index;
-        const OskPak *pak;
+        OskPak *pak;
         if (!(refs[i].flags & OSK_REFF_FLORA) || m >= h->mesh_count || W.scratch[m]) continue;
         W.scratch[m] = 1;
         if (keys[m] && osk_assets_find(keys[m] ^ OSK_PICKED_KEY, &pak)) out[n++] = (u16)m;
