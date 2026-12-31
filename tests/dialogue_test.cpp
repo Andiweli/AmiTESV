@@ -472,6 +472,18 @@ int main() {
         CHECK(turn() == 2); // the first one has had its turn
         CHECK(turn() == 1 && turn() == 2);
         osk_quest_stop(qs, Q_TURN1), osk_quest_stop(qs, Q_TURN2);
+        // so many at a time (XNAM; Neloth has one errand after the other): not a second one while the first runs
+        const auto again = [&] {
+            const u32 n = osk_quest_story_event(qs, &at);
+            for (int i = 0; i < 50 && osk_quest_starts_pending(qs); i++) osk_quest_sys_update(qs, 0.1f, 0);
+            return n;
+        };
+        u32 &most = const_cast<OskRecSmnd *>((const OskRecSmnd *)osk_rec_find(smnd, SM_TURNS))->max_quests;
+        most = 1;
+        CHECK(again() == 1 && again() == 0 && osk_quest_is_running(qs, Q_TURN1) != osk_quest_is_running(qs, Q_TURN2));
+        most = 0;
+        CHECK(again() == 1 && osk_quest_is_running(qs, Q_TURN1) && osk_quest_is_running(qs, Q_TURN2)); // (no limit)
+        osk_quest_stop(qs, Q_TURN1), osk_quest_stop(qs, Q_TURN2);
         osk_quest_set_global(qs, GLB, was);
     }
     // T-QUEST8: the event's reference has to fit the quest's required "from event" alias, whose condition wants NPC_A

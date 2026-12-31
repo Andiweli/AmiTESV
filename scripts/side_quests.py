@@ -150,7 +150,7 @@ ENDS_AT = {"CWFinale": 400, "C06PostQuest": 200, "MG03_dunFellglowKeepQST": 255,
 DLC = "--dlc" in sys.argv
 if DLC:
     BASE = SIDE
-    SIDE = os.path.expanduser("~/.opensk/side-dlc")
+    SIDE = os.path.expanduser(os.environ.get("OSK_SIDE_DIR") or "~/.opensk/side-dlc")  # (a folder of its own for who plays next to another)
     LINES = {
         "dawnguard": ("Dawnguard", "DLC1VQ00 DLC1VQ01MiscObjective DLC1VQ01 DLC1VQ02 DLC1HunterBaseIntro DLC1VQ03Hunter DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),
         "volkihar": ("Dawnguard, the vampires' side", "DLC1VQ02 DLC1VampireTutorial DLC1VampireBaseIntro DLC1VQ03Vampire DLC1VQElder DLC1VQElderHandler DLC1VQ04 DLC1VQ05 DLC1VQ06 DLC1VQ07 DLC1VQ08"),

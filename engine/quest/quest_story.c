@@ -6,7 +6,7 @@
  * T-QUEST3: a quest node starts one quest per event (the first eligible one), or up to MNAM with "num quests to run"
  * (quest flag 0x4, MNAM 0 = all). Node flag 0x1 "random": the quests are tried from a random one on. Quest flag 0x1
  * "do all before repeating": quests that already ran are skipped while some quest of the node has not run yet.
- * T-QUEST8: not before its hours until reset (SMHR) are over.
+ * T-QUEST8: not before its hours until reset (SMHR) are over. Not while as many of the node's quests run as it allows (XNAM).
  * A quest whose required alias cannot be filled is put back as it was and the walk goes on with the next quest, then the
  * node's siblings (quest.c start_abort).
  * (Before, every eligible quest of the node started: one WE trigger started 44 world encounters in one update.) */
@@ -144,6 +144,13 @@ static int walk_quests(OskQuestSys *qs, const SmView *v, SmWalk *w) {
     const u32 nq = c->quests.count, qf = c->flags >> 16;
     const u32 limit = (qf & 0x4) ? (c->max_quests ? c->max_quests : nq) : 1;
     const OskStoryEvent *ev = &w->ev;
+    /* At most so many of its quests at a time (XNAM; TESV.exe 0x63fbcf): one of Neloth's errands, one dragon on the road, two
+     * scenes at the Embassy's party. The table keeps it with the number to run (MNAM), which only nodes with flag 0x4 have. */
+    if (!w->k && c->max_quests && !(qf & 0x4)) {
+        u32 on = 0;
+        for (u32 i = 0; i < nq; i++) on += (u32)(osk_quest_is_running(qs, q[i]) != 0);
+        if (on >= c->max_quests) return 0;
+    }
     while (w->k < nq && w->n_here < limit) {
         const u32 quest = q[(w->first + w->k++) % nq];
         if (osk_quest_is_running(qs, quest) || osk_q_stopping(qs, osk_q_index(qs, quest))) continue;
