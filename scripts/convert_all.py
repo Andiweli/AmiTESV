@@ -16,18 +16,20 @@ interiors, people, animations, sound, menus and the optional extras the game mou
   --redo A,B         run these stages again even if they finished before (--redo all = everything)
   --only A,B         run only these stages (they must have what they need from earlier stages)
   --skip A,B         leave these stages out. Only film and pvs are optional: without film there is no logo film before the
-                     title, --skip pvs saves about 1-2 hours, at some speed in the walled cities
+                     title, --skip pvs saves a minute or two (far more without a graphics card), at some speed in the walled cities
   --list             print the stages and exit
 
 Every stage writes its files under a temporary name, renames them when complete and leaves a mark in DIR/.stages/,
 so an interrupted run continues where it stopped. Each stage's output goes to DIR/logs/STAGE.log.
 Lines starting with "@@ " are for the installer (scripts/opensk_install.py): @@ BEGIN n, @@ STAGE i n name text,
-@@ SKIP name, @@ DONE name seconds, @@ FAIL name log, @@ END ok.
+@@ SKIP name, @@ DONE name seconds, @@ FAIL name log, @@ END ok. Several stages run at the same time: each starts as soon as
+what it reads is there (WAITS), as cores and memory allow (Gate).
 
 Needs: ffmpeg for music, voices and the logo film (macOS: brew install ffmpeg; Windows: winget install Gyan.FFmpeg), about 17 GB of
-free space during the run (about 7 GB at the end). Time on an Apple silicon Mac: about 10-15 minutes for everything the
-game needs, then about 1-2 hours for the optional last stage (pvs; stop it any time, the rest stays complete). Nothing
-it writes may be shared: it is derived from your copy of the game.
+free space during the run (about 7 GB at the end). Time on an M4 Pro Mac: about 3 minutes, on older computers more. The
+optional stage pvs is computed on the graphics card and ends last (stop it any time, the rest stays complete); without a
+Vulkan graphics card it takes the processor an hour or more. Nothing it writes may be shared: it is derived from your copy
+of the game.
 """
 import copy
 import glob
@@ -248,7 +250,7 @@ STAGE_DESC = {
     "tails": "The tails of Khajiit and Argonians",
     "actors": "People, creatures and what they carry",
     "player": "The player: first person, arrows, combat sounds",
-    "meshes": "Models and textures of the world (longest stage)",
+    "meshes": "Models and textures of the world",
     "world2": "The world again, with the real model bounds",
     "waters": "Rivers, lakes and ponds to swim in",
     "lodblk": "Distant land and objects",

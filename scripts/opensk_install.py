@@ -546,7 +546,7 @@ class ConvertJob:
         self.result = None        # None running, "ok", "fail", "cancelled"
         self.fail_log = ""
         self.t0 = time.time()
-        self.stage_t0 = time.time()
+        self.started = {}         # name -> when (several run at the same time)
         cmd = convert_cmd("--data", conf["data"], "--out", conf["out"])
         cmd += convert_options(conf)
         if redo:
@@ -584,7 +584,7 @@ class ConvertJob:
                 elif kind == "STAGE" and len(p) >= 5:
                     self.current = p[4]
                     self._stage(p[4])[2] = "run"
-                    self.stage_t0 = time.time()
+                    self.started[p[4]] = time.time()
                 elif kind in ("DONE", "SKIP") and len(p) >= 3:
                     self._stage(p[2])[2] = "done" if kind == "DONE" else "skip"
                 elif kind == "FAIL" and len(p) >= 3:
@@ -858,8 +858,9 @@ What you need
 
 Steps
   1. Convert the game (menu 4). It reads your Skyrim files and never changes them. Everything the game needs takes
-     about 10-15 minutes; the optional last stage (city visibility, faster walled cities) takes about 1-2 hours more.
-     You can stop any time (q) and continue later; once that last stage has started you can already copy.
+     a few minutes (3 on an M4 Pro Mac, more on older computers). The optional city visibility (faster walled cities) ends
+     last; without a Vulkan graphics card it takes an hour or more. You can stop any time (q) and continue later; once
+     only that is left you can already copy.
   2. On the Vita open VitaShell, press SELECT and choose "ux0:" to connect it over USB. Plug the cable into the
      {HOST}{" (the Vita shows up as a drive, for example E:)" if WINDOWS else ""}.
   3. Copy to the Vita (menu 5). The VPK goes to ux0:OpenSKVita.vpk, the converted files to ux0:data/opensk/.
@@ -1202,7 +1203,7 @@ class UI:
                  "again)", "lang"),
                 (f"Extra voices: {v}   (~2.3 GB on the Vita: without them most people outside Riverwood and "
                  "Whiterun are silent)", "extra_voices"),
-                (f"City visibility: {p}   (precomputed for the walled cities: faster there; about 1-2 hours more; "
+                (f"City visibility: {p}   (precomputed for the walled cities: faster there; a minute or two more; "
                  "runs last and can be stopped)", "pvs"),
                 ("Back", None)], "Changes apply to the next conversion. Turning something off later removes nothing "
                                  "from the Vita.")
@@ -1257,9 +1258,10 @@ class UI:
                                 default=True):
                 return
         elif not self.confirm("Convert", f"Convert Skyrim from\n  {self.conf['data']}\ninto\n  {self.conf['out']}\n\n"
-                              "Everything the game needs takes about 10-15 minutes (Apple silicon) and uses all processor "
-                              "cores. The optional last stage, city visibility, takes about 1-2 hours more; you can stop it "
-                              "any time and copy (Settings turns it off).\n\nStart now?", default=True):
+                              "Everything the game needs takes a few minutes (3 on an M4 Pro Mac, more on older "
+                              "computers) and uses all processor cores. The optional city visibility ends last, and takes "
+                              "an hour or more without a Vulkan graphics card; you can stop it any time and copy (Settings "
+                              "turns it off).\n\nStart now?", default=True):
             return
         job = ConvertJob(self.conf, redo)
         while True:
@@ -1275,7 +1277,7 @@ class UI:
             for i, (name, text, st) in enumerate(stages[first:first + rows]):
                 mark, attr = {"done": (OK_MARK, self.G), "skip": (OK_MARK, self.G), "run": ("›", self.C | self.B),
                               "fail": (BAD_MARK, self.R), "wait": ("·", curses.A_DIM)}[st]
-                extra = f"  {hms(time.time() - job.stage_t0)}" if st == "run" else (" (already done)" if st == "skip" else "")
+                extra = f"  {hms(time.time() - job.started.get(name, job.t0))}" if st == "run" else (" (already done)" if st == "skip" else "")
                 self.put(5 + i, 3, mark, attr)
                 self.put(5 + i, 5, f"{text}{extra}", attr if st != "wait" else curses.A_DIM)
             y = 6 + rows
@@ -1284,9 +1286,9 @@ class UI:
                 self.put(y + 1 + i, 3, line, curses.A_DIM)
             if job.result:
                 break
-            if job.current == "pvs":
-                self.put(4, 3, "The game's files are complete: you can stop now (q) and copy to the Vita. This optional "
-                               "last stage can run another time.", self.G)
+            if [s[0] for s in stages if s[2] not in ("done", "skip")] == ["pvs"]:
+                self.put(4, 3, "The game's files are complete: you can stop now (q) and copy to the Vita. City "
+                               "visibility is optional and can run another time.", self.G)
             self.footer("q = stop (continue later with Convert)")
             self.scr.refresh()
             self.scr.timeout(250)
@@ -1307,7 +1309,7 @@ class UI:
         elif job.result == "cancelled":
             files, _ = manifest_state(self.conf["out"])
             if files:
-                self.message("Stopped", "Stopped during the optional last stage (city visibility). Everything the game "
+                self.message("Stopped", "Stopped during the optional city visibility. Everything the game "
                              "needs is converted: you can copy to the Vita now. Convert again later to add it.", self.G)
             else:
                 self.message("Stopped", "Converting stopped. Choose Convert again to continue where it stopped.", self.Y)
@@ -1545,7 +1547,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--vita")
     ap.add_argument("--no-extra-voices", action="store_true")
-    ap.add_argument("--no-pvs", action="store_true", help="convert: skip the city visibility tables (saves about 1-2 hours)")
+    ap.add_argument("--no-pvs", action="store_true", help="convert: skip the city visibility tables (saves a minute or two; far more without a Vulkan graphics card)")
     ap.add_argument("--redo", default="", help="convert: stages to run again (all = everything)")
     ap.add_argument("--update-eboot", action="store_true", help="copy: also replace the installed game's program")
     ap.add_argument("--yes", action="store_true")
