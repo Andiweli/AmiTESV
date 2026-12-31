@@ -322,6 +322,7 @@ static const Step k_steps[] = {
     {"@152C1", 0, 0, OSK_SIDE_USE, 0x18025u, 0, -1}, {"@152C1", 0, 0, OSK_SIDE_USE, 0x18026u, 0, -1}, /* Angarvunde: a second pull lets the gate down again (the one before the gate pulls them) */
     {"@336FB", 0, 0, OSK_SIDE_TAKE, 0xE390Au, 0, 0}, {"@336FB", 0, 0, OSK_SIDE_USE, 0x8CDF7u, 0, 0}, /* Valthume: the claw lies before its door */
     {"@22F52", 0, 0, OSK_SIDE_TAKE, 0x7C25Fu, 0, 0}, /* Forelhost: the gate opens when the claw is taken off its pedestal */
+    {"@200285A", 0, 0, OSK_SIDE_USE, 0x02018E7Au, 0, 4}, /* and in the cell before it: the portcullis's outer chain hangs a room away */
     {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200D9EDu, 0, 4 | 32}, {"@200285B", 0, 0, OSK_SIDE_USE, 0x0200DA69u, 0, 4 | 32}, /* Volkihar's undercroft: a lever for either bridge, up beside it */
     {"@ABD31", 0, 0, OSK_SIDE_USE, 0xD01E3u, 0, 0}, /* Frostmere Crypt: the lever of the bridge and the gate below it */
     {"@15229", 0, 0, OSK_SIDE_USE, 0xAA6D4u, 0, 4 | 32}, {"@15229", 0, 0, OSK_SIDE_USE, 0xAA6D3u, 0, -1}, /* Rannveig's Fast: the lever of the portcullis, a floor up */
