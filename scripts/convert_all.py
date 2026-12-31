@@ -35,7 +35,6 @@ of the game.
 import copy
 import functools
 import glob
-import heapq
 import os
 import re
 import shutil
@@ -517,7 +516,7 @@ PROGRAM_MB = {"osk-world": 1250, "osk-view": 1050, "osk-snow": 1050, "osk-navmes
 
 class Gate:
     """How many programs run at once: as many as the processor has threads and as fit into half of the memory. Whoever waits
-    longest-chain-first gets the next place."""
+    longest-chain-first gets the next place; who needs less memory than is left goes ahead of those who need more."""
 
     def __init__(self, cores=None, mb=None):
         # (OSKC_JOBS, OSKC_MB: to try a smaller computer)
@@ -534,12 +533,11 @@ class Gate:
         mb = min(mb, self.all_mb)
         with self.cond:
             self.n += 1
-            me = (rank, self.n)
-            heapq.heappush(self.queue, me)
-            while not self.stopped and not (self.queue[0] == me and self.free > 0 and (mb <= self.mb or not self.busy)):
+            me = (rank, self.n, mb)
+            self.queue.append(me)
+            while not self.stopped and not (self.free > 0 and me == min((x for x in self.queue if x[2] <= self.mb or not self.busy), default=None)):
                 self.cond.wait()
             self.queue.remove(me)
-            heapq.heapify(self.queue)
             if self.stopped:
                 self.cond.notify_all()
                 raise StageFail(130)
@@ -620,7 +618,8 @@ class Converter:
     def wait_for(self, args, stdout, reader=None):
         """run a program when there is a place for it; (its exit code, what reader(its output) returned)"""
         name = os.path.basename(args[0])
-        held = self.gate.enter(self.rank, PROGRAM_MB.get(name[:-len(EXE)] if EXE and name.endswith(EXE) else name, 300))
+        mb = 800 if "--slice-voices" in args else PROGRAM_MB.get(name[:-len(EXE)] if EXE and name.endswith(EXE) else name, 300)
+        held = self.gate.enter(self.rank, mb)
         try:
             how = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if WINDOWS and self.behind >= 10 else {}
             p = subprocess.Popen(args, stdout=stdout, stderr=self.log, **how)

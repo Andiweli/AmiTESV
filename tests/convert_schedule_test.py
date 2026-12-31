@@ -119,6 +119,26 @@ class Schedule(unittest.TestCase):
         self.run_all(redo=["meshes"], fail=("meshes",))
         self.assertTrue({"meshes", "relayout", "textail", "atsolid"}.isdisjoint(self.marks()))
 
+    def test_gate(self):
+        g, got, lock = c.Gate(4, 1000), [], threading.Lock()
+
+        def take(name, rank, mb):
+            held = g.enter(rank, mb)
+            with lock:
+                got.append(name)
+            return held
+        first = g.enter(0, 700)
+        big = threading.Thread(target=lambda: g.leave(take("big", 1, 900)))
+        big.start()
+        time.sleep(0.05)
+        self.assertEqual(got, [])
+        g.leave(take("small", 2, 200))  # goes ahead of the one there is no room for
+        self.assertEqual(got, ["small"])
+        g.leave(first)
+        big.join(5)
+        self.assertEqual(got, ["small", "big"])
+        g.leave(g.enter(0, 5000))  # more than there is: alone, but it runs
+
     def test_only(self):
         ok, times, _ = self.run_all(stages=["relayout"])
         self.assertTrue(ok)
