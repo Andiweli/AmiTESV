@@ -102,6 +102,8 @@ SETUP.update({q: ";player.additem 2996f 4" for q in "CR01 CR02 CR04 CR05 CR06 CR
 
 # what a wizard brings: Magicka for an atronach, the skill a challenger or a student has heard of
 # (bitten by a vampire some days ago; the gem is what the necromancers sell)
+# (each town has its great job once five small ones were done in it, which the drawn TGR... quests show one by one)
+SETUP["guild"] = "".join(f";setpqv TGRShell pTGR{_n}Count 5" for _n in ("Markarth", "Solitude", "Whiterun", "Windhelm"))
 SETUP["VC01"] = ";player.addspell b8780;player.additem 2e504 1"
 SETUP["college"] = SETUP["hold_winterhold"] = SETUP["crown"] = ";player.setav Magicka 300"
 SETUP.update({"WICastMagic02": ";player.setav Magicka 600", "WIChangeLocation03": ";player.advskill Alteration 60000",

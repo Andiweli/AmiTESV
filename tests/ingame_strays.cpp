@@ -20,6 +20,13 @@ std::vector<u32> people() {
     return r;
 }
 // Of everybody placed in the game, each of their own packages: how many lead to wherever the player is, now or by a greeting
+// A place of the package's is "near the player" (or him himself) by its record: Dawnguard and Dragonborn have such.
+bool names_the_player(const OskQuestTables *t, const OskRecPkai *k) {
+    const OskRecPkaiInput *in = k ? (const OskRecPkaiInput *)osk_rec_list(t->pkai, k->inputs, 4) : nullptr;
+    for (u32 i = 0; in && i < k->inputs.count; i++)
+        if ((in[i].kind == OSK_AIIN_LOCATION || in[i].kind == OSK_AIIN_SINGLE_REF) && !in[i].sub && in[i].a == 0x14u) return true;
+    return false;
+}
 u32 days_after_the_player() {
     OskQuestSys *qs = ig_qs();
     const OskQuestTables *t = osk_quest_tables(qs);
@@ -39,6 +46,7 @@ u32 days_after_the_player() {
             if (!osk_quest_package_target(qs, e[j], keys[i], &w, &c, p) || c || w != IG_TAMRIEL || ig_dist({p[0], p[1], p[2]}, me) > 1.f) continue;
             const OskRecPkai *k = (const OskRecPkai *)osk_rec_find(t->pkai, e[j]);
             if (osk_quest_package_conditions(qs, e[j], keys[i]) != 1 && k && k->proc != OSK_AIPROC_FORCE_GREET) continue; // (Shavari, once he is in the Ratway)
+            if (names_the_player(t, k)) continue; // (Haknir's crew, the guardians of the Aetherium Forge: their records send them to him)
             const char *name = osk_quest_ref_name(qs, keys[i]);
             ig_note("%08X's package %08X (%s) leads to the player", keys[i], e[j], name ? name : "?"), n++;
         }

@@ -79,7 +79,9 @@ void doors() {
         seen++;
         OskActorState s;
         const bool fights = here && osk_actors_get(LYDIA, &s) && s.combat; // (an enemy at that door)
-        const bool open = fights || (here && flat(him, her) < 400.f && flat(him, her) > 40.f && std::fabs(him.z - her.z) < 150.f && clear(him, her));
+        bool fought = false; // (somebody she has just struck down at that door: she comes back from there)
+        for (const OskActorState &a : ig_actors()) fought |= a.dead && ig_dist({a.pos[0], a.pos[1], a.pos[2]}, her) < 600.f;
+        const bool open = fights || (here && fought) || (here && flat(him, her) < 400.f && flat(him, her) > 40.f && std::fabs(him.z - her.z) < 150.f && clear(him, her));
         const bool was = clear(him, {him.x - 96.f, him.y - 96.f, him.z}); // where all of them stood up to 1.3.0
         bad += !open, before += !was;
         if (!open) ig_note("cell %08X -> %.0f %.0f %.0f: she is at %.0f %.0f %.0f%s", (unsigned)o.cell, (double)him.x, (double)him.y, (double)him.z, (double)her.x, (double)her.y, (double)her.z, here ? "" : ", not loaded");

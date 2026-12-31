@@ -87,7 +87,7 @@ static void gaits(u32 horse) {
         run = pace(stick(1.f), 45, 30), gait = M().gait;
         fast = pace(stick(1.f, OSK_BTN_CIRCLE), 24, 12);
         for (int i = 0; i < 2; i++) fast = std::fmax(fast, pace(stick(1.f, OSK_BTN_CIRCLE), 0, 12));
-        if (run > 420.f && fast > 540.f) break;
+        if (walk > 115.f && run > 420.f && fast > 540.f) break;
     }
     IG_CHECK(gait >= OSK_HORSE_GAIT_GALLOP, "it gallops (gait %d)", gait);
     IG_CHECK(run > 420.f && run < 460.f, "a gallop is 450 a second (seen: %.0f)", (double)run);

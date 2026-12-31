@@ -153,8 +153,15 @@ static int loot_fn(u32 ref, u32 base, OskLootPerson *out) {
     if (!open) return 1;
     out->base = p.base, out->entry = p.entry, out->inventory = p.inventory;
     if (!osk_actors_person(ref, &a)) return 1;
+    /* What a quest put on it comes into the bag from the quest (loot_extra), also when it is what it fights with. */
+    u32 quest[32];
+    s32 count[32];
+    const u32 qn = osk_quest_held_items(osk_quest_app_sys(), ref, quest, count, 32);
     for (u32 i = 0; i < a->held_n; i++) {
         const u8 k = osk_items_kind(a->held[i][3]);
+        u32 q = 0;
+        while (q < qn && (quest[q] != a->held[i][3] || count[q] <= 0)) q++;
+        if (q < qn) continue;
         if (k == OSK_ITEM_WEAPON) out->weapon = a->held[i][3];
         else if (k == OSK_ITEM_ARMOR) out->shield = a->held[i][3];
     }
