@@ -165,6 +165,11 @@ static void fight(u32 horse) {
     // off the horse in the middle of it: the horse fights too
     IG_CHECK(get_off(), "off in the fight");
     ig_console("tgm");
+    const auto alone = [&] { // (robbers who come by join in, and too many are a reason for the horse to run: not today)
+        for (const OskActorState &o : ig_actors())
+            if (o.ref_id != horse && o.ref_id != wolf && !o.dead) { char t[48]; std::snprintf(t, sizeof t, "%08x.disable", (unsigned)o.ref_id), ig_console(t); }
+    };
+    alone();
     const bool joins = ig_until(30 * 15, [&] {
         const OskCombatant *hc = osk_combatant_get(horse);
         if (w->foe && w->foe != 0x14u && w->foe != horse) { // travellers who came by and drew it away: not today
@@ -177,9 +182,11 @@ static void fight(u32 horse) {
     const OskCombatant *hc = osk_combatant_get(horse);
     IG_CHECK(joins, "the horse goes for the wolf (there %d, its foe %08X)", hc != nullptr, hc ? (unsigned)hc->foe : 0u);
     const f32 w0 = ig_health(wolf);
+    alone();
+    if (OskCombatant *steady = osk_combatant_get(horse)) steady->nerve = 1.f; // (how brave it feels is drawn: the bravest here, the most timid below)
     IG_CHECK(ig_until(30 * 20, [&] { return ig_health(wolf) < w0 - 0.5f; }), "and kicks it: %.0f of %.0f", (double)ig_health(wolf), (double)w0);
     // three of them and a wound are too many for it: it runs (whole, it stands its ground: the game weighs both sides)
-    if (OskCombatant *hurt = osk_combatant_get(horse)) hurt->av.cur[0] = 0.15f * of_horse;
+    if (OskCombatant *hurt = osk_combatant_get(horse)) hurt->av.cur[0] = 0.15f * of_horse, hurt->nerve = -0.25f;
     const u32 more[2] = {put(0x0010FE05u, 300.f, 200.f, 3.14f), put(0x0010FE05u, 300.f, -200.f, 3.14f)};
     for (const OskActorState &o : ig_actors()) // (robbers who came by joined in, and killed it before it was away)
         if (o.ref_id != horse && o.ref_id != wolf && o.ref_id != more[0] && o.ref_id != more[1] && !o.dead) { char t[48]; std::snprintf(t, sizeof t, "%08x.disable", (unsigned)o.ref_id), ig_console(t); }
