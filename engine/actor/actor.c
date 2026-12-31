@@ -133,7 +133,7 @@ enum { FU_SIT_FRONT = 0, FU_SIT_LEFT, FU_SIT_RIGHT, FU_BED_LEFT, FU_BED_RIGHT, F
        /* furniture whose keyword picks a state of its own in the character graph (kFurnBase) */
        FU_TABLE, FU_STOOL, FU_JARL, FU_WRITE_CHAIR, FU_HAMMER, FU_HAMMER_WALL, FU_SMELT, FU_MILL, FU_SPIT, FU_COUNTER, FU_BAR, FU_ORE_FLOOR,
        FU_ORE_TABLE, FU_ORE_WALL, FU_LEDGE, FU_CROSS, FU_LAY, FU_SOLDIER, FU_KNEEL, FU_PRAY, FU_BLESS, FU_MEDITATE, FU_HIDE, FU_PEEK,
-       FU_SEARCH_CHEST, FU_SEARCH_TABLE, FU_WRITE, FU_SHACKLED, FU_WOUND1, FU_WOUND2, FU_WOUND3,
+       FU_SEARCH_CHEST, FU_SEARCH_TABLE, FU_WRITE, FU_SHACKLED, FU_WOUND1, FU_WOUND2, FU_WOUND3, FU_CHISEL, FU_CHISEL_KNEEL, FU_SORROW, FU_STONES,
        /* what animals do at the idle markers put down for them (kBeastSpots): clips below meshes/actors */
        FU_BEAR_LIES, FU_CAT_LIES, FU_DOG_LIES, FU_COW_GRAZES, FU_FALMER_SQUATS, FU_COUNT };
 /* The loops follow one another (the graph's "00NextClip"): LOOP, LOOP2 ..., and from the last one LOOP again. */
@@ -196,6 +196,10 @@ static const char *const kFurnClips[FU_COUNT][FC_COUNT] = {
     [FU_WOUND1] = {NULL, "mt_wounded_01", NULL},
     [FU_WOUND2] = {NULL, "mt_wounded_02", "mt_wounded_02exit"},
     [FU_WOUND3] = {NULL, "mt_wounded_03", NULL},
+    [FU_CHISEL] = {NULL, "dlc02/idlechiselstanding", NULL, "dlc02/idlechiselstandingwiggle", "dlc02/idlechiselstanding", "dlc02/idlechiselstandingwipebrow"},
+    [FU_CHISEL_KNEEL] = {"dlc02/idlechiselkneeling_enter", "dlc02/idlechiselkneeling", "dlc02/idlechiselkneeling_exit", "dlc02/idlechiselkneelingwiggle"},
+    [FU_SORROW] = {"dlc02/dlc2_fsorrow_enter", "dlc02/dlc2_fsorrow_loop", "dlc02/dlc2_fsorrow_exit"},
+    [FU_STONES] = {NULL, "dlc02/idlestonepickup_cart", NULL},
     [FU_BEAR_LIES] = {"bear/animations/laydown", "bear/animations/layloop", "bear/animations/layexit"},
     [FU_CAT_LIES] = {"sabrecat/animations/_sabrecat_idle_getdown", "sabrecat/animations/_sabrecat_idle_laydown", "sabrecat/animations/_sabrecat_idle_getup",
                      "sabrecat/animations/_sabrecat_idle_sleep", "sabrecat/animations/_sabrecat_idle_laydownlookleft", "sabrecat/animations/_sabrecat_idle_sleep",
@@ -210,7 +214,7 @@ static const char *const kFurnClips[FU_COUNT][FC_COUNT] = {
 static const struct { u32 base; u8 use; const char *who; } kBeastSpots[] = {
     {0x0010DE3Au, FU_BEAR_LIES, "/bear/"}, {0x000B70F5u, FU_CAT_LIES, "/sabrecat/"}, {0x000263B2u, FU_CAT_LIES, "/sabrecat/"},
     {0x0010F801u, FU_DOG_LIES, "/canine/"}, {0x00068451u, FU_COW_GRAZES, "/cow/"}, {0x000D6F07u, FU_FALMER_SQUATS, "/falmer/"}};
-/* the furniture of Skyrim.esm with those keywords (isPickaxeFloor, IsTable, isJarlChair ...) */
+/* the furniture with those keywords (isPickaxeFloor, IsTable, isJarlChair ...) */
 static const struct { u32 base; u8 use; } kFurnBase[] = {
     {0x000F11F1u, FU_BLESS}, {0x000F9AA1u, FU_BLESS}, {0x000B0105u, FU_TABLE}, {0x000B0104u, FU_TABLE}, {0x000A4ABBu, FU_TABLE},
     {0x000A4ABAu, FU_TABLE}, {0x000C0C2Cu, FU_TABLE}, {0x000C07F2u, FU_TABLE}, {0x000C07F3u, FU_TABLE}, {0x000C84D6u, FU_TABLE},
@@ -227,6 +231,9 @@ static const struct { u32 base; u8 use; } kFurnBase[] = {
     {0x00108D3Cu, FU_CROSS}, {0x000C4827u, FU_LEDGE}, {0x000BFB04u, FU_SOLDIER}, {0x000F9AFFu, FU_SOLDIER}, {0x00105291u, FU_PEEK},
     {0x00105299u, FU_PEEK}, {0x00074EC6u, FU_STOOL}, {0x000D8738u, FU_WOUND1}, {0x000D873Du, FU_WOUND2}, {0x00107EFAu, FU_WOUND2},
     {0x000D873Eu, FU_WOUND3}, {0x000EA33Bu, FU_WRITE},
+    /* the DLCs' */
+    {0x0300402Au, FU_LAY}, {0x02016862u, FU_LEDGE}, {0x0403A491u, FU_ORE_FLOOR}, {0x0403A492u, FU_ORE_TABLE}, {0x0403C71Au, FU_ORE_TABLE}, {0x0403A493u, FU_ORE_WALL},
+    {0x04029EC4u, FU_CHISEL}, {0x0402A6D3u, FU_CHISEL_KNEEL}, {0x0403D2BCu, FU_SORROW}, {0x04034EF5u, FU_STONES}, {0x0403D5DCu, FU_MEDITATE},
     {0x0001A2ADu, FU_ANVIL}, /* the converter takes the anvil for a forge: its keywords name the forge's recipes */
 };
 /* Marked high up like a seat, or named like a workbench, and neither: pull chains, webs, the altar of Molag Bal, Boethiah's

@@ -143,6 +143,7 @@ typedef struct { const char *quest; s16 from, to; u8 how; u32 ref, item; f32 amo
 #define SKAAL(q) {q, 0, 0, OSK_SIDE_VISIT, 0x040248DAu, 300, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x04019AC9u, 1500, 0}
 /* Wulf's brother is met on the island's roads, by chance (DLC2WESL01) */
 #define TORKILD(trig) {"DLC2WB01", 10, 10, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_WAIT, 0, 0, -5}, {"DLC2WB01", 10, 10, OSK_SIDE_TALK, AL(3), 0, 0}, {"DLC2WB01", 10, 10, OSK_SIDE_KILL, AL(3), 0, 0}
+#define HEWS {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_USE, 0x040377EBu, 0, 0}, {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_WAIT, 0, 0, -4}
 #define CULTISTS(trig) {"DLC2WE09", 0, 0, OSK_SIDE_TRIGGER, trig, 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_WAIT, 0, 0, -10}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(17), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(25), 0, 0}, {"DLC2WE09", 0, 0, OSK_SIDE_KILL, AL(30), 0, 0}
 #define READS(q, book) {q, 0, 0, OSK_SIDE_USE, book, 0, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, -12}
 #define GEM(ref) {"DLC2KagrumezQST", 0, 249, OSK_SIDE_USE, ref, 0, 0}
@@ -194,7 +195,8 @@ static const Step k_steps[] = {
     {"DLC2BlackBook05Quest", 0, 0, OSK_SIDE_VISIT, 0x0403C7FAu, 300, 0}, READS("DLC2BlackBook05Quest", 0x0401EE1Cu), /* (White Ridge Barrow: its hatch wants a key, so by the front) */
     READS("DLC2BlackBook06Quest", 0x04017FF1u), READS("DLC2BlackBook07Quest", 0x0401EE1Eu),
     TORKILD(0x0402A60Du), TORKILD(0x0402A5F5u), TORKILD(0x0402A5DDu), TORKILD(0x0402A5D5u), TORKILD(0x04027E94u), {"DLC2WB01", 15, 15, OSK_SIDE_LOOT, AL(3), 0, 0},
-    {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_USE, 0x040377EBu, 0, 0}, {"DLC2dunHaknirTreasureQST", 70, 70, OSK_SIDE_WAIT, 0, 0, -45}, /* (Stalhrim closes the barrow's first hall: three pieces to be hewn out) */
+    {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x040345C8u, 0, 18}, {"DLC2RR02", 90, 99, OSK_SIDE_USE, 0x04034635u, 0, 18}, /* (the citadel's two gates have a chain on either side) */
+    HEWS, HEWS, /* (Stalhrim closes the barrow's first hall: three pieces, two strokes each) */
     CULTISTS(0x0402A60Du), CULTISTS(0x0402A5F5u), CULTISTS(0x0402A5DDu), CULTISTS(0x0402A5D5u), CULTISTS(0x04027E94u),
     {"DLC2MQ05", 10, 10, OSK_SIDE_WEAR, 0, 0x04016E2Cu, 0}, {"DLC2MQ05", 10, 10, OSK_SIDE_WAIT, 0, 0, -15}, /* (reads "Epistolary Acumen", once he has it) */
     {"DLC2MQ06", 10, 10, OSK_SIDE_SHOUT, 0, BEND_WILL, 0}, /* (its last word is his: unlocked with a soul) */

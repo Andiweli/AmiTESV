@@ -250,7 +250,8 @@ static int prop_break_set_mesh(u32 ref, u32 base, int at) {
     OskRecDestModel m;
     if (!prop_dmdl_find(base, at, &m)) return 0;
     u64 key = ((u64)m.mesh[1] << 32) | (u64)m.mesh[0];
-    if ((m.model_flags & OSK_DMDLF_MISSING) || m.sphere[3] <= 0.f) key = 0;
+    if ((m.model_flags & OSK_DMDLF_MISSING) || m.sphere[3] <= 0.f || key == osk_path_key("meshes/markers/marker_linkmarker.nif")) key = 0; /* (an editor's marker is
+                                                                                    never seen: the Stalhrim that closes Gyldenhul Barrow is gone once it is hewn out) */
     else if (key && !osk_assets_find(key, NULL)) return 0;
     const int solid = key && (m.model_flags & OSK_DMDLF_COLLISION) && !(m.flags & 0x06u); /* DSTD Disable/Destroy: passable */
     return osk_world_ref_set_mesh(ref, key, solid ? OSK_PROP_MESHF_SOLID : 0u);
