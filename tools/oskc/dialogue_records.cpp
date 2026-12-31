@@ -347,10 +347,15 @@ void convert_dialogue_tables(const esm::LoadOrder &lo, QuestSink &sink, const Di
         bool win = lo.winner(r.form_id) == &r && !r.deleted();
         if (r.type == T_INFO) {
             if (!cur_dial) continue;
-            if (!info_topic.count(r.form_id)) {
-                info_topic[r.form_id] = cur_dial;
-                topic_infos[cur_dial].push_back(r.form_id);
-            }
+            // A later plugin may put a line under another topic: Hearthfire takes the town houses' "Bedroom furnishings" for
+            // the children's bedrooms, and a spouse's "let's live in Whiterun" for its own homes.
+            const auto [at, first] = info_topic.try_emplace(r.form_id, cur_dial);
+            if (!first && at->second != cur_dial) {
+                std::vector<u32> &was = topic_infos[at->second];
+                was.erase(std::remove(was.begin(), was.end(), r.form_id), was.end());
+                at->second = cur_dial;
+            } else if (!first) continue;
+            topic_infos[cur_dial].push_back(r.form_id);
             continue;
         }
         if (!win) continue;
