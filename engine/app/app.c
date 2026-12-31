@@ -13485,11 +13485,30 @@ static OskInventory *things_of(u32 ref, int make) {
     if (osk_items_is_container(base)) return osk_loot_open(ref, base, OSK_CONT_KIND_CONTAINER);
     return osk_quest_ref_is_actor(qs, ref) ? osk_loot_open(ref, base, OSK_CONT_KIND_CORPSE) : NULL;
 }
+/* What is on somebody or in a chest nobody has looked into yet counts all the same (GetItemCount: the heart a dead Briarheart
+ * still has, DLC2TTR5). The last few asked about are remembered for a second. */
+#define PEEK_N 4u
+#define PEEK_STACKS 64u
+static struct { u32 ref, t; OskInventory inv; OskInvStack s[PEEK_STACKS]; } s_peek[PEEK_N];
+static void peek_forget(void) { for (u32 i = 0; i < PEEK_N; i++) s_peek[i].ref = 0; }
 static s32 items_q_count(void *u, u32 container, u32 item) {
     (void)u;
     if (container == OSK_FORM_PLAYER) return osk_inv_count(osk_inv_player(), item);
     OskInventory *c = things_of(container, 0);
-    return c ? osk_inv_count(c, item) : -1;
+    if (c) return osk_inv_count(c, item);
+    OskQuestSys *qs = osk_quest_app_sys();
+    const u32 base = osk_quest_ref_base(qs, container);
+    const int chest = base && osk_items_is_container(base);
+    if (!base || (!chest && !osk_quest_ref_is_actor(qs, container))) return -1;
+    u32 i = 0, old = 0;
+    for (; i < PEEK_N && s_peek[i].ref != container; i++) if (s_peek[i].t < s_peek[old].t || !s_peek[i].ref) old = i;
+    if (i == PEEK_N || A.frame_index - s_peek[i].t > 60u) {
+        if (i == PEEK_N) i = old;
+        if (!s_peek[i].inv.cap) osk_inv_init(&s_peek[i].inv, s_peek[i].s, PEEK_STACKS);
+        osk_loot_peek(container, base, chest ? OSK_CONT_KIND_CONTAINER : OSK_CONT_KIND_CORPSE, &s_peek[i].inv);
+        s_peek[i].ref = container, s_peek[i].t = A.frame_index;
+    }
+    return osk_inv_count(&s_peek[i].inv, item);
 }
 static int worn_in_slot(u32 ref, u32 slot, f32 *v) {
     const OskDress *d = worn_by(ref);
@@ -13513,6 +13532,7 @@ static void items_unlist(u32 form, s32 n, u32 *seed, OskInventory *out, int dept
     for (u32 i = 0; e && depth < 4 && i < l->forms.count; i++) items_unlist(e[i], n, seed, out, depth + 1);
 }
 static s32 items_q_add(void *u, u32 container, u32 item, s32 n) {
+    peek_forget();
     if (container != OSK_FORM_PLAYER) {
         const int gear = is_gear(item), body = gear && n > 0 && osk_actors_is_dead(container);
         OskInventory *c = things_of(container, body);

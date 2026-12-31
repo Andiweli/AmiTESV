@@ -682,6 +682,10 @@ static void side_act(OskQuestSys *qs, f32 dt) {
         } /* fall through */
     case OSK_SIDE_USE:
     default:;  /* C before C23 wants a statement after a label, not a declaration (the VitaSDK's GCC 10) */
+        if (g->how == OSK_SIDE_USE && s_pc.wanted && osk_quest_ref_is_actor(qs, g->ref) && osk_quest_ref_dead(qs, g->ref)) { /* what a perk does with a body, as he loots one */
+            if (SIDE.at_t > 1.5f) side_done(perk_choice_offer(g->ref, PC_BODY) ? "done" : "no such choice");
+            break;
+        }
         const u32 kind = osk_quest_ref_kind(qs, g->ref); /* (0: no script knows it, a gate that a lever moves) */
         if (SIDE.at_t > (kind ? 1.f : 20.f) && !SIDE.hit && !SIDE.used && !osk_quest_ref_is_actor(qs, g->ref) && (!kind || kind == OSK_FOURCC('A', 'C', 'T', 'I')) && osk_items_kind(osk_quest_ref_base(qs, g->ref)) == OSK_ITEM_NONE && !osk_quest_usable(qs, g->ref)) {
             /* a plate, a wire, a place that hears him walk in: no hand can use it, his feet do */

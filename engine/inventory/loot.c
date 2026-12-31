@@ -394,6 +394,25 @@ int osk_loot_emptied(u32 ref) {
 static u32 s_anew; /* a refill gives other things than the last time */
 static OskLootExtraFn s_extra;
 void osk_loot_set_extra(OskLootExtraFn fn) { s_extra = fn; }
+/* What the game puts in it; the level it was made for */
+static u32 roll(u32 ref, u32 base, u32 kind, u32 level, u32 zone, OskInventory *inv) {
+    u32 seed = inv_merchant_begin(ref, osk_loot_seed(ref) ^ s_anew);
+    u32 lv = osk_zone_level_form(zone, level ? level : osk_loot_level());
+    OskLootPerson who;
+    memset(&who, 0, sizeof who);
+    const int known = kind == OSK_CONT_KIND_CORPSE && s_person_fn && s_person_fn(ref, base, &who);
+    if (known && !level && who.level) lv = who.level; /* as it was met at */
+    if (known && who.inventory) who.level = lv, resolve_person(&who, seed, inv);
+    else if (kind == OSK_CONT_KIND_CORPSE) osk_loot_resolve_npc(base, seed, lv, inv);
+    else if (kind == OSK_CONT_KIND_CONTAINER) osk_loot_resolve_container(base, seed, lv, inv);
+    inv_merchant_end(inv);
+    if (s_extra) s_extra(ref, inv, &seed);
+    return lv;
+}
+void osk_loot_peek(u32 ref, u32 base, u32 kind, OskInventory *out) {
+    osk_inv_clear(out);
+    if (!find(ref)) roll(ref, base, kind, 0, 0, out);
+}
 OskInventory *osk_loot_open_level(u32 ref, u32 base, u32 kind, u32 level) { return osk_loot_open_zone(ref, base, kind, level, 0); }
 OskInventory *osk_loot_open_zone(u32 ref, u32 base, u32 kind, u32 level, u32 zone) {
     ContSlot *s = find(ref);
@@ -404,19 +423,8 @@ OskInventory *osk_loot_open_zone(u32 ref, u32 base, u32 kind, u32 level, u32 zon
         s->base = base;
         s->kind = (u8)kind, s->robbed = 0;
         s->safe = safe_cont(base, kind);
-        u32 seed = inv_merchant_begin(ref, osk_loot_seed(ref) ^ s_anew);
-        u32 lv = osk_zone_level_form(zone, level ? level : osk_loot_level());
-        OskLootPerson who;
-        memset(&who, 0, sizeof who);
-        const int known = kind == OSK_CONT_KIND_CORPSE && s_person_fn && s_person_fn(ref, base, &who);
-        if (known && !level && who.level) lv = who.level; /* as it was met at */
-        s->level = lv;
         s->zone = zone;
-        if (known && who.inventory) who.level = lv, resolve_person(&who, seed, &s->inv);
-        else if (kind == OSK_CONT_KIND_CORPSE) osk_loot_resolve_npc(base, seed, lv, &s->inv);
-        else if (kind == OSK_CONT_KIND_CONTAINER) osk_loot_resolve_container(base, seed, lv, &s->inv);
-        inv_merchant_end(&s->inv);
-        if (s_extra) s_extra(ref, &s->inv, &seed);
+        s->level = roll(ref, base, kind, level, zone, &s->inv);
         s->inv.revision = 1;
         if (s->off + s->inv.cap == C.top && s->inv.n + 4u < s->inv.cap) { /* a few spare ones stay */
             s->inv.cap = (u16)(s->inv.n + 4u);

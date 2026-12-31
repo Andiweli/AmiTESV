@@ -1573,11 +1573,11 @@ static int eval_one(OskQuestSys *qs, const OskRecCond *c, const OskCondCtx *ctx)
 }
 
 #ifndef __vita__
-/* OSK_COND_TRACE=3000c36: the first condition that fails, for everything asked on behalf of this quest */
+/* OSK_COND_TRACE=3000c36: the first condition that fails, for everything asked on behalf of this quest, or about this person */
 static void cond_trace(OskQuestSys *qs, const OskRecCond *c, u32 at, const OskCondCtx *ctx) {
     static u32 q = 1;
     if (q == 1) { const char *e = getenv("OSK_COND_TRACE"); q = e ? (u32)strtoul(e, NULL, 16) : 0; }
-    if (!q || !ctx || ctx->quest != q) return;
+    if (!q || !ctx || (ctx->quest != q && ctx->subject != q)) return;
     f32 v = 0.f;
     const int known = func_value(qs, c, ctx->subject, ctx, &v);
     OSK_LOGI("COND %08x subject %08x: condition %u fails: function %u (%08x %08x) run on %u/%d gives %g for the subject%s, wanted %u %g", (unsigned)q, (unsigned)ctx->subject, (unsigned)at,
