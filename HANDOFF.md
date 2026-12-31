@@ -2597,3 +2597,27 @@ threads were waiting, so no script of the game ran any more. 1.0 has this too.
 - `tests/sync_io_test.py` drops `OSK_SYNC_IO_TRACE` from the child environment, so the call stacks its own failure
   message tells you to ask for never appear: run `osk-sim` yourself with `OSK_ROUTE`, `OSK_STREAM_SIM=card` and the
   variable set. Not changed.
+
+## A faster conversion (2026-12-31, branch 1.5/fast-converter)
+- **Measured** on an M4 Pro (14 cores, 48 GB), lead/1.5 at 3ef88207 and this branch one after the other, every pak byte for byte
+  the same (reports and logs differ in times, paths, command lines and the order of a few lines; `opensk_manifest.txt` in its date):
+
+  | source | before: wall / CPU | after: wall / CPU |
+  |---|---|---|
+  | 2011 with the DLCs | 839 s / 3995 s | 165 s / 927 s |
+  | 2011 without them | 754 s / 3323 s | 160 s / 772 s |
+  | Special Edition | 824 s / 4073 s | 166 s / 952 s |
+
+- **What it is made of**: voices 345 -> 55 s and audio 39 -> 33 s beside everything else (one ffmpeg run for many files, a faster ADPCM
+  search), animations 25 -> 3 s (the error check of a clip stops when it can no longer fail or pass), pvs 310 -> 142 s, and stages that
+  run at the same time: `WAITS` in `convert_all.py` says who waits for what, `Gate` how many programs fit (cores, half the memory).
+- **The limit is pvs**: it starts after 22 s and has the graphics card to itself at 100 % until the end; all else is done after about
+  90 s. Its cost is spread evenly over the passes (depth pyramids 23 %, near occluders 30 %, visibility 12 %, ...). Tried without a gain:
+  drawing occluders only where something is undecided, another depth pyramid shader, more than four queues. 73-95 % of the cube faces
+  still have an undecided object in sight after all occluders are drawn, so none can be left out without another result.
+- **pvs is exact only as it is**: the outcome depends in single bits on where a sample's tile lies in the picture (batches of 16) and on
+  `NEAR_ANGLE` 0.10. Walls stand exactly on the near plane (z = 4), so triangles are dropped only below 3.9.
+- **A new reader of a file another stage writes** needs its entry in `WAITS`; `tests/convert_schedule_test.py` checks the table against
+  `must_redo`, not against what the programs really open. `OSKC_JOBS` and `OSKC_MB` try a smaller computer.
+- **Not measured**: a hard disk (many programs reading at once may cost it more than it gains), and a whole conversion on Windows
+  (CI builds and tests there, without the game's files).
