@@ -10108,6 +10108,24 @@ static const f32 *chase_way(Actor *a, const OskCollisionWorld *col, f32 d, int t
     else if (a->chase_hold <= 0.f && (a->chase_idle += dt) > 2.5f) { a->chase_idle = 0.f, a->chase_blinds = fminf(a->chase_blinds + 2.f, 8.f), a->chase_blind = a->chase_blinds; return NULL; }
     return w;
 }
+/* What it is caught on is a corner, or a stone in the way: a little to one side of it, or over it, the way is free. A shut
+ * gate or a magic barrier (the one round the Moth Priest at Forebears' Holdout) is not: nobody grazes through those. */
+static int chase_corner(const Actor *a, const OskCollisionWorld *col, const f32 *way) {
+    const f32 o[3] = {a->pos[0], a->pos[1], a->pos[2] - a->hover + chase_chest(a)};
+    f32 d[3] = {way[0] - o[0], way[1] - o[1], 0.f};
+    const f32 l = sqrtf(d[0] * d[0] + d[1] * d[1]);
+    if (l < 1.f) return 1;
+    d[0] /= l, d[1] /= l;
+    const f32 side[3][3] = {{-d[1], d[0], 0.f}, {d[1], -d[0], 0.f}, {0.f, 0.f, 1.f}};
+    for (int k = 0; k < 3; k++)
+        for (int far_ = 1; far_ <= 2; far_++) {
+            OskRayHit hit;
+            const f32 off = 32.f * (f32)far_, p[3] = {o[0] + side[k][0] * off, o[1] + side[k][1] * off, o[2] + side[k][2] * off};
+            if (osk_collision_raycast(col, o, side[k], off, &hit)) break;
+            if (!osk_collision_raycast(col, p, d, fminf(l, 128.f), &hit)) return 1;
+        }
+    return 0;
+}
 /* One step of the chase along (ux, uy). On its way over the navmesh a ledge that leads down is jumped off. */
 static u32 s_chase_owner; /* whose collision that was */
 static f32 s_chase_n[2]; /* the wall the last refused step ran into, its face */
@@ -10212,7 +10230,7 @@ static int chase_walk(Actor *a, const AnimSet *S, const OskCollisionWorld *col, 
             a->speed = v;
             return 1;
         }
-    if (way && a->chase_stuck > 1.f && a->chase_graze <= 0.f) a->chase_graze = 0.8f; /* caught on a corner the way grazes: on past it, as who walks a way does */
+    if (way && a->chase_stuck > 1.f && a->chase_graze <= 0.f && chase_corner(a, col, way)) a->chase_graze = 0.8f; /* caught on a corner the way grazes: on past it, as who walks a way does */
     if (a->chase_stuck > 1.5f) a->cpath_n = 0, a->chase_stuck = 0.f; /* the way itself is blocked: another, from here */
     a->speed = 0.f;
     return 1;
