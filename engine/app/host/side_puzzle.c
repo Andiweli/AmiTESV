@@ -66,6 +66,18 @@ static int tomb(OskQuestSys *qs, OskSideGoal *g) {
     done = 1;
     return 0;
 }
+/* The wayshrines of the Forgotten Vale (DLC1VQ07, the ewer): each rises out of the ground for its prelate, and its basin sets
+ * a stage of its own. Not into one that is done: the portals in them carry off who walks in. */
+static int vale(OskQuestSys *qs, OskSideGoal *g) {
+    static const struct { u32 prelate, basin; s32 done; } k[4] = {{0x0200A8AFu, 0x02015FBDu, 82}, {0x0200A8B8u, 0x02015FBEu, 87}, {0x0200A8BBu, 0x02015FBFu, 92}, {0x0200A8BFu, 0x02015FC0u, 97}};
+    static u32 at[4];
+    for (int round = 0; round < 3; round++)
+        for (u32 i = 0; i < 4; i++) {
+            if (osk_quest_stage_done(qs, 0x02002853u, k[i].done) || at[i] >= 2u * (u32)(round + 1)) continue;
+            return at[i]++ % 2u ? put(qs, g, OSK_SIDE_USE, k[i].basin, 0) : put(qs, g, OSK_SIDE_TALK, k[i].prelate, 0);
+        }
+    return 0;
+}
 /* What a stage takes that no marker and no script of a setter tells: read up in the quest's own records and scripts, and done
  * by his own hands. The steps of one quest and stage are gone through in order, then once more, three times at most. */
 #define AL(id) (0xA0000000u | (id))            /* whatever the quest's alias `id` holds */
@@ -118,7 +130,6 @@ static const Step k_steps[] = {
     {"DLC1VQ06", 10, 19, OSK_SIDE_USE, 0x02010A2Cu, 0, 0}, {"DLC1VQ06", 20, 29, OSK_SIDE_USE, 0x02019329u, 0, 0},
     {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Cu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Bu, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C63Du, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C64Au, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C640u, 0, 0}, {"DLC1VQ06", 30, 49, OSK_SIDE_TRIGGER, 0x0200C641u, 0, 0},
     {"DLC1VQ06", 50, 69, OSK_SIDE_VISIT, 0x02009051u, 60, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WEAR, 0, 0x020118F9u, 0}, {"DLC1VQ06", 50, 69, OSK_SIDE_WAIT, 0, 0, -60},
-    {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8AFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBDu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8B8u, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBEu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8BBu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FBFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_TALK, 0x0200A8BFu, 0, 0}, {"DLC1VQ07", 70, 99, OSK_SIDE_USE, 0x02015FC0u, 0, 0}, /* (each shrine rises out of the ground for its prelate) */
     /* the Moth Priest, beaten: the vampires' charm makes him the court's thrall */
     {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 67, 67, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_USE, 0x02007B88u, 0x101, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_WAIT, 0, 0, 25}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_VISIT, 0x02007B88u, 200, 0}, {"DLC1VQ03Vampire", 68, 69, OSK_SIDE_SHOUT, 0x02007B88u, 0xC4DE2u, 0}, /* (it holds him for half a minute, once a day) */
     /* Durnehviir is called to the fields by the western watchtower, three times: each time he teaches a word */
@@ -279,6 +290,13 @@ static const Step k_steps[] = {
     {"WIAssault02", 10, 10, OSK_SIDE_TALK, AL(4), 0, 0}, {"WIAssault02", 20, 25, OSK_SIDE_KILL, AL(5), 1, 0}, {"WIAssault02", 30, 30, OSK_SIDE_TALK, AL(4), 0, 0},
     {"WIKill04", 0, 0, OSK_SIDE_KILL, 0x19A1Eu, 0, 0}, {"WIKill04", 0, 0, OSK_SIDE_WAIT, 0, 0, 24}, {"WIKill04", 0, 0, OSK_SIDE_VISIT, 0x1A67Cu, 900, 0},
     {"WIKill04", 0, 0, OSK_SIDE_WAIT, 0, 0, 24}, {"WIKill04", 0, 0, OSK_SIDE_VISIT, 0x1B38Du, 1500, 0},
+/* what comes over a Hearthfire house while he was days away: from Riverwood back to its drafting table, until it has come */
+#define HOME(q, table) {q, 0, 0, OSK_SIDE_VISIT, 0x13482u, 900, 0}, {q, 0, 0, OSK_SIDE_WAIT, 0, 0, 560}, {q, 0, 0, OSK_SIDE_VISIT, 0x1A67Cu, 900, 0}, {q, 0, 0, OSK_SIDE_VISIT, table, 300, 0}
+    /* (the wolves come for the chickens, the giant for the cow: bought by the steward) */
+    {"BYOHHouseWolfAttack", 0, 0, OSK_SIDE_TALK, LYDIA, 0x03007A6Eu, 0}, {"BYOHHouseGiantAttack", 0, 0, OSK_SIDE_TALK, LYDIA, 0x03002FE6u, 0},
+    HOME("BYOHHouseWolfAttack", 0x03003063u), HOME("BYOHHouseGiantAttack", 0x03003063u), HOME("BYOHHouseSkeeverInfestation", 0x03003063u),
+    HOME("BYOHHouseBanditAttack", 0x03003063u), HOME("BYOHHouseBanditAttack2", 0x03003063u), {"BYOHHouseStewardOffer", 0, 0, OSK_SIDE_TALK, LYDIA, HIRE, 0}, HOME("BYOHHouseStewardOffer", 0x03003063u),
+    {"BYOHHouseBanditAttack", 20, 199, OSK_SIDE_VISIT, 0x13482u, 900, 0}, {"BYOHHouseWolfAttack", 10, 199, OSK_SIDE_VISIT, 0x13482u, 900, 0}, {"BYOHHouseGiantAttack", 10, 199, OSK_SIDE_VISIT, 0x13482u, 900, 0}, /* (over once he has left) */
 #define PLAY(q, topic) {q, 0, 0, OSK_SIDE_WAIT, 0, 9, 0}, {q, 0, 0, OSK_SIDE_VISIT, 0x13482u, 900, 0}, {q, 0, 0, OSK_SIDE_TALK, KID(0), topic, 0}, \
         {q, 0, 0, OSK_SIDE_VISIT, 0x1A67Cu, 900, 0}, {q, 0, 0, OSK_SIDE_TALK, KID(0), topic, 0}
     PLAY("WIGamesTag", 0x4BB57u), PLAY("WIGamesHideAndSeek", 0x4BB56u),
@@ -623,6 +641,7 @@ int side_puzzle(OskQuestSys *qs, u32 quest, s32 stage, OskSideGoal *g) {
     if (hunt) stage = 0;
     if (!strcmp(id, "mg06") && stage == 50) return oculory(qs, g);
     if (!strcmp(id, "DLC1VQ01") && stage == 19) return tomb(qs, g);
+    if (!strcmp(id, "DLC1VQ07") && stage >= 70 && stage < 100) return vale(qs, g);
     if (!strcmp(id, "DA15") && stage == 100) return pelagius(qs, g);
     for (u32 i = 0; i < 40; i++) {
         const int r = steps(qs, quest, id, stage, s_at, g);
@@ -639,4 +658,11 @@ void side_puzzle_luck(OskQuestSys *qs, u32 quest) {
     qs->story_luck[0] = quest, qs->story_luck[1] = 0;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_hunt); i++) if (k_hunt[i] == quest) qs->story_luck[1] = WE100;
     for (u32 i = 0; i < OSK_ARRAY_COUNT(k_by); i++) if (k_by[i].quest == quest) qs->story_luck[1] = k_by[i].by;
+    static const u32 k_raid[] = { 0x03000C39u, 0x03000C3Eu, 0x030008A8u, 0x03005207u, 0x03010A44u }; /* one visit in ten or twenty finds a house raided */
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_raid); i++) {
+        if (k_raid[i] != quest) continue;
+        const int skeevers = quest == 0x03010A44u;
+        osk_script_form_set_number(qs->vm, 0x0300305Du, "iBanditAttackPercent", skeevers ? 0.f : 101.f);
+        osk_script_form_set_number(qs->vm, 0x0300305Du, "iSkeeverInfestPercent", skeevers ? 101.f : 0.f);
+    }
 }

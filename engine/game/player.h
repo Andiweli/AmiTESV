@@ -40,6 +40,7 @@ typedef struct OskPlayer {
     const struct OskBlocker *blockers;
     u32 blocker_count;
     /* Extended Skyrim LE movement, swimming, survival & combat slowdown state (0 = safe defaults): */
+    f32 climb_z, climb_t; /* out of the water over an edge: where his feet will stand, and the seconds he still has for it */
     f32 view_pitch;       /* radians (> 0 looks up; copied from camera for swimming/diving & 3D melee) */
     f32 water_depth;      /* water surface Z - feet Z (0 when dry) */
     f32 submersion;       /* water_depth / capsule height (0..1+; >= 0.7 negates fall damage) */

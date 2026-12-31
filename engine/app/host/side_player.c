@@ -64,12 +64,20 @@ static int sp_special(OskQuestSys *qs, u32 q) { /* those whose end is written no
     if (q == 0xAB3FAu || q == 0x167D3u || q == 0x4B869u) return osk_quest_get_stage(qs, q) >= 255 && !osk_quest_is_running(qs, q); /* (WICastMagic02/03: words from who stood by; hide-and-seek: found or not; then it stops, and nothing says so) */
     return -1;
 }
+/* it never has an objective, and stands at the stage that shuts it down (what comes over a house) */
+static int sp_shut_down(OskQuestSys *qs, u32 q) {
+    const OskRecQust *r = &qs->qrows[osk_q_index(qs, q)];
+    const OskRecQuestStage *sg = (const OskRecQuestStage *)osk_q_list(qs->t.qust, r->stages, 4);
+    if (r->objectives.count) return 0;
+    for (u32 k = 0; sg && k < r->stages.count; k++) if (sg[k].index && (s32)sg[k].index == osk_quest_get_stage(qs, q)) return (sg[k].flags & OSK_QSTAGE_F_SHUT_DOWN) != 0;
+    return 0;
+}
 static int sp_over(OskQuestSys *qs, u32 q) {
     const int special = sp_special(qs, q);
     if (special >= 0) return special;
     if (osk_quest_is_completed(qs, q)) return 1;
     if (!osk_quest_is_running(qs, q)) /* (offered, never taken, and gone when he left the place: a favour. It comes again) */
-        return osk_q_quest_ran(qs, q) && ((qs->qrows[osk_q_index(qs, q)].flags & OSK_QUST_F_RUN_ONCE) || sp_book(qs, q).shown);
+        return osk_q_quest_ran(qs, q) && ((qs->qrows[osk_q_index(qs, q)].flags & OSK_QUST_F_RUN_ONCE) || sp_book(qs, q).shown || sp_shut_down(qs, q));
     if (osk_quest_get_stage(qs, q) <= 0) return 0;
     const SpBook k = sp_book(qs, q);
     return !k.open && !k.completes && k.last;
@@ -1286,6 +1294,16 @@ static int sp_in_line(u32 q) {
     for (u32 i = 0; i < SP.nline; i++) if (SP.line[i] == q) return 1;
     return 0;
 }
+static int sp_leads_to(OskQuestSys *qs, u32 topic, u32 to) { /* one of its lines offers that topic next */
+    const OskRecDial *d = (const OskRecDial *)osk_rec_find(qs->t.dial, topic);
+    const u32 *in = d ? (const u32 *)osk_rec_list(qs->t.dial, d->infos, 1) : NULL;
+    for (u32 k = 0; in && k < d->infos.count; k++) {
+        const OskRecInfo *l = (const OskRecInfo *)osk_rec_find(qs->t.info, in[k]);
+        const u32 *next = l && l->choices.count ? (const u32 *)osk_rec_list(qs->t.info, l->choices, 1) : NULL;
+        for (u32 c = 0; next && c < l->choices.count; c++) if (next[c] == to) return 1;
+    }
+    return 0;
+}
 static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     replay_dialogue_targets(qs, q, osk_quest_get_stage(qs, q), 1);
     g_talk_actor = v->speaker;
@@ -1293,6 +1311,8 @@ static int sp_choice(OskQuestSys *qs, u32 q, const OskDialogueView *v) {
     if (fare >= 0) return fare;
     if (g_sp_goal && g_sp_goal->how == OSK_SIDE_TALK && g_sp_goal->ref == v->speaker && g_sp_goal->item >= 0x100u) /* (this very topic) */
         for (u32 i = 0; i < v->nchoices; i++) if (v->choice_topic[i] == g_sp_goal->item && g_sp_goal->hours <= 0.f) return g_sp_goal->hours = 1.f, (int)i; /* (once) */
+    if (g_sp_goal && g_sp_goal->how == OSK_SIDE_TALK && g_sp_goal->ref == v->speaker && g_sp_goal->item >= 0x100u && g_sp_goal->hours <= 0.f) /* (or what leads to it: "I'd like you to make some improvements to the house.") */
+        for (u32 i = 0; i < v->nchoices; i++) if (sp_leads_to(qs, v->choice_topic[i], g_sp_goal->item)) return (int)i;
     for (u32 i = 0; g_sp_goal && (g_sp_goal->item == 0x4BB57u || g_sp_goal->item == 0x4BB56u) && i < v->nchoices; i++) if (v->choice_topic[i] == 0x4BC38u) return (int)i; /* a game? "Sure." */
     static u32 extra_n, extra;
     if (extra_n != g_small.n) extra_n = g_small.n, extra = 0;

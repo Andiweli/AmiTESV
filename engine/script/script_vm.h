@@ -149,6 +149,7 @@ OskResult osk_script_instance_set_property(OskScriptVM *vm, OskScriptInst inst, 
 OskResult osk_script_instance_get_var(const OskScriptVM *vm, OskScriptInst inst, u32 var_name_id, OskScriptValue *out);
 /* First instance attached to (form, alias) with a variable of that name (any script class). */
 OskResult osk_script_form_get_var(const OskScriptVM *vm, u32 form_id, u16 alias, u32 var_name_id, OskScriptValue *out);
+OskResult osk_script_form_set_number(OskScriptVM *vm, u32 form_id, const char *name, f32 x); /* the console's SetPQV */
 u32 osk_script_instance_state(const OskScriptVM *vm, OskScriptInst inst);
 /* T-QUEST2 (debug traces): form of an instance and its script class name ("" when the instance is gone) */
 u32 osk_script_instance_form(const OskScriptVM *vm, OskScriptInst inst, const char **class_name);

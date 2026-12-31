@@ -40,6 +40,7 @@ static int side_unseen(u32 ref) { /* here, and without a model: no crosshair fin
 static int side_beside(u32 ref) {
     static f32 t;
     if (!SIDE.have || SIDE.g.how != OSK_SIDE_USE || !ref || ref == SIDE.g.ref || SIDE.t < t) { t = SIDE.have ? SIDE.t : 0.f; return 0; }
+    if (SIDE.t - t < 20.f && !BOT.t.door && osk_quest_ref_kind(osk_quest_app_sys(), ref) == OSK_FOURCC('D', 'O', 'O', 'R')) return 1; /* (nor through a portal beside a basin) */
     return SIDE.t - t < 20.f && osk_quest_ref_kind(osk_quest_app_sys(), ref) == OSK_FOURCC('A', 'C', 'T', 'I') && !strcmp(osk_quest_ref_name(osk_quest_app_sys(), ref), osk_quest_ref_name(osk_quest_app_sys(), SIDE.g.ref));
 }
 static int side_yields(void) { return side_on() && SIDE.have && SIDE.g.how == OSK_SIDE_ARREST; } /* no hand against the law */

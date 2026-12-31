@@ -160,10 +160,10 @@ if DLC:
         "telmithryn": ("", "DLC2TT1 DLC2TT1b DLC2TTR5 DLC2TT2"), "neloth": ("", "DLC2TTR2 DLC2TTR3a DLC2TTR3b DLC2TTR4a DLC2TTR4b DLC2TTR7 DLC2TTR8 DLC2TTF1 DLC2TTF2"), "blackbooks": ("", "DLC2TTR1"),
         "thirsk": ("", "DLC2MH01"), "rieklings": ("", "DLC2MHMisc DLC2MH02"), "skaal": ("", "DLC2SV02Misc DLC2SV02 DLC2SV01"),
         "deathbrand": ("", "DLC2dunHaknirTreasureQSTMisc DLC2dunHaknirTreasureQST"), "kolbjorn": ("", "DLC2dunKolbjornMiscQST DLC2dunKolbjornQST"),
-        "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
+        "homestead": ("Hearthfire", "BYOHHouseFalkreath BYOHHouseBuilding"), "raids": ("", "BYOHHouseSkeeverInfestation BYOHHouseBanditAttack BYOHHouseStewardOffer BYOHHouseWolfAttack BYOHHouseGiantAttack"), "heljarchen": ("", "BYOHHousePale BYOHHouseBuilding"), "windstad": ("", "BYOHHouseHjaalmarch BYOHHouseBuilding"),
     }
     STARTS = {"volkihar": "dawnguard/DLC1VQ02", "dragonborn": "mq/1/MQ201", "neloth": "telmithryn/DLC2TT2", "blackbooks": "dragonborn/DLC2MQ05", "skaal": "dragonborn/DLC2MQ03",
-              "homestead": "hold_falkreath/end", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
+              "homestead": "hold_falkreath/end", "raids": "homestead/BYOHHouseFalkreath", "heljarchen": "hold_pale/end", "windstad": "hold_hjaalmarch/end"}
     # (land for who has helped the jarl; the cultists come once the Greybeards have spoken; Neloth's errands after his stewards; the Skaal after Miraak's hold on them)
     AFTER = [("DLC1HunterBaseStage2/DLC1HunterBaseStage2", "DLC1RH06 DLC1RH08"),  # (Florentius gives them, whom that quest brings in)
              ("dawnguard/DLC1VQ03Hunter", "DLC1RH DLC1HunterBaseStage2"), ("volkihar/DLC1VQ03Vampire", "DLC1RV DLC1Radiant"),
@@ -179,8 +179,10 @@ if DLC:
     SETUP["dawnguard"] = ";player.additem c8868 2"  # (the gyros Sorine misses)
     for _n in ("thirsk", "rieklings", "deathbrand", "kolbjorn", "aetherium"):  # Haknir has 1200 health and steals his; a player of that level has better blades than the test player's
         SETUP[_n] = ";player.setav attackdamagemult 3"
-    for _n in ("homestead", "heljarchen", "windstad"):  # what a house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw
-        SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 200), ("300306c", 200), ("3003043", 200), ("300300f", 500), ("3003011", 50), ("3003012", 50), ("3003035", 100), ("300303f", 20)))
+    for _n in ("homestead", "heljarchen", "windstad"):  # what a whole house takes: logs, stone, clay, nails, hinges, locks, fittings, horns, glass, straw, ingots, leather
+        SETUP[_n] = "".join(f";player.additem {f} {k}" for f, k in (("300300e", 900), ("300306c", 900), ("3003043", 900), ("300300f", 4000), ("3003011", 300), ("3003012", 300), ("3003035", 400), ("300303f", 150),
+                            ("5ace4", 600), ("5ad93", 100), ("5ada0", 100), ("5ada1", 20), ("3003034", 100), ("33760", 100)))
+    FRAMES.update(BYOHHouseFalkreath=12, BYOHHousePale=12, BYOHHouseHjaalmarch=12)
 
 NO_END = set()  # quests that no stage completes: they just stop
 

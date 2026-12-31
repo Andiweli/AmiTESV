@@ -353,6 +353,31 @@ static void test_terrain_walk_and_water(void) {
     CHECK(q.swimming);
     CHECK_NEAR(q.pos[2], -s.swim_depth, 1);
 
+    /* he climbs out over an edge a step above the water, and stays in before a higher one or without room on it */
+    for (int k = 0; k < 3; k++) {
+        const f32 top = k == 1 ? 60.f : 5.f;
+        OskCollisionWorld *quay = test_world();
+        osk_collision_add_terrain_heights(quay, 0, 0, bed, NULL);
+        osk_collision_set_water(quay, 0, 0, 0);
+        f32 q0[3] = {500, 1300, top}, q1[3] = {1500, 1300, top}, q2[3] = {1500, 3000, top}, q3[3] = {500, 3000, top}, l0[3] = {500, 1300, -400}, l1[3] = {1500, 1300, -400};
+        test_quad(quay, q0, q1, q2, q3, 1);
+        test_quad(quay, l0, l1, q1, q0, 2);
+        if (k == 2) {
+            f32 c0[3] = {500, 1250, 70}, c1[3] = {1500, 1250, 70}, c2[3] = {1500, 3000, 70}, c3[3] = {500, 3000, 70};
+            test_quad(quay, c0, c1, c2, c3, 3);
+        }
+        OskPlayer c;
+        osk_player_init(&c, &s, drop, 0);
+        test_run(&c, NULL, 300, 1.0f / 60, quay);
+        CHECK(c.swimming);
+        OskInput fwd = test_forward(0);
+        fwd.ly = -1.f;
+        test_run(&c, &fwd, 240, 1.0f / 60, quay);
+        printf("quay %d: at %.0f %.0f, swims %d stands %d\n", k, (double)c.pos[1], (double)c.pos[2], c.swimming, c.grounded);
+        if (k == 0) CHECK(c.grounded && !c.swimming && c.pos[1] > 1300);
+        else CHECK(c.swimming && c.pos[1] < 1300);
+    }
+
     /* a placed water is no deeper than the first solid thing under it: dry below a ledge, but not for who swims there */
     OskCollisionWorld *pool = test_world();
     osk_collision_add_terrain_heights(pool, 0, 0, bed, NULL);

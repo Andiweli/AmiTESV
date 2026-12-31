@@ -5770,8 +5770,24 @@ static const char *const kLoadAhead[] = {
      * Towers' too; all that is placed out of doors with such a script (they were never told they had loaded, so nor that they
      * were gone) */
     "dunmossmotherquestmanager", "dunvaltheimsetstageonunload", "dunwhiteriverwatchsetstageonunload", "dunrobbersgorgereset",
-    "da06largashburhostileresetscript", "defaultdisableonresetiflocwascleared", "dunposthelgenfxdisablescript", "dunpoitundramarshdogscript"};
-#define CARRIAGE_ONLOAD_MAX 768u
+    "da06largashburhostileresetscript", "defaultdisableonresetiflocwascleared", "dunposthelgenfxdisablescript", "dunpoitundramarshdogscript",
+    "defaultnofavoronload",
+    /* the same of the three expansions: what a house's yard puts there once it is paid for or built (its animals switch
+     * themselves on), the Forgotten Vale's statues and falling rocks, moon dial and pylons, the Soul Cairn's lightning, the
+     * switched-off people of the All-Maker stones, Nchardak's water works, Miraak's altars */
+    "byohhousechickenscript", "byohhousecowscript", "byohhousehorsescript", "byohhousecarriagescript", "byohhousehorkerscript",
+    "byohhousemudcrabscript", "byohhousefishhatcheryscript", "byohhouseinteriorswaptrigger", "byohplantersoilscript",
+    "dlchouseexteriorfinishroomscript", "dlc01soulhorseencounter", "dlc1_bf_fallingdebriscontrollerscript",
+    "dlc1_bf_falmerstatuescript", "dlc1arkngthamzrumbletrigscript", "dlc1aurielsbowactivatetrigscript", "dlc1dunlevelcheck",
+    "dlc1gargoyleambushscript", "dlc1ld_aetheriumpedestalref", "dlc1ld_towerrumbleshakemanager",
+    "dlc1randomlightningstriketrigscript", "dlc1vcmoondialscript", "dlc1vcmoondialtilescript", "dlc1vq03barrierpylonscript",
+    "norportcullisscript", "dlc2dunhaknirpoirieklingscript", "dlc2dunkarstaagthronescript", "dlc2dunnchardakdoorseal",
+    "dlc2dunnchardakpedestalscript", "dlc2explodingspidereggscript", "dlc2hermaeusmorafacefxscript", "dlc2miraakaltarscript",
+    "dlc2mq05hermaeusmorafxscript", "dlc2mq06dragonscript", "dlc2pillaractordisablerscript", "dlc2pillarmonsterscript",
+    "dlc2rieklingbarrelambushscript", "dlc2startsvquests",
+    "dlc1dunwaygatedoorscript", "dlc01soulcairntargetscript", "dlc1_2stateactivatorwithglobal", "dlc1vcembertogglescript",
+    "dlc2standingstonefx", "dlc2dunstandingstonetreefx", "dlc2apofontactscript"};
+#define CARRIAGE_ONLOAD_MAX 1536u
 #define CARRIAGE_ONLOAD_BUDGET 2u
 static struct {
     const OskQuestSys *qs;
@@ -5781,7 +5797,7 @@ static struct {
     u8 valid_cell;
     u32 ref[CARRIAGE_ONLOAD_MAX], world[CARRIAGE_ONLOAD_MAX];
     s16 rx[CARRIAGE_ONLOAD_MAX], ry[CARRIAGE_ONLOAD_MAX];
-    u8 loaded[CARRIAGE_ONLOAD_MAX];
+    u8 loaded[CARRIAGE_ONLOAD_MAX], who[CARRIAGE_ONLOAD_MAX];
 } g_carriage;
 static int cx_in(s32 gx, s32 gy, u32 w, u32 cw, s32 cgx, s32 cgy);
 static int load_ahead(const OskQuestSys *qs, const OskScrBindForm *f, const u32 *cls, u32 n) { /* has it one of these scripts? */
@@ -5795,6 +5811,7 @@ static void load_ahead_add(u32 ref, const OskRecRefLoc *l) {
     if (g_carriage.n >= CARRIAGE_ONLOAD_MAX) { OSK_LOGW("quest: no room for %08x among what loads ahead (%u)", (unsigned)ref, CARRIAGE_ONLOAD_MAX); return; }
     const u32 ci = g_carriage.n++;
     g_carriage.loaded[ci] = 0;
+    g_carriage.who[ci] = (l->flags & OSK_REFL_ACTOR) != 0;
     g_carriage.ref[ci] = ref;
     g_carriage.world[ci] = l->world;
     g_carriage.rx[ci] = (s16)floorf(l->pos[0] / 4096.f);
@@ -5815,7 +5832,7 @@ static void carriage_onload_step(OskQuestSys *qs) {
             u32 base[32], nbase = 0; /* things all of whose kind have it */
             for (u32 i = 0; i < h->form_count; i++) {
                 if (!load_ahead(qs, &f[i], cls, OSK_ARRAY_COUNT(cls))) continue;
-                if (f[i].kind != OSK_SCR_BK_REFR) { if (nbase < OSK_ARRAY_COUNT(base)) base[nbase++] = f[i].form_id; continue; }
+                if (f[i].kind != OSK_SCR_BK_REFR && f[i].kind != OSK_SCR_BK_ACHR) { if (nbase < OSK_ARRAY_COUNT(base)) base[nbase++] = f[i].form_id; continue; }
                 const OskRecRefLoc *l = osk_q_refl(qs, f[i].form_id);
                 if (l && !l->cell) load_ahead_add(f[i].form_id, l);
             }
@@ -5841,7 +5858,8 @@ static void carriage_onload_step(OskQuestSys *qs) {
             if (rx < gx - 3 || rx > gx + 3 || ry < gy - 3 || ry > gy + 3) g_carriage.loaded[i] = 0;
             continue;
         }
-        if (!cx_in(rx, ry, g_carriage.world[i], qs->player_world, gx, gy) || osk_quest_ref_disabled(qs, ref)) continue;
+        if (g_carriage.who[i] && !osk_quest_ref_disabled(qs, ref)) continue; /* (somebody who is there hears it as his AI begins) */
+        if (!cx_in(rx, ry, g_carriage.world[i], qs->player_world, gx, gy)) continue; /* (what is switched off hears of its cell too: it may switch itself on then) */
         if (sent >= CARRIAGE_ONLOAD_BUDGET) { more = 1; continue; }
         g_carriage.loaded[i] = 1;
         if (osk_q_ref_load(qs, ref)) {

@@ -20751,6 +20751,7 @@ static int con_command(void *u, const char *cmd, u32 ref, int argc, const char *
     if (!strcmp(cmd, "inv")) return con_inventory(ref, out, cap);
     if (!strcmp(cmd, "startquest")) return con_quest(argv[0], &q) ? osk_quest_start(qs, q) : 0;
     if (!strcmp(cmd, "stopquest")) { if (!con_quest(argv[0], &q)) return 0; osk_quest_stop(qs, q); return 1; }
+    if (!strcmp(cmd, "setpqv")) return con_quest(argv[0], &q) && osk_script_form_set_number(osk_quest_vm(qs), q, argv[1], !strcasecmp(argv[2], "true") ? 1.f : (f32)atof(argv[2])) == OSK_OK;
     if (!strcmp(cmd, "sqv")) return con_quest_state(argv[0], 0, out, cap);
     if (!strcmp(cmd, "sqs")) return con_quest_state(argv[0], 1, out, cap);
     if (!strcmp(cmd, "movetoqt")) return con_to_quest_target(argc ? argv[0] : NULL);
