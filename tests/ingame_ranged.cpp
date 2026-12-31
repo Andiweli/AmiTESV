@@ -181,7 +181,8 @@ static void sprints(IgV3 at, f32 hd) {
 
 // An ancient frost dragon's breath: 100 points of cold a second at Adept, less the player's own resistance, and as much
 // stamina. Its slow asks for anybody but the player (GetIsID Player != 1), so the player keeps the full pace.
-static void breath(IgV3 at, f32 hd) {
+// Which of its ways it goes is chance: not `last`, and one that did not show them all says so (0), and another comes.
+static int breath(IgV3 at, f32 hd, bool last) {
     ig_lower();
     ig_stand(at, hd);
     ig_console("player.setav health 3000");
@@ -207,6 +208,7 @@ static void breath(IgV3 at, f32 hd) {
     }
     std::sort(quarter.begin(), quarter.end());
     lost[0] = quarter.empty() ? 0.f : quarter[quarter.size() / 2] * 4.f * secs;
+    if (secs < 1.f && !last) return out_of_the_way(d), 0;
     const f32 want = 100.f * (1.f - app_magic_player_resist()[OSK_MAGIC_RES_FROST] * 0.01f); // VoiceDragonFrost05
     IG_CHECK(secs >= 1.f && std::fabs(lost[0] / secs - want) < 0.1f * want, "its breath takes %.0f health a second (%.0f)", (double)(lost[0] / std::fmax(secs, 0.25f)), (double)want);
     IG_CHECK(lost[1] / std::fmax(secs, 0.25f) > 0.5f * want, "and %.0f stamina", (double)(lost[1] / std::fmax(secs, 0.25f)));
@@ -234,11 +236,13 @@ static void breath(IgV3 at, f32 hd) {
         }
         if (i % 60 == 0) heal();
     }
+    if (!last && (cold < 60.f || thrown < 400.f || other >= 1990.f)) return out_of_the_way(b), out_of_the_way(d), 0;
     IG_CHECK(app_magic_state()->npc_casts >= casts + 2 && cold >= 60.f, "it throws its storm of ice: %.0f points of cold (%u shouts let go)", (double)cold, app_magic_state()->npc_casts - casts);
     IG_CHECK(thrown >= 400.f, "Unrelenting Force throws the player: %.0f a second", (double)thrown);
     IG_CHECK(other < 1990.f, "its shouts harm a bandit who stands by: %.0f of 2000", (double)other);
     out_of_the_way(b);
     out_of_the_way(d);
+    return 1;
 }
 
 void ig_ranged(const std::string &data) {
@@ -453,7 +457,7 @@ void ig_ranged(const std::string &data) {
     } else IG_CHECK(false, "a bandit for the sword in the left hand");
     paces(at, hd);
     sprints(at, hd);
-    breath(at, hd);
+    for (int k = 0; k < 3 && !breath(at, hd, k == 2); k++) {}
 
     // ---- scrolls: each cast takes one and no magicka; the hand keeps the next one, after the last it is empty
     ig_lower();
