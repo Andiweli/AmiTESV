@@ -114,7 +114,8 @@ int StringTables::load_for_plugin(const std::string &data_dir, const std::string
     if (dot != std::string::npos) stem = stem.substr(0, dot);
     static const char *ext[3] = {"STRINGS", "DLSTRINGS", "ILSTRINGS"};
     int n = 0;
-    oska::BsaSet own;  // (the DLCs' tables are in their archives)
+    oska::BsaSet own;  // (the DLCs' tables are in their archives, all of the Special Edition's in that of the menus)
+    if (oska::special_edition(data_dir)) own.add(data_dir + "/Skyrim - Interface.bsa"), own.add(data_dir + "/Update.bsa");
     for (const std::string &p : oska::plugin_archives(data_dir)) {
         const std::string l = lower(p), want = "/" + lower(stem) + ".bsa";
         if (l.size() > want.size() && !l.compare(l.size() - want.size(), want.size(), want)) own.add(p);

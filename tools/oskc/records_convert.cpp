@@ -241,7 +241,7 @@ struct Ctx {
         it.model_key = m.empty() ? 0 : osk_path_key(m.c_str());
         if (const Subrecord *s = d.find(tag("DATA")); s && s->size >= 8) {
             std::memcpy(&it.value, s->data, 4);
-            it.weight = rdf(s->data + 4);
+            it.weight = r.form_id == 0xA ? 0.f : rdf(s->data + 4);  // lockpicks weigh something in Survival only
         }
     }
     void effects(const Record &r, const RecordData &d, std::vector<u32> &flat) {
@@ -532,6 +532,8 @@ bool convert_records(const esm::LoadOrder &lo, const esm::StringTables *st, cons
         } else if (const Subrecord *s2 = d.find(tag("BOD2")); s2 && s2->size >= 8) {
             a.biped_flags = rd32(s2->data);
             a.armor_type = rd32(s2->data + 4);
+            // The Special Edition keeps "not for the player" in the record's flags.
+            if (lo.plugins()[r.plugin]->special_edition && r.flags & 0x4) a.flags = OSK_RARMO_NOT_PLAYABLE;
         }
         a.race = c.sub_ref(r, d, "RNAM");
         a.enchantment = c.sub_ref(r, d, "EITM");

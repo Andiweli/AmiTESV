@@ -35,7 +35,7 @@ static struct {
     u32 ntarget;
     int slot[OSK_SAVE_TOTAL_SLOTS]; /* save list row -> slot */
     u32 nslot;
-    int saving;
+    int saving, characters;
     f32 shot_t;
     /* Real interactive controls remapping state */
     int remapping;
@@ -662,10 +662,19 @@ static void journal_request(const char *n, SwfVal id, int argc, const SwfVal *ar
             swf_set(W.p, a0, "_y", swf_num(swf_tonum(W.p, swf_get(W.p, a0, "_y")) - 8));
         }
     } else if (!strcmp(n, "SetSaveDisabled")) {
-        set_disabled(a0, W.ctx->io_busy);
-        if (argc > 1) set_disabled(argv[1], osk_save_io_latest() < 0);
+        for (int i = 0; i < argc; i++) { /* save and load; the Special Edition has a quicksave before them and its downloads after */
+            SwfVal t = argv[i].t == SWF_OBJ ? swf_get(W.p, argv[i], "text") : swf_undef();
+            const char *row = t.t == SWF_STR ? swf_tostr(W.p, t) : "";
+            if (!strcmp(row, "$SAVE") || !strcmp(row, "$QUICKSAVE")) set_disabled(argv[i], W.ctx->io_busy);
+            else if (!strcmp(row, "$LOAD")) set_disabled(argv[i], osk_save_io_latest() < 0);
+            else if (!strcmp(row, "$INSTALLED CONTENT")) set_disabled(argv[i], 1);
+        }
+    } else if (!strcmp(n, "QuickSave")) {
+        if (W.out) W.out->ev = (OskUiEvent){OSK_UI_ACT_SAVE, OSK_SAVE_SLOT_QUICK};
     } else if (!strcmp(n, "SAVE") || !strcmp(n, "LOAD")) {
         save_load(n[0] == 'S', a0);
+    } else if (!strcmp(n, "PopulateCharacterList")) {
+        J_.characters = 1;
     } else if (!strcmp(n, "PrepSaveGameScreenshot") && argc > 1) {
         const int s = row_slot((int)swf_tonum(W.p, a0));
         if (s >= 0) ui_swf_save_info(argv[1], s);
@@ -793,6 +802,13 @@ static int journal_buttons(u32 pressed) {
 }
 static void journal_tick(f32 dt) {
     if (J_.mapped) mapping_rows();
+    if (J_.characters) { /* the Special Edition's step of choosing whose saves: through it and back to all of them */
+        const int at = (int)swfm_getn(SYSTEM ".iCurrentState");
+        SwfVal yes = swf_bool(1);
+        if (J_.characters == 1 && at == 16) J_.characters = 2, swf_delegate(W.p, "onFillCharacterListComplete", 1, &yes);
+        else if (at == 17) J_.characters = 0, save_load(0, swf_path(W.p, SYSTEM ".SaveLoadListHolder.List_mc.entryList"));
+        else if (at == 0) J_.characters = 0; /* left */
+    }
     const f32 y = W.in ? W.in->ry : 0;
     if (y > -0.5f && y < 0.5f) J_.shot_t = 0;
     else if ((J_.shot_t -= dt) <= 0) {
