@@ -35,6 +35,8 @@ jobs:
         run: sh scripts/check_no_gl.sh .
       - name: Build (converters, osk-view, tests)
         run: cmake --preset host && cmake --build --preset host
+      - name: Thousands of ffmpeg runs side by side (a stand-in for ffmpeg), as the voices need them
+        run: time ./build/host/tests/test_oskc_ffmpeg_pipes.exe 400
       - name: Host tests
         # some tests write to /tmp, which a Windows program reads as \tmp on the current drive
         run: |
