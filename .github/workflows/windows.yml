@@ -66,6 +66,7 @@ jobs:
       - name: Conversion script and installer start
         run: |
           python -X utf8 scripts/convert_all.py --list; if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -I -X utf8 scripts/convert_all.py --list; if ($LASTEXITCODE -ne 0) { exit 1 }  # (as the release's own Python: no modules from beside the script)
           # no Skyrim here: it must stop with its message and "@@ END fail"
           $o = python -X utf8 scripts/convert_all.py --data "$env:RUNNER_TEMP\nothing" --out "$env:RUNNER_TEMP\out" 2>&1
           if ($LASTEXITCODE -ne 1 -or -not ($o -match "no Skyrim.esm")) { $o; exit 1 }

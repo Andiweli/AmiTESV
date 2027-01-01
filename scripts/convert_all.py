@@ -46,7 +46,8 @@ import threading
 import time
 import traceback
 
-from pak_missing import missing  # scripts/pak_missing.py
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (the Python of the Windows release does not look beside the script)
+from pak_missing import missing  # noqa: E402  (scripts/pak_missing.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WINDOWS = os.name == "nt"
