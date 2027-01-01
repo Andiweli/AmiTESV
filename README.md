@@ -151,9 +151,9 @@ from the ZIP file into the folder `AmiTESV`. `Data`, `Saves` and `Settings.txt` 
 Some versions also bring new game data. Unpack the new converter over the old one's folder, start it again and copy the contents of
 `Data-new-only` into `Data` on the Amiga:
 
-- **For 1.5.0** nearly all of it is new. The old data still works, but without the add-ons and without some of the corrections.
-  With data from before 1.4.0 the film before the title is missing, too, books have no pictures, animals don't sleep or graze,
-  and guards don't walk their patrols
+- **For 1.5.0 and 1.5.1** nearly all of it is new. Data made with the converter 1.5.0 is right for 1.5.1, too. The old data still
+  works, but without the add-ons and without some of the corrections. With data from before 1.4.0 the film before the title is
+  missing, too, books have no pictures, animals don't sleep or graze, and guards don't walk their patrols
 - **Coming from an older version:** converting again is recommended. The old data still works, but some new things in the picture are
   missing
 

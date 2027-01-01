@@ -1,6 +1,29 @@
 # AmiTESV changelog
 
+## 1.5.1
+
+Based on OpenSK-Vita 1.5.1, with everything that came in the test versions 1.5.0 and 1.4.0d below. Copy the whole package over the old folder, `shaders` and `libs` as well. Saved games stay.
+
+Game data made with the converter 1.5.0 is right for 1.5.1, too: nothing has to be converted again. Coming from 1.4.0 or older, the add-ons need new data, see 1.5.0.
+
+### People
+
+- People walk where the original lets them walk. With 1.5.0 many ran through the towns, because a speed was taken from their daily plan that the original does not use there
+- Followers run until they are close to you again, and walk from there
+
+### Speed
+
+- A letter with a name in its title, and a full bag, cost time in every single frame. They no longer do, so a game played for a long time is as fast as a new one
+
+### Special Edition
+
+- The bars of magicka, health and stamina are blue, red and green and go down when they are used. With data from the Special Edition all three were red and looked full all the time
+- The pictures of the buttons have the right size
+- Data converted with 1.5.0 is put right while the game loads it. The converter 1.5.1 makes it right from the start
+
 ## 1.5.0
+
+Test version, never released on its own, part of 1.5.1.
 
 Based on OpenSK-Vita 1.5.0, with everything that came in the test version 1.4.0d below. Copy the whole package over the old folder, `shaders` and `libs` as well. Saved games stay.
 
@@ -74,7 +97,7 @@ The old game data still works. The add-ons need new data, and so do some of the 
 
 ## 1.4.0d
 
-Test version, never released on its own, part of 1.5.0.
+Test version, never released on its own, part of 1.5.1.
 
 ### Screen
 
