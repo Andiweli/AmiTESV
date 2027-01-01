@@ -2784,3 +2784,12 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
   has its own pace. `osk_package_speed` (osk/packages.h) is the only place that decides it. Script command `gaits T` counts who walks and who runs:
   Whiterun in the evening had 2.7 walking and 5.8 running on average, now 12 and none.
 - In the in-game tests whoever goes somewhere now takes two to three times as long; somebody the player talks to waits until the menu is closed.
+- **Half the frame rate for who carries a letter with a name in its title** ("Letter from <Alias=Enemy>"; since 1.4.0): the bag is weighed
+  several times a frame, and for its weight each thing's whole info was made, the name too, which goes through the aliases of every quest:
+  10 ms a frame on the Vita. A late game of a player's in Solitude had 32 fps, now 59. `osk_items_weight` gives the weight alone and remembers
+  it for all that a bag can hold (it was read anew from the records for every sort beyond D.cache's 512); names are kept until an alias, the
+  bag or two seconds have gone by. Things moved by hand are found by a count per key (`moved_find`).
+- **Speed is tested with a game played for long too**: in-game test 55 (`tests/ingame_grown.cpp`) fills the bag, the things taken, moved and
+  put elsewhere, the containers and the quests, and measures a frame after each (instructions, so it does not depend on what else runs). A new
+  game alone never shows what goes through a whole list for each thing. What a save collects from now on belongs in there as well.
+- A late save on the Vita: script step `load NAME.sav` after `vita_usb.py run --upload`; `loadsave.txt` with a file name loads only in the intro.
