@@ -3,6 +3,7 @@
  * decals are built here, relative to the camera, and go through the particle program, lit at their middle. */
 #include <osk/placed_marks.h>
 #include "gles.h"
+#include "env/roof_map.h"
 #include "gfx/gfx_screen.h"
 #include <stdlib.h>
 
@@ -24,7 +25,8 @@ typedef struct PV { s16 pos[4]; s8 nrm[4]; u16 uv[2]; u8 col[4]; } PV;
 static OskGfxWeather s_w = {.wind_dir = {1.f, 0.f}, .spgd_type = -1};
 static OskGpuTexture s_splat;
 static f32 s_disp[3], s_last = -1.f, s_spin, s_made[7], s_shift[LAYERS][3];
-static GLuint s_vb, s_ib;
+static GLuint s_vb, s_ib, s_open[LAYERS];
+static u16 s_place[FLAKES][3]; /* the quads' places in the box, 0..32767, as in the buffer */
 
 static f32 sat(f32 v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
 static u8 u8n(f32 v) { return (u8)(sat(v) * 255.f + .5f); }
@@ -61,6 +63,7 @@ static int precip_make(void) { /* anew when another record's particles start to 
         const u32 at[3] = {i / (SIDE * SIDE), i / SIDE % SIDE, i % SIDE};
         s16 p[3];
         for (int a = 0; a < 3; a++) p[a] = (s16)(wrap(((f32)at[a] + rnd01() - .5f) / (f32)(SIDE - 1u), 1.f) * 32767.f);
+        for (int a = 0; a < 3; a++) s_place[i][a] = (u16)p[a];
         const f32 ang = (rnd01() - .5f) * want[3] * RAD, ca = cosf(ang), sa = sinf(ang), swing = rnd01();
         const u32 cu = (u32)(rnd01() * (f32)nu) % nu, cv = (u32)(rnd01() * (f32)nv) % nv;
         for (u32 c = 0; c < 4; c++) {
@@ -84,6 +87,33 @@ static int precip_make(void) { /* anew when another record's particles start to 
     for (u32 l = 0; l < LAYERS; l++)
         for (int a = 0; a < 3; a++) s_shift[l][a] = rnd01();
     memcpy(s_made, want, sizeof want);
+    return 1;
+}
+
+/* A layer's quads with nothing above them (vita/gfx_weather.c precip_open): the vertex program's sum, place + shift, wrapped, from
+ * the box's corner `from`. 0 = all of them, nothing is hidden; else their indices are bound. */
+static int precip_open(u32 n, const f32 shift[3], const f32 from[3], f32 box, u32 *count) {
+    static u16 ib[FLAKES * 6u];
+    const OskRoofMap *m = s_w.roof;
+    if (!m || !m->roofs || box > OSK_ROOF_CELL * (f32)(OSK_ROOF_N / 2u - 2u)) return 0;
+    const u32 sx = (u32)(shift[0] * 32768.f), sy = (u32)(shift[1] * 32768.f), sz = (u32)(shift[2] * 32768.f);
+    const f32 unit = box * (1.f / 32768.f), sq = unit * (1.f / OSK_ROOF_CELL), x0 = from[0] * (1.f / OSK_ROOF_CELL), y0 = from[1] * (1.f / OSK_ROOF_CELL);
+    const s32 bx = (s32)floorf(x0), by = (s32)floorf(y0);
+    const f32 fx = x0 - (f32)bx, fy = y0 - (f32)by;
+    u16 *q = ib;
+    for (u32 i = 0; i < FLAKES; i++) {
+        const u16 *p = s_place[i];
+        const s32 x = bx + (s32)(fx + (f32)((p[0] + sx) & 32767u) * sq), y = by + (s32)(fy + (f32)((p[1] + sy) & 32767u) * sq);
+        if (from[2] + (f32)((p[2] + sz) & 32767u) * unit < osk_roof_top(m, x, y)) continue;
+        const u16 b = (u16)(i * 4u);
+        q[0] = (u16)(b + 1u), q[1] = b, q[2] = (u16)(b + 2u), q[3] = (u16)(b + 2u), q[4] = b, q[5] = (u16)(b + 3u);
+        q += 6;
+    }
+    *count = (u32)(q - ib);
+    if (*count == FLAKES * 6u) return 0;
+    if (!s_open[n]) glGenBuffers(1, &s_open[n]);
+    gl_ibo(s_open[n]);
+    if (*count) glBufferData(GL_ELEMENT_ARRAY_BUFFER, *count * 2u, ib, GL_STREAM_DRAW);
     return 1;
 }
 
@@ -129,8 +159,13 @@ void gl_fx_precip(const OskFrameView *v) {
     for (u32 n = 0; n < LAYERS && density > (f32)n; n++) {
         for (int a = 0; a < 3; a++) mb[OSK_M_EXTRA0][a] = wrap(base[a] + s_shift[n][a], 1.f);
         mb[OSK_M_PARAMS][2] = sat(density - (f32)n);
+        f32 from[3];
+        u32 count = FLAKES * 6u;
+        for (int a = 0; a < 3; a++) from[a] = v->cam_pos[a] + mb[OSK_M_POS_BIAS][a] - .5f * box;
+        if (!precip_open(n, mb[OSK_M_EXTRA0], from, box, &count)) gl_ibo(s_ib), count = FLAKES * 6u;
+        if (!count) continue;
         glUniform4fv(p->uMt, 8, mb[0]);
-        gl_elements(FLAKES * 6u, (void *)0, 0, FLAKES * 4u - 1u);
+        gl_elements(count, (void *)0, 0, FLAKES * 4u - 1u);
         g_gl.ex.precip_draws++;
     }
 }

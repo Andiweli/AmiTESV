@@ -19,6 +19,7 @@ opensk/engine/asset/mesh_brim.c
 opensk/engine/asset/mesh_occluder.c
 opensk/engine/asset/mesh_runs.c
 opensk/engine/asset/pak.c
+opensk/engine/asset/pak_ahead.c
 opensk/engine/asset/pak_native.c
 opensk/engine/asset/resource.c
 opensk/engine/asset/mesh_cloud.c
@@ -95,6 +96,7 @@ opensk/engine/game/skills.c
 opensk/engine/game/stats.c
 opensk/engine/game/stealth.c
 opensk/engine/game/tails.c
+opensk/engine/game/vlord.c
 opensk/engine/inventory/cell_reset.c
 opensk/engine/inventory/dress.c
 opensk/engine/inventory/economy.c

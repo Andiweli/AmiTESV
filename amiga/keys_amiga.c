@@ -1,5 +1,5 @@
 /* The game's keys, which the settings' control list can change (ui/ui.h). Menus have their own, which stay
- * (input_amiga.c), and so do the keys that are not here: W, A, S, D, Esc, Q, the cursor keys, F5, F9 and F10. */
+ * (input_amiga.c), and so do the keys that are not here: W, A, S, D, Esc, the cursor keys, F5, F9 and F10. */
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +10,7 @@ enum { K_TILDE = 0, K_ENTER = 0x43, K_RETURN = 0x44, K_LSHIFT = 0x60, K_RSHIFT =
 #define SAVED_TILDE 0xFF /* in the settings 0 is "the usual one" */
 
 /* raw key codes are places on the keyboard */
-static const u8 k_plain[OSK_ACT_ROWS] = {
+static const u8 k_plain[OSK_ACT_ALL] = {
     [OSK_ACT_LEFT_HAND] = OSK_AM_MOUSE_RIGHT, [OSK_ACT_RIGHT_HAND] = OSK_AM_MOUSE_LEFT,
     [OSK_ACT_ACTIVATE] = 0x12, /* E */
     [OSK_ACT_READY] = 0x13,    /* R */
@@ -22,8 +22,18 @@ static const u8 k_plain[OSK_ACT_ROWS] = {
     [OSK_ACT_SNEAK] = 0x33,    /* C */
     [OSK_ACT_JOURNAL] = 0x26,  /* J, beside Esc */
     [OSK_ACT_WAIT] = 0x14,     /* T */
+    /* those one can open at once, as on the PC */
+    [OSK_ACT_FAVORITES] = 0x10, /* Q */
+    [OSK_ACT_INVENTORY] = 0x17, /* I */
+    [OSK_ACT_MAGIC] = 0x19,     /* P */
+    [OSK_ACT_MAP] = 0x37,       /* M */
+    [OSK_ACT_SKILLS] = 0x3A,    /* slash */
 };
-OSK_STATIC_ASSERT(OSK_ACT_ROWS <= sizeof((OskUiSettings *)0)->keys, "a key for every action");
+static u8 *saved(int action) {
+    OskUiSettings *s = osk_ui_settings();
+    OSK_STATIC_ASSERT(OSK_ACT_ALL <= sizeof s->keys, "a key for every action");
+    return &s->keys[action];
+}
 
 /* picture: in the journal's movie; word: in a text, NULL = the picture's name */
 static const struct { u8 key; const char *picture, *word; } k_named[] = {
@@ -48,7 +58,7 @@ static int sign_on(int k) {
     const int c = k < 0x40 && !pad ? osk_am_key_char(k) : 0;
     return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
 }
-static int stays(int k) { return k == 0x10 || k == 0x11 || (k >= 0x20 && k <= 0x22); } /* Q W A S D */
+static int stays(int k) { return k == 0x11 || (k >= 0x20 && k <= 0x22); } /* W A S D */
 
 const char *osk_am_key_picture(int k) {
     static char one[2];
@@ -62,13 +72,13 @@ const char *osk_am_key_picture(int k) {
     return NULL;
 }
 int osk_am_key(int action) {
-    if (action < 0 || action >= OSK_ACT_ROWS) return -1;
-    const int k = osk_ui_settings()->keys[action];
+    if (action < 0 || action >= OSK_ACT_ALL) return -1;
+    const int k = *saved(action);
     return k == SAVED_TILDE ? K_TILDE : k ? k : k_plain[action];
 }
 int osk_am_key_plain(int k) {
     k = one_of_two(k);
-    for (int i = 0; i < OSK_ACT_ROWS; i++)
+    for (int i = 0; i < OSK_ACT_ALL; i++)
         if (k_plain[i] == k) return i;
     return -1;
 }
@@ -76,9 +86,9 @@ int osk_am_key_set(int action, int k) {
     const int was = osk_am_key(action);
     k = one_of_two(k);
     if (was < 0 || k < 0 || stays(k) || !osk_am_key_picture(k)) return 0;
-    for (int i = 0; i < OSK_ACT_ROWS; i++)
-        if (i != action && osk_am_key(i) == k) osk_ui_settings()->keys[i] = was == K_TILDE ? SAVED_TILDE : (u8)was;
-    osk_ui_settings()->keys[action] = k == K_TILDE ? SAVED_TILDE : (u8)k;
+    for (int i = 0; i < OSK_ACT_ALL; i++)
+        if (i != action && osk_am_key(i) == k) *saved(i) = was == K_TILDE ? SAVED_TILDE : (u8)was;
+    *saved(action) = k == K_TILDE ? SAVED_TILDE : (u8)k;
     return 1;
 }
 const char *osk_am_key_word(int action) {

@@ -12,12 +12,15 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV 1.4.0d (31.12.2026)";
+#define VERSION "1.5.0" /* OpenSK-Vita's, with a letter for what comes in between */
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV " VERSION " (1.1.2027)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
 int osk_android_main(void);
 int osk_am_fps;
+
+const char *osk_app_version(void) { return "AmiTESV " VERSION; } /* (app/app.h) */
 
 void osk_android_exit(int code) {
     static int ending;
@@ -49,7 +52,7 @@ static int data_there(void) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     if (!am_os_open()) { am_os_close(); return 20; }
-    am_say("AmiTESV 1.4.0d, %s\n", __DATE__);
+    am_say("AmiTESV " VERSION ", %s\n", __DATE__);
     am_say("Free memory: %lu MB, largest block %lu MB\n", (unsigned long)(AvailMem(MEMF_FAST) >> 20), (unsigned long)(AvailMem(MEMF_FAST | MEMF_LARGEST) >> 20));
     am_say("Stack: %lu KB, sound: %s\n", (unsigned long)(((ULONG)FindTask(NULL)->tc_SPUpper - (ULONG)FindTask(NULL)->tc_SPLower) >> 10), am_setting("sound", 1) ? "on" : "off");
     osk_am_fps = am_tooltype("FPS");
