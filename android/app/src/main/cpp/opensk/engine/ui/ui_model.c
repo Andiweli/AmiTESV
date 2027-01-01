@@ -97,21 +97,12 @@ void osk_ui_model_matrix(const OskRecInvm *m, const OskUiModelPlace *p, const f3
     }
 }
 
-/* A note lies flat in its file, as in the world: when that says nothing about the menus (no BSInvMarker), the viewer sees its edge.
- * A flat thing that stands so is put up instead: its written side, the upper one, to him. */
+/* A note lies flat in its file, as in the world, and nothing there says how the menus show it (no BSInvMarker): the viewer would see
+ * its edge. It is put up instead, the written side to him; two thick books alike, with their back to the left. */
 void osk_ui_model_sheet(OskRecInvm *m, const f32 mn[3], const f32 mx[3]) {
-    static const f32 still[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-    static const OskUiModelPlace k_any = {{0, 0, 0}, 1};
-    static const u16 k_up[3][3] = {{0, 0, 1570}, {0, 0, 0}, {1570, 0, 0}}; /* thin along x, y, z */
-    f32 w[12];
-    int t = 0;
-    for (int i = 1; i < 3; i++)
-        if (mx[i] - mn[i] < mx[t] - mn[t]) t = i;
-    const f32 thin = mx[t] - mn[t], a = mx[(t + 1) % 3] - mn[(t + 1) % 3], b = mx[(t + 2) % 3] - mn[(t + 2) % 3];
-    if (thin * 2 > (a < b ? a : b)) return; /* not flat */
-    osk_ui_model_matrix(m, &k_any, still, w);
-    const f32 x = w[t], y = w[4 + t], z = w[8 + t]; /* where its thin way goes: y is to the viewer */
-    if (y * y * 4 < x * x + y * y + z * z) memcpy(m->rot, k_up[t], sizeof m->rot);
+    const f32 x = mx[0] - mn[0], y = mx[1] - mn[1], z = mx[2] - mn[2], side = x < y ? x : y;
+    if (m->marker || z * 2 > side) return; /* it is said, or it does not lie flat */
+    m->rot[0] = 1570, m->rot[1] = 0, m->rot[2] = z * 8 > side ? 3141 : 0;
 }
 
 void osk_ui_model_face(const OskRecInvmFace *f, const f32 world[12], f32 out[12]) {
