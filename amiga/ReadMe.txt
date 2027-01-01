@@ -10,6 +10,8 @@ This is the real game. What is in it depends on the folder "Data":
 New in 1.5.1a
   - Saadia can be spoken to at the end of "In My Time of Need". She stood
     in the wall behind her room. Saved games with that fault are put right.
+  - Voices are no longer heard twice when you speak to somebody who is
+    just greeting you.
   - Notes and letters show their written side in the inventory, not their
     thin edge.
   - Coming from 1.5.1, replace only the program AmiTESV. Nothing has to be

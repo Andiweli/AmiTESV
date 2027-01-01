@@ -2,12 +2,13 @@
 
 ## 1.5.1a
 
-Two corrections on top of 1.5.1. Coming from 1.5.1, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
+Three corrections on top of 1.5.1. Coming from 1.5.1, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
 
 ### People
 
 - Saadia can be spoken to at the end of "In My Time of Need". She stood in the wall behind her room in the Bannered Mare, or between two floors of the inn. A saved game in which she already stands there is put right when it is loaded
-- The same goes for others whom a quest keeps in one place: they stand where one can walk to them when you arrive, and they stay on their own storey for chairs and work
+- The same goes for others whom a quest keeps in one place: they stand where one can walk to them when you arrive, and they stay on their own storey for chairs and work. Who is still on the way there as you come in goes on walking and no longer hangs in the floor
+- Voices are no longer heard twice, like an echo. The greeting went on while the same person had already begun to talk to you
 
 ### Menus
 
