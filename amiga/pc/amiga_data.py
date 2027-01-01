@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CUT = ['voices_quests', 'voices_generic', 'textures', 'meshes', 'music', 'world_tamriel', 'actors_npc', 'actors_npc_tex',
        'meshes_lodblk', 'voices', 'sounds', 'navmesh', 'worlds', 'collision', 'actors_static_tex', 'interiors']
 CUT = [c + '.osk' for c in CUT]
-SOUND = ('voices_generic.osk', 'voices_quests.osk', 'music.osk', 'sounds.osk', 'voices.osk')
+SOUND = ('voices_generic.osk', 'voices_quests.osk', 'voices_dlc.osk', 'music.osk', 'sounds.osk', 'voices.osk')
 SHRINK = ['menu_textures.osk', 'chargen_tex.osk', 'particles_tex.osk', 'magicfx_tex.osk', 'wardrobe_tex.osk', 'snow_tex.osk']  # kept whole, textures made smaller
 LOAD_ART = 12       # models of the loading screens (the game picks one of those that are there)
 MAX_TEX = 256       # longest side of a texture; menus, atlases of the distance and cube maps stay as they are
@@ -18,6 +18,7 @@ MOUNTED = ['chargen_tex', 'textures', 'menu_textures', 'menu_lock_tex', 'menu_bo
            'player_skin']
 MOUNTED = {f + '.osk': i for i, f in enumerate(MOUNTED)}  # the order the game opens them in: of two copies the last is used
 OPTIONAL = ('voices_generic.osk', 'voices_quests.osk')
+WHOLE_ONLY = ('voices_dlc.osk',)  # what people say in the add-ons
 PART = ['anims.osk', 'doors.osk', 'menu_meshes.osk', 'actorlod.osk']  # kept but for what far places need
 TEXTURES = ['textures.osk', 'actors_npc_tex.osk', 'actors_static_tex.osk']  # what --whole writes anew, besides SHRINK
 WHOLE = 'whole.txt'  # tells the game that the data are not for Riverwood only (app.c, stage_only)
@@ -336,6 +337,7 @@ def write(src, dst, sel, say=print, whole_game=False):
     moved, total = {}, 0
     names = [f for f in sorted(os.listdir(src)) if f.endswith(('.osk', '.oswz')) or
              f.endswith('.oswf') and not os.path.isfile(os.path.join(src, f[:-1] + 'z'))]  # the packed copy of a menu is used
+    names = [f for f in names if whole_game or f not in WHOLE_ONLY]
     for n, f in enumerate(names):
         s, d = os.path.join(src, f), os.path.join(dst, f)
         if f in cut:
@@ -438,7 +440,7 @@ def manifest(src, dst):
     """the converter's list for the new files: the game looks whether all of them have been copied (engine/app/data_check.c)"""
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
-            head = [l for l in f if not l.startswith('file ')]
+            head = [l for l in f if not l.startswith(('file ', 'extra '))]
     except OSError:
         return
     names = [f for f in sorted(os.listdir(dst)) if f.endswith(('.osk', '.oswf', '.oswz'))]
@@ -467,8 +469,8 @@ def main(argv):
     check(src)
     try:
         with open(os.path.join(src, 'opensk_manifest.txt'), encoding='utf-8', errors='replace') as f:
-            if 'format records 28\n' not in f.read(2000):
-                print('Note: this data does not come from the converter 1.4.0. That is not tested.\n')
+            if 'format records 36\n' not in f.read(3000):
+                print('Note: this data does not come from the converter 1.5.0. That is not tested.\n')
     except OSError:
         print('Note: the conversion does not seem to be complete (opensk_manifest.txt is missing).\n')
     if os.path.normcase(os.path.realpath(src)) == os.path.normcase(os.path.realpath(dst)):
@@ -476,7 +478,7 @@ def main(argv):
     if os.path.isdir(dst) and os.listdir(dst):
         raise Stop('The new folder is there already and not empty:\n' + dst + '\nPlease delete or rename it first.')
     os.makedirs(dst, exist_ok=True)
-    room = 7 if whole else 2
+    room = 9 if whole else 2
     if shutil.disk_usage(dst).free < room << 30:
         raise Stop('Less than %d GB are free.' % room)
     print('Finding out what %s needs (one or two minutes) ...' % what, flush=True)

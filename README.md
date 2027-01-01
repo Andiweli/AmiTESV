@@ -24,10 +24,11 @@ plays your own copy of the game. It draws with OpenGL ES through ogles3.library 
 - An Amiga with a PiStorm and a CM4 or Raspberry Pi 4, running Emu68
 - Picasso96 with a 32-bit screen mode
 - AHI 4.18 (or higher, not tested) 
-- About 400 MB of free Fast RAM
-- About 6.5 GB of disk space, or 0.8 GB for Riverwood only
+- About 450 MB of free Fast RAM
+- About 9 GB of disk space, 7 GB without the add-ons, or 1 GB for Riverwood only
 - A Windows 10 or 11 PC (64-bit) to prepare the game data once
-- Skyrim from **2011**, installed with Steam, with its three add-ons (Legendary Edition). The Special Edition does not work
+- Skyrim, installed with Steam: the game of **2011** with or without its add-ons (Legendary Edition), the **Special Edition** or
+  the **Anniversary Edition**
 
 The OpenGL library, ogles3.library, comes with the download in the folder `libs`. There is nothing to install: the game uses it by
 itself if it is newer than yours in `LIBS:`.
@@ -44,18 +45,24 @@ Hold down a Shift key while it starts to choose another one.
 The Amiga can't read Skyrim as it is installed. The **AmiTESV-Converter** makes the data on a PC.
 
 1. Download `AmiTESV-Converter-<version>.zip` from the [latest release](https://github.com/Andiweli/AmiTESV/releases/latest) and
-   unpack it to a drive with about 25 GB of free space.
-2. Double-click `Start AmiTESV-Converter.bat`. If Windows says that it protected your PC, choose **More info**, then
+   unpack it to a drive with about 21 GB of free space.
+2. Double-click `AmiTESV-Converter.bat`. If Windows says that it protected your PC, choose **More info**, then
    **Run anyway**: the programs are not signed.
 3. Answer the questions with a number, or press Enter for the suggested answer:
    - *What do you want on the Amiga?* The whole game, or only Riverwood
-   - *Do you want the voices of all other people, too?* They take 2.8 GB. Without them most people outside Riverwood and
-     Whiterun are silent, but the subtitles are there
+   - *Your Skyrim has add-ons: ... Do you want them on the Amiga, too?* Dawnguard, Hearthfire and Dragonborn take 2.2 GB.
+     A saved game made with them needs them from then on
+   - *Do you want the voices of all other people, too?* They take 2.8 GB, with the add-ons 3.4 GB. Without them most people
+     outside Riverwood and Whiterun are silent, but the subtitles are there
    - *Which language?* Asked only if your Skyrim has more than one
-4. Wait about half an hour. You can close the window at any time: the next start goes on where it stopped.
+4. Wait, from a few minutes to half an hour. You can close the window at any time: the next start goes on where it stopped.
 
 **It finds Skyrim by itself.** The converter looks through your Steam libraries and only asks for the folder if it finds nothing.
-The line `Skyrim:` in its window shows which installation it uses. That folder is only read, never changed.
+The line `Skyrim:` in its window shows which installation it uses. That folder is only read, never changed. If you have both
+editions, it asks which one to take.
+
+**The Special Edition** gives the same game as the one of 2011: its larger pictures get smaller for the Amiga anyway, and what
+comes from the Creation Club is left out. It has the texts of nine languages, but the voices of one or two.
 
 **It needs ffmpeg** for music and voices. If ffmpeg is missing, the converter offers to let Windows install it.
 
@@ -65,7 +72,7 @@ The line `Skyrim:` in its window shows which installation it uses. That folder i
 |---|---|
 | `Data` | The finished data. Copy this folder to the Amiga, into the folder `AmiTESV`, next to the program. It appears only at the very end |
 | `Data-new-only` | Only after converting again: just the files that changed since the last time. Copy its contents into `Data` on the Amiga instead of copying everything again |
-| `Work` | Work in progress, about 7 GB. You can delete it when you are done; the next run then starts from the beginning |
+| `Work` | Work in progress, about 10 GB. You can delete it when you are done; the next run then starts from the beginning |
 
 If the converter says that programs are missing in `bin`, your virus scanner has probably removed them. Restore them in
 **Windows Security > Virus & threat protection > Protection history** and start again.
@@ -87,7 +94,7 @@ If the converter says that programs are missing in `bin`, your virus scanner has
    ```
 
 > [!TIP]
-> Use a **USB stick** to bring the 6 to 7 GB of game data to the Amiga. Plug it into the PiStorm breakout board at the back of
+> Use a **USB stick** to bring the 7 to 9 GB of game data to the Amiga. Plug it into the PiStorm breakout board at the back of
 > the Amiga. The stick needs a format that both your PC and your Amiga can read.
 
 `Settings.txt` has the settings: `sound` (0 = off), `mouse` (speed in percent), `smooth` (0 = every step of the mouse turns the view at once), `splash` (start picture on the Workbench, 0 =
@@ -144,9 +151,9 @@ from the ZIP file into the folder `AmiTESV`. `Data`, `Saves` and `Settings.txt` 
 Some versions also bring new game data. Unpack the new converter over the old one's folder, start it again and copy the contents of
 `Data-new-only` into `Data` on the Amiga:
 
-- **Coming from 1.3.0a or 1.3.0b:** nine files, about 140 MB. The old data still works, but without them the film before the
-  title is missing, books have no pictures, animals don't sleep or graze, and guards don't walk their patrols
-- **Coming from 1.3.0:** `lod_tex.osk`, too. Without it distant mountains stay white and show no rock
+- **For 1.5.0** nearly all of it is new. The old data still works, but without the add-ons and without some of the corrections.
+  With data from before 1.4.0 the film before the title is missing, too, books have no pictures, animals don't sleep or graze,
+  and guards don't walk their patrols
 - **Coming from an older version:** converting again is recommended. The old data still works, but some new things in the picture are
   missing
 
@@ -172,6 +179,8 @@ character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV
 | X | Shout | T | Wait, rest |
 | Tab | Inventory, magic, ... | Q | Favourites |
 | Cursor keys | Move in menus | Esc | Game menu, back, end a conversation |
+| I | Inventory | P | Magic |
+| M | Map | / | Skills (the key left of the right Shift key) |
 | J | Game menu | F5 / F9 | Quick save / load |
 | F10 | Quit at once | | |
 
@@ -185,7 +194,7 @@ lists. In a book, a click on the right or left half turns the page. At a lock th
 the lock.
 
 You can change the keys in the game under **System > Controls**: choose a line with E and press the new key. If another line had
-that key, the two swap, and Space brings back the usual ones. W A S D, Q, Esc, F5, F9, F10, the cursor keys and the keys inside
+that key, the two swap, and Space brings back the usual ones. W A S D, Esc, F5, F9, F10, the cursor keys and the keys inside
 menus stay as they are. To sleep, use a free bed with E.
 
 On the map the mouse moves the pointer, and the edges of the screen scroll. A click on a place travels there or sets the marker,

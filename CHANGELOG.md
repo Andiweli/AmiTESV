@@ -1,8 +1,80 @@
 # AmiTESV changelog
 
+## 1.5.0
+
+Based on OpenSK-Vita 1.5.0, with everything that came in the test version 1.4.0d below. Copy the whole package over the old folder, `shaders` and `libs` as well. Saved games stay.
+
+The old game data still works. The add-ons need new data, and so do some of the corrections: run the converter 1.5.0 and copy `Data` to the Amiga. 1.5.0 needs about 450 MB of free Fast RAM.
+
+### Add-ons
+
+- Dawnguard, Hearthfire and Dragonborn are in the game: Castle Volkihar, Fort Dawnguard, the Soul Cairn, the Forgotten Vale, Solstheim with Raven Rock and the Skaal village, Apocrypha, homes to build and furnish, adopted children, and the quests that go with them
+- You can become a vampire lord, with his armour, spells, flight over water and his own tree of perks. Werewolves have their tree, too
+- Solstheim and the other small worlds have their own map
+- The great machines of the add-ons move: Serana's tomb, the portal of the Soul Cairn, the halls of Apocrypha, the stairs and lifts of the Dwemer
+- Hearthfire's gardens, ovens and trophy stands, Solstheim's stalhrim and the staff enchanter work
+- Saved games from before go on with the add-ons. A saved game made with them needs them from then on
+- All 102 indoor places and the 55 places outdoors of the add-ons were loaded in a test on a PC, and all 646 indoor places of the game were checked for missing parts
+
+### Special Edition
+
+- The converter also takes the Special Edition and the Anniversary Edition. Pictures, weather, grass and rivers become those of 2011, and what comes from the Creation Club is left out, so the game on the Amiga is the same with either
+
+### Keys and menus
+
+- Keys of their own open the inventory (I), magic (P), the map (M) and the skills (/, on a German keyboard the key with the -), and close them again. They and the one for the favourites (Q) can be changed under **System > Controls**
+- The crafting menu has the original's 31 categories, the statistics page the original's lines, among them your favourite weapon, spell and shout
+- The texts of about 240 items and spells are complete: parts were doubled and numbers missing
+- In the game menu, the lines below **Load** turned grey while there was no saved game, as if they could not be chosen
+- The title menu and the game menu show the version
+- Books without a text open with empty pages, and no book prints `[pagebreak]`
+
+### People
+
+- People use what stands around: they hoe, sweep, pray, warm their hands and choose what to do as in the original
+- They choose the better way to where they go, with stairs and locks in mind, and nobody jogs a long way without a reason. Whoever guides you waits for you on the way
+- Who goes through a door is behind it from then on and walks on from there, in saved games, too. Enemies come after you through a door when they are close enough
+- People are where their day has put them when you come back: millers at the mill, a spouse at home or at work
+- Lydia and other housecarls, bards and garrisons, who come later in the game, have their daily routine
+- Guards: resisting arrest ends after a while, murder is arrested, too, giving up is accepted at any bounty, and fights over a crime end when you put your weapon away or are gone. Raven Rock has its own guards and jail
+- Clothes and outfits that quests put on people are worn: a child's new dress, the armour of the guilds, Ralof after Helgen
+- Subtitles for everything said nearby: followers, passers-by, scenes and shouts, with the name of the one who speaks
+- The eyes of people take the light of lamps
+
+### Fights and movement
+
+- You hear your own character: attacks, power attacks, blows taken, breath and death
+- Falling has the speed of the original, and you can steer a little in the air
+- A dragon and a mammoth are solid where their bodies are. All dragons shout with their roars
+- Whoever gets wedged between two slopes gets out again, after loading, too
+- Enemies no longer hit through a magic barrier or a shut gate
+
+### Quests
+
+- All 360 side quests of the original game were played through once more by OpenSK-Vita's test player, and many that could stop are finished now: Lost to the Ages, Under Saarthal, the lens machine of Mzark and others
+- Loading a saved game no longer sets puzzles, machines and battles back to their beginning. Claw doors that were stuck in older saved games open
+- Objectives follow the original's rules: what was never shown stays hidden, what is done or failed is told on the screen
+- What belongs to an outlaw can be taken: that is no theft
+
+### World
+
+- Ore veins are mined where they are, firewood comes in sixes, plants in gardens grow again, and barrels, webs and veins change when they break
+- Weapon racks, bookshelves and potion racks take and give things back as they were
+- Rain and snow stay out from under roofs
+- Rooms in more than 100 caves and halls that are cut in three or more parts see each other, so no part is missing
+- In Castle Volkihar red figures without a texture stood over the statues of the gargoyles. They are the editor's marks and no longer drawn
+- More models hide what is behind them: castles, bridges and large halls
+
+### Converter
+
+- Asks for the add-ons if your Skyrim has them (2.2 GB), for the edition if there are two, and for the voices of all people (2.8 GB, 3.4 GB with the add-ons)
+- A whole run takes a few minutes on a fast PC. It was half an hour before
+- The file to start is now `AmiTESV-Converter.bat`. Delete the old `Start AmiTESV-Converter.bat`
+- It needs about 21 GB of free space while it works, and the finished data has 8.7 GB, or 6.5 GB without the add-ons
+
 ## 1.4.0d
 
-Test version. Copy the whole package over the old folder, `shaders` and `libs` as well.
+Test version, never released on its own, part of 1.5.0.
 
 ### Screen
 
