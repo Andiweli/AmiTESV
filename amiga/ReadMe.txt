@@ -1,13 +1,52 @@
-AmiTESV 1.4.0d for AmigaOS 3.x
+AmiTESV 1.5.0 for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
-  - Data for the whole game (about 6 GB): title menu, New Game with the
-    cart ride, all places, map and fast travel.
-  - Data for Riverwood only (0.7 GB): the village with its six houses
+  - Data for the whole game (6.5 GB, with the add-ons 8.7 GB): title menu,
+    New Game with the cart ride, all places, map and fast travel.
+  - Data for Riverwood only (1 GB): the village with its six houses
     and an invisible border around it.
 
-New in 1.4.0d
+New in 1.5.0
+  - The add-ons Dawnguard, Hearthfire and Dragonborn: Castle Volkihar,
+    Fort Dawnguard, the Soul Cairn, the Forgotten Vale, Solstheim with
+    Raven Rock, Apocrypha, homes to build and children to adopt, vampire
+    lords, and everything else in them. They need new game data, see
+    "The add-ons" below.
+  - The converter also takes the Special Edition and the Anniversary
+    Edition. The game on the Amiga is the same with either.
+  - Coming from any other version, copy the whole package over the old
+    folder, "shaders" and "libs" as well. Your saved games and your old
+    game data still work. New data is recommended all the same: some of
+    what is new is in there.
+  - Based on OpenSK-Vita 1.5.0. All 360 side quests of the game were
+    played through for it once more, and many that could get stuck
+    can be finished.
+  - Keys of their own open the inventory (I), magic (P), the map (M) and
+    the skills (/, on a German keyboard the key with the -). They close
+    what they opened, too. You can change them, and now Q as well, under
+    System > Controls.
+  - People use what stands around: they hoe, sweep, pray and warm their
+    hands. They find the better way to where they go, and they are where
+    their day has put them when you come back.
+  - Enemies follow you through doors if they are close enough. Who goes
+    through a door is behind it from then on, in saved games, too.
+  - Guards: murder is arrested as well, you can give up at any bounty,
+    and a fight over a crime ends when you put your weapon away.
+  - Subtitles for everything that is said nearby, with the name of the
+    one who speaks.
+  - You hear your own character in a fight: attacks, blows taken, breath.
+  - Falling is as fast as in the original, and you can steer a little in
+    the air. Whoever gets wedged between two rocks gets out again.
+  - Mining, firewood, ore veins, weapon racks, bookshelves and ovens work
+    as in the original.
+  - Rain and snow stay out from under roofs.
+  - The crafting menu and the statistics have the original's lines.
+  - In the game menu the lines below "Load" turned grey while there was
+    no saved game, as if they could not be chosen.
+  - CHANGELOG.md on GitHub has the whole list.
+
+New in 1.4.0d (a test version, part of 1.5.0)
   - During the game nothing is written to the drive any more unless you
     save. The log was written every second. While the microSD card in the
     PiStorm is busy, the whole Amiga waits for it, and that may be why
@@ -16,8 +55,6 @@ New in 1.4.0d
   - When a picture takes longer than 0.4 seconds, Saves/log.txt says
     what the drive, the screen and the memory had to do with it: look
     for lines with "still:".
-  - Coming from any other version, copy the whole package over the old
-    folder, "shaders" and "libs" as well.
   - AmiTESV asks for the screen mode at the first start. The list has
     the P96 modes with 32 bits from 640x360 to 1920x1200. The choice
     goes into Settings.txt, where you can change it. To see the list
@@ -27,9 +64,9 @@ New in 1.4.0d
     well, tell it to leave AmiTESV alone.
   - The start is much quicker, on one Amiga 1200 about 16 seconds instead
     of 71: the lines of Trace.txt go to the drive every two seconds now,
-    no longer one by one. After a start that did not come to its end, the next one
-    writes each line at once again and takes longer. That start's
-    Trace.txt is the one to send.
+    no longer one by one. After a start that did not come to its end,
+    the next one writes each line at once again and takes longer. That
+    start's Trace.txt is the one to send.
   - Without V-Sync everything moves evenly now. At about 40 pictures a
     second the world went on too far and too short by turns, and that
     looked like half as many pictures. With V-Sync the game now follows
@@ -362,9 +399,19 @@ Coming from 0.9.0
 What you need
   - a PiStorm with a CM4 or Pi 4, Emu68, Picasso96 with 32-bit colour
   - for the sound: AHI 4.18, set to 14 bits (see "Sound" below)
-  - about 400 MB of free Fast RAM
-  - about 6.5 GB of disk space (Riverwood only: 0.8 GB)
-  - the folder "Data", made from your own Skyrim on a PC
+  - about 450 MB of free Fast RAM
+  - about 9 GB of disk space, 7 GB without the add-ons (Riverwood only:
+    1 GB)
+  - the folder "Data", made from your own Skyrim on a PC with the
+    AmiTESV-Converter: the Skyrim of 2011, with or without its add-ons,
+    the Special Edition or the Anniversary Edition
+
+The add-ons
+  The converter asks whether you want them if your Skyrim has them. They
+  need 2.2 GB more. A saved game from before goes on with them, and their
+  quests begin as in the original. The other way round it does not work:
+  once you have saved with the add-ons, that saved game needs them from
+  then on. Keep a copy of the folder Saves if you are not sure.
 
 How to start
   1. Copy the whole folder "AmiTESV" to the Amiga.
@@ -391,7 +438,10 @@ Keys
   Tab            inventory, magic ...  Q              favourites
   T              wait, rest            Cursor keys    in menus
                  (inventory: charge a weapon)
-  J              game menu
+  I              inventory             P              magic
+  M              map                   /              skills (the key
+  J              game menu                            left of the right
+                                                      Shift key)
   Mouse          in menus: see "The mouse in menus" below
                  on the map: pointer; left button travel or set the
                  marker, right button held turns the view
@@ -404,7 +454,7 @@ Keys
   F10            quit at once
   To change a key: Esc, System > Controls, choose a line with E and
   press the new key. If another line had that key, the two swap. Space
-  brings back the usual keys. W A S D, Q, Esc, F5, F9, F10 and the cursor
+  brings back the usual keys. W A S D, Esc, F5, F9, F10 and the cursor
   keys always stay, and so do the keys inside menus. The middle mouse
   button changes the view as well.
   Tab, or the key you chose for it, also closes what it opened.
@@ -505,9 +555,9 @@ With Emu68 26.0 on a CM4 or Pi 4 you can also let the card work in the
 background: dtoverlay=emmc,dma in config.txt. We have not tested that, so
 make a copy of the card first.
 
-To save space: the game also runs without Data/voices_generic.osk and
-Data/voices_quests.osk (2.8 GB together). Many voices are missing then,
-the text stays.
+To save space: the game also runs without Data/voices_generic.osk,
+Data/voices_quests.osk and Data/voices_dlc.osk (3.4 GB together). Many
+voices are missing then, the text stays.
 
 The folder Data contains parts of your Skyrim: please don't share it. The
 program is based on OpenSK-Vita (MIT licence) and uses ogles3.library from
