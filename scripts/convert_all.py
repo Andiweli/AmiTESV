@@ -936,7 +936,7 @@ class Converter:
                     have = f.read().splitlines()
                 with open(c.o("actors_skin_textures.txt")) as f:
                     more = [x for x in f.read().splitlines() if x and x not in set(have)]
-                with open(c.o("actors_npc_textures_referenced.txt"), "a") as f:
+                with open(c.o("actors_npc_textures_referenced.txt"), "a", newline="\n") as f:
                     f.write("".join(x + "\n" for x in more))
             # their textures, people's capped at 512 (they rarely cover more than ~300 px of the 960x544 screen)
             c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", c.o("actors_npc_textures_referenced.txt"),
@@ -972,8 +972,7 @@ class Converter:
             elif on and line.strip() and not line.startswith("#"):
                 lines.append(line)
         out = os.path.join(folder, "with_dlc_" + name)
-        with open(out, "w", encoding="utf-8") as f:
-            f.write("".join(x.rstrip("\n") + "\n" for x in lines))
+        self.write_lines(out, lines)  # (never with Windows' line ends: the tools would look for "skeleton.hkx\r")
         return out
 
     def stage_player(self):
