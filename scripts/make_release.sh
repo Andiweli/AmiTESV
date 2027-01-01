@@ -217,9 +217,14 @@ if [ "$WINDOWS" = 1 ]; then
   if [ -z "$WINE" ] && [ -x "$WHISKY" ]; then WINE="$WHISKY"; fi
   if [ -n "$WINE" ]; then  # Wine runs the Windows programs here: the converters, the bundled Python, the installer
     case "$(WINEDEBUG=-all "$WINE" "$WSTAGE/bin/osk-bsa.exe" 2>&1 || true)" in *usage*) ;; *) die "osk-bsa.exe does not run" ;; esac
-    WINEDEBUG=-all "$WINE" "$WSTAGE/python/python.exe" "$WSTAGE/scripts/convert_all.py" --list >/dev/null ||
-      die "the bundled Python does not run convert_all.py"
-    WINEDEBUG=-all "$WINE" "$WSTAGE/python/python.exe" -c "import curses, ctypes, winreg" || die "the bundled Python has no curses"
+    # (through a pipe: this Python does not start in Wine 7 when its output is a file or /dev/null)
+    SAID=$(WINEDEBUG=-all "$WINE" "$WSTAGE/python/python.exe" "$WSTAGE/scripts/convert_all.py" --list 2>&1 </dev/null) ||
+      die "the bundled Python does not run convert_all.py: $SAID"
+    SAID=$(WINEDEBUG=-all "$WINE" "$WSTAGE/python/python.exe" "$WSTAGE/scripts/opensk_install.py" status 2>&1 </dev/null) ||
+      die "the bundled Python does not run the installer: $SAID"
+    SAID=$(WINEDEBUG=-all "$WINE" "$WSTAGE/python/python.exe" -c "import curses, ctypes, winreg" 2>&1 </dev/null) ||
+      die "the bundled Python has no curses: $SAID"
+    rm -rf "$WSTAGE/scripts/__pycache__"
   else
     echo "(no Wine: the Windows programs were not started; set OSK_WINE to test them)"
   fi
