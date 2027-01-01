@@ -3,6 +3,7 @@
 // script of oskc_audio_fuz_test cannot stand in for it.
 #include "audio_encode.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -49,6 +50,31 @@ static Bytes make_xwm(u32 packets, u32 seed) {
     put32(b, data);
     for (u32 i = 0; i < data; i++) b.push_back((u8)(i * 7 + seed + (i >> 8)));
     return b;
+}
+
+// With the real ffmpeg, as osk-audio runs it: groups of files in one run, `threads` at once. Made-up packets, half of them
+// silence: what comes out does not matter here, every run has to end.
+static int real_ffmpeg(const std::string &ffmpeg, int threads, int groups, std::atomic<int> &done) {
+    std::atomic<int> ok{0}, all{0}, missing{0};
+    std::vector<std::thread> pool;
+    for (int t = 0; t < threads; t++)
+        pool.emplace_back([&, t] {
+            for (int g = 0; g < groups; g++) {
+                std::vector<Bytes> files;
+                for (int f = 0; f < 24; f++) {
+                    files.push_back(make_xwm(g % 4 == 3 ? 150 : 2 + (u32)(f % 7), (u32)(t * 1000 + g * 50 + f)));
+                    if (g % 2 == 0) std::fill(files.back().end() - (files.back().size() > 2000 ? 1280 * 2 : 0), files.back().end(), (u8)0);
+                }
+                std::vector<oskaud::XwmJob> jobs;
+                for (auto &f : files) jobs.push_back({f.data(), f.size(), {}, {}, false});
+                oskaud::ffmpeg_decode_xwms(ffmpeg, jobs);
+                for (auto &j : jobs) all++, ok += j.ok, missing += j.error.find("cannot run") != std::string::npos;
+                done++;
+            }
+        });
+    for (auto &t : pool) t.join();
+    std::printf("real ffmpeg: %d files in groups, every run ended (%d decoded)\n", (int)all, (int)ok);
+    return missing;
 }
 
 static u32 sum_of(const u8 *p, size_t n) {
@@ -98,6 +124,12 @@ int main(int argc, char **argv) {
             }
         }
     });
+    if (argc > 2) { // FILES FFMPEG: groups with the real one
+        bad = real_ffmpeg(argv[2], kThreads, kFiles, done);
+        over = true;
+        watch.join();
+        return bad ? 1 : 0;
+    }
     std::vector<std::thread> pool;
     for (int t = 0; t < kThreads; t++)
         pool.emplace_back([&, t] {
