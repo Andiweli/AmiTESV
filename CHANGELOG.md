@@ -1,5 +1,18 @@
 # AmiTESV changelog
 
+## 1.5.1a
+
+Two corrections on top of 1.5.1. Coming from 1.5.1, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
+
+### People
+
+- Saadia can be spoken to at the end of "In My Time of Need". She stood in the wall behind her room in the Bannered Mare, or between two floors of the inn. A saved game in which she already stands there is put right when it is loaded
+- The same goes for others whom a quest keeps in one place: they stand where one can walk to them when you arrive, and they stay on their own storey for chairs and work
+
+### Menus
+
+- Notes and letters show their written side in the inventory, not their thin edge. The Oghma Infinium and The Dreamstride show their cover
+
 ## 1.5.1
 
 Based on OpenSK-Vita 1.5.1, with everything that came in the test versions 1.5.0 and 1.4.0d below. Copy the whole package over the old folder, `shaders` and `libs` as well. Saved games stay.

@@ -1,4 +1,4 @@
-AmiTESV 1.5.1 for AmigaOS 3.x
+AmiTESV 1.5.1a for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,14 @@ This is the real game. What is in it depends on the folder "Data":
     New Game with the cart ride, all places, map and fast travel.
   - Data for Riverwood only (1 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.5.1a
+  - Saadia can be spoken to at the end of "In My Time of Need". She stood
+    in the wall behind her room. Saved games with that fault are put right.
+  - Notes and letters show their written side in the inventory, not their
+    thin edge.
+  - Coming from 1.5.1, replace only the program AmiTESV. Nothing has to be
+    converted again.
 
 New in 1.5.1
   - Based on OpenSK-Vita 1.5.1. Game data made with the converter 1.5.0
