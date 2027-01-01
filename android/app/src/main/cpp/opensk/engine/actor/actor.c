@@ -6564,8 +6564,8 @@ static void behave(Actor *a, const f32 player[3], const OskCollisionWorld *col, 
         /* at a chair or a piece of work of the place he is about: he is done there first, then he strolls on */
         if (a->q_may && a->furn_state != FS_NONE && a->furn_state != FS_EXIT && gx * gx + gy * gy < 1024.f * 1024.f) far = 0;
         if (!far) a->q_tries = 0;
-        if (!far && a->q_may && level && a->furn_state == FS_NONE && !traveling) {
-            /* there already: about this place from now on, not about the one his schedule gave him as he was loaded */
+        if (!far && a->q_may && level && a->furn_state == FS_NONE && !traveling && (fabsf(a->home[2] - a->q_goal[2]) > 100.f || hypotf(a->home[0] - a->q_goal[0], a->home[1] - a->q_goal[1]) > a->home_radius)) {
+            /* there already, but his schedule gave him a place elsewhere or on another storey as he was loaded: about this one from now on */
             memcpy(a->home, a->q_goal, sizeof a->home);
             a->home_radius = a->q_radius < 256.f ? a->q_radius : 256.f;
         }
