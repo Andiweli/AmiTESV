@@ -9,7 +9,7 @@ from your own copy of the game.**
 ![Renderer](https://img.shields.io/badge/renderer-SceGxm-5fe3c0)
 ![Resolution](https://img.shields.io/badge/resolution-960%C3%97544-informational)
 ![Target](https://img.shields.io/badge/target-60%20fps-success)
-![Release](https://img.shields.io/badge/release-1.4-brightgreen)
+![Release](https://img.shields.io/badge/release-1.5-brightgreen)
 
 [Where it stands](#where-it-stands) · [What you need](#what-you-need) · [Build](#build) ·
 [Convert the game](#convert-the-game) · [Run](#run) · [Layout](#where-things-are) ·
@@ -19,8 +19,8 @@ from your own copy of the game.**
 
 ---
 
-- **No game files here.** You need a legal copy of Skyrim (the 2011 version). Converters on your computer read it, never
-  change it, and write the files the Vita loads.
+- **No game files here.** You need a legal copy of Skyrim (the 2011 game or the Special Edition). Converters on your computer
+  read it, never change it, and write the files the Vita loads.
 - **Vita first.** It draws with the Vita's own graphics library (SceGxm) at the full 960×544. There is no OpenGL layer and
   no emulation.
 - **Skyrim's own rules.** Places, people, quests, scripts, weather, lighting and menus come from the game's data. The real
@@ -31,17 +31,18 @@ from your own copy of the game.**
 
 ## Where it stands
 
-Version 1.4 plays the main quest and the side quests to their ends.
+Version 1.5 plays the main quest and the side quests to their ends.
 
 | Part | Progress | Notes |
 |---|---|---|
 | **World** | Done | All of Skyrim, the cities and the interiors are converted and load as you walk |
 | **Main quest** | Done | Our test player finishes it on a computer without help from the test, again and again |
 | **Side quests** | Done | Our test player finished 357 of 360 on a computer in the last full run, ten of them with a little help ([list](docs/parity/SIDE_QUESTS.md)). They haven't all been played on a real Vita |
-| **Speed** | Partial | Goal: a steady 60 fps. The 10 test routes average 59.6 to 60 fps on a real Vita; very busy moments can still drop below that. Settings > Display > Graphics Mode also offers Visuals (30 fps, seeing much farther) and Battery (30 fps) |
+| **Add-ons** | Done | Dawnguard, Hearthfire and Dragonborn are converted when your Skyrim has them |
+| **Speed** | Partial | Goal: a steady 60 fps. The 10 test routes average 59.6 to 60 fps on a real Vita; very busy moments can still drop below that. Settings > Performance > Graphics Mode also offers Visuals (30 fps, seeing much farther) and Battery (30 fps) |
 | **Menus** | Done | Skyrim's own menu files, with accents and Cyrillic letters |
 | **Fighting** | Done | Blades, bows, staffs, spells, shouts and finishing moves work with the original's numbers |
-| **Picture** | Partial | Bloom, depth of field, motion blur and the cloud banks around the mountains are missing |
+| **Picture** | Partial | Bloom, depth of field and motion blur are missing. The cloud banks around the mountains cost frames and are off: Settings > Performance > Mountain Clouds |
 
 Every speed measurement, with its raw data, is in [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md). Only results marked
 **HARDWARE** come from a real Vita.
@@ -53,8 +54,9 @@ Every speed measurement, with its raw data, is in [BENCHMARK_RESULTS.md](BENCHMA
 - [VitaSDK](https://vitasdk.org) in `~/vitasdk`, or set `VITASDK`
 - Sony's `psp2cgc` shader compiler and Wine to run it; `scripts/psp2cgc.sh` shows where they are looked for. Neither
   is included
-- Skyrim (2011). The converters look in Steam's usual folder for the system (on Linux `~/.steam/steam` and the
-  other library folders in `libraryfolders.vdf`); most take `--data` for another one
+- Skyrim: the 2011 game, the Special Edition or the Anniversary Edition ([differences](docs/INSTALL.md#special-edition)).
+  The converters look in Steam's usual folder for the system (on Linux `~/.steam/steam` and the other library folders in
+  `libraryfolders.vdf`) and take the 2011 game when both are there; most take `--data` for another folder
 - A Vita that can run homebrew, or the Vita3K emulator
 
 ## Build
@@ -76,8 +78,9 @@ cmake --build --preset vita
 ## Convert the game
 
 The converter takes the language your Skyrim is in: English, German, French, Italian, Spanish, Polish, Czech, Russian or Chinese
-(tested with English, and with invented German and Chinese texts). If several are installed, it uses English first; `scripts/convert_all.py --lang Polish`
-selects another. Chinese letters come from the fonts of your Skyrim; when those have none, from a font of your computer (`OSK_FONT=/path/to/font.ttf`
+(tested with English, and with invented German and Chinese texts). If several are installed, the installer asks which one to use, and `scripts/convert_all.py --lang Polish`
+selects one (English first without it). Road signs, books, maps and other pictures with writing on them come from the translation too, as loose
+files or as an archive that belongs to the language or is named in Skyrim's settings. Chinese letters come from the fonts of your Skyrim; when those have none, from a font of your computer (`OSK_FONT=/path/to/font.ttf`
 selects one). A Chinese translation installed over the English files is recognised as well. Changing languages rebuilds previously completed stages.
 `Skyrim - VoicesExtra.bsa` is optional when it is absent from your installation.
 
@@ -105,6 +108,9 @@ The older `scripts/build_data.sh` (Riverwood and Whiterun, into `~/OpenSK-Vita-d
 Install the VPK and copy the converted `.osk`, `.oswf` and `.oswz` files to `ux0:data/opensk/` (the installer does
 both). To keep them somewhere else, put that path in `ux0:data/opensk/data_root.txt`.
 
+**The logo film before the title** is `intro.mp4` in the same folder, made by the converter from `Data/Video/BGS_Logo.bik` (`convert_all.py --only film`
+makes it alone: H.264 Baseline, at most 960x544). The game loads while it plays; any button ends it. Without the file the game starts without it.
+
 - **In the emulator:** `scripts/vita3k_run.sh --vpk build/vita/engine/app/OpenSKVita.vpk`
 - **On a real Vita:** unattended speed tests over Wi-Fi are in [docs/VITA_AUTOMATION.md](docs/VITA_AUTOMATION.md)
 
@@ -117,6 +123,7 @@ both). To keep them somewhere else, put that path in `ux0:data/opensk/data_root.
 |---|---|
 | Left / right stick | Move / look |
 | CROSS | Use, talk, open |
+| CROSS (held) | Pick up a loose thing, drag a body; CROSS again lets go |
 | SQUARE | Draw or put away weapons; hold to shout |
 | TRIANGLE | Jump |
 | CIRCLE (hold) | Sprint |
