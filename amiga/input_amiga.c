@@ -3,6 +3,7 @@
 #include "amiga.h"
 #include "app/app.h"
 #include "core/log.h"
+#include "core/os.h"
 #include "core/profile.h"
 #include "dialogue/dialogue.h"
 #include "game/settings.h"
@@ -150,6 +151,8 @@ int am_quit_wanted(void) { return s_quit; }
 void osk_input_poll(OskInput *out) {
     struct Window *w = am_window();
     struct IntuiMessage *m;
+    const u64 poll = osk_os_time_us();
+    s64 clock = 0;
     if (s_speed == 0.f) s_speed = (f32)am_setting("mouse", 100) * 0.00003f;
     if ((SetSignal(0, 0) & SIGBREAKF_CTRL_C) || am_crash_elsewhere()) s_quit = 1;
     while (w && (m = (struct IntuiMessage *)GetMsg(w->UserPort))) {
@@ -157,6 +160,7 @@ void osk_input_poll(OskInput *out) {
         const UWORD code = m->Code;
         const UWORD qualifier = m->Qualifier;
         const WORD x = m->MouseX, y = m->MouseY;
+        const ULONG secs = m->Seconds, micros = m->Micros;
         if (c == IDCMP_RAWKEY && s_typing && !(code & IECODE_UP_PREFIX)) type_key(code & 0x7F, qualifier, m->IAddress); /* (IAddress lasts till the reply) */
         ReplyMsg((struct Message *)m);
         if (c == IDCMP_RAWKEY) {
@@ -179,8 +183,12 @@ void osk_input_poll(OskInput *out) {
                 if (k == OSK_AM_MOUSE_LEFT) s_click = 1;
                 if (k == OSK_AM_MOUSE_RIGHT) s_back = 1;
             }
-        } else if (c == IDCMP_MOUSEMOVE) s_dx += x, s_dy += y; /* IDCMP_DELTAMOVE: steps, not places */
-        else if (c == IDCMP_INACTIVEWINDOW) memset(s_key, 0, sizeof s_key);
+        } else if (c == IDCMP_MOUSEMOVE) { /* IDCMP_DELTAMOVE: steps, not places */
+            s_dx += x, s_dy += y;
+            if (!clock) clock = am_event_clock();
+            const s64 at = clock + (s64)((u64)secs * 1000000u + micros), ago = (s64)poll - at;
+            am_turn_add(ago >= 0 && ago < 200000 ? (u64)at : poll, (f32)x * s_speed, (f32)-y * s_speed);
+        } else if (c == IDCMP_INACTIVEWINDOW) memset(s_key, 0, sizeof s_key);
     }
     if (s_quit) osk_android_exit(0);
     u32 b = s_hit;
@@ -199,7 +207,15 @@ void osk_input_poll(OskInput *out) {
     s_way[1] = (f32)-s_dy * s_speed;
     s_dx = s_dy = 0;
     const int chooses = !osk_ui_active() && osk_dialogue_active() && !osk_dialogue_view()->speaking && osk_ui_swf_has(OSK_UI_TALK); /* an answer, not where to look */
-    for (int i = 0; i < 2; i++) g_osk_mouse_look[i] = chooses ? 0.f : s_way[i];
+    static int smooth = -1;
+    static u64 last;
+    const int at_once = smooth == 0 || pointer_at();
+    f32 turn[2];
+    if (smooth < 0) smooth = am_setting("smooth", 1) != 0;
+    am_turn_take(poll, turn, at_once);
+    if (!at_once) am_turn_note(turn, s_way, (f32)(u32)(poll - last) * 1e-6f);
+    last = poll;
+    for (int i = 0; i < 2; i++) g_osk_mouse_look[i] = chooses ? 0.f : turn[i];
 }
 
 /* Where a menu shows a thing to look at, the mouse is the right stick while its left button is held beside the lists: it turns

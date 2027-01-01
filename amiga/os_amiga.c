@@ -77,6 +77,16 @@ u64 osk_os_time_us(void) {
     Permit();
     return s_pi ? now - s_t0 : ((now - s_t0) * s_mul) >> 20;
 }
+s64 am_event_clock(void) { /* add it to the time of an input event: the time as osk_os_time_us tells it */
+    struct timeval v = {0, 0};
+    if (!s_timer) return 0;
+    {
+        register struct Library *a6 __asm("a6") = s_timer;
+        register struct timeval *a0 __asm("a0") = &v;
+        __asm volatile("jsr a6@(-66:W)" : "+r"(a0) : "r"(a6) : "d0", "d1", "a1", "cc", "memory"); /* GetSysTime */
+    }
+    return (s64)osk_os_time_us() - (s64)((u64)v.tv_secs * 1000000u + v.tv_micro);
+}
 /* The Pi's counter is only believed when it goes as fast as the E clock of `hz` ticks a second. */
 static void pi_clock(u32 hz) {
     struct EClockVal a, b;

@@ -16,6 +16,7 @@ int am_setting_write(const char *name, const char *value); /* the other lines st
 int am_tooltype(const char *name); /* 1 = the program's icon has it, and not as =0, =OFF or =NO */
 u32 am_mem_used(void);
 int am_wait(u32 signals, u32 us); /* for one of the signals, at most this long; 0 = the time is over */
+s64 am_event_clock(void);      /* add it to the time of an input event: the time as osk_os_time_us tells it */
 int am_pi_clock(void);           /* 1 = the time comes from the Pi */
 void am_picture(void);         /* a picture is on the screen: the watch task looks for these */
 void am_watch_start(void);
@@ -44,5 +45,10 @@ u64 am_film_heard(void);       /* when its first sample is to be heard; 0 = ther
 
 /* input_amiga.c */
 int am_quit_wanted(void);
+
+/* turn_amiga.c */
+void am_turn_add(u64 at, f32 x, f32 y);
+void am_turn_take(u64 now, f32 out[2], int at_once);
+void am_turn_note(const f32 even[2], const f32 raw[2], f32 dt);
 extern f32 g_osk_mouse_look[2]; /* this frame's turn by mouse, radians: right, up (engine/game/camera.c) */
 #endif

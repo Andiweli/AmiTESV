@@ -34,6 +34,12 @@ New in 1.4.0d
     second the world went on too far and too short by turns, and that
     looked like half as many pictures. With V-Sync the game now follows
     monitors that do not run at 60 Hz, too.
+  - The view turns evenly with the mouse. The Amiga asks its mouse 50
+    times a second, and at 40 to 50 pictures a second one picture turned
+    the view by one step and the next by two. Now each picture turns it
+    by what belongs to its own time. The view follows the mouse about
+    10 milliseconds later for that; "smooth = 0" in Settings.txt brings
+    the old way back.
 
 New in 1.4.0c
   - Coming from 1.4.0b, 1.4.0a or 1.4.0, replace the program and
@@ -433,6 +439,8 @@ The mouse in menus
 Settings.txt (change it with a text editor)
   sound = 1      0 turns the sound off (it needs AHI)
   mouse = 100    speed of the mouse in percent
+  smooth = 1     0 turns the view by every step of the mouse at once,
+                 as before 1.4.0d
   splash = 1     0 leaves out the start picture on the Workbench
   intro = 1      0 leaves out the film before the title menu
   bars = 0       1 brings back the black bars on screens that are not
