@@ -2792,4 +2792,9 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **Speed is tested with a game played for long too**: in-game test 55 (`tests/ingame_grown.cpp`) fills the bag, the things taken, moved and
   put elsewhere, the containers and the quests, and measures a frame after each (instructions, so it does not depend on what else runs). A new
   game alone never shows what goes through a whole list for each thing. What a save collects from now on belongs in there as well.
+- **Special Edition's HUD**: all three bars were red and never seemed to go down (Survival Mode's loss lay over them, baked in full, over the
+  empty bar too), and the button beside "Talk" had twice its size (its pictures have 64 pixels, the 2011 ones 32). The converter leaves those
+  clips out and goes by the height on the stage; `osk_hud_mend_art` puts a hud.osk of 1.5.0 right while it loads, so nobody has to convert
+  again. The menus were compared screen by screen and are the same size. Left: for L and R the 2019 pictures say L2/R2 where the 2011 ones
+  say L1/R1 (Sony's names changed places between them).
 - A late save on the Vita: script step `load NAME.sav` after `vita_usb.py run --upload`; `loadsave.txt` with a file name loads only in the intro.
