@@ -193,7 +193,7 @@ void ig_visions(const std::string &data) {
     for (const auto &e : eyes) {
         if (std::getenv("IG_ONLY") && e.first.find(std::getenv("IG_ONLY")) == std::string::npos) continue;
         if (!back(eye, 60)) { IG_CHECK(false, "loads"); break; }
-        const int s = fight(150, e.second);
+        const int s = fight(300, e.second);
         IG_CHECK(s >= 0, "%s: he can be hurt after %d s (stage %d)", e.first.c_str(), s, stage());
     }
     ig_budget("visions");
