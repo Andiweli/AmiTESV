@@ -52,29 +52,47 @@ static Bytes make_xwm(u32 packets, u32 seed) {
     return b;
 }
 
-// With the real ffmpeg, as osk-audio runs it: groups of files in one run, `threads` at once. Made-up packets, half of them
-// silence: what comes out does not matter here, every run has to end.
+// Packets that WMAv2 decodes without a complaint: a number, a count of frames, and nothing in them.
+static Bytes quiet(Bytes x, u32 packets) {
+    for (u32 i = 0; i < packets; i++) {
+        u8 *p = x.data() + x.size() - (size_t)(packets - i) * kBlock;
+        std::memset(p, 0, kBlock);
+        p[0] = (u8)((i % 16) << 4 | 8);
+    }
+    return x;
+}
+
+// With the real ffmpeg, as osk-audio runs it: groups of files in one run, `threads` at once. The last group of each has
+// made-up packets that nothing decodes: a lot of messages, and every file alone again.
 static int real_ffmpeg(const std::string &ffmpeg, int threads, int groups, std::atomic<int> &done) {
-    std::atomic<int> ok{0}, all{0}, missing{0};
+    std::atomic<int> ok{0}, want{0}, started{0};
     std::vector<std::thread> pool;
     for (int t = 0; t < threads; t++)
         pool.emplace_back([&, t] {
             for (int g = 0; g < groups; g++) {
+                const bool bad = g == groups - 1;
                 std::vector<Bytes> files;
-                for (int f = 0; f < 24; f++) {
-                    files.push_back(make_xwm(g % 4 == 3 ? 150 : 2 + (u32)(f % 7), (u32)(t * 1000 + g * 50 + f)));
-                    if (g % 2 == 0) std::fill(files.back().end() - (files.back().size() > 2000 ? 1280 * 2 : 0), files.back().end(), (u8)0);
+                for (int f = 0; f < (bad ? 2 : 40); f++) {
+                    const u32 packets = g % 4 == 3 ? 150 : 4 + (u32)(f % 7);
+                    files.push_back(make_xwm(packets, (u32)(t * 1000 + g * 50 + f)));
+                    if (!bad) files.back() = quiet(files.back(), packets);
                 }
                 std::vector<oskaud::XwmJob> jobs;
                 for (auto &f : files) jobs.push_back({f.data(), f.size(), {}, {}, false});
                 oskaud::ffmpeg_decode_xwms(ffmpeg, jobs);
-                for (auto &j : jobs) all++, ok += j.ok, missing += j.error.find("cannot run") != std::string::npos;
+                for (auto &j : jobs) {
+                    started += j.error.find("cannot run") == std::string::npos;
+                    if (bad) continue;
+                    want++;
+                    if (j.ok) ok++;
+                    else if (want - ok < 4) std::fprintf(stderr, "%s\n", j.error.c_str());
+                }
                 done++;
             }
         });
     for (auto &t : pool) t.join();
-    std::printf("real ffmpeg: %d files in groups, every run ended (%d decoded)\n", (int)all, (int)ok);
-    return missing;
+    std::printf("real ffmpeg: %d of %d files decoded, %d groups ended\n", (int)ok, (int)want, (int)done);
+    return started && ok == want ? 0 : 1;
 }
 
 static u32 sum_of(const u8 *p, size_t n) {
