@@ -2777,3 +2777,10 @@ are shown without the word; a few bodies (spriggan matron, Wrathman, magic anoma
 - **Vahlok's tomb** (DLC2SV01 702): the test player strikes no statue while somebody stands behind it; Tharstan did, twice in a row, and he went
   round and round ("bot: no blow at ..."). From the save made there he got on at once. Hakon's `Kill(None)` in MQ206 87 is meant to put him down only.
 - **Talking to someone asleep** is right (0x5672c0: only while they lie down or get up they can't be spoken to).
+
+## After 1.5.0 (2027-01-01, lead/1.5.2)
+- **People ran everywhere**: 4,386 of 5,961 packages have the speed "run", but TESV.exe 0x6fdc30 goes by a package's speed only with its flag
+  "Preferred Speed" (0x2000), and walks otherwise; whoever follows or leads runs to catch up (from twice the distance until within it), and a fight
+  has its own pace. `osk_package_speed` (osk/packages.h) is the only place that decides it. Script command `gaits T` counts who walks and who runs:
+  Whiterun in the evening had 2.7 walking and 5.8 running on average, now 12 and none.
+- In the in-game tests whoever goes somewhere now takes two to three times as long; somebody the player talks to waits until the menu is closed.
