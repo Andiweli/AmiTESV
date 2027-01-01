@@ -226,6 +226,7 @@ static int try_mode(ULONG id, ULONG depth) { /* id 0: like the Workbench */
     if (ok) am_say("  3 opening the window\n");
     if (ok) s_win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)s_scr, WA_Left, 0, WA_Top, 0, WA_Width, s_scr->Width, WA_Height, s_scr->Height,
                                    WA_Borderless, TRUE, WA_Backdrop, TRUE, WA_Activate, s_front, WA_RMBTrap, TRUE, WA_ReportMouse, TRUE,
+                                   WA_MouseQueue, 250, /* they are steps, not places: with the usual 5 the sixth of a slow picture was lost */
                                    WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE | IDCMP_DELTAMOVE | IDCMP_INACTIVEWINDOW, TAG_DONE);
     if (s_win) {
         am_say("  4 starting OpenGL\n");

@@ -1659,6 +1659,28 @@ static f32 even_step(f32 dt) {
     owed -= step;
     return step;
 }
+/* With V-Sync three pictures go round, and nobody waits for the display while the game is slower than it: a picture appears at the
+ * first refresh after the GPU has finished it, which the loop's time does not know. Whole refreshes for the world are right only
+ * where the pictures come at whole refreshes (60, 30, 20 at 60 Hz). In between, at 45, they were often the wrong ones: a double
+ * step where the picture stayed for one refresh, a single one where it stayed for two. There the world goes on as time does. */
+static f32 vsync_step(f32 dt) {
+    static f32 mean, carry;
+    const f32 vb = osk_am_refresh_hz > 0.f ? 1.f / osk_am_refresh_hz : 1.f / 59.94f; /* not every monitor has 60 */
+    if (dt >= 0.1f || !(mean > 0.f)) {
+        mean = dt < 0.1f ? dt : 0.f, carry = 0.f;
+        return dt;
+    }
+    mean += (dt - mean) * 0.1f;
+    f32 whole = floorf(mean / vb + 0.5f);
+    if (whole < 1.f) whole = 1.f;
+    dt += carry, carry = 0.f;
+    if (fabsf(mean - whole * vb) > 0.04f * whole * vb) return dt > 0.001f ? dt : 0.001f;
+    f32 n = floorf(dt / vb + 0.5f);
+    if (n < 1.f) n = 1.f;
+    carry = dt - n * vb;
+    if (carry < -vb) carry = -vb;
+    return n * vb;
+}
 /* How evenly the pictures come, and the world's steps with them: the number of pictures says nothing about it. */
 static void pace_tick(f32 real, f32 step) {
     static f32 last_real, last_step, sum, d_real, d_step;
@@ -2144,15 +2166,11 @@ int osk_android_main(void) {
              * over, so game time never drifts from real time */
             static f32 carry = 0.f;
 #ifdef OSK_AMIGA
-            if (!osk_am_vsync) dt = even_step(dt), carry = 0.f;
-            else
-#endif
-            if (Q.pacing != OSK_QUALITY_PACING_40 && dt < 0.1f) {
-#ifdef OSK_AMIGA
-                const f32 vb = osk_am_refresh_hz > 0.f ? 1.f / osk_am_refresh_hz : 1.f / 59.94f; /* not every monitor has 60 */
+            dt = osk_am_vsync ? vsync_step(dt) : even_step(dt);
+            (void)carry;
 #else
+            if (Q.pacing != OSK_QUALITY_PACING_40 && dt < 0.1f) {
                 const f32 vb = 1.f / 59.94f;
-#endif
                 f32 n = floorf((dt + carry) / vb + 0.5f);
                 if (n < 1.f) n = 1.f;
                 carry += dt - n * vb;
@@ -2161,6 +2179,7 @@ int osk_android_main(void) {
             } else {
                 carry = 0.f;
             }
+#endif
 #ifdef OSK_AMIGA
             pace_tick(raw_ms * 1e-3f, dt);
 #endif

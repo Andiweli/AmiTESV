@@ -19,11 +19,15 @@ Test version. Copy the whole package over the old folder, `shaders` and `libs` a
 
 - Without V-Sync everything moves evenly now. At about 40 frames per second the world went on by 16.7 and 33.3 ms by turns although a frame came every 25 ms, and that looked like half as many frames
 - With V-Sync the game follows the refresh rate of the monitor. It took 60 Hz for granted, so on a monitor with 50 Hz, for example, everything moved unevenly
+- With V-Sync and a frame rate between 30 and 60, the world no longer goes on by whole refreshes of the monitor. Those were often the wrong ones, a double step where the frame stayed for one refresh, so the movement hopped
+- The view turns evenly with the mouse. The Amiga asks its mouse 50 times a second. At 40 to 50 frames per second one frame turned the view by one step and the next by two, which looked like far fewer frames than the display in the corner said. Now every frame turns it by what belongs to its own time. The view follows the mouse about 10 milliseconds later for that, and `smooth = 0` in `Settings.txt` brings the old way back
+- When a fast mouse met a slow frame, some of its steps were lost. They all count now
 
 ### Log
 
 - When a picture takes longer than 0.4 seconds, `Saves/log.txt` has a line that starts with `still:`. It says how long the drive, the screen and the memory took, and which file it was
 - Every 10 seconds a line that starts with `pace:` says how evenly the frames come, how many Hz the monitor has and whether V-Sync is on
+- While you turn the view, a line that starts with `turn:` says how evenly it turned from frame to frame
 
 ## 1.4.0c
 
