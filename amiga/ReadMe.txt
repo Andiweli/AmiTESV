@@ -1,4 +1,4 @@
-AmiTESV 1.5.0 for AmigaOS 3.x
+AmiTESV 1.5.1 for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -7,7 +7,18 @@ This is the real game. What is in it depends on the folder "Data":
   - Data for Riverwood only (1 GB): the village with its six houses
     and an invisible border around it.
 
-New in 1.5.0
+New in 1.5.1
+  - Based on OpenSK-Vita 1.5.1. Game data made with the converter 1.5.0
+    is right for it, nothing has to be converted again.
+  - People walk where the original lets them walk. In 1.5.0 many of them
+    ran through the towns.
+  - A letter with a name in its title and a full bag no longer slow the
+    game down.
+  - With data from the Special Edition the bars of magicka, health and
+    stamina are blue, red and green again and go down when they are used.
+    Data converted with 1.5.0 is put right while the game loads it.
+
+New in 1.5.0 (a test version, part of 1.5.1)
   - The add-ons Dawnguard, Hearthfire and Dragonborn: Castle Volkihar,
     Fort Dawnguard, the Soul Cairn, the Forgotten Vale, Solstheim with
     Raven Rock, Apocrypha, homes to build and children to adopt, vampire
@@ -46,7 +57,7 @@ New in 1.5.0
     no saved game, as if they could not be chosen.
   - CHANGELOG.md on GitHub has the whole list.
 
-New in 1.4.0d (a test version, part of 1.5.0)
+New in 1.4.0d (a test version, part of 1.5.1)
   - During the game nothing is written to the drive any more unless you
     save. The log was written every second. While the microSD card in the
     PiStorm is busy, the whole Amiga waits for it, and that may be why
