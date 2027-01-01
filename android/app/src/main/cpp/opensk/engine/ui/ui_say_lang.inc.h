@@ -3,6 +3,7 @@
 enum { SAY_FR, SAY_IT, SAY_ES, SAY_PL, SAY_CS, SAY_RU, SAY_ZH, SAY_JA, SAY_LANGS };
 static const char *const k_say_yes[SAY_LANGS] = {"Oui", "S\xC3\xAC", "S\xC3\xAD", "Tak", "Ano", "Да", "是", "はい"}; /* the game's sYesText */
 static const struct { const char *en, *in[SAY_LANGS]; } k_say_lang[] = {
+    {"Performance", {"Performances", "Prestazioni", "Rendimiento", "Wydajność", "Výkon", "Производительность", "效能", "パフォーマンス"}},
     {"Character Shadows", {"Ombres des personnages", "Ombre dei personaggi", "Sombras de personajes", "Cienie postaci", "Stíny postav", "Тени персонажей", "人物陰影", "人物の影"}},
     {"Object Shadows", {"Ombres des objets", "Ombre degli oggetti", "Sombras de objetos", "Cienie obiektów", "Stíny objektů", "Тени объектов", "物體陰影", "物の影"}},
     {"Far View", {"Vue à grande distance", "Distanza visiva alta", "Gran distancia visual", "Duży zasięg widzenia", "Velký dohled", "Дальний обзор", "遠距離視野", "遠くまで表示"}},

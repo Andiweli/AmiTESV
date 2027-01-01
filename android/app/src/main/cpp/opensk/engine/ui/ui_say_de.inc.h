@@ -73,11 +73,14 @@
     {"Clouds", "=Wolken"},
     {"FPS Counter", "=FPS-Anzeige"},
     {"Far View", "=Hohe Sichtweite"},
-#ifdef OSK_AMIGA
+#ifdef OSK_ANDROID
+    {"Performance", "=Performance"},
     {"Clouds and Fog", "=Wolken und Nebel"},
     {"Particles", "=Partikel"},
     {"Character Shadows", "=Personenschatten"},
     {"Object Shadows", "=Objektschatten"},
+#endif
+#ifdef OSK_AMIGA
     {"Swap Audio L/R", "=Audio L/R tauschen"},
     {"Anti-Aliasing", "=Kantenglättung"},
     {"Off", "=Aus"},

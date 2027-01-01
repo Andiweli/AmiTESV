@@ -99,17 +99,19 @@ static int pointer_at(void) {
 
 /* In the game the keys are the player's own (keys_amiga.c). The rest is what they stand for in menus, and beside those. */
 static u32 buttons_of(int k) {
-    static const u32 k_does[OSK_ACT_ROWS] = {
+    static const u32 k_does[OSK_ACT_ALL] = {
         [OSK_ACT_LEFT_HAND] = OSK_BTN_L, [OSK_ACT_RIGHT_HAND] = OSK_BTN_R, [OSK_ACT_ACTIVATE] = OSK_BTN_CROSS, [OSK_ACT_READY] = OSK_BTN_SQUARE,
         [OSK_ACT_TWEEN] = OSK_BTN_SELECT, [OSK_ACT_POV] = OSK_BTN_EXT_R3, [OSK_ACT_JUMP] = OSK_BTN_TRIANGLE, [OSK_ACT_SPRINT] = OSK_BTN_EXT_L2,
-        [OSK_ACT_SHOUT] = OSK_BTN_EXT_R2, [OSK_ACT_SNEAK] = OSK_BTN_EXT_L3, [OSK_ACT_JOURNAL] = OSK_BTN_START, [OSK_ACT_WAIT] = OSK_BTN_RIGHT,
+        [OSK_ACT_SHOUT] = OSK_BTN_EXT_R2, [OSK_ACT_SNEAK] = OSK_BTN_EXT_L3, [OSK_ACT_JOURNAL] = OSK_BTN_START,
+        [OSK_ACT_FAVORITES] = OSK_BTN_UP, [OSK_ACT_WAIT] = OSK_BTN_DO_WAIT, [OSK_ACT_INVENTORY] = OSK_BTN_DO_INVENTORY,
+        [OSK_ACT_MAGIC] = OSK_BTN_DO_MAGIC, [OSK_ACT_MAP] = OSK_BTN_DO_MAP, [OSK_ACT_SKILLS] = OSK_BTN_DO_SKILLS,
     };
     if (s_typing) return 0;
     const OskUiScreen screen = osk_ui_screen();
     const int menu = osk_ui_active() || osk_dialogue_active() || g_osk_race_menu || osk_app_magic_menu_open(); /* Esc leaves them */
     const int one = k == K_RSHIFT ? K_LSHIFT : k == K_ENTER ? K_RETURN : k;
     if (!menu) {
-        for (int i = 0; i < OSK_ACT_ROWS; i++)
+        for (int i = 0; i < OSK_ACT_ALL; i++)
             if (osk_am_key(i) == one) return k_does[i];
         if (osk_am_key_plain(k) >= 0) return 0; /* the player gave its action another key */
     } else if (one == osk_am_key(OSK_ACT_JOURNAL) && screen == OSK_UI_PAUSE) return OSK_BTN_START; /* closes what it opened */
@@ -133,7 +135,9 @@ static u32 buttons_of(int k) {
     case K_C: case K_CTRL: return OSK_BTN_EXT_L3;        /* sneak */
     case K_F: return OSK_BTN_EXT_R3;                     /* first / third person */
     case K_TAB: return screen == OSK_UI_PAUSE ? OSK_BTN_R : below_tween(screen) ? OSK_BTN_CIRCLE : OSK_BTN_SELECT; /* the next of the journal's three pages */
-    case K_Q: case K_UP: return OSK_BTN_UP; /* favourites */
+    case K_Q: if (screen == OSK_UI_FAVORITES && osk_am_key(OSK_ACT_FAVORITES) == K_Q) return OSK_BTN_CIRCLE; /* closes what it opened */
+        return OSK_BTN_UP;
+    case K_UP: return OSK_BTN_UP; /* favourites */
     case K_DOWN: return OSK_BTN_DOWN;
     case K_T: if (screen == OSK_UI_INVENTORY) return OSK_BTN_SELECT; /* charges a weapon (ui/ui_swf_menus.c), as in the original */
         return OSK_BTN_RIGHT;                            /* wait */
@@ -143,6 +147,10 @@ static u32 buttons_of(int k) {
     case K_F9: return OSK_BTN_R | OSK_BTN_START;         /* quick load */
     }
     if (menu && one == osk_am_key(OSK_ACT_TWEEN) && below_tween(screen)) return OSK_BTN_CIRCLE;
+    static const struct { u8 screen, action; } k_opened[] = {{OSK_UI_INVENTORY, OSK_ACT_INVENTORY}, {OSK_UI_MAGIC, OSK_ACT_MAGIC}, {OSK_UI_MAP, OSK_ACT_MAP},
+                                                           {OSK_UI_SKILLS, OSK_ACT_SKILLS}, {OSK_UI_FAVORITES, OSK_ACT_FAVORITES}};
+    for (u32 i = 0; i < OSK_ARRAY_COUNT(k_opened); i++)
+        if ((int)screen == k_opened[i].screen && one == osk_am_key(k_opened[i].action)) return OSK_BTN_CIRCLE;
     return menu && one == osk_am_key(OSK_ACT_ACTIVATE) ? OSK_BTN_CROSS : 0; /* OK, too, where it has no other use */
 }
 

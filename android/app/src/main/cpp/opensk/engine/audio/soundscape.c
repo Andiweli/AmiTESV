@@ -1064,7 +1064,7 @@ static u8 *once_heard(u32 ref)
     S.once[at].here = 1;
     return &S.once[at].heard;
 }
-static void add_cell_cands(const OskSscCell *c, const f32 lp[3], Cand *cand, u32 *n, u32 cap)
+static void add_cell_cands(const OskSscCell *c, const f32 lp[3], int loading, Cand *cand, u32 *n, u32 cap)
 {
     if (!c)
         return;
@@ -1084,6 +1084,8 @@ static void add_cell_cands(const OskSscCell *c, const f32 lp[3], Cand *cand, u32
         f32 d2 = dx * dx + dy * dy + dz * dz;
         const f32 range = (d->flags & OSK_SDESC_3D) ? d->max_distance : 1024.0f;
         if (!(d->flags & OSK_SDESC_LOOP)) {
+            if (loading)
+                continue; /* nobody would hear it, and the listener is still where he was */
             u8 *heard = once_heard(e->ref_form_id);
             int sounds = 0;
             for (u32 k = 0; k < SS_MAX_EMIT && !sounds; k++) sounds = S.emit[k].ref == e->ref_form_id;
@@ -1129,9 +1131,9 @@ static void emitters_update(const OskSoundscapeInput *in, const OskSscCell *cell
         const s32 gx = (s32)floorf(lp[0] / 4096.0f), gy = (s32)floorf(lp[1] / 4096.0f);
         for (s32 dy = -1; dy <= 1; dy++)
             for (s32 dx = -1; dx <= 1; dx++)
-                add_cell_cands(find_ext_cell(in->world_form_id, gx + dx, gy + dy), lp, cand, &n, SS_MAX_EMIT);
+                add_cell_cands(find_ext_cell(in->world_form_id, gx + dx, gy + dy), lp, in->loading, cand, &n, SS_MAX_EMIT);
     } else {
-        add_cell_cands(cell, lp, cand, &n, SS_MAX_EMIT);
+        add_cell_cands(cell, lp, in->loading, cand, &n, SS_MAX_EMIT);
     }
     for (u32 i = 0; i < SS_MAX_ONCE; i++)
         if (!S.once[i].here)

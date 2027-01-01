@@ -165,12 +165,9 @@ static void look_up_settings(void) {
     enum { CAP = 64 << 10 };
     u8 *b = (u8 *)malloc(CAP);
     const s64 n = b ? osk_save_read_file("ux0:data/opensk/saves/settings.oss", b, CAP) : -1;
-    OskSaveImage img;
     OskUiSettings s;
-    u32 have = 0;
-    const void *p = n > 0 && osk_save_parse(b, (u32)n, &img) == OSK_OK ? osk_save_find(&img, OSK_UI_SETTINGS_CHUNK, &have, NULL) : NULL;
-    memset(&s, 0, sizeof s);
-    if (p) memcpy(&s, p, have < sizeof s ? have : sizeof s); /* a file from before them: both off */
+    memset(&s, 0, sizeof s); /* a file from before them: both off */
+    if (n > 0) osk_ui_settings_read(b, (u32)n, &s);
     free(b);
     osk_am_vsync = s.vsync != 0, osk_am_msaa = s.edges == 2;
     am_say("V-Sync: %s, MSAA: %s\n", osk_am_vsync ? "on" : "off", osk_am_msaa ? "4x" : "off");
