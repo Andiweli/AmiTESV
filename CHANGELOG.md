@@ -7,10 +7,13 @@ Three improvements on top of 1.5.1a. Coming from 1.5.1 or 1.5.1a, only the progr
 ### Dragons
 
 - Dragons in the air beat their wings again. They could hang there with their wings folded, as on the ground. Alduin came to Kynesgrove like that
+- A dragon that lands comes down beating its wings, on the ground as on a roof or a rock, and folds them only when it stands. It used to drop out of the sky with folded wings. A landing in a fight takes about a second longer for that
+- A dragon that speaks while it lands no longer stops in the air
 
 ### World
 
 - Fields and gardens no longer end as if cut with a knife. Where two pieces of ground meet, both show the same mix, and it fades into what each of them has
+- That holds for ground the game painted with too much colour, too, and for places you come back to
 
 ### Compass
 

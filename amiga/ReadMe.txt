@@ -10,6 +10,8 @@ This is the real game. What is in it depends on the folder "Data":
 New in 1.5.1b
   - Dragons in the air beat their wings again and no longer hang there
     with their wings folded.
+  - A dragon that lands comes down beating its wings and folds them only
+    when it stands. It no longer stops in the air when it speaks meanwhile.
   - Fields and gardens no longer end as if cut with a knife.
   - Whoever attacks your companions has a red dot on the compass, too. The
     dots are no longer hidden behind the pictures of places.
