@@ -12,8 +12,8 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 
-#define VERSION "1.5.1a" /* OpenSK-Vita's, with a letter for what comes in between */
-__attribute__((used)) static const char s_version[] = "$VER: AmiTESV " VERSION " (1.1.2027)";
+#define VERSION "1.5.1b" /* OpenSK-Vita's, with a letter for what comes in between */
+__attribute__((used)) static const char s_version[] = "$VER: AmiTESV " VERSION " (2.1.2027)";
 unsigned int __stack_size = 2u << 20;
 char *__stdio_window_specification = "CON:20/20/660/200/AmiTESV/AUTO/CLOSE";
 extern ULONG am_trap_no __asm("_am_trap_no");
