@@ -125,6 +125,7 @@ typedef struct GlMesh {
     u32 bytes;
     u8 *cpu;                      /* vertices and (at cpu_ib) indices of what can go into a batch */
     u32 cpu_ib;
+    struct GlLand *land;          /* terrain: header and weights (gles_res.c) */
 } GlMesh;
 
 typedef struct GlFrame { /* the "uF" block, one vec4 per row */
@@ -238,6 +239,8 @@ void gl_fill(const f32 rgba[4]);
 
 /* gles_rt.c: runs fn(arg) on the thread that owns the context and waits */
 void gl_call(void (*fn)(void *), void *arg);
+void gl_land_hand_over(void);     /* game thread, the render thread idle */
+void gl_land_upload(void);        /* render thread */
 int gl_later_destroy(u32 handle, int tex);
 int gl_rt_recorded(void);
 

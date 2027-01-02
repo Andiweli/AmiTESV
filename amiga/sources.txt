@@ -27,6 +27,7 @@ opensk/engine/asset/skin_view.c
 opensk/engine/asset/stream.c
 opensk/engine/world/cull.c
 opensk/engine/world/cull_bench.c
+opensk/engine/world/land_seams.c
 opensk/engine/world/occ_async.c
 opensk/engine/world/occ_neon.c
 opensk/engine/world/occlusion.c
