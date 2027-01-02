@@ -1,4 +1,4 @@
-AmiTESV 1.5.1a for AmigaOS 3.x
+AmiTESV 1.5.1b for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,15 @@ This is the real game. What is in it depends on the folder "Data":
     New Game with the cart ride, all places, map and fast travel.
   - Data for Riverwood only (1 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.5.1b
+  - Dragons in the air beat their wings again and no longer hang there
+    with their wings folded.
+  - Fields and gardens no longer end as if cut with a knife.
+  - Whoever attacks your companions has a red dot on the compass, too. The
+    dots are no longer hidden behind the pictures of places.
+  - Coming from 1.5.1 or 1.5.1a, replace only the program AmiTESV. Nothing
+    has to be converted again.
 
 New in 1.5.1a
   - Saadia can be spoken to at the end of "In My Time of Need". She stood

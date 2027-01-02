@@ -1,5 +1,22 @@
 # AmiTESV changelog
 
+## 1.5.1b
+
+Three improvements on top of 1.5.1a. Coming from 1.5.1 or 1.5.1a, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
+
+### Dragons
+
+- Dragons in the air beat their wings again. They could hang there with their wings folded, as on the ground. Alduin came to Kynesgrove like that
+
+### World
+
+- Fields and gardens no longer end as if cut with a knife. Where two pieces of ground meet, both show the same mix, and it fades into what each of them has
+
+### Compass
+
+- Whoever attacks your companions has a red dot on the compass, too, not only who attacks you. The same goes for an enemy who fights somebody else and has noticed you
+- The red dots lie in front of the pictures of places, which used to hide them
+
 ## 1.5.1a
 
 Three corrections on top of 1.5.1. Coming from 1.5.1, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
