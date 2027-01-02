@@ -143,8 +143,8 @@ static u32 buttons_of(int k) {
         return OSK_BTN_RIGHT;                            /* wait */
     case K_RIGHT: return OSK_BTN_RIGHT;
     case K_LEFT: return OSK_BTN_LEFT;
-    case K_F5: return OSK_BTN_L | OSK_BTN_START;         /* quick save */
-    case K_F9: return OSK_BTN_R | OSK_BTN_START;         /* quick load */
+    case K_F5: return OSK_BTN_DO_SAVE;                   /* quick save */
+    case K_F9: return OSK_BTN_DO_LOAD;                   /* quick load */
     }
     if (menu && one == osk_am_key(OSK_ACT_TWEEN) && below_tween(screen)) return OSK_BTN_CIRCLE;
     static const struct { u8 screen, action; } k_opened[] = {{OSK_UI_INVENTORY, OSK_ACT_INVENTORY}, {OSK_UI_MAGIC, OSK_ACT_MAGIC}, {OSK_UI_MAP, OSK_ACT_MAP},

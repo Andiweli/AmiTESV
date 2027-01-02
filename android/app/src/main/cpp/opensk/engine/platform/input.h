@@ -30,7 +30,10 @@ enum {
     OSK_BTN_DO_INVENTORY = 0x00200000,
     OSK_BTN_DO_MAGIC = 0x00400000,
     OSK_BTN_DO_MAP = 0x00800000,
-    OSK_BTN_DO_SKILLS = 0x00080000
+    OSK_BTN_DO_SKILLS = 0x00080000,
+    /* quick save and load from a key of their own: as L + START and R + START the hands struck, too */
+    OSK_BTN_DO_SAVE = 0x00010000,
+    OSK_BTN_DO_LOAD = 0x00020000
 };
 
 typedef struct OskInput {

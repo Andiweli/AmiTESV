@@ -2460,14 +2460,16 @@ int osk_android_main(void) {
                 osk_ui_open(OSK_UI_FAVORITES);
                 osk_app_pause(1);
             }
-            if ((in.pressed & OSK_BTN_START) && osk_dialogue_active()) in.pressed &= ~(u32)OSK_BTN_START;
-            if (in.pressed & OSK_BTN_START) {
-                if (in.buttons & OSK_BTN_SELECT) {
+            const u32 quick = OSK_BTN_DO_SAVE | OSK_BTN_DO_LOAD;
+            if (osk_dialogue_active()) in.pressed &= ~(OSK_BTN_START | quick);
+            if (in.pressed & (OSK_BTN_START | quick)) {
+                const int save = (in.pressed & OSK_BTN_DO_SAVE) != 0, load = (in.pressed & OSK_BTN_DO_LOAD) != 0;
+                if (!save && !load && in.buttons & OSK_BTN_SELECT) {
                     osk_ui_settings()->hud = !osk_ui_settings()->hud;
                     S.settings_dirty = 1;
-                } else if (in.buttons & OSK_BTN_L) {
+                } else if (save || (!load && in.buttons & OSK_BTN_L)) {
                     if (F && F->transition == OSK_APP_TRANSITION_NONE) osk_app_saves_quick();
-                } else if (in.buttons & OSK_BTN_R) {
+                } else if (load || in.buttons & OSK_BTN_R) {
                     const OskSaveSlotInfo *qi = osk_save_io_slot(OSK_SAVE_SLOT_QUICK);
                     if (qi && qi->valid) start_load(OSK_SAVE_SLOT_QUICK);
                     else osk_app_message(ui_text("sSaveNotAvailable", "No valid save game found."));
@@ -2475,7 +2477,7 @@ int osk_android_main(void) {
                     osk_ui_open(OSK_UI_PAUSE);
                     osk_app_pause(1);
                 }
-                in.pressed &= ~(u32)OSK_BTN_START;
+                in.pressed &= ~(OSK_BTN_START | quick);
             }
         } else {
             static f32 s_mq_menu_t; /* the main-quest run: a menu it opened by mistake (a forge, a chest) is closed again */
