@@ -79,6 +79,11 @@ static const u32 kPlayerFallback[] = {SPL_FLAMES, SPL_HEALING};
 #define APP_MAGIC_CHUNK_ABLP OSK_FOURCC('A', 'B', 'L', 'P')
 #define APP_MAGIC_ABLP_VER 1u
 #define SHOUT_TAP_S 0.25f   /* SQUARE shorter than this = draw / sheathe */
+#ifdef OSK_AMIGA
+#define READY_SHOUTS 0      /* a keyboard has a key for each: R held a little long shouted instead of putting the weapon away */
+#else
+#define READY_SHOUTS 1
+#endif
 #define RES_CACHE 96 /* more than OSK_MAGIC_MAX_TARGETS: nobody in sight loses his place to another in sight */
 
 typedef struct AppMagicAblpSave {
@@ -2278,7 +2283,7 @@ void app_magic_filter_input(OskInput *in, const OskGameSettings *s, f32 dt, int 
         } else if (M.autoplay || autoplay) { /* scripted input (G1 autocombat holds SQUARE to draw): no shout from SQUARE */
             if (M.sq_down == 2 && (M.sq_t += dt) > 2.f) M.sq_down = 0, M.sq_t = 0.f;
             M.shout_held = M.sq_down && M.sq_t >= SHOUT_TAP_S;
-        } else if (in->buttons & s->btn_ready) {
+        } else if (READY_SHOUTS && (in->buttons & s->btn_ready)) {
             if (!M.sq_down) M.sq_t = 0.f;
             M.sq_down = 1;
             M.sq_t += dt;
