@@ -485,6 +485,19 @@ def same_path(a, b):
 
 
 # ------------------------------------------------------------------------------------------------------------- the run
+LEFT_OUT = "convert_all: left out, it cannot be read: "  # a picture (Converter.pictures), in a stage's log
+LEFT_OUT_MOST = 20  # of one run of osk-tex
+
+
+def left_out(out):
+    """the pictures the conversion in `out` went on without, each with what was wrong with it"""
+    found = []
+    for log in sorted(glob.glob(glob.escape(out) + "/logs/*.log")):
+        with open(log, encoding="utf-8", errors="replace") as f:
+            found += [line[len(LEFT_OUT):].rstrip() for line in f if line.startswith(LEFT_OUT)]
+    return sorted(set(found))
+
+
 class StageFail(Exception):
     def __init__(self, rc):
         super().__init__(rc)
@@ -669,8 +682,9 @@ class Converter:
             parts.append((c, threading.Thread(target=work, args=(i, job, c), daemon=True)))
         for _, t in parts:
             t.start()
-        for c, t in parts:
+        for _, t in parts:
             t.join()
+        for _, (c, _) in sorted(zip(fails, parts), key=lambda x: x[0] is not None):  # (what went wrong last: the end of a log is what is shown)
             c.log.flush()
             c.log.seek(0)
             shutil.copyfileobj(c.log, self.log)
@@ -692,6 +706,34 @@ class Converter:
         rc = self.call(args, stdout)
         if rc != 0:
             self.echo(f"convert_all: failed ({rc}): {' '.join(args)}")
+            raise StageFail(rc)
+
+    def pictures(self, *args):
+        """osk-tex. It ends with 1 when it wrote all pictures but some it cannot read (a damaged archive, a mod's file): a few of them
+        are left out, as osk-mesh and osk-chargen do, and said in the log (left_out); more than that, and Skyrim's files are broken"""
+        args = [self.t("osk-tex"), *args]
+        value = {a: args[i + 1] for i, a in enumerate(args[:-1]) if a in ("--out", "--outdir", "--report")}
+        if "--report" not in value:  # (one of its own: several run at the same time with the same folder)
+            value["--report"] = value["--outdir"] + "/" + os.path.basename(value["--out"]) + "_report"
+            args += ["--report", value["--report"]]
+        for f in (value["--out"], value["--report"] + ".txt"):  # (of an earlier run)
+            if os.path.isfile(f):
+                os.remove(f)
+        rc = self.call(args)
+        if rc == 0:
+            return
+        bad = []
+        if rc == 1 and os.path.isfile(value["--out"]) and os.path.isfile(value["--report"] + ".txt"):
+            lines = self.read_lines(value["--report"] + ".txt")
+            at = [i for i, line in enumerate(lines) if re.match(r"failed \(\d+\):$", line)]
+            bad = [line.strip() for line in lines[at[-1] + 1:] if line.strip()] if at else []
+        for line in bad[:200]:
+            self.echo(LEFT_OUT + line)
+        if not 0 < len(bad) <= LEFT_OUT_MOST:
+            self.echo(f"convert_all: failed ({rc}): {' '.join(map(str, args))}")
+            if bad:
+                self.echo(f"convert_all: {len(bad)} pictures of Skyrim cannot be read. Its files are probably damaged: let Steam verify them "
+                          "(Skyrim's Properties, Installed Files, Verify integrity of game files), then start again.")
             raise StageFail(rc)
 
     def run_tee(self, path, *args):
@@ -787,8 +829,8 @@ class Converter:
         def stars(c):
             c.run(c.t("osk-sky"), "--stars", "--data", D, "--outdir", O, "--out", c.o("stars.osk.tmp"))
             c.publish("stars.osk")
-            c.run(c.t("osk-tex"), "--data", D, "--list", c.o("stars_textures.txt"), "--outdir", O, "--out",
-                  c.o("stars_tex.osk.tmp"), "--report", c.o("stars_tex_report"))
+            c.pictures("--data", D, "--list", c.o("stars_textures.txt"), "--outdir", O, "--out",
+                       c.o("stars_tex.osk.tmp"), "--report", c.o("stars_tex_report"))
             c.publish("stars_tex.osk")
 
         def skyfx(c):
@@ -939,9 +981,9 @@ class Converter:
                 with open(c.o("actors_npc_textures_referenced.txt"), "a", newline="\n") as f:
                     f.write("".join(x + "\n" for x in more))
             # their textures, people's capped at 512 (they rarely cover more than ~300 px of the 960x544 screen)
-            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", c.o("actors_npc_textures_referenced.txt"),
-                     "--cap", "hero=512", "--out", c.o("actors_npc_tex.osk.tmp"), "--report",
-                     c.o("actors_npc_tex_report"), *c.th)
+            c.pictures("--outdir", S, "--data", D, "--list", c.o("actors_npc_textures_referenced.txt"),
+                       "--cap", "hero=512", "--out", c.o("actors_npc_tex.osk.tmp"), "--report",
+                       c.o("actors_npc_tex_report"), *c.th)
             c.publish("actors_npc_tex.osk")
 
         def carried(c):
@@ -1091,9 +1133,9 @@ class Converter:
                         self.o("wardrobe.osk.tmp"), "--report", S + "/report"] + self.th)
         if rc != 0:
             self.echo(f"(osk-skin exit {rc}: models without a skin skipped)")
-        self.run(self.t("osk-tex"), "--outdir", S, "--data", D, "--list",
-                 without("tex.txt", S + "/actors_textures_referenced.txt", "textures.osk", "actors_npc_tex.osk", "actors_static_tex.osk",
-                         "chargen_tex.osk"), "--cap", "hero=512", "--out", self.o("wardrobe_tex.osk.tmp"), *self.th)
+        self.pictures("--outdir", S, "--data", D, "--list",
+                      without("tex.txt", S + "/actors_textures_referenced.txt", "textures.osk", "actors_npc_tex.osk", "actors_static_tex.osk",
+                              "chargen_tex.osk"), "--cap", "hero=512", "--out", self.o("wardrobe_tex.osk.tmp"), *self.th)
         self.publish("wardrobe.osk")
         self.publish("wardrobe_tex.osk")
         self.rmtree(S)
@@ -1182,8 +1224,8 @@ class Converter:
             c.write_lines(S + "/snow_tex.txt", ["textures/effects/projectednoise.dds", "textures/blood/screenbloodalpha01opt.dds",
                                                 "textures/blood/screenbloodcolor01opt.dds",
                                                 "textures/clutter/falmerglow01.dds|glows|2.5 200"] + layered + c.read_lines(S + "/marks_tex.txt"))
-            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", S + "/snow_tex.txt", "--out",
-                  c.o("snow_tex.osk.tmp"))
+            c.pictures("--outdir", S, "--data", D, "--list", S + "/snow_tex.txt", "--out",
+                       c.o("snow_tex.osk.tmp"))
             c.publish("snow_tex.osk")
         # the effect models the game starts itself (engine/app/app.c FXM_*): dragon fire breath, its impact and burning
         # ground, blood sprays; and every magic effect's art (--magic-art: hand, projectile, impact, explosion models,
@@ -1193,8 +1235,8 @@ class Converter:
               "effects/impacteffects/bloodspraylargeimpact01.nif", "effects/bloodspraydecap01.nif"]
 
         def particle_textures(c):
-            c.run(c.t("osk-tex"), "--outdir", S, "--data", D, "--list", c.o("particles_textures_needed.txt"),
-                  "--out", c.o("particles_tex.osk.tmp"), *c.th)
+            c.pictures("--outdir", S, "--data", D, "--list", c.o("particles_textures_needed.txt"),
+                       "--out", c.o("particles_tex.osk.tmp"), *c.th)
             c.publish("particles_tex.osk")
 
         def models(c):
@@ -1234,8 +1276,8 @@ class Converter:
             c.write_lines(M + "/tex_all.txt", sorted(set(c.read_lines(M + "/textures_referenced.txt")) | set(c.read_lines(S + "/shader_tex.txt")) | set(c.read_lines(W + "/actors_textures_referenced.txt"))))
             c.rmtree(W)
             c.write_lines(M + "/tex_new.txt", missing(M + "/tex_all.txt", [c.o("textures.osk"), c.o("particles_tex.osk")]))
-            c.run(c.t("osk-tex"), "--outdir", M, "--data", D, "--list", M + "/tex_new.txt", "--out",
-                  M + "/magicfx_tex.osk", *c.th)
+            c.pictures("--outdir", M, "--data", D, "--list", M + "/tex_new.txt", "--out",
+                       M + "/magicfx_tex.osk", *c.th)
             merge_paks(c.o("magicfx_tex.osk.tmp"), [M + "/magicfx_tex.osk", S + "/shader_bakes.osk"])  # ... and their flames (osk/efsh_bake.h)
             c.publish("magicfx.osk")
             c.publish("magicfx_tex.osk")
@@ -1353,8 +1395,8 @@ class Converter:
                      "--list", lst, "--out", mo + ".tmp", *opts, *self.th)
             self.write_lines(d + "/tex_new.txt", missing(d + "/textures_referenced.txt", [
                 self.o("textures.osk"), self.o("actors_npc_tex.osk"), self.o("actors_static_tex.osk"), self.o("chargen_tex.osk")]))
-            self.run(self.t("osk-tex"), "--outdir", d, "--data", self.data, "--list", d + "/tex_new.txt", "--out",
-                     to + ".tmp", *self.th)
+            self.pictures("--outdir", d, "--data", self.data, "--list", d + "/tex_new.txt", "--out",
+                          to + ".tmp", *self.th)
         else:
             self.run(self.t("osk-mesh"), "--outdir", d, "--data", self.data, "--variants", self.o("mesh_variants.txt"),
                      "--list", lst, "--out", mo + ".tmp", "--textures", "--tex-out", to + ".tmp", *opts, *self.th)

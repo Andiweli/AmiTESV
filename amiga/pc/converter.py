@@ -161,6 +161,16 @@ def intro(data, new):
         return 0
 
 
+def tell_left_out():
+    """the pictures the conversion could not read and went on without"""
+    bad = convert_all.left_out(WORK)
+    if bad:
+        print('\nNot everything could be read: %d picture%s left out. The game runs without, but something may look plain.\n  %s%s\n'
+              'Usually a file of Skyrim is damaged, or a mod has changed it. To put it right, let Steam verify the integrity of the\n'
+              'game files, delete the folder "Work" and start the converter again.' %
+              (len(bad), ' of your Skyrim is' if len(bad) == 1 else 's of your Skyrim are', '\n  '.join(bad[:5]), '\n  ...' if len(bad) > 5 else ''))
+
+
 def link(src, dst):
     try:
         os.link(src, dst)
@@ -276,6 +286,7 @@ def main():
         f.close()
     finish(new)
     os.remove(ANSWERS)
+    tell_left_out()
     print('\nDone: %d MB in\n  %s\n\nCopy the folder "Data" into the folder AmiTESV on the Amiga, next to the program.' % (total // 1000000, DATA))
     print('You can delete the folder "Work" (about %d GB) when everything is on the Amiga. With it, a later run only makes what is new.\n'
           'This data comes from your Skyrim. Please do not share it.' % size)
