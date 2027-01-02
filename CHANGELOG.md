@@ -20,6 +20,11 @@ Three improvements on top of 1.5.1a. Coming from 1.5.1 or 1.5.1a, only the progr
 - Whoever attacks your companions has a red dot on the compass, too, not only who attacks you. The same goes for an enemy who fights somebody else and has noticed you
 - The red dots lie in front of the pictures of places, which used to hide them
 
+### Converter
+
+- The converter no longer stops when it cannot read a few pictures of your Skyrim, in a damaged file or one changed by a mod. It leaves them out and names them at the end. If there are more than 20 in one step, it stops and tells you to let Steam verify the game files
+- Nothing has to be converted again: where the older converter ran to the end, the new one makes the same data
+
 ## 1.5.1a
 
 Three corrections on top of 1.5.1. Coming from 1.5.1, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
