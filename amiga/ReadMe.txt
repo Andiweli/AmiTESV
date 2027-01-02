@@ -1,4 +1,4 @@
-AmiTESV 1.5.1b for AmigaOS 3.x
+AmiTESV 1.5.1c for AmigaOS 3.x
 ==============================
 
 This is the real game. What is in it depends on the folder "Data":
@@ -6,6 +6,15 @@ This is the real game. What is in it depends on the folder "Data":
     New Game with the cart ride, all places, map and fast travel.
   - Data for Riverwood only (1 GB): the village with its six houses
     and an invisible border around it.
+
+New in 1.5.1c
+  - R only draws your weapon and puts it away, however long you hold it.
+    Held a little too long it shouted instead. X is the key for shouts.
+  - F5 saves and does nothing else. Your left hand struck, blocked or cast
+    a spell at the same time. F9 did the same with the right hand when
+    there was no quick save to load.
+  - Coming from 1.5.1, 1.5.1a or 1.5.1b, replace only the program AmiTESV.
+    Nothing has to be converted again.
 
 New in 1.5.1b
   - Dragons in the air beat their wings again and no longer hang there
@@ -464,7 +473,7 @@ Keys
   W A S D        walk                  Mouse          look around
   Shift          sprint                left button    right hand
   Space          jump                  right button   left hand
-  E or Return    use, talk, OK         R              draw weapon
+  E or Return    use, talk, OK         R              draw / put away weapon
   Backspace      back                  C or Ctrl      sneak
   F              first / third person  X              shout
   Tab            inventory, magic ...  Q              favourites

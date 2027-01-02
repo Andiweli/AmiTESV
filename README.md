@@ -174,7 +174,7 @@ character with it. Rename the converter's folder `AmiTESV-Konverter` to `AmiTESV
 | W A S D | Walk | Mouse | Look around |
 | Shift | Sprint | Left / right mouse button | Right / left hand |
 | Space | Jump | E or Return | Use, talk, OK |
-| Backspace | Back | R | Draw weapon |
+| Backspace | Back | R | Draw or put away your weapon |
 | C or Ctrl | Sneak | F | First / third person |
 | X | Shout | T | Wait, rest |
 | Tab | Inventory, magic, ... | Q | Favourites |

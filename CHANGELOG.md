@@ -1,5 +1,15 @@
 # AmiTESV changelog
 
+## 1.5.1c
+
+Two corrections to the keys on top of 1.5.1b. Coming from 1.5.1, 1.5.1a or 1.5.1b, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
+
+### Keys
+
+- R only draws your weapon and puts it away, however long you hold it, and does so at once. Held a little too long it shouted instead. X is the key for shouts, as before
+- F5 saves and does nothing else. Your left hand struck, blocked or cast a spell at the same time
+- F9 loads and does nothing else. Without a quick save to load, your right hand struck
+
 ## 1.5.1b
 
 Three improvements on top of 1.5.1a. Coming from 1.5.1 or 1.5.1a, only the program `AmiTESV` has to be replaced. Nothing has to be converted again, and saved games stay.
