@@ -46,6 +46,9 @@ If something goes wrong
   https://github.com/Andiweli/AmiTESV/releases first. If you want to go on, restore the files in
   "Windows Security", "Virus & threat protection", "Protection history". Leave the protection itself on.
 - If a step fails, the message names a file in the folder Work\logs. It says what was wrong.
+- If a few pictures of your Skyrim cannot be read, they are left out and named at the end. The game runs without
+  them. Usually a file of Skyrim is damaged, or a mod has changed it. To put it right, let Steam verify the
+  integrity of the game files, delete the folder "Work" and start the converter again.
 - You can delete the folder "Work" (about 10 GB) once everything is on the Amiga. The next run then
   starts from the beginning.
 

@@ -20,6 +20,8 @@ if __name__ == "__main__":
     print("@@ BEGIN 3\\n@@ STAGE 1 3 records x\\n== x\\n@@ DONE records 1\\n@@ STAGE 3 3 pvs x y\\n== y\\n@@ STAGE 2 3 env x\\n@@ SKIP env")
     def put(f, s):
         open(out + "/" + f + ".tmp", "w").write(s); os.replace(out + "/" + f + ".tmp", out + "/" + f)
+    os.makedirs(out + "/logs", exist_ok=True)
+    open(out + "/logs/env.log", "w").write(c.LEFT_OUT + "textures/x.dds: damaged\\n" if os.environ.get("T_BAD") else "")
     files = {"a.osk": "same", "b.osk": os.environ.get("T_B", "one"), "title.oswf": "t"}
     if os.environ.get("T_OLD"): files["old.osk"] = "x"
     for f, s in files.items():
@@ -99,7 +101,8 @@ out = run(se + '\n\n1\n2\n2\n', ['Special Edition', 'are in German', '1 = German
 assert 'Weather' not in out  # nothing to do for it
 assert '--lang German' in args() and '--dlc none' in args() and '--no-extra-voices' in args()
 assert os.listdir(c + 'Data-new-only') == ['b.osk'] and open(c + 'Data/b.osk').read() == 'two' and not os.path.exists(c + 'Data/old.osk')
-run(old + '\n\n\n\n', ['same as before'], T_B='two')
+assert 'could be read' not in run(old + '\n\n\n\n', ['same as before'], T_B='two')
+run(old + '\n\n\n\n', ['1 picture of your Skyrim is left out', 'textures/x.dds: damaged', 'verify', 'Done: 1 MB'], T_B='two', T_BAD='1')
 assert not os.path.exists(c + 'Data-new-only')
 shutil.rmtree(c + 'Work')
 run(old + '\n\n\n\n', ['did not finish', 'went wrong', 'LOG'], T_STOP='1')
